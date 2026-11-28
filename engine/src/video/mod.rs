@@ -92,15 +92,35 @@ pub fn reader(shared: &Shared) {
     let mut decoder = snap::raw::Decoder::new();
     let mut wanted: Vec<(usize, u32)> = Vec::with_capacity(LOOKAHEAD * crate::show::MAX_LAYERS);
     let mut layers = Vec::with_capacity(crate::show::MAX_LAYERS);
+    let mut firsts = Vec::new();
+    // toutes les pistes sur la timeline : un retour à la timeline immédiat trouve son image prête
+    let timeline_only = crate::live::LiveSnapshot::default();
     while !shared.quitting() {
-        let show = shared.prepared();
+        let (show, live) = shared.show_and_live();
         // images des prochains instants : (clip, image)
         let t = shared.transport();
-        let live = shared.live();
         wanted.clear();
         for k in 0..LOOKAHEAD {
             let ahead = if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 };
             show.layers_at(t.beats + ahead, &live, &mut layers);
+            for l in &layers {
+                let key = (Arc::as_ptr(&l.clip) as usize, l.clip.frame_at(l.local));
+                if !wanted.contains(&key) {
+                    wanted.push(key);
+                }
+            }
+        }
+        // lancements possibles à tout instant : premières images des cases, timeline sous les cases
+        show.slot_first_frames(&mut firsts);
+        for (clip, local) in &firsts {
+            let key = (Arc::as_ptr(clip) as usize, clip.frame_at(*local));
+            if !wanted.contains(&key) {
+                wanted.push(key);
+            }
+        }
+        for k in 0..3 {
+            let ahead = if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 };
+            show.layers_at(t.beats + ahead, &crate::live::LiveSnapshot { rev: show.rev, masters: live.masters, ..timeline_only }, &mut layers);
             for l in &layers {
                 let key = (Arc::as_ptr(&l.clip) as usize, l.clip.frame_at(l.local));
                 if !wanted.contains(&key) {

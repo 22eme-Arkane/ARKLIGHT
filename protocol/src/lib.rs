@@ -206,6 +206,9 @@ impl Default for Masters {
 pub struct LiveTrack {
     pub track: String,
     pub playing: TrackPlay,
+    /// temps où la case jouée est partie (0 hors de la grille)
+    #[serde(default)]
+    pub since: f64,
     /// lancement en attente de la quantification, et quand il partira (en temps)
     pub next: Option<TrackPlay>,
     pub next_at: f64,

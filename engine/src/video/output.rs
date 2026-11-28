@@ -181,9 +181,8 @@ impl App {
     fn redraw(&mut self) {
         let Some(gpu) = &mut self.gpu else { return };
         let beats = self.shared.transport().beats;
-        let show = self.shared.prepared();
+        let (show, live) = self.shared.show_and_live();
         let mut late = false;
-        let live = self.shared.live();
         show.layers_at(beats, &live, &mut self.frames);
         for layer in &mut gpu.layers {
             layer.visible = false;

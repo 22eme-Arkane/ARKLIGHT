@@ -70,9 +70,19 @@ impl Shared {
         TransportSnapshot { playing: t.clock.is_running(), bpm: t.clock.bpm(), beats: t.clock.beats(), blackout: t.blackout }
     }
 
-    /// État live (copie, sans allocation), pour les boucles temps réel.
+    /// État live (copie, sans allocation).
+    #[cfg(test)]
     pub fn live(&self) -> LiveSnapshot {
         lock(&self.live).snap
+    }
+
+    /// Show en cours et état live, lus ensemble pour les boucles temps réel : `install` bascule
+    /// les deux sous le verrou de l'état live, ils correspondent donc toujours au même show
+    /// (sinon une image ou une trame DMX pourrait montrer la timeline au lieu de la grille).
+    pub fn show_and_live(&self) -> (Arc<PreparedShow>, LiveSnapshot) {
+        let live = lock(&self.live);
+        let show = lock(&self.show).clone();
+        (show, live.snap)
     }
 
     /// Show en cours (copie du pointeur : le verrou n'est tenu qu'un instant).

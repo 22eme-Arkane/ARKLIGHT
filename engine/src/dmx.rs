@@ -153,7 +153,7 @@ pub fn run(shared: &Arc<Shared>) {
             late_tick = true;
         }
 
-        let show = shared.prepared();
+        let (show, live) = shared.show_and_live();
         if show.rev != rev_seen {
             // nouveau show : destination et étiquette (préparées à côté, ici on ne fait que lire)
             rev_seen = show.rev;
@@ -204,7 +204,6 @@ pub fn run(shared: &Arc<Shared>) {
                 }
                 last_beat = Some(b);
             }
-            let live = shared.live();
             show.light_at(beat, &live, &mut looks);
             universe.fill(0);
             for (patch, look) in show.patches.iter().zip(&looks) {

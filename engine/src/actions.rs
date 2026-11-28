@@ -143,14 +143,18 @@ fn all_tracks(shared: &Shared, mode: TrackMode) -> Vec<(usize, Launch)> {
     shared.prepared().show.tracks.iter().enumerate().filter(|(_, t)| t.kind != TrackKind::Audio).map(|(i, _)| (i, Launch::Mode(mode))).collect()
 }
 
-/// Programme des bascules de pistes à la prochaine division de la quantification. À l'arrêt,
-/// la lecture démarre et la bascule est immédiate.
+/// Programme des bascules de pistes à la prochaine division de la quantification. À l'arrêt, la
+/// bascule est immédiate, et lancer une case démarre la lecture (un arrêt ou un retour à la
+/// timeline ne la démarre pas).
 fn launch(shared: &Shared, plan: &[(usize, Launch)]) {
     let show = shared.prepared();
+    let starts = plan.iter().any(|(_, l)| matches!(l, Launch::Slot(_)));
     let (now, at) = {
         let mut t = lock(&shared.transport);
         if !t.clock.is_running() {
-            t.clock.start();
+            if starts {
+                t.clock.start();
+            }
             let now = t.clock.beats();
             (now, now)
         } else {
@@ -290,6 +294,20 @@ mod tests {
         let now = s.transport().beats + 0.01;
         s.prepared().light_at(now, &s.live(), &mut out);
         assert_eq!(out[0].color, [1.0, 0.0, 0.0], "la case g1 joue toujours après la modification");
+    }
+
+    #[test]
+    fn stopping_does_not_start_playback() {
+        let s = Shared::new(120.0);
+        s.edit_show(|show| *show = live_show()).unwrap();
+        apply(&s, &Action::StopAll);
+        apply(&s, &Action::ReturnToTimeline { track: None });
+        assert!(!s.transport().playing, "arrêter ou rendre la main ne lance pas la lecture");
+        apply(&s, &Action::LaunchScene { scene: "s1".into() });
+        assert!(s.transport().playing);
+        let l1 = s.state().live.tracks.into_iter().find(|t| t.track == "L1").unwrap();
+        assert_eq!(l1.playing, arklight_live_protocol::TrackPlay::Slot { slot: "g1".into() });
+        assert!(l1.since >= 0.0);
     }
 
     #[test]

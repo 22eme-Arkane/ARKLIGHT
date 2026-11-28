@@ -170,7 +170,11 @@ impl LiveRuntime {
             .filter(|(_, t)| t.kind != TrackKind::Audio)
             .map(|(i, t)| {
                 let tl = if self.snap.rev == 0 { TrackLive::default() } else { self.snap.tracks.get(i).copied().unwrap_or_default() };
-                LiveTrack { track: t.id.clone(), playing: play(tl.mode), next: tl.next.map(|(m, _)| play(m)), next_at: tl.next.map(|(_, at)| at).unwrap_or(0.0) }
+                let since = match tl.mode {
+                    TrackMode::Slot { start, .. } => start,
+                    _ => 0.0,
+                };
+                LiveTrack { track: t.id.clone(), playing: play(tl.mode), since, next: tl.next.map(|(m, _)| play(m)), next_at: tl.next.map(|(_, at)| at).unwrap_or(0.0) }
             })
             .collect()
     }

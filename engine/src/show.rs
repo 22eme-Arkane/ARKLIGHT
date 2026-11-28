@@ -311,6 +311,17 @@ impl PreparedShow {
         }
     }
 
+    /// Premières images des cases vidéo de la grille (clip, position) : préparées à l'avance pour
+    /// qu'un lancement immédiat (quantification « aucune ») ne montre jamais une image en retard.
+    pub fn slot_first_frames(&self, out: &mut Vec<(Arc<Clip>, f64)>) {
+        out.clear();
+        for s in &self.slots {
+            if let PreparedSlot::Video { offset, clip, .. } = s {
+                out.push((clip.clone(), *offset));
+            }
+        }
+    }
+
     /// Valeur de chaque projecteur à cet instant (HTP pour l'intensité, LTP pour la couleur),
     /// selon ce que suit chaque piste (timeline, grille live), puis les masters lumière, strobe
     /// et flash. Le noir général est appliqué par la boucle DMX.

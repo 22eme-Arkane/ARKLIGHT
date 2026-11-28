@@ -5,6 +5,7 @@
 //! rendu et DMX ne font que lire ce qui est prêt.
 
 use crate::dmx::Patch;
+use crate::live::{LiveSnapshot, TrackMode, launch_fade};
 use crate::video::Clip;
 use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, Pattern, Show, StepMode, TrackKind, fade_factor};
 use std::collections::HashMap;
@@ -16,18 +17,39 @@ pub struct PreparedShow {
     pub show: Show,
     /// dossier du fichier show (chemins de médias relatifs), s'il est connu
     pub base: Option<PathBuf>,
-    /// couches vidéo jouées, de la plus haute à la plus basse
-    video: Vec<Vec<PlacedVideo>>,
+    /// couches vidéo, de la plus basse (V1) à la plus haute (au plus `MAX_LAYERS`)
+    video: Vec<VideoLayer>,
     /// cues des pistes lumière jouées
     cues: Vec<PlacedCue>,
     /// blocs de patterns des pistes lumière jouées
     patterns: Vec<PlacedPattern>,
+    /// pistes lumière jouées (rang dans `show.tracks`)
+    light_tracks: Vec<usize>,
+    /// cases de la grille live, dans l'ordre de `show.live`
+    slots: Vec<PreparedSlot>,
     beats_per_bar: u32,
     pub patches: Vec<Patch>,
     pub dmx_target: String,
     pub universe: u16,
     /// clips ouverts (partagés d'un show au suivant quand le média ne change pas)
     pub clips: Vec<Arc<Clip>>,
+}
+
+struct VideoLayer {
+    /// rang de la piste dans `show.tracks`
+    track: usize,
+    /// piste jouée (ni muette, ni coupée par un solo)
+    audible: bool,
+    clips: Vec<PlacedVideo>,
+}
+
+/// Une case de la grille live, prête à jouer.
+enum PreparedSlot {
+    /// média illisible, piste muette… : la case ne joue rien
+    Nothing,
+    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip> },
+    Cue { cue: LightCue, targets: Vec<usize> },
+    Pattern { pattern: Pattern, targets: Vec<Vec<usize>> },
 }
 
 struct PlacedVideo {
@@ -41,6 +63,7 @@ struct PlacedVideo {
 }
 
 struct PlacedPattern {
+    track: usize,
     start: f64,
     end: f64,
     pattern: Pattern,
@@ -49,6 +72,7 @@ struct PlacedPattern {
 }
 
 struct PlacedCue {
+    track: usize,
     start: f64,
     end: f64,
     cue: LightCue,
@@ -126,58 +150,87 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
     let targets_of = |fixtures: &[String]| -> Vec<usize> {
         if fixtures.is_empty() { (0..patches.len()).collect() } else { fixtures.iter().filter_map(|id| patch_index.get(id).copied()).collect() }
     };
-    for track in &show.tracks {
-        if !show.track_audible(track) {
-            continue;
+    // ouvre un média (une seule fois par média et tempo d'origine)
+    let mut open = |media: &str, media_bpm: f64, track: &str, warnings: &mut Vec<String>| -> Option<Arc<Clip>> {
+        let path = resolve(media, base);
+        let key = (path.clone(), media_bpm.to_bits());
+        let clip = match opened.get(&key) {
+            Some(clip) => Some(clip.clone()),
+            None if failed.contains(&path) => None,
+            None => match Clip::open(&path, media_bpm) {
+                Ok(clip) => {
+                    let clip = Arc::new(clip);
+                    opened.insert(key, clip.clone());
+                    Some(clip)
+                }
+                Err(e) => {
+                    warnings.push(format!("{track} : {} illisible ({e})", path.display()));
+                    failed.push(path.clone());
+                    None
+                }
+            },
+        }?;
+        if !used.iter().any(|u| Arc::ptr_eq(u, &clip)) {
+            used.push(clip.clone());
         }
+        Some(clip)
+    };
+    let mut light_tracks = Vec::new();
+    for (ti, track) in show.tracks.iter().enumerate() {
+        let audible = show.track_audible(track);
         match track.kind {
             TrackKind::Video => {
-                let mut layer = Vec::new();
-                for c in &track.clips {
-                    let ClipContent::Video(v) = &c.content else { continue };
-                    let path = resolve(&v.media, base);
-                    let key = (path.clone(), v.media_bpm.to_bits());
-                    let clip = match opened.get(&key) {
-                        Some(clip) => Some(clip.clone()),
-                        None if failed.contains(&path) => None,
-                        None => match Clip::open(&path, v.media_bpm) {
-                            Ok(clip) => {
-                                let clip = Arc::new(clip);
-                                opened.insert(key, clip.clone());
-                                Some(clip)
-                            }
-                            Err(e) => {
-                                warnings.push(format!("{} : {} illisible ({e})", track.id, path.display()));
-                                failed.push(path.clone());
-                                None
-                            }
-                        },
-                    };
-                    if let Some(clip) = clip {
-                        if !used.iter().any(|u| Arc::ptr_eq(u, &clip)) {
-                            used.push(clip.clone());
+                let mut clips = Vec::new();
+                if audible {
+                    for c in &track.clips {
+                        let ClipContent::Video(v) = &c.content else { continue };
+                        if let Some(clip) = open(&v.media, v.media_bpm, &track.id, &mut warnings) {
+                            clips.push(PlacedVideo { start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                         }
-                        layer.push(PlacedVideo { start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                     }
                 }
-                video.push(layer);
+                video.push(VideoLayer { track: ti, audible, clips });
             }
-            TrackKind::Light => {
+            TrackKind::Light if audible => {
+                light_tracks.push(ti);
                 for c in &track.clips {
                     match &c.content {
-                        ClipContent::Light(cue) => cues.push(PlacedCue { start: c.start, end: c.end(), cue: cue.clone(), targets: targets_of(&cue.fixtures) }),
+                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: targets_of(&cue.fixtures) }),
                         ClipContent::Pattern(r) => {
                             if let Some(p) = show.patterns.iter().find(|p| p.id == r.pattern) {
                                 let targets = p.rows.iter().map(|row| targets_of(&row.fixtures)).collect();
-                                patterns.push(PlacedPattern { start: c.start, end: c.end(), pattern: p.clone(), targets });
+                                patterns.push(PlacedPattern { track: ti, start: c.start, end: c.end(), pattern: p.clone(), targets });
                             }
                         }
                         _ => {}
                     }
                 }
             }
-            TrackKind::Audio => {}
+            TrackKind::Light | TrackKind::Audio => {}
         }
+    }
+    // couches de la plus basse à la plus haute (les pistes vidéo sont rangées de V4 à V1)
+    video.reverse();
+    video.truncate(MAX_LAYERS);
+
+    // cases de la grille live
+    let mut slots = Vec::with_capacity(show.live.len());
+    for s in &show.live {
+        let audible = show.track(&s.track).is_some_and(|t| show.track_audible(t));
+        let slot = match &s.content {
+            _ if !audible => PreparedSlot::Nothing,
+            ClipContent::Video(v) => match open(&v.media, v.media_bpm, &s.track, &mut warnings) {
+                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip },
+                None => PreparedSlot::Nothing,
+            },
+            ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: targets_of(&cue.fixtures) },
+            ClipContent::Pattern(r) => match show.patterns.iter().find(|p| p.id == r.pattern) {
+                Some(p) => PreparedSlot::Pattern { pattern: p.clone(), targets: p.rows.iter().map(|row| targets_of(&row.fixtures)).collect() },
+                None => PreparedSlot::Nothing,
+            },
+            ClipContent::Audio(_) => PreparedSlot::Nothing,
+        };
+        slots.push(slot);
     }
     // LTP : le cue qui commence le plus tard l'emporte pour la couleur
     cues.sort_by(|a, b| a.start.total_cmp(&b.start));
@@ -186,6 +239,8 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         rev,
         base: base.map(Path::to_path_buf),
         patterns,
+        light_tracks,
+        slots,
         beats_per_bar: show.beats_per_bar.max(1),
         dmx_target: show.dmx.target.clone(),
         universe: show.dmx.universe,
@@ -212,6 +267,8 @@ impl PreparedShow {
             video: Vec::new(),
             cues: Vec::new(),
             patterns: Vec::new(),
+            light_tracks: Vec::new(),
+            slots: Vec::new(),
             patches: Vec::new(),
             clips: Vec::new(),
         }
@@ -220,62 +277,113 @@ impl PreparedShow {
     /// Clip vidéo le plus haut à cet instant et position dans ce clip.
     #[cfg(test)]
     pub fn video_at(&self, beat: f64) -> Option<(&Arc<Clip>, f64)> {
-        self.video.iter().find_map(|layer| layer.iter().find(|p| beat >= p.start && beat < p.end).map(|p| (&p.clip, beat - p.start + p.offset)))
+        self.video.iter().rev().find_map(|layer| layer.clips.iter().find(|p| beat >= p.start && beat < p.end).map(|p| (&p.clip, beat - p.start + p.offset)))
     }
 
     /// Couches vidéo visibles à cet instant, de la plus basse à la plus haute (au plus
-    /// `MAX_LAYERS`). `out` est réutilisé d'un appel à l'autre.
-    pub fn layers_at(&self, beat: f64, out: &mut Vec<LayerFrame>) {
+    /// `MAX_LAYERS`), selon ce que suit chaque piste (timeline, grille live) et le master vidéo.
+    /// `out` est réutilisé d'un appel à l'autre.
+    pub fn layers_at(&self, beat: f64, live: &LiveSnapshot, out: &mut Vec<LayerFrame>) {
         out.clear();
-        for (slot, layer) in self.video.iter().rev().take(MAX_LAYERS).enumerate() {
-            if let Some(p) = layer.iter().find(|p| beat >= p.start && beat < p.end) {
-                let opacity = if p.opacity.is_finite() { p.opacity.clamp(0.0, 1.0) } else { 1.0 } * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
+        let master = if live.masters.video.is_finite() { live.masters.video.clamp(0.0, 1.0) } else { 1.0 };
+        let clamp = |o: f64| if o.is_finite() { o.clamp(0.0, 1.0) } else { 1.0 };
+        for (slot, layer) in self.video.iter().enumerate() {
+            if !layer.audible {
+                continue;
+            }
+            let frame = match live.mode(self.rev, layer.track, beat) {
+                TrackMode::Timeline => layer.clips.iter().find(|p| beat >= p.start && beat < p.end).map(|p| {
+                    let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
+                    (p.clip.clone(), beat - p.start + p.offset, opacity)
+                }),
+                TrackMode::Slot { slot: s, start } => match self.slots.get(s as usize) {
+                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip }) => Some((clip.clone(), (beat - start).max(0.0) + offset, clamp(*opacity) * launch_fade(beat, start, *fade_in))),
+                    _ => None,
+                },
+                TrackMode::Stopped => None,
+            };
+            if let Some((clip, local, opacity)) = frame {
+                let opacity = opacity * master;
                 if opacity > 0.0 {
-                    out.push(LayerFrame { slot, clip: p.clip.clone(), local: beat - p.start + p.offset, opacity });
+                    out.push(LayerFrame { slot, clip, local, opacity });
                 }
             }
         }
     }
 
-    /// Valeur de chaque projecteur à cet instant (HTP pour l'intensité, LTP pour la couleur).
-    pub fn light_at(&self, beat: f64, out: &mut Vec<FixtureLook>) {
+    /// Valeur de chaque projecteur à cet instant (HTP pour l'intensité, LTP pour la couleur),
+    /// selon ce que suit chaque piste (timeline, grille live), puis les masters lumière, strobe
+    /// et flash. Le noir général est appliqué par la boucle DMX.
+    pub fn light_at(&self, beat: f64, live: &LiveSnapshot, out: &mut Vec<FixtureLook>) {
         out.clear();
         out.resize(self.patches.len(), FixtureLook::OFF);
+        let on_timeline = |track: usize| live.mode(self.rev, track, beat) == TrackMode::Timeline;
         for p in &self.cues {
-            if beat < p.start || beat >= p.end {
+            if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
             let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out);
-            let level = (p.cue.intensity.clamp(0.0, 1.0) * envelope(p.cue.effect, beat, p.start) * fade).clamp(0.0, 1.0);
-            for &i in &p.targets {
-                if let Some(look) = out.get_mut(i) {
-                    look.level = look.level.max(level);
-                    look.color = p.cue.color;
-                }
-            }
+            apply_cue(&p.cue, &p.targets, beat, p.start, fade, out);
         }
-        // patterns : chaque pas actif allume sa ligne (HTP), la couleur du pas l'emporte (LTP)
         for p in &self.patterns {
-            if beat < p.start || beat >= p.end {
+            if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
-            let (index, phase) = p.pattern.step_at(beat - p.start, self.beats_per_bar);
-            for (row, targets) in p.pattern.rows.iter().zip(&p.targets) {
-                let v = row.steps.get(index).copied().unwrap_or(0.0);
-                if !(v.is_finite() && v > 0.0) {
-                    continue;
-                }
-                let env = match row.mode {
-                    StepMode::Gate => 1.0,
-                    StepMode::Trigger => (-phase * 4.0).exp(),
-                };
-                let level = (v.min(1.0) * env).clamp(0.0, 1.0);
-                for &i in targets {
-                    if let Some(look) = out.get_mut(i) {
-                        look.level = look.level.max(level);
-                        look.color = row.color;
-                    }
-                }
+            apply_pattern(&p.pattern, &p.targets, beat - p.start, self.beats_per_bar, out);
+        }
+        // pistes lancées depuis la grille : par-dessus la timeline (LTP)
+        for &track in &self.light_tracks {
+            let TrackMode::Slot { slot, start } = live.mode(self.rev, track, beat) else { continue };
+            match self.slots.get(slot as usize) {
+                Some(PreparedSlot::Cue { cue, targets }) => apply_cue(cue, targets, beat, start, launch_fade(beat, start, cue.fade_in), out),
+                Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, out),
+                _ => {}
+            }
+        }
+        // masters : intensité générale, puis strobe et flash (plein blanc, hors master)
+        let m = live.masters;
+        let master = if m.light.is_finite() { m.light.clamp(0.0, 1.0) } else { 1.0 };
+        let strobe = if m.strobe { envelope(CueEffect::Strobe { per_beat: 4.0 }, beat, 0.0) } else { 0.0 };
+        for look in out.iter_mut() {
+            look.level *= master;
+            if m.flash {
+                *look = FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0] };
+            } else if m.strobe {
+                *look = FixtureLook { level: strobe, color: [1.0, 1.0, 1.0] };
+            }
+        }
+    }
+}
+
+/// Un cue sur ses projecteurs : intensité HTP, couleur LTP.
+fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64, out: &mut [FixtureLook]) {
+    let level = (cue.intensity.clamp(0.0, 1.0) * envelope(cue.effect, beat, start) * fade).clamp(0.0, 1.0);
+    for &i in targets {
+        if let Some(look) = out.get_mut(i) {
+            look.level = look.level.max(level);
+            look.color = cue.color;
+        }
+    }
+}
+
+/// Un pattern à `local` temps de son début : chaque pas actif allume sa ligne (HTP), la couleur
+/// du pas l'emporte (LTP).
+fn apply_pattern(pattern: &Pattern, targets: &[Vec<usize>], local: f64, beats_per_bar: u32, out: &mut [FixtureLook]) {
+    let (index, phase) = pattern.step_at(local, beats_per_bar);
+    for (row, targets) in pattern.rows.iter().zip(targets) {
+        let v = row.steps.get(index).copied().unwrap_or(0.0);
+        if !(v.is_finite() && v > 0.0) {
+            continue;
+        }
+        let env = match row.mode {
+            StepMode::Gate => 1.0,
+            StepMode::Trigger => (-phase * 4.0).exp(),
+        };
+        let level = (v.min(1.0) * env).clamp(0.0, 1.0);
+        for &i in targets {
+            if let Some(look) = out.get_mut(i) {
+                look.level = look.level.max(level);
+                look.color = row.color;
             }
         }
     }
@@ -303,6 +411,12 @@ mod tests {
     use super::*;
     use arklight_live_protocol::show::{Clip as ShowClip, FixturePatch};
 
+    const NOLIVE: LiveSnapshot = LiveSnapshot {
+        rev: 0,
+        tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None }; crate::live::MAX_TRACKS],
+        masters: arklight_live_protocol::Masters { video: 1.0, light: 1.0, strobe: false, flash: false },
+    };
+
     fn cue(start: f64, length: f64, color: [f64; 3], intensity: f64, effect: CueEffect, fixtures: &[&str]) -> ShowClip {
         ShowClip {
             id: format!("q{start}"),
@@ -321,14 +435,14 @@ mod tests {
         let (p, warnings) = prepare(show, 1, None, None).unwrap();
         assert!(warnings.is_empty(), "{warnings:?}");
         let mut out = Vec::new();
-        p.light_at(2.0, &mut out);
+        p.light_at(2.0, &NOLIVE, &mut out);
         assert_eq!(out[0], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0] });
         assert_eq!(out[1], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0] });
-        p.light_at(5.0, &mut out);
+        p.light_at(5.0, &NOLIVE, &mut out);
         // par2 : intensité la plus haute (0,5), couleur du dernier cue (bleu)
         assert_eq!(out[1], FixtureLook { level: 0.5, color: [0.0, 0.0, 1.0] });
         assert_eq!(out[0].color, [1.0, 0.0, 0.0]);
-        p.light_at(10.0, &mut out);
+        p.light_at(10.0, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 0.0);
         assert_eq!(out[1].level, 0.3);
     }
@@ -340,7 +454,7 @@ mod tests {
         show.tracks[4].mute = true;
         let (p, _) = prepare(show.clone(), 1, None, None).unwrap();
         let mut out = Vec::new();
-        p.light_at(1.0, &mut out);
+        p.light_at(1.0, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 0.0);
         show.bpm = f64::NAN;
         assert!(prepare(show, 2, None, None).is_err());
@@ -363,17 +477,17 @@ mod tests {
         let (p, _warnings) = prepare(show, 1, Some(&base), None).unwrap();
         let mut out = Vec::new();
         // intro : bleu fixe à 60 %, entré en fondu sur 2 mesures
-        p.light_at(10.0, &mut out);
+        p.light_at(10.0, &NOLIVE, &mut out);
         assert_eq!(out[0], FixtureLook { level: 0.6, color: [0.165, 0.302, 1.0] });
-        p.light_at(4.0, &mut out);
+        p.light_at(4.0, &NOLIVE, &mut out);
         assert!((out[0].level - 0.3).abs() < 1e-9, "{:?}", out[0]);
         // strobe avant le drop (L2) par-dessus la montée : HTP
-        p.light_at(60.05, &mut out);
+        p.light_at(60.05, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 1.0);
         // pas de vidéo entre 32 et 64
         assert!(p.video_at(40.0).is_none());
         // drop : le pattern de L2 rougit le PAR sur le pas 1 (gate), par-dessus le flash blanc de L1
-        p.light_at(64.0 + 0.1, &mut out);
+        p.light_at(64.0 + 0.1, &NOLIVE, &mut out);
         assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.165, 0.165] });
     }
 
@@ -397,9 +511,9 @@ mod tests {
         let (p, w) = prepare(show, 1, None, None).unwrap();
         assert!(w.is_empty(), "{w:?}");
         let mut out = Vec::new();
-        p.layers_at(2.0, &mut out);
+        p.layers_at(2.0, &NOLIVE, &mut out);
         assert_eq!(out.iter().map(|l| l.slot).collect::<Vec<_>>(), vec![0]);
-        p.layers_at(5.0, &mut out);
+        p.layers_at(5.0, &NOLIVE, &mut out);
         assert_eq!(out.iter().map(|l| (l.slot, l.opacity)).collect::<Vec<_>>(), vec![(0, 1.0), (2, 0.5)]);
         assert!((out[1].local - 1.0).abs() < 1e-9);
         let _ = std::fs::remove_dir_all(&dir);
@@ -422,20 +536,20 @@ mod tests {
         let (prep, _) = prepare(show, 1, None, None).unwrap();
         let mut out = Vec::new();
         // pas 1 (gate rouge), au début du bloc et au 2e tour
-        prep.light_at(4.1, &mut out);
+        prep.light_at(4.1, &NOLIVE, &mut out);
         assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0] });
-        prep.light_at(8.1, &mut out);
+        prep.light_at(8.1, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 1.0);
         // pas 5 : flash blanc au début du pas
-        prep.light_at(5.0, &mut out);
+        prep.light_at(5.0, &NOLIVE, &mut out);
         assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0] });
         // pas 13 à mi-vélocité, en fin de pas : le flash a décru
-        prep.light_at(7.0 + 0.2, &mut out);
+        prep.light_at(7.0 + 0.2, &NOLIVE, &mut out);
         assert!(out[0].level > 0.0 && out[0].level < 0.5, "{:?}", out[0]);
         // pas éteint, et hors du bloc
-        prep.light_at(4.6, &mut out);
+        prep.light_at(4.6, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 0.0);
-        prep.light_at(12.5, &mut out);
+        prep.light_at(12.5, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 0.0);
     }
 
@@ -450,11 +564,11 @@ mod tests {
         show.tracks[4].clips.push(c);
         let (p, _) = prepare(show, 1, None, None).unwrap();
         let mut out = Vec::new();
-        p.light_at(1.0, &mut out);
+        p.light_at(1.0, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 0.25);
-        p.light_at(6.0, &mut out);
+        p.light_at(6.0, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 1.0);
-        p.light_at(12.0, &mut out);
+        p.light_at(12.0, &NOLIVE, &mut out);
         assert_eq!(out[0].level, 0.5);
     }
 

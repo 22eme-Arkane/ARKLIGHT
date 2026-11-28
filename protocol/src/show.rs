@@ -35,6 +35,89 @@ pub struct Show {
     pub media: Vec<String>,
     #[serde(default)]
     pub dmx: DmxOutput,
+    /// lignes de la grille live, de haut en bas
+    #[serde(default)]
+    pub scenes: Vec<Scene>,
+    /// cases de la grille live (une colonne par piste, une ligne par scène)
+    #[serde(default)]
+    pub live: Vec<LiveSlot>,
+    /// quantification des lancements de la grille live
+    #[serde(default)]
+    pub quantize: Quantize,
+}
+
+/// Une ligne de la grille live : la lancer lance toutes ses cases d'un coup.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Scene {
+    pub id: String,
+    pub name: String,
+}
+
+/// Une case de la grille live : un clip vidéo, un cue ou un pattern, prêt à lancer sur sa piste.
+/// Une fois lancée, la case joue jusqu'au prochain lancement ou arrêt de sa piste.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiveSlot {
+    pub id: String,
+    /// piste (colonne)
+    pub track: String,
+    /// scène (ligne)
+    pub scene: String,
+    /// même contenu que les blocs de la timeline (vidéo, cue ou pattern)
+    pub content: ClipContent,
+}
+
+/// Quand partent les lancements de la grille live.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quantize {
+    /// tout de suite
+    None,
+    /// au prochain temps
+    Beat,
+    /// à la prochaine mesure
+    #[default]
+    Bar,
+    /// toutes les 4 mesures
+    FourBars,
+}
+
+impl Quantize {
+    pub const ALL: [Quantize; 4] = [Quantize::None, Quantize::Beat, Quantize::Bar, Quantize::FourBars];
+
+    /// Pas de la quantification, en temps (0 : aucune).
+    pub fn beats(self, beats_per_bar: u32) -> f64 {
+        let bar = beats_per_bar.max(1) as f64;
+        match self {
+            Quantize::None => 0.0,
+            Quantize::Beat => 1.0,
+            Quantize::Bar => bar,
+            Quantize::FourBars => 4.0 * bar,
+        }
+    }
+
+    /// Instant du prochain lancement depuis `now` (en temps) : `now` s'il tombe pile sur la
+    /// grille de quantification, sinon la prochaine division.
+    pub fn next_launch(self, now: f64, beats_per_bar: u32) -> f64 {
+        let q = self.beats(beats_per_bar);
+        if q <= 0.0 || !now.is_finite() {
+            return now;
+        }
+        let k = (now / q).floor();
+        if now - k * q < 1e-6 { k * q } else { (k + 1.0) * q }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Quantize::None => "none",
+            Quantize::Beat => "beat",
+            Quantize::Bar => "bar",
+            Quantize::FourBars => "four_bars",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Quantize> {
+        Quantize::ALL.into_iter().find(|q| q.key() == key)
+    }
 }
 
 fn format_version() -> u32 {
@@ -420,7 +503,30 @@ impl Show {
             midi_map: Vec::new(),
             media: Vec::new(),
             dmx: DmxOutput::default(),
+            scenes: Vec::new(),
+            live: Vec::new(),
+            quantize: Quantize::default(),
         }
+    }
+
+    pub fn track(&self, id: &str) -> Option<&Track> {
+        self.tracks.iter().find(|t| t.id == id)
+    }
+
+    /// Identifiant libre de la forme `<prefix><n>` (clips, cases, scènes, patterns).
+    pub fn fresh_id(&self, prefix: &str) -> String {
+        let used = |id: &str| {
+            self.tracks.iter().flat_map(|t| &t.clips).any(|c| c.id == id)
+                || self.live.iter().any(|s| s.id == id)
+                || self.scenes.iter().any(|s| s.id == id)
+                || self.patterns.iter().any(|p| p.id == id)
+        };
+        (1..).map(|n| format!("{prefix}{n}")).find(|id| !used(id)).unwrap_or_else(|| prefix.to_string())
+    }
+
+    /// Case de la grille à cette piste et cette scène.
+    pub fn slot_at(&self, track: &str, scene: &str) -> Option<&LiveSlot> {
+        self.live.iter().find(|s| s.track == track && s.scene == scene)
     }
 
     /// Show de démonstration : un clip sur V1 et un flash sur chaque temps sur L1, sans fin.
@@ -456,6 +562,11 @@ impl Show {
             }
         };
         self.media.iter_mut().for_each(fix);
+        for s in &mut self.live {
+            if let ClipContent::Video(v) = &mut s.content {
+                fix(&mut v.media);
+            }
+        }
         for t in &mut self.tracks {
             for c in &mut t.clips {
                 match &mut c.content {
@@ -495,25 +606,45 @@ impl Show {
         if !self.bpm.is_finite() || !(20.0..=300.0).contains(&self.bpm) {
             errors.push(format!("tempo {} hors plage (20 à 300)", self.bpm));
         }
+        let fits = |kind: TrackKind, content: &ClipContent| {
+            matches!(
+                (kind, content),
+                (TrackKind::Video, ClipContent::Video(_))
+                    | (TrackKind::Light, ClipContent::Light(_) | ClipContent::Pattern(_))
+                    | (TrackKind::Audio, ClipContent::Audio(_))
+            )
+        };
+        let unknown_pattern = |content: &ClipContent| match content {
+            ClipContent::Pattern(r) => (!self.patterns.iter().any(|p| p.id == r.pattern)).then(|| r.pattern.clone()),
+            _ => None,
+        };
         for t in &self.tracks {
             for c in &t.clips {
                 if !c.start.is_finite() || !c.length.is_finite() || c.length <= 0.0 || c.start < 0.0 {
                     errors.push(format!("{} : clip « {} » mal placé", t.id, c.id));
                 }
-                let ok = matches!(
-                    (&t.kind, &c.content),
-                    (TrackKind::Video, ClipContent::Video(_))
-                        | (TrackKind::Light, ClipContent::Light(_) | ClipContent::Pattern(_))
-                        | (TrackKind::Audio, ClipContent::Audio(_))
-                );
-                if !ok {
+                if !fits(t.kind, &c.content) {
                     errors.push(format!("{} : le clip « {} » n'a pas sa place sur cette piste", t.id, c.id));
                 }
-                if let ClipContent::Pattern(r) = &c.content {
-                    if !self.patterns.iter().any(|p| p.id == r.pattern) {
-                        errors.push(format!("{} : le bloc « {} » vise un pattern inconnu ({})", t.id, c.id, r.pattern));
-                    }
+                if let Some(p) = unknown_pattern(&c.content) {
+                    errors.push(format!("{} : le bloc « {} » vise un pattern inconnu ({p})", t.id, c.id));
                 }
+            }
+        }
+        for s in &self.live {
+            match self.track(&s.track) {
+                None => errors.push(format!("grille live : la case « {} » vise une piste inconnue ({})", s.id, s.track)),
+                Some(t) if !fits(t.kind, &s.content) => errors.push(format!("grille live : la case « {} » n'a pas sa place sur la piste {}", s.id, t.id)),
+                Some(_) => {}
+            }
+            if !self.scenes.iter().any(|sc| sc.id == s.scene) {
+                errors.push(format!("grille live : la case « {} » vise une scène inconnue ({})", s.id, s.scene));
+            }
+            if self.live.iter().filter(|o| o.track == s.track && o.scene == s.scene).count() > 1 {
+                errors.push(format!("grille live : deux cases à la même place ({}, {})", s.track, s.scene));
+            }
+            if let Some(p) = unknown_pattern(&s.content) {
+                errors.push(format!("grille live : la case « {} » vise un pattern inconnu ({p})", s.id));
             }
         }
         for p in &self.patterns {
@@ -624,6 +755,34 @@ mod tests {
         let m = MidiMapping { source: MidiSource::Note { channel: 1, note: 60 }, action: ControlAction::Tap };
         let json = serde_json::to_string(&m).unwrap();
         assert_eq!(json, r#"{"source":{"type":"note","channel":1,"note":60},"action":"tap"}"#);
+    }
+
+    #[test]
+    fn quantized_launch() {
+        assert_eq!(Quantize::Bar.next_launch(5.3, 4), 8.0);
+        assert_eq!(Quantize::Bar.next_launch(8.0, 4), 8.0, "pile sur la mesure : tout de suite");
+        assert_eq!(Quantize::Beat.next_launch(5.3, 4), 6.0);
+        assert_eq!(Quantize::FourBars.next_launch(17.0, 4), 32.0);
+        assert_eq!(Quantize::None.next_launch(5.3, 4), 5.3);
+        assert_eq!(Quantize::Bar.next_launch(1.0, 3), 3.0, "mesure à 3 temps");
+        assert_eq!(Quantize::from_key("four_bars"), Some(Quantize::FourBars));
+    }
+
+    #[test]
+    fn live_grid_validation() {
+        let mut show = Show::empty("t");
+        show.scenes.push(Scene { id: "s1".into(), name: "Intro".into() });
+        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0 });
+        show.live.push(LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue.clone() });
+        assert!(show.validate().is_empty(), "{:?}", show.validate());
+        assert_eq!(show.fresh_id("g"), "g2");
+        // cue sur une piste vidéo, scène inconnue
+        show.live.push(LiveSlot { id: "g2".into(), track: "V1".into(), scene: "zz".into(), content: cue });
+        assert_eq!(show.validate().len(), 2, "{:?}", show.validate());
+        let json = serde_json::to_string(&show).unwrap();
+        assert!(json.contains(r#""quantize":"bar""#));
+        let old: Show = serde_json::from_str(r#"{"name":"v1","bpm":120,"tracks":[]}"#).unwrap();
+        assert!(old.live.is_empty() && old.quantize == Quantize::Bar, "les shows de la V1 s'ouvrent toujours");
     }
 
     #[test]

@@ -204,7 +204,8 @@ pub fn run(shared: &Arc<Shared>) {
                 }
                 last_beat = Some(b);
             }
-            show.light_at(beat, &mut looks);
+            let live = shared.live();
+            show.light_at(beat, &live, &mut looks);
             universe.fill(0);
             for (patch, look) in show.patches.iter().zip(&looks) {
                 let l = if t.blackout { 0.0 } else { look.level };

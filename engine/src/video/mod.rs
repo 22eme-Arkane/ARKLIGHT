@@ -96,10 +96,11 @@ pub fn reader(shared: &Shared) {
         let show = shared.prepared();
         // images des prochains instants : (clip, image)
         let t = shared.transport();
+        let live = shared.live();
         wanted.clear();
         for k in 0..LOOKAHEAD {
             let ahead = if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 };
-            show.layers_at(t.beats + ahead, &mut layers);
+            show.layers_at(t.beats + ahead, &live, &mut layers);
             for l in &layers {
                 let key = (Arc::as_ptr(&l.clip) as usize, l.clip.frame_at(l.local));
                 if !wanted.contains(&key) {

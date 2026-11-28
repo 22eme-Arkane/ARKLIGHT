@@ -73,7 +73,7 @@ for _ in range(50):
         time.sleep(0.2)
 if sock is None:
     anomaly("moteur injoignable"); sys.exit(1)
-sock.sendall(b'{"cmd":"hello","client":"surveillance","version":"0","protocol":2}\n')
+sock.sendall(b'{"cmd":"hello","client":"surveillance","version":"0","protocol":3}\n')
 buf = b""; last_msg = time.perf_counter(); prev = None; ref = None; minute = start + 60
 states = 0; max_state_gap = 0.0; max_drift_ms = 0.0
 # contenu réellement joué, minute par minute : le PAR flashe, la vidéo avance

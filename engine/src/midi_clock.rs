@@ -129,7 +129,7 @@ pub fn run(shared: &Arc<Shared>) {
             Err(RecvTimeoutError::Disconnected) => std::thread::sleep(Duration::from_millis(200)),
         }
         let now = Instant::now();
-        let following = lock(&shared.transport).midi_clock;
+        let following = lock(&shared.transport).source == arklight_live_protocol::ClockSource::MidiClock;
         for msg in inputs.poll() {
             // boutons : apprentissage (MIDI learn) ou action apprise
             if let Some(source) = MidiSource::pressed(&msg.data) {

@@ -4,8 +4,9 @@
 //! « empoisonné » (un fil a planté en le tenant) est repris tel quel : le show continue.
 
 use crate::clock::{Clock, TapTempo};
+use crate::live::{LiveRuntime, LiveSnapshot};
 use crate::show::PreparedShow;
-use arklight_live_protocol::{ClockSource, DmxState, EngineState, MidiState, VideoState};
+use arklight_live_protocol::{ClockSource, DmxState, EngineState, LinkState, LiveState, MidiState, VideoState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
@@ -20,8 +21,8 @@ pub struct Transport {
     pub clock: Clock,
     pub tap: TapTempo,
     pub blackout: bool,
-    /// le tempo suit la MIDI clock reçue
-    pub midi_clock: bool,
+    /// d'où vient le tempo : horloge interne, MIDI clock reçue, session Ableton Link
+    pub source: ClockSource,
 }
 
 /// Instantané du transport, lu par les fils temps réel.
@@ -39,6 +40,9 @@ pub struct Shared {
     pub dmx: Mutex<DmxState>,
     pub video: Mutex<VideoState>,
     pub midi: Mutex<MidiState>,
+    pub link: Mutex<LinkState>,
+    /// grille live : ce que suit chaque piste, masters, enregistrement
+    pub live: Mutex<LiveRuntime>,
     /// show en cours : les boucles temps réel en prennent une copie (Arc) à chaque tour
     show: Mutex<Arc<PreparedShow>>,
     quit: AtomicBool,
@@ -48,10 +52,12 @@ impl Shared {
     pub fn new(bpm: f64) -> Self {
         Self {
             started: Instant::now(),
-            transport: Mutex::new(Transport { clock: Clock::new(bpm), tap: TapTempo::default(), blackout: false, midi_clock: false }),
+            transport: Mutex::new(Transport { clock: Clock::new(bpm), tap: TapTempo::default(), blackout: false, source: ClockSource::Internal }),
             dmx: Mutex::new(DmxState::default()),
             video: Mutex::new(VideoState::default()),
             midi: Mutex::new(MidiState::default()),
+            link: Mutex::new(LinkState::default()),
+            live: Mutex::new(LiveRuntime::default()),
             show: Mutex::new(Arc::new(PreparedShow::empty())),
             quit: AtomicBool::new(false),
         }
@@ -60,6 +66,11 @@ impl Shared {
     pub fn transport(&self) -> TransportSnapshot {
         let t = lock(&self.transport);
         TransportSnapshot { playing: t.clock.is_running(), bpm: t.clock.bpm(), beats: t.clock.beats(), blackout: t.blackout }
+    }
+
+    /// État live (copie, sans allocation), pour les boucles temps réel.
+    pub fn live(&self) -> LiveSnapshot {
+        lock(&self.live).snap
     }
 
     /// Show en cours (copie du pointeur : le verrou n'est tenu qu'un instant).
@@ -71,7 +82,15 @@ impl Shared {
     /// lecture, on garde le tempo du moment (tap, recalage).
     pub fn install(&self, prepared: PreparedShow) {
         let bpm = prepared.show.bpm;
-        *lock(&self.show) = Arc::new(prepared);
+        let rev = prepared.rev;
+        let new = Arc::new(prepared);
+        // l'état live suit le nouveau show (rangs des pistes et des cases)
+        {
+            let mut live = lock(&self.live);
+            let old = lock(&self.show).clone();
+            live.remap(&old.show, &new.show, rev);
+            *lock(&self.show) = new;
+        }
         let mut t = lock(&self.transport);
         if !t.clock.is_running() {
             t.clock.set_bpm(bpm);
@@ -107,9 +126,22 @@ impl Shared {
         let t = self.transport();
         let pos = crate::clock::position_of(t.beats);
         let show = self.prepared();
-        let midi_clock = lock(&self.transport).midi_clock;
+        let source = lock(&self.transport).source;
+        let live = {
+            let mut l = lock(&self.live);
+            l.commit(t.beats);
+            LiveState {
+                quantize: show.show.quantize,
+                masters: l.snap.masters,
+                tracks: l.view(&show.show),
+                recording: l.recording.is_some(),
+                record_start: l.recording.as_ref().map(|r| r.start).unwrap_or(0.0),
+            }
+        };
         EngineState {
-            clock_source: if midi_clock { ClockSource::MidiClock } else { ClockSource::Internal },
+            live,
+            link: lock(&self.link).clone(),
+            clock_source: source,
             midi: lock(&self.midi).clone(),
             playing: t.playing,
             bpm: t.bpm,

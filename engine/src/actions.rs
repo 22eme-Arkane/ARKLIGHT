@@ -1,9 +1,10 @@
 //! Exécution des actions. Tous les contrôleurs (interface, clavier, et plus tard MIDI, OSC,
 //! tablette) passent par ici : aucun n'agit directement sur le moteur.
 
+use crate::live::TrackMode;
 use crate::shared::{Shared, lock};
-use arklight_live_protocol::show::ControlAction;
-use arklight_live_protocol::{Action, ClockSource};
+use arklight_live_protocol::show::{ControlAction, TrackKind};
+use arklight_live_protocol::{Action, Master};
 use std::time::Instant;
 
 /// Bouton de contrôleur → action du moteur.
@@ -31,6 +32,9 @@ pub fn control(shared: &Shared, action: ControlAction) {
 }
 
 pub fn apply(shared: &Shared, action: &Action) {
+    if live_action(shared, action) {
+        return;
+    }
     let mut t = lock(&shared.transport);
     match action {
         Action::Play => t.clock.start(),
@@ -59,7 +63,144 @@ pub fn apply(shared: &Shared, action: &Action) {
         }
         Action::SetBlackout { on } => t.blackout = *on,
         Action::Seek { beat } => t.clock.seek(*beat),
-        Action::SetClockSource { source } => t.midi_clock = *source == ClockSource::MidiClock,
+        Action::SetClockSource { source } => t.source = *source,
+        // traitées par `live_action`
+        _ => {}
+    }
+}
+
+/// Actions de la grille live et des masters. `false` : pas une action live.
+fn live_action(shared: &Shared, action: &Action) -> bool {
+    match action {
+        Action::LaunchSlot { slot } => {
+            let show = shared.prepared();
+            let Some(index) = show.show.live.iter().position(|s| &s.id == slot) else { return true };
+            let Some(track) = show.show.tracks.iter().position(|t| t.id == show.show.live[index].track) else { return true };
+            launch(shared, &[(track, Launch::Slot(index))]);
+        }
+        Action::LaunchScene { scene } => {
+            let show = shared.prepared();
+            if !show.show.scenes.iter().any(|s| &s.id == scene) {
+                return true;
+            }
+            // chaque piste (hors audio) lance sa case de la scène, ou s'arrête si elle n'en a pas
+            let plan: Vec<(usize, Launch)> = show
+                .show
+                .tracks
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| t.kind != TrackKind::Audio)
+                .map(|(i, t)| match show.show.live.iter().position(|s| &s.scene == scene && s.track == t.id) {
+                    Some(slot) => (i, Launch::Slot(slot)),
+                    None => (i, Launch::Mode(TrackMode::Stopped)),
+                })
+                .collect();
+            launch(shared, &plan);
+        }
+        Action::StopTrack { track } => {
+            if let Some(i) = shared.prepared().show.tracks.iter().position(|t| &t.id == track) {
+                launch(shared, &[(i, Launch::Mode(TrackMode::Stopped))]);
+            }
+        }
+        Action::StopAll => launch(shared, &all_tracks(shared, TrackMode::Stopped)),
+        Action::ReturnToTimeline { track } => match track {
+            Some(id) => {
+                if let Some(i) = shared.prepared().show.tracks.iter().position(|t| &t.id == id) {
+                    launch(shared, &[(i, Launch::Mode(TrackMode::Timeline))]);
+                }
+            }
+            None => launch(shared, &all_tracks(shared, TrackMode::Timeline)),
+        },
+        Action::SetQuantize { quantize } => {
+            let q = *quantize;
+            if let Err(e) = shared.edit_show(|show| show.quantize = q) {
+                eprintln!("[live] quantification : {}", e.join(" ; "));
+            }
+        }
+        Action::SetMaster { master, value } => {
+            let v = if value.is_finite() { value.clamp(0.0, 1.0) } else { 1.0 };
+            let mut live = lock(&shared.live);
+            match master {
+                Master::Video => live.snap.masters.video = v,
+                Master::Light => live.snap.masters.light = v,
+            }
+        }
+        Action::SetStrobe { on } => lock(&shared.live).snap.masters.strobe = *on,
+        Action::SetFlash { on } => lock(&shared.live).snap.masters.flash = *on,
+        Action::SetRecord { on } => record(shared, *on),
+        _ => return false,
+    }
+    true
+}
+
+enum Launch {
+    /// une case (rang dans `Show::live`)
+    Slot(usize),
+    Mode(TrackMode),
+}
+
+fn all_tracks(shared: &Shared, mode: TrackMode) -> Vec<(usize, Launch)> {
+    shared.prepared().show.tracks.iter().enumerate().filter(|(_, t)| t.kind != TrackKind::Audio).map(|(i, _)| (i, Launch::Mode(mode))).collect()
+}
+
+/// Programme des bascules de pistes à la prochaine division de la quantification. À l'arrêt,
+/// la lecture démarre et la bascule est immédiate.
+fn launch(shared: &Shared, plan: &[(usize, Launch)]) {
+    let show = shared.prepared();
+    let (now, at) = {
+        let mut t = lock(&shared.transport);
+        if !t.clock.is_running() {
+            t.clock.start();
+            let now = t.clock.beats();
+            (now, now)
+        } else {
+            let now = t.clock.beats();
+            (now, show.show.quantize.next_launch(now, show.show.beats_per_bar))
+        }
+    };
+    let mut live = lock(&shared.live);
+    for (track, what) in plan {
+        let mode = match what {
+            Launch::Slot(i) => match u16::try_from(*i) {
+                Ok(slot) => TrackMode::Slot { slot, start: at },
+                Err(_) => continue,
+            },
+            Launch::Mode(m) => *m,
+        };
+        live.schedule(now, *track, mode, at);
+    }
+}
+
+/// Début ou fin de l'enregistrement vers la timeline.
+fn record(shared: &Shared, on: bool) {
+    let now = {
+        let mut t = lock(&shared.transport);
+        if on && !t.clock.is_running() {
+            t.clock.start();
+        }
+        t.clock.beats()
+    };
+    if on {
+        let mut live = lock(&shared.live);
+        if live.recording.is_none() {
+            live.start_recording(now);
+            println!("[live] enregistrement à partir du temps {now:.2}");
+        }
+        return;
+    }
+    let rec = {
+        let mut live = lock(&shared.live);
+        live.commit(now);
+        live.recording.take()
+    };
+    let Some(rec) = rec else { return };
+    // fin au temps suivant : le dernier temps joué est gardé en entier
+    let end = now.ceil().max(rec.start);
+    let mut placed = 0;
+    let result = shared.edit_show(|show| placed = crate::live::write_recording(show, &rec, end));
+    match result {
+        Ok(()) => println!("[live] enregistrement {:.2} → {end:.2} : {placed} bloc(s) posé(s) dans la timeline", rec.start),
+        Err(e) => eprintln!("[live] enregistrement perdu : {}", e.join(" ; ")),
     }
 }
 
@@ -85,6 +226,70 @@ mod tests {
         assert!(s.transport().blackout);
         control(&s, ControlAction::BpmUp);
         assert_eq!(s.transport().bpm, 125.0);
+    }
+
+    fn live_show() -> Show {
+        use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, LiveSlot, Scene};
+        let cue = |name: &str, color: [f64; 3]| ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0 });
+        let mut show = Show::empty("live");
+        show.scenes = vec![Scene { id: "s1".into(), name: "A".into() }, Scene { id: "s2".into(), name: "B".into() }];
+        show.live = vec![
+            LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue("rouge", [1.0, 0.0, 0.0]) },
+            LiveSlot { id: "g2".into(), track: "L1".into(), scene: "s2".into(), content: cue("bleu", [0.0, 0.0, 1.0]) },
+        ];
+        show
+    }
+
+    #[test]
+    fn scene_launch_is_quantized_to_the_bar() {
+        let s = Shared::new(120.0);
+        s.edit_show(|show| *show = live_show()).unwrap();
+        apply(&s, &Action::Seek { beat: 5.0 });
+        apply(&s, &Action::Play);
+        apply(&s, &Action::LaunchScene { scene: "s1".into() });
+        let show = s.prepared();
+        let live = s.live();
+        let mut out = Vec::new();
+        show.light_at(7.9, &live, &mut out);
+        assert_eq!(out[0].level, 0.0, "avant la mesure : rien");
+        show.light_at(8.0, &live, &mut out);
+        assert_eq!(out[0].color, [1.0, 0.0, 0.0], "à la mesure : la scène A");
+        // L2 n'a pas de case dans la scène : arrêtée ; les pistes vidéo aussi
+        let state = s.state();
+        let l2 = state.live.tracks.iter().find(|t| t.track == "L2").unwrap();
+        assert_eq!(l2.next, Some(arklight_live_protocol::TrackPlay::Stopped));
+        assert_eq!(l2.next_at, 8.0);
+        assert_eq!(state.live.tracks.len(), 6, "pas de colonne pour l'audio");
+    }
+
+    #[test]
+    fn masters_and_return_to_timeline() {
+        let s = Shared::new(120.0);
+        s.edit_show(|show| *show = live_show()).unwrap();
+        apply(&s, &Action::SetQuantize { quantize: arklight_live_protocol::show::Quantize::None });
+        apply(&s, &Action::LaunchSlot { slot: "g2".into() });
+        assert!(s.transport().playing, "lancer une case démarre la lecture");
+        let beat = s.transport().beats;
+        let mut out = Vec::new();
+        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
+        assert_eq!(out[0].level, 1.0);
+        assert_eq!(out[0].color, [0.0, 0.0, 1.0]);
+        apply(&s, &Action::SetMaster { master: Master::Light, value: 0.25 });
+        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
+        assert_eq!(out[0].level, 0.25);
+        apply(&s, &Action::SetFlash { on: true });
+        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
+        assert_eq!(out[0], crate::show::FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0] }, "flash : plein blanc, hors master");
+        apply(&s, &Action::SetFlash { on: false });
+        apply(&s, &Action::ReturnToTimeline { track: None });
+        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
+        assert_eq!(out[0].level, 0.0, "timeline vide");
+        // une modification du show ne perd pas ce qui joue
+        apply(&s, &Action::LaunchSlot { slot: "g1".into() });
+        s.edit_show(|show| show.name = "renommé".into()).unwrap();
+        let now = s.transport().beats + 0.01;
+        s.prepared().light_at(now, &s.live(), &mut out);
+        assert_eq!(out[0].color, [1.0, 0.0, 0.0], "la case g1 joue toujours après la modification");
     }
 
     #[test]

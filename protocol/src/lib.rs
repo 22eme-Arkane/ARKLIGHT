@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 pub use show::Show;
 
 /// Version du protocole : changée à chaque modification incompatible.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 /// Port TCP du moteur (sur 127.0.0.1 seulement).
 pub const PORT: u16 = 47810;
 /// Taille maximale d'une ligne : au-delà, la ligne est ignorée (protège le moteur).
-pub const MAX_LINE: usize = 64 * 1024;
+pub const MAX_LINE: usize = 8 * 1024 * 1024;
 
 /// Ce qu'on peut faire au show. Même liste pour tous les contrôleurs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -41,8 +41,44 @@ pub enum Action {
     SetBlackout { on: bool },
     /// place la tête de lecture (en temps depuis le début), sans changer lecture / pause
     Seek { beat: f64 },
-    /// source du tempo : horloge interne (avec tap) ou MIDI clock reçue
+    /// source du tempo : horloge interne (avec tap), MIDI clock reçue ou session Ableton Link
     SetClockSource { source: ClockSource },
+
+    // ── grille live (tous les lancements sont quantifiés, voir `Show::quantize`) ──
+    /// lance une case de la grille sur sa piste (démarre la lecture si besoin)
+    LaunchSlot { slot: String },
+    /// lance toutes les cases d'une scène ; les pistes sans case dans la scène s'arrêtent
+    LaunchScene { scene: String },
+    /// arrête la piste (elle ne joue plus rien, ni grille ni timeline)
+    StopTrack { track: String },
+    /// arrête toutes les pistes
+    StopAll,
+    /// rend la piste (ou toutes les pistes) à la timeline
+    ReturnToTimeline {
+        #[serde(default)]
+        track: Option<String>,
+    },
+    /// quantification des lancements (enregistrée dans le show)
+    SetQuantize { quantize: show::Quantize },
+
+    // ── masters ──
+    /// master vidéo (opacité générale) ou lumière (intensité générale), 0..1
+    SetMaster { master: Master, value: f64 },
+    /// strobe général, tant qu'il est maintenu
+    SetStrobe { on: bool },
+    /// flash général (plein feu blanc), tant qu'il est maintenu
+    SetFlash { on: bool },
+
+    /// enregistre la performance live dans la timeline (à l'arrêt de l'enregistrement)
+    SetRecord { on: bool },
+}
+
+/// Masters réglables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Master {
+    Video,
+    Light,
 }
 
 /// D'où vient le tempo.
@@ -52,6 +88,7 @@ pub enum ClockSource {
     #[default]
     Internal,
     MidiClock,
+    Link,
 }
 
 /// Message de l'interface vers le moteur.
@@ -117,6 +154,71 @@ pub struct EngineState {
     pub clock_source: ClockSource,
     #[serde(default)]
     pub midi: MidiState,
+    #[serde(default)]
+    pub live: LiveState,
+    #[serde(default)]
+    pub link: LinkState,
+}
+
+/// Grille live : ce que joue chaque piste, masters, enregistrement.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LiveState {
+    pub quantize: show::Quantize,
+    pub masters: Masters,
+    /// pistes (dans l'ordre du show), sauf l'audio
+    pub tracks: Vec<LiveTrack>,
+    /// enregistrement vers la timeline en cours, et depuis quel temps
+    pub recording: bool,
+    pub record_start: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Masters {
+    pub video: f64,
+    pub light: f64,
+    pub strobe: bool,
+    pub flash: bool,
+}
+
+impl Default for Masters {
+    fn default() -> Self {
+        Self { video: 1.0, light: 1.0, strobe: false, flash: false }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiveTrack {
+    pub track: String,
+    pub playing: TrackPlay,
+    /// lancement en attente de la quantification, et quand il partira (en temps)
+    pub next: Option<TrackPlay>,
+    pub next_at: f64,
+}
+
+/// Ce que suit une piste.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum TrackPlay {
+    /// la timeline
+    Timeline,
+    /// une case de la grille live
+    Slot { slot: String },
+    /// rien (piste arrêtée)
+    Stopped,
+}
+
+/// Ableton Link.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkState {
+    /// Link actif (écoute du réseau)
+    pub enabled: bool,
+    /// autres participants vus sur le réseau
+    pub peers: u32,
+    /// tempo de la session
+    pub bpm: f64,
+    /// mesure du décalage d'horloge avec la session réussie
+    pub synced: bool,
+    pub last_error: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

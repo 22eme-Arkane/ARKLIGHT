@@ -70,7 +70,7 @@ def read(wait):
                     states.append((time.perf_counter(), m["beats"], m))
 
 
-send({"cmd": "hello", "client": "validation-v1", "version": "0", "protocol": 2})
+send({"cmd": "hello", "client": "validation-v1", "version": "0", "protocol": 3})
 send({"cmd": "action", "action": {"type": "set_clock_source", "source": "internal"}})
 send({"cmd": "action", "action": {"type": "stop"}})
 send({"cmd": "action", "action": {"type": "set_bpm", "bpm": 124}})

@@ -183,7 +183,8 @@ impl App {
         let beats = self.shared.transport().beats;
         let show = self.shared.prepared();
         let mut late = false;
-        show.layers_at(beats, &mut self.frames);
+        let live = self.shared.live();
+        show.layers_at(beats, &live, &mut self.frames);
         for layer in &mut gpu.layers {
             layer.visible = false;
         }

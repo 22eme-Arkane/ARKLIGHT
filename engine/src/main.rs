@@ -10,6 +10,7 @@ mod actions;
 mod clock;
 mod control;
 mod dmx;
+mod live;
 mod midi_clock;
 mod priority;
 mod shared;

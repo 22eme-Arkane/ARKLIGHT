@@ -43,6 +43,10 @@ component SettingsPage inherits Rectangle {
     in property <string> midi-learning;
     callback midi-learn(string);
     callback midi-forget(string);
+    in property <string> remote-urls;
+    in property <int> remote-clients;
+    in property <string> remote-osc;
+    in property <string> remote-error;
     background: Theme.bg;
 
     // défilement quand la page dépasse la hauteur de la fenêtre
@@ -122,6 +126,28 @@ component SettingsPage inherits Rectangle {
         }
 
         VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: @tr("TABLETTE ET OSC"); }
+            Text {
+                text: root.remote-urls == "" ? @tr("Interface tablette désactivée.") : @tr("Sur la tablette (même réseau), ouvrir : {}", root.remote-urls);
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.remote-clients == 0 ? @tr("Aucune tablette connectée.") : @tr("Tablettes connectées : {}", root.remote-clients);
+                color: Theme.muted;
+                font-size: Theme.small;
+            }
+            Text {
+                text: root.remote-osc == "" ? @tr("OSC désactivé.") : @tr("OSC (TouchOSC, Open Stage Control) : {} — adresses /arklight/… (docs/PROTOCOLE.md)", root.remote-osc);
+                color: Theme.muted;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
+            if root.remote-error != "": Text { text: root.remote-error; color: Theme.accent-2; font-size: Theme.small; wrap: word-wrap; }
+        }
+
+        VerticalLayout {
             spacing: 8px;
             SectionTitle { text: @tr("MISES À JOUR"); }
             Text { text: @tr("ARKLIGHT LIVE version {}", root.app-version); color: Theme.text; }
@@ -178,6 +204,11 @@ export component AppWindow inherits Window {
     /// tempo suivi sur Ableton Link, et participants vus
     in property <bool> link-clock;
     in property <int> link-peers;
+    /// commandes à distance (tablette, OSC)
+    in property <string> remote-urls;
+    in property <int> remote-clients;
+    in property <string> remote-osc;
+    in property <string> remote-error;
     in-out property <string> dmx-target;
     in-out property <int> dmx-universe;
     in-out property <string> dmx-rate;
@@ -449,6 +480,10 @@ export component AppWindow inherits Window {
                 midi-learning: root.midi-learning;
                 midi-learn(k) => { root.midi-learn(k); }
                 midi-forget(k) => { root.midi-forget(k); }
+                remote-urls: root.remote-urls;
+                remote-clients: root.remote-clients;
+                remote-osc: root.remote-osc;
+                remote-error: root.remote-error;
             }
             if root.current-page == "timeline": Timeline {
                 video-tracks: root.video-tracks;

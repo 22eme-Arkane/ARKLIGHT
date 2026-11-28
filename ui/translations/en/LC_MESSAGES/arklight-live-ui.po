@@ -403,3 +403,24 @@ msgstr "Fade in: none"
 
 msgid "Supprimer la case"
 msgstr "Delete slot"
+
+msgid "TABLETTE ET OSC"
+msgstr "TABLET AND OSC"
+
+msgid "Interface tablette désactivée."
+msgstr "Tablet interface disabled."
+
+msgid "Sur la tablette (même réseau), ouvrir : {}"
+msgstr "On the tablet (same network), open: {}"
+
+msgid "Aucune tablette connectée."
+msgstr "No tablet connected."
+
+msgid "Tablettes connectées : {}"
+msgstr "Tablets connected: {}"
+
+msgid "OSC désactivé."
+msgstr "OSC disabled."
+
+msgid "OSC (TouchOSC, Open Stage Control) : {} — adresses /arklight/… (docs/PROTOCOLE.md)"
+msgstr "OSC (TouchOSC, Open Stage Control): {} — addresses /arklight/… (docs/PROTOCOLE.md)"

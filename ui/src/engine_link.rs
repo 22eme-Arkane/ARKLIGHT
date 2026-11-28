@@ -203,6 +203,10 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_midi_clock(s.clock_source == arklight_live_protocol::ClockSource::MidiClock);
     app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);
     app.set_link_peers(s.link.peers as i32);
+    app.set_remote_urls(s.remote.web_urls.join("  ·  ").into());
+    app.set_remote_clients(s.remote.web_clients as i32);
+    app.set_remote_osc(s.remote.osc.clone().into());
+    app.set_remote_error(s.remote.last_error.clone().into());
     crate::show_view::live_state(app, &s.live);
     app.set_midi_clock_present(s.midi.clock_present);
     app.set_midi_devices(s.midi.devices.join(", ").into());

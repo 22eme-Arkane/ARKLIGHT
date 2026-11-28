@@ -1,0 +1,287 @@
+<!doctype html>
+<!--
+  Interface tablette d'ARKLIGHT LIVE, servie par le moteur (engine/src/web.rs).
+  Aucune installation : ouvrir l'adresse affichée dans Réglages sur n'importe quelle tablette du
+  même réseau. Même protocole que l'interface (docs/PROTOCOLE.md), actions seulement.
+  Couleurs reprises de l'apparence « Resolve » (ui/slint/theme.slint).
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>ARKLIGHT LIVE · tablette</title>
+<style>
+  :root {
+    --bg: #1f1f22; --panel: #28282b; --panel-2: #303034; --line: #3b3b40;
+    --text: #e6e6e8; --muted: #a0a0a7; --accent: #e8833a; --accent-2: #4f86d9;
+    --on-accent: #1f1f22; --video: #3d6fb0; --light: #2f8a7c; --radius: 6px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.2 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: manipulation; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel);
+    border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brand { color: var(--accent); font-weight: 700; letter-spacing: 1px; margin-right: 6px; }
+  .show { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22vw; }
+  .grow { flex: 1; }
+  button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: var(--radius); min-height: 44px; min-width: 52px; padding: 0 14px; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  button.hot { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button:active { filter: brightness(1.25); }
+  .pos, .bpm { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 18px; }
+  .bpm { min-width: 74px; text-align: right; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--accent); }
+  main { flex: 1; display: flex; min-height: 0; }
+  .grid-wrap { flex: 1; overflow: auto; padding: 10px; }
+  .bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .bar .label { color: var(--muted); font-size: 13px; margin-right: 4px; }
+  table { border-collapse: separate; border-spacing: 5px; }
+  th { font-size: 13px; font-weight: 700; text-align: left; padding: 6px 8px; background: var(--panel);
+    border-radius: var(--radius); white-space: nowrap; border-left: 4px solid var(--line); }
+  th.video { border-left-color: var(--video); } th.light { border-left-color: var(--light); }
+  th .name { color: var(--muted); font-weight: 400; margin-left: 4px; }
+  td { padding: 0; }
+  .cell { width: clamp(76px, calc((100vw - 330px) / 6), 150px); height: 58px; border-radius: var(--radius); border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); padding: 0 8px; text-align: left; font-size: 14px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .cell.slot { opacity: .62; }
+  .cell.slot.playing { opacity: 1; font-weight: 700; box-shadow: inset 0 0 0 2px var(--text); }
+  .cell.queued { animation: blink .5s steps(1) infinite; }
+  .cell.empty { opacity: .45; }
+  @keyframes blink { 50% { border-color: var(--accent); filter: brightness(1.35); } }
+  .scene { width: clamp(96px, 14vw, 160px); height: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; text-align: left; }
+  .scene.playing { background: color-mix(in srgb, var(--accent) 30%, var(--panel-2)); border-color: var(--accent); }
+  .scene.queued { animation: blink .5s steps(1) infinite; }
+  .foot { display: flex; gap: 4px; }
+  .foot button { flex: 1; min-width: 0; padding: 0; font-size: 13px; }
+  .state { font-size: 11px; color: var(--muted); text-align: center; padding: 2px 0; }
+  aside { width: 172px; background: var(--panel); border-left: 1px solid var(--line); padding: 10px;
+    display: flex; flex-direction: column; gap: 10px; }
+  aside h2 { margin: 0; font-size: 11px; color: var(--muted); letter-spacing: 1px; text-align: center; }
+  .faders { display: flex; gap: 12px; justify-content: center; flex: 1; min-height: 160px; }
+  .fader { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; }
+  .fader .label { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .fader .track { position: relative; flex: 1; width: 100%; border-radius: var(--radius);
+    background: var(--panel-2); border: 1px solid var(--line); touch-action: none; }
+  .fader .fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .fader .knob { position: absolute; left: 3px; right: 3px; height: 8px; border-radius: 3px; background: var(--accent); }
+  .fader .value { font-family: ui-monospace, monospace; font-size: 12px; }
+  .hold { min-height: 64px; font-weight: 700; touch-action: none; }
+  .msg { color: var(--muted); padding: 20px; }
+  .err { color: var(--accent-2); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">ARKLIGHT LIVE</span>
+  <span class="dot" id="dot"></span>
+  <span class="show" id="show"></span>
+  <span class="grow"></span>
+  <button id="play" data-t="Lecture">▶</button>
+  <button id="stop">■</button>
+  <button id="minus">−</button>
+  <span class="bpm" id="bpm">—</span>
+  <button id="plus">+</button>
+  <button id="tap">TAP</button>
+  <span class="pos" id="pos">001.1.1</span>
+</header>
+<main>
+  <div class="grid-wrap">
+    <div class="bar">
+      <span class="label" data-t="Quantification">Quantification</span>
+      <button data-q="none" data-t="Aucune">Aucune</button>
+      <button data-q="beat" data-t="Temps">Temps</button>
+      <button data-q="bar" data-t="Mesure">Mesure</button>
+      <button data-q="four_bars" data-t="4 mesures">4 mesures</button>
+      <span class="grow"></span>
+      <button id="timeline" data-t="Retour à la timeline">Retour à la timeline</button>
+      <button id="stopall" data-t="Tout arrêter">Tout arrêter</button>
+      <button id="record" data-t="● Enregistrer">● Enregistrer</button>
+    </div>
+    <div id="grid"><p class="msg" data-t="Connexion au moteur…">Connexion au moteur…</p></div>
+    <p class="err" id="err"></p>
+  </div>
+  <aside>
+    <h2>MASTERS</h2>
+    <div class="faders">
+      <div class="fader" data-master="video"><span class="label" data-t="VIDÉO">VIDÉO</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="value">100 %</span></div>
+      <div class="fader" data-master="light"><span class="label" data-t="LUM.">LUM.</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="value">100 %</span></div>
+    </div>
+    <button class="hold" id="strobe">STROBE</button>
+    <button class="hold" id="flash">FLASH</button>
+    <button class="hold" id="blackout" data-t="NOIR">NOIR</button>
+  </aside>
+</main>
+<script>
+"use strict";
+// ── traduction (français par défaut, anglais si la tablette est en anglais) ──
+const EN = {
+  "Quantification": "Quantize", "Aucune": "None", "Temps": "Beat", "Mesure": "Bar", "4 mesures": "4 bars",
+  "Retour à la timeline": "Back to timeline", "Tout arrêter": "Stop all", "● Enregistrer": "● Record",
+  "● Enregistrement…": "● Recording…", "Connexion au moteur…": "Connecting to the engine…", "VIDÉO": "VIDEO",
+  "LUM.": "LIGHT", "NOIR": "BLACKOUT", "SCÈNES": "SCENES", "suit la timeline": "timeline", "arrêtée": "stopped",
+  "joue la grille": "grid", "Aucune scène dans ce show.": "No scene in this show.", "Lecture": "Play",
+  "Moteur injoignable, nouvel essai…": "Engine unreachable, retrying…",
+};
+const english = !(navigator.language || "fr").toLowerCase().startsWith("fr");
+const tr = (s) => (english && EN[s]) || s;
+document.querySelectorAll("[data-t]").forEach((el) => { if (el.textContent.trim()) el.textContent = tr(el.dataset.t); });
+if (english) document.documentElement.lang = "en";
+
+// ── liaison avec le moteur ──
+let ws = null, show = null, state = null, gridRev = "";
+const $ = (id) => document.getElementById(id);
+function send(action) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ cmd: "action", action }));
+}
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { $("dot").classList.add("ok"); $("err").textContent = ""; ws.send(JSON.stringify({ cmd: "hello", client: "tablette", version: "0", protocol: 3 })); };
+  ws.onclose = () => { $("dot").classList.remove("ok"); $("err").textContent = tr("Moteur injoignable, nouvel essai…"); setTimeout(connect, 1000); };
+  ws.onmessage = (e) => {
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; }
+    if (m.msg === "show") { show = m.show; gridRev = ""; render(); }
+    else if (m.msg === "state") { state = m; update(); }
+    else if (m.msg === "error") { $("err").textContent = m.message; }
+  };
+}
+
+// ── grille ──
+const rgb = (c) => `rgb(${c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255)).join(",")})`;
+const bright = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 0.6;
+function columns() {
+  if (!show) return [];
+  const video = show.tracks.filter((t) => t.kind === "video").reverse();
+  return video.concat(show.tracks.filter((t) => t.kind === "light"));
+}
+function slotLabel(s) {
+  const c = s.content;
+  if (c.type === "video") return c.media.split(/[\\/]/).pop();
+  if (c.type === "light") return c.name;
+  if (c.type === "pattern") { const p = (show.patterns || []).find((p) => p.id === c.pattern); return p ? p.name : c.pattern; }
+  return "";
+}
+function render() {
+  const grid = $("grid");
+  $("show").textContent = show ? show.name : "";
+  if (!show || !(show.scenes || []).length) { grid.innerHTML = `<p class="msg">${tr("Aucune scène dans ce show.")}</p>`; return; }
+  const cols = columns();
+  let html = "<table><tr>";
+  for (const t of cols) html += `<th class="${t.kind}">${esc(t.id)}<span class="name">${esc(t.name)}</span></th>`;
+  html += `<th>${tr("SCÈNES")}</th></tr>`;
+  show.scenes.forEach((sc, i) => {
+    html += "<tr>";
+    for (const t of cols) {
+      const s = (show.live || []).find((s) => s.track === t.id && s.scene === sc.id);
+      if (!s) { html += `<td><span class="cell empty"></span></td>`; continue; }
+      let style = "";
+      if (s.content.type === "light") style = `background:${rgb(s.content.color || [1, 1, 1])};color:${bright(s.content.color || [1, 1, 1]) ? "#1d1c1a" : "#fff"}`;
+      else style = `background:var(--${t.kind === "video" ? "video" : "light"})`;
+      html += `<td><button class="cell slot" data-slot="${esc(s.id)}" style="${style}">${esc(slotLabel(s))}</button></td>`;
+    }
+    html += `<td><button class="scene" data-scene="${esc(sc.id)}">▶ ${esc(sc.name)}</button></td></tr>`;
+  });
+  html += "<tr>";
+  for (const t of cols) html += `<td><div class="state" data-state="${esc(t.id)}"></div><div class="foot"><button data-stop="${esc(t.id)}">■</button><button data-tl="${esc(t.id)}">TL</button></div></td>`;
+  html += "<td></td></tr></table>";
+  grid.innerHTML = html;
+  update();
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// état reçu : seulement ce qui change
+function update() {
+  if (!state) return;
+  $("play").textContent = state.playing ? "❚❚" : "▶";
+  $("play").classList.toggle("on", state.playing);
+  $("bpm").textContent = state.bpm.toFixed(2);
+  $("pos").textContent = `${String(state.bar).padStart(3, "0")}.${state.beat}.${state.step}`;
+  $("blackout").classList.toggle("hot", state.blackout);
+  const live = state.live || { tracks: [], masters: {} };
+  document.querySelectorAll("[data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === live.quantize));
+  $("record").classList.toggle("hot", !!live.recording);
+  $("record").textContent = tr(live.recording ? "● Enregistrement…" : "● Enregistrer");
+  $("strobe").classList.toggle("hot", !!live.masters.strobe);
+  $("flash").classList.toggle("hot", !!live.masters.flash);
+  for (const f of document.querySelectorAll(".fader")) if (!f.dragging) showFader(f, live.masters[f.dataset.master] ?? 1);
+  if (!show) return;
+  const playing = new Set(), queued = new Set();
+  for (const t of live.tracks) {
+    if (t.playing.type === "slot") playing.add(t.playing.slot);
+    if (t.next && t.next.type === "slot") queued.add(t.next.slot);
+    const el = document.querySelector(`[data-state="${CSS.escape(t.track)}"]`);
+    if (el) el.textContent = tr(t.playing.type === "timeline" ? "suit la timeline" : t.playing.type === "stopped" ? "arrêtée" : "joue la grille");
+    const stop = document.querySelector(`[data-stop="${CSS.escape(t.track)}"]`);
+    if (stop) stop.classList.toggle("on", t.playing.type === "stopped");
+    const tl = document.querySelector(`[data-tl="${CSS.escape(t.track)}"]`);
+    if (tl) tl.classList.toggle("on", t.playing.type === "timeline");
+  }
+  document.querySelectorAll("[data-slot]").forEach((b) => {
+    b.classList.toggle("playing", playing.has(b.dataset.slot));
+    b.classList.toggle("queued", queued.has(b.dataset.slot));
+  });
+  document.querySelectorAll("[data-scene]").forEach((b) => {
+    const ids = (show.live || []).filter((s) => s.scene === b.dataset.scene).map((s) => s.id);
+    b.classList.toggle("playing", ids.length > 0 && ids.every((id) => playing.has(id)));
+    b.classList.toggle("queued", ids.some((id) => queued.has(id)));
+  });
+}
+
+// ── commandes ──
+$("grid").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.slot) send({ type: "launch_slot", slot: b.dataset.slot });
+  else if (b.dataset.scene) send({ type: "launch_scene", scene: b.dataset.scene });
+  else if (b.dataset.stop) send({ type: "stop_track", track: b.dataset.stop });
+  else if (b.dataset.tl) send({ type: "return_to_timeline", track: b.dataset.tl });
+});
+document.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => send({ type: "set_quantize", quantize: b.dataset.q })));
+$("play").onclick = () => send({ type: "toggle_play" });
+$("stop").onclick = () => send({ type: "stop" });
+$("tap").onpointerdown = () => send({ type: "tap" });
+$("minus").onclick = () => send({ type: "nudge_bpm", delta: -1 });
+$("plus").onclick = () => send({ type: "nudge_bpm", delta: 1 });
+$("timeline").onclick = () => send({ type: "return_to_timeline" });
+$("stopall").onclick = () => send({ type: "stop_all" });
+$("record").onclick = () => send({ type: "set_record", on: !(state && state.live && state.live.recording) });
+$("blackout").onclick = () => send({ type: "set_blackout", on: !(state && state.blackout) });
+// strobe et flash : actifs tant que le doigt reste posé
+for (const [id, type] of [["strobe", "set_strobe"], ["flash", "set_flash"]]) {
+  const b = $(id);
+  b.addEventListener("pointerdown", (e) => { b.setPointerCapture(e.pointerId); send({ type, on: true }); });
+  for (const ev of ["pointerup", "pointercancel"]) b.addEventListener(ev, () => send({ type, on: false }));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+// faders
+function showFader(f, v) {
+  const pct = Math.round(v * 100);
+  f.querySelector(".fill").style.height = `${pct}%`;
+  f.querySelector(".knob").style.bottom = `calc(${pct}% - 4px)`;
+  f.querySelector(".value").textContent = `${pct} %`;
+}
+for (const f of document.querySelectorAll(".fader")) {
+  const track = f.querySelector(".track");
+  let last = 0;
+  const move = (e, force) => {
+    const r = track.getBoundingClientRect();
+    const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+    showFader(f, v);
+    const now = performance.now();
+    if (force || now - last > 30) { last = now; send({ type: "set_master", master: f.dataset.master, value: v }); }
+  };
+  track.addEventListener("pointerdown", (e) => { f.dragging = true; track.setPointerCapture(e.pointerId); move(e); });
+  track.addEventListener("pointermove", (e) => { if (f.dragging) move(e); });
+  for (const ev of ["pointerup", "pointercancel"]) track.addEventListener(ev, (e) => { if (f.dragging) { move(e, true); f.dragging = false; } });
+}
+connect();
+</script>
+</body>
+</html>

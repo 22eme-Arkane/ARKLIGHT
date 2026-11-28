@@ -6,7 +6,7 @@
 use crate::clock::{Clock, TapTempo};
 use crate::live::{LiveRuntime, LiveSnapshot};
 use crate::show::PreparedShow;
-use arklight_live_protocol::{ClockSource, DmxState, EngineState, LinkState, LiveState, MidiState, VideoState};
+use arklight_live_protocol::{ClockSource, DmxState, EngineState, LinkState, LiveState, MidiState, RemoteState, VideoState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
@@ -41,6 +41,7 @@ pub struct Shared {
     pub video: Mutex<VideoState>,
     pub midi: Mutex<MidiState>,
     pub link: Mutex<LinkState>,
+    pub remote: Mutex<RemoteState>,
     /// grille live : ce que suit chaque piste, masters, enregistrement
     pub live: Mutex<LiveRuntime>,
     /// show en cours : les boucles temps réel en prennent une copie (Arc) à chaque tour
@@ -57,6 +58,7 @@ impl Shared {
             video: Mutex::new(VideoState::default()),
             midi: Mutex::new(MidiState::default()),
             link: Mutex::new(LinkState::default()),
+            remote: Mutex::new(RemoteState::default()),
             live: Mutex::new(LiveRuntime::default()),
             show: Mutex::new(Arc::new(PreparedShow::empty())),
             quit: AtomicBool::new(false),
@@ -141,6 +143,7 @@ impl Shared {
         EngineState {
             live,
             link: lock(&self.link).clone(),
+            remote: lock(&self.remote).clone(),
             clock_source: source,
             midi: lock(&self.midi).clone(),
             playing: t.playing,

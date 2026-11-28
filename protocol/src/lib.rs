@@ -158,6 +158,22 @@ pub struct EngineState {
     pub live: LiveState,
     #[serde(default)]
     pub link: LinkState,
+    #[serde(default)]
+    pub remote: RemoteState,
+}
+
+/// Commandes à distance : interface tablette (page web) et OSC.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RemoteState {
+    /// adresses à taper sur la tablette (« http://192.168.1.20:47811 »), vide si désactivée
+    pub web_urls: Vec<String>,
+    /// tablettes connectées
+    pub web_clients: u32,
+    /// écoute OSC (« 0.0.0.0:8000 »), vide si désactivée
+    pub osc: String,
+    /// messages OSC reçus
+    pub osc_messages: u64,
+    pub last_error: String,
 }
 
 /// Grille live : ce que joue chaque piste, masters, enregistrement.

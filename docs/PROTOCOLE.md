@@ -102,6 +102,41 @@ L'état porte `live` :
 Les masters, l'état des pistes et l'enregistrement ne sont pas rangés dans le show : ils
 reviennent à zéro au redémarrage du moteur.
 
+## Tablette (page web + WebSocket)
+
+Le moteur sert une page web sur `0.0.0.0:47811` (option `--web ADRESSE:PORT`, `--no-web` pour la
+couper) : sur une tablette du même réseau, ouvrir l'adresse affichée dans Réglages
+(`http://<ordinateur>:47811`). Aucune installation. La page parle le même protocole JSON sur un
+WebSocket (`/ws`), **actions seulement** : `action`, `get_show`, `get_state` (une tablette ne
+peut ni charger un show ni arrêter le moteur). Le moteur lui envoie l'état ~15 fois par seconde
+et le show à chaque nouvelle version. Au plus 16 tablettes à la fois.
+
+Au premier lancement, Windows demande d'autoriser le moteur sur le réseau privé : accepter, sinon
+la tablette ne le voit pas.
+
+## OSC
+
+Le moteur écoute l'OSC en UDP sur `0.0.0.0:8000` (option `--osc ADRESSE:PORT`, `--no-osc`), pour
+TouchOSC, Open Stage Control ou le logiciel d'un autre. Un bouton envoie 1 à l'appui et 0 au
+relâché : seul l'appui déclenche (strobe et flash suivent le bouton).
+
+| Adresse | Argument | Action |
+|---|---|---|
+| `/arklight/play`, `/pause`, `/toggle_play`, `/stop`, `/tap` | | transport |
+| `/arklight/bpm` | tempo | tempo |
+| `/arklight/nudge` | delta | tempo ± delta |
+| `/arklight/blackout` | 1 / 0 (rien : bascule) | noir général |
+| `/arklight/scene/N` | | lance la scène N (1 = la première) |
+| `/arklight/slot/PISTE/N` | | lance la case de la piste PISTE dans la scène N |
+| `/arklight/stop_track/PISTE`, `/arklight/stop_all` | | arrêts |
+| `/arklight/timeline`, `/arklight/timeline/PISTE` | | retour à la timeline |
+| `/arklight/quantize/none`, `…/beat`, `…/bar`, `…/four_bars` | | quantification |
+| `/arklight/master/video`, `/arklight/master/light` | 0..1 | masters |
+| `/arklight/strobe`, `/arklight/flash` | 1 / 0 | maintenus |
+| `/arklight/record` | 1 / 0 | enregistrement vers la timeline |
+
+L'état porte `remote` : `web_urls`, `web_clients`, `osc`, `osc_messages`, `last_error`.
+
 ## Démarrage
 
 L'interface se connecte au moteur ; si aucun moteur ne répond, elle lance `arklight-live-engine`

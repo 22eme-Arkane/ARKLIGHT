@@ -277,3 +277,129 @@ msgstr "Pause"
 
 msgid "Lecture"
 msgstr "Play"
+
+msgid "MASTERS"
+msgstr "MASTERS"
+
+msgid "LUM."
+msgstr "LIGHT"
+
+msgid "STROBE"
+msgstr "STROBE"
+
+msgid "FLASH"
+msgstr "FLASH"
+
+msgid "Case libre"
+msgstr "Empty slot"
+
+msgid "Quantification"
+msgstr "Quantize"
+
+msgid "Aucune"
+msgstr "None"
+
+msgid "Temps"
+msgstr "Beat"
+
+msgid "4 mesures"
+msgstr "4 bars"
+
+msgid "Retour à la timeline"
+msgstr "Back to timeline"
+
+msgid "Tout arrêter"
+msgstr "Stop all"
+
+msgid "● Enregistrement…"
+msgstr "● Recording…"
+
+msgid "● Enregistrer dans la timeline"
+msgstr "● Record to timeline"
+
+msgid "Aucune scène : « + Scène » ajoute une ligne à la grille."
+msgstr "No scene: “+ Scene” adds a row to the grid."
+
+msgid "→ timeline"
+msgstr "→ timeline"
+
+msgid "→ arrêt"
+msgstr "→ stop"
+
+msgid "→ case"
+msgstr "→ slot"
+
+msgid "suit la timeline"
+msgstr "follows the timeline"
+
+msgid "arrêtée"
+msgstr "stopped"
+
+msgid "joue la grille"
+msgstr "plays the grid"
+
+msgid "Arrêter la piste"
+msgstr "Stop track"
+
+msgid "TL"
+msgstr "TL"
+
+msgid "SCÈNES"
+msgstr "SCENES"
+
+msgid "+ Scène"
+msgstr "+ Scene"
+
+msgid "INSPECTEUR"
+msgstr "INSPECTOR"
+
+msgid "Choisis une case ou une scène de la grille."
+msgstr "Pick a slot or a scene in the grid."
+
+msgid "Scène"
+msgstr "Scene"
+
+msgid "Nom de la scène"
+msgstr "Scene name"
+
+msgid "Lancer la scène"
+msgstr "Launch scene"
+
+msgid "Supprimer la scène"
+msgstr "Delete scene"
+
+msgid "{} · {}"
+msgstr "{} · {}"
+
+msgid "+ Cue"
+msgstr "+ Cue"
+
+msgid "+ Clip vidéo…"
+msgstr "+ Video clip…"
+
+msgid "Lancer"
+msgstr "Launch"
+
+msgid "Couleur"
+msgstr "Color"
+
+msgid "Effet"
+msgstr "Effect"
+
+msgid "Pulse"
+msgstr "Pulse"
+
+msgid "Média suivant"
+msgstr "Next media"
+
+msgid "Pattern suivant"
+msgstr "Next pattern"
+
+msgid "Fondu d'entrée : {} temps"
+msgstr "Fade in: {} beats"
+
+msgid "Fondu d'entrée : aucun"
+msgstr "Fade in: none"
+
+msgid "Supprimer la case"
+msgstr "Delete slot"

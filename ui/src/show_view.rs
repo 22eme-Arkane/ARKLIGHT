@@ -3,7 +3,7 @@
 //! connexion et à chaque nouveau show, l'interface redemande son show.
 
 use crate::engine_link::EngineLink;
-use crate::{AppWindow, ClipView, MarkerView, MediaRow, MidiRow, PatternRowView, PatternView, TrackInfo};
+use crate::{AppWindow, ClipView, LiveCell, LiveColumn, LiveSlotView, MarkerView, MediaRow, MidiRow, PatternRowView, PatternView, SceneView, TrackInfo};
 use arklight_live_protocol::Command;
 use arklight_live_protocol::show::{Clip, ClipContent, CueEffect, LightCue, PATTERN_BARS, PATTERN_STEPS, Pattern, PatternRef, PatternRow, Show, StepMode, TrackKind, VideoClip};
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
@@ -99,6 +99,7 @@ fn refresh(app: &AppWindow, show: &Show) {
         })
         .collect();
     app.set_midi_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+    refresh_live(app, show);
 }
 
 /// Modifie le show affiché, l'affiche et l'envoie au moteur.
@@ -554,4 +555,273 @@ pub fn media_optimize(app: &AppWindow, link: &EngineLink, path: &str) {
             }
         });
     });
+}
+
+// ── Grille live ─────────────────────────────────────────────────────────
+
+thread_local! {
+    /// dernier état live reçu du moteur (qui joue quoi)
+    static LIVE: RefCell<arklight_live_protocol::LiveState> = RefCell::new(arklight_live_protocol::LiveState::default());
+}
+
+fn slot_label(show: &Show, content: &ClipContent) -> (String, &'static str, Option<[f64; 3]>) {
+    match content {
+        ClipContent::Video(v) => (file_name(&v.media), "video", None),
+        ClipContent::Light(q) => (q.name.clone(), "cue", Some(q.color)),
+        ClipContent::Pattern(r) => (show.patterns.iter().find(|p| p.id == r.pattern).map(|p| p.name.clone()).unwrap_or_else(|| r.pattern.clone()), "pattern", None),
+        ClipContent::Audio(a) => (file_name(&a.media), "", None),
+    }
+}
+
+fn play_key(p: &arklight_live_protocol::TrackPlay) -> &'static str {
+    match p {
+        arklight_live_protocol::TrackPlay::Timeline => "timeline",
+        arklight_live_protocol::TrackPlay::Slot { .. } => "slot",
+        arklight_live_protocol::TrackPlay::Stopped => "stopped",
+    }
+}
+
+/// Grille live : colonnes (pistes vidéo de V1 à V4, puis lumière), scènes et inspecteur.
+fn refresh_live(app: &AppWindow, show: &Show) {
+    let live = LIVE.with(|l| l.borrow().clone());
+    let is_slot = |p: &Option<arklight_live_protocol::TrackPlay>, id: &str| matches!(p, Some(arklight_live_protocol::TrackPlay::Slot { slot }) if slot == id);
+    let mut tracks: Vec<&arklight_live_protocol::show::Track> = show.tracks.iter().filter(|t| t.kind == TrackKind::Video).rev().collect();
+    tracks.extend(show.tracks.iter().filter(|t| t.kind == TrackKind::Light));
+    let columns: Vec<LiveColumn> = tracks
+        .iter()
+        .map(|t| {
+            let state = live.tracks.iter().find(|l| l.track == t.id);
+            let cells: Vec<LiveCell> = show
+                .scenes
+                .iter()
+                .map(|sc| match show.slot_at(&t.id, &sc.id) {
+                    Some(slot) => {
+                        let (label, kind, tint) = slot_label(show, &slot.content);
+                        LiveCell {
+                            slot: slot.id.as_str().into(),
+                            label: label.into(),
+                            kind: kind.into(),
+                            color: color(tint.unwrap_or([0.0, 0.0, 0.0])),
+                            use_color: tint.is_some(),
+                            bright: tint.is_some_and(|[r, g, b]| 0.299 * r + 0.587 * g + 0.114 * b > 0.6),
+                            playing: state.is_some_and(|s| is_slot(&Some(s.playing.clone()), &slot.id)),
+                            queued: state.is_some_and(|s| is_slot(&s.next, &slot.id)),
+                        }
+                    }
+                    None => LiveCell::default(),
+                })
+                .collect();
+            LiveColumn {
+                track: t.id.as_str().into(),
+                name: t.name.as_str().into(),
+                kind: if t.kind == TrackKind::Video { "video".into() } else { "light".into() },
+                cells: ModelRc::from(Rc::new(VecModel::from(cells))),
+                state: state.map(|s| play_key(&s.playing)).unwrap_or("timeline").into(),
+                next: state.and_then(|s| s.next.as_ref().map(play_key)).unwrap_or("").into(),
+            }
+        })
+        .collect();
+    app.set_live_columns(ModelRc::from(Rc::new(VecModel::from(columns))));
+    let scenes: Vec<SceneView> = show
+        .scenes
+        .iter()
+        .map(|sc| {
+            let slots: Vec<&str> = show.live.iter().filter(|s| s.scene == sc.id).map(|s| s.id.as_str()).collect();
+            let playing = !slots.is_empty() && slots.iter().all(|id| live.tracks.iter().any(|l| is_slot(&Some(l.playing.clone()), id)));
+            let queued = slots.iter().any(|id| live.tracks.iter().any(|l| is_slot(&l.next, id)));
+            SceneView { id: sc.id.as_str().into(), name: sc.name.as_str().into(), playing, queued }
+        })
+        .collect();
+    app.set_live_scenes(ModelRc::from(Rc::new(VecModel::from(scenes))));
+    let names: Vec<SharedString> = show.patterns.iter().map(|p| SharedString::from(p.name.as_str())).collect();
+    app.set_pattern_names(ModelRc::from(Rc::new(VecModel::from(names))));
+    live_selected(app, show);
+}
+
+/// Inspecteur de la page Live : la case (ou la scène) choisie.
+fn live_selected(app: &AppWindow, show: &Show) {
+    let track = app.get_live_sel_track().to_string();
+    let scene = app.get_live_sel_scene().to_string();
+    let t = show.track(&track);
+    let mut v = LiveSlotView {
+        track: track.as_str().into(),
+        track_name: t.map(|t| format!("{} {}", t.id, t.name)).unwrap_or_default().into(),
+        track_kind: match t.map(|t| t.kind) {
+            Some(TrackKind::Video) => "video".into(),
+            Some(TrackKind::Light) => "light".into(),
+            _ => "".into(),
+        },
+        scene: scene.as_str().into(),
+        scene_name: show.scenes.iter().find(|s| s.id == scene).map(|s| s.name.clone()).unwrap_or_default().into(),
+        ..Default::default()
+    };
+    if let Some(slot) = show.slot_at(&track, &scene) {
+        let (label, kind, tint) = slot_label(show, &slot.content);
+        v.exists = true;
+        v.slot = slot.id.as_str().into();
+        v.kind = kind.into();
+        v.label = label.into();
+        v.color = color(tint.unwrap_or([1.0, 1.0, 1.0]));
+        match &slot.content {
+            ClipContent::Light(q) => {
+                v.effect = match q.effect {
+                    CueEffect::Static => "static",
+                    CueEffect::BeatFlash => "beat_flash",
+                    CueEffect::Pulse { .. } => "pulse",
+                    CueEffect::Strobe { .. } => "strobe",
+                }
+                .into();
+                v.fade_in = q.fade_in as f32;
+            }
+            ClipContent::Video(c) => v.fade_in = c.fade_in as f32,
+            _ => {}
+        }
+    }
+    app.set_live_selected(v);
+}
+
+/// Sélection changée dans la grille.
+pub fn live_selection_changed(app: &AppWindow) {
+    CURRENT.with(|c| {
+        if let Some(show) = c.borrow().as_ref() {
+            live_selected(app, show);
+        }
+    });
+}
+
+/// État live reçu du moteur : la grille n'est redessinée que si ce qui joue a changé.
+pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
+    app.set_live_quantize(state.quantize.key().into());
+    app.set_live_recording(state.recording);
+    app.set_master_video(state.masters.video as f32);
+    app.set_master_light(state.masters.light as f32);
+    app.set_master_strobe(state.masters.strobe);
+    app.set_master_flash(state.masters.flash);
+    let changed = LIVE.with(|l| {
+        let mut l = l.borrow_mut();
+        let changed = l.tracks != state.tracks;
+        *l = state.clone();
+        changed
+    });
+    if changed {
+        CURRENT.with(|c| {
+            if let Some(show) = c.borrow().as_ref() {
+                refresh_live(app, show);
+            }
+        });
+    }
+}
+
+/// Modifie une case de la grille.
+fn edit_slot(app: &AppWindow, link: &EngineLink, id: &str, change: impl FnOnce(&mut ClipContent, &Show)) {
+    edit(app, link, |show| {
+        let snapshot = show.clone();
+        if let Some(s) = show.live.iter_mut().find(|s| s.id == id) {
+            change(&mut s.content, &snapshot);
+        }
+    });
+}
+
+/// Édition de la grille : (quoi, identifiant, argument).
+pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: &str) {
+    match what {
+        "add_scene" => edit(app, link, |show| {
+            let id = show.fresh_id("s");
+            let name = format!("Scène {}", show.scenes.len() + 1);
+            show.scenes.push(arklight_live_protocol::show::Scene { id, name });
+        }),
+        "rename_scene" => {
+            let name = arg.trim().to_string();
+            if !name.is_empty() {
+                edit(app, link, |show| {
+                    if let Some(s) = show.scenes.iter_mut().find(|s| s.id == id) {
+                        s.name = name;
+                    }
+                });
+            }
+        }
+        "delete_scene" => edit(app, link, |show| {
+            show.scenes.retain(|s| s.id != id);
+            show.live.retain(|s| s.scene != id);
+        }),
+        "delete_slot" => edit(app, link, |show| show.live.retain(|s| s.id != id)),
+        "color" => {
+            let Some(&rgb) = arg.parse::<usize>().ok().and_then(|i| CUE_COLORS.get(i)) else { return };
+            edit_slot(app, link, id, |c, _| {
+                if let ClipContent::Light(q) = c {
+                    q.color = rgb;
+                }
+            });
+        }
+        "effect" => edit_slot(app, link, id, |c, show| {
+            if let ClipContent::Light(q) = c {
+                q.effect = match arg {
+                    "beat_flash" => CueEffect::BeatFlash,
+                    "pulse" => CueEffect::Pulse { every: show.beats_per_bar.max(1) as f64 },
+                    "strobe" => CueEffect::Strobe { per_beat: 4.0 },
+                    _ => CueEffect::Static,
+                };
+            }
+        }),
+        "fade" => edit_slot(app, link, id, |c, _| {
+            let field = match c {
+                ClipContent::Video(v) => &mut v.fade_in,
+                ClipContent::Light(q) => &mut q.fade_in,
+                _ => return,
+            };
+            let i = FADES.iter().position(|f| (*f - *field).abs() < 1e-9).map_or(1, |i| (i + 1) % FADES.len());
+            *field = FADES[i];
+        }),
+        "next_media" => edit_slot(app, link, id, |c, show| {
+            if let ClipContent::Video(v) = c {
+                if let Some(i) = show.media.iter().position(|m| *m == v.media).map(|i| (i + 1) % show.media.len()).or((!show.media.is_empty()).then_some(0)) {
+                    v.media = show.media[i].clone();
+                }
+            }
+        }),
+        "next_pattern" => edit_slot(app, link, id, |c, show| {
+            if let ClipContent::Pattern(r) = c {
+                if let Some(i) = show.patterns.iter().position(|p| p.id == r.pattern).map(|i| (i + 1) % show.patterns.len()) {
+                    r.pattern = show.patterns[i].id.clone();
+                }
+            }
+        }),
+        _ => {}
+    }
+}
+
+/// Crée une case : cue (couleur suivante de la palette), pattern (le premier) ou clip vidéo
+/// (premier média du show, sinon un fichier choisi).
+pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, kind: &str) -> Result<(), String> {
+    let media = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.media.first().cloned()));
+    let content = match kind {
+        "cue" => {
+            let n = CURRENT.with(|c| c.borrow().as_ref().map(|s| s.live.len()).unwrap_or(0));
+            let color = CUE_COLORS[(n + 1) % CUE_COLORS.len()];
+            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0 })
+        }
+        "pattern" => {
+            let Some(p) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.first().map(|p| p.id.clone()))) else { return Err("aucun pattern (page Séquenceur)".into()) };
+            ClipContent::Pattern(PatternRef { pattern: p })
+        }
+        "video" => {
+            let media = match media {
+                Some(m) => m,
+                None => match rfd::FileDialog::new().add_filter("HAP (.mov)", &["mov"]).set_title("Clip vidéo de la case").pick_file() {
+                    Some(f) => f.to_string_lossy().into_owned(),
+                    None => return Ok(()),
+                },
+            };
+            ClipContent::Video(VideoClip { media, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 })
+        }
+        _ => return Ok(()),
+    };
+    let (track, scene) = (track.to_string(), scene.to_string());
+    edit(app, link, |show| {
+        if show.slot_at(&track, &scene).is_none() {
+            let id = show.fresh_id("g");
+            show.live.push(arklight_live_protocol::show::LiveSlot { id, track, scene, content });
+        }
+    });
+    Ok(())
 }

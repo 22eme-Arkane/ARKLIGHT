@@ -36,6 +36,11 @@ fn main() -> Result<(), slint::PlatformError> {
     if let Ok(page) = std::env::var("ARKLIGHT_LIVE_PAGE") {
         app.set_current_page(page.into());
     }
+    // essais : case de la grille choisie au départ (« L1:s3 » : piste et scène ; « :s3 » : scène)
+    if let Some((track, scene)) = std::env::var("ARKLIGHT_LIVE_SELECT").ok().as_deref().and_then(|v| v.split_once(':')) {
+        app.set_live_sel_track(track.into());
+        app.set_live_sel_scene(scene.into());
+    }
 
     {
         let settings = settings.clone();
@@ -80,8 +85,13 @@ fn main() -> Result<(), slint::PlatformError> {
                 "stop" => Action::Stop,
                 "tap" => Action::Tap,
                 "blackout" => Action::SetBlackout { on: !weak.upgrade().is_some_and(|a| a.get_blackout()) },
+                // INT → MIDI → LINK → INT
                 "clock_source" => Action::SetClockSource {
-                    source: if weak.upgrade().is_some_and(|a| a.get_midi_clock()) { ClockSource::Internal } else { ClockSource::MidiClock },
+                    source: match weak.upgrade().map(|a| (a.get_midi_clock(), a.get_link_clock())) {
+                        Some((true, _)) => ClockSource::Link,
+                        Some((_, true)) => ClockSource::Internal,
+                        _ => ClockSource::MidiClock,
+                    },
                 },
                 _ => return,
             };
@@ -186,6 +196,53 @@ fn main() -> Result<(), slint::PlatformError> {
     on_edit!(on_media_remove, |a, l, p| show_view::media_remove(&a, &l, &p));
     on_edit!(on_media_optimize, |a, l, p| show_view::media_optimize(&a, &l, &p));
     on_edit!(on_media_add, |a, l, p| if let Err(e) = show_view::media_add(&a, &l, &p) {
+        a.set_engine_error(e.into());
+    });
+    // grille live et masters
+    {
+        let link = link.clone();
+        let weak = app.as_weak();
+        app.on_live_action(move |what, arg| {
+            let arg = arg.to_string();
+            let action = match what.as_str() {
+                "launch_slot" => Action::LaunchSlot { slot: arg },
+                "launch_scene" => Action::LaunchScene { scene: arg },
+                "stop_track" => Action::StopTrack { track: arg },
+                "stop_all" => Action::StopAll,
+                "timeline" => Action::ReturnToTimeline { track: (!arg.is_empty()).then_some(arg) },
+                "quantize" => match arklight_live_protocol::show::Quantize::from_key(&arg) {
+                    Some(quantize) => Action::SetQuantize { quantize },
+                    None => return,
+                },
+                "record" => Action::SetRecord { on: !weak.upgrade().is_some_and(|a| a.get_live_recording()) },
+                _ => return,
+            };
+            link.action(action);
+        });
+    }
+    {
+        let link = link.clone();
+        app.on_set_master(move |which, value| {
+            let master = if which == "video" { arklight_live_protocol::Master::Video } else { arklight_live_protocol::Master::Light };
+            link.action(Action::SetMaster { master, value: value as f64 });
+        });
+    }
+    {
+        let link = link.clone();
+        app.on_master_hold(move |what, on| {
+            link.action(if what == "strobe" { Action::SetStrobe { on } } else { Action::SetFlash { on } });
+        });
+    }
+    {
+        let weak = app.as_weak();
+        app.on_live_selection_changed(move || {
+            if let Some(app) = weak.upgrade() {
+                show_view::live_selection_changed(&app);
+            }
+        });
+    }
+    on_edit!(on_live_edit, |a, l, what, id, arg| show_view::live_edit(&a, &l, &what, &id, &arg));
+    on_edit!(on_live_new_slot, |a, l, track, scene, kind| if let Err(e) = show_view::live_new_slot(&a, &l, &track, &scene, &kind) {
         a.set_engine_error(e.into());
     });
     // séquenceur à pas

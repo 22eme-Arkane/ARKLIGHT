@@ -9,6 +9,7 @@ import { Theme, ToolButton, NavItem } from "theme.slint";
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow } from "media.slint";
+import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 export { Theme }
 
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
@@ -174,6 +175,9 @@ export component AppWindow inherits Window {
     /// tempo suivi sur la MIDI clock, et MIDI clock reçue
     in property <bool> midi-clock;
     in property <bool> midi-clock-present;
+    /// tempo suivi sur Ableton Link, et participants vus
+    in property <bool> link-clock;
+    in property <int> link-peers;
     in-out property <string> dmx-target;
     in-out property <int> dmx-universe;
     in-out property <string> dmx-rate;
@@ -259,6 +263,27 @@ export component AppWindow inherits Window {
     in property <string> midi-learning;
     callback midi-learn(string);
     callback midi-forget(string);
+    /// grille live et masters (état reçu du moteur)
+    in property <[LiveColumn]> live-columns;
+    in property <[SceneView]> live-scenes;
+    in property <LiveSlotView> live-selected;
+    in property <[string]> pattern-names;
+    in property <string> live-quantize: "bar";
+    in property <bool> live-recording;
+    in property <float> master-video: 1;
+    in property <float> master-light: 1;
+    in property <bool> master-strobe;
+    in property <bool> master-flash;
+    in-out property <string> live-sel-track;
+    in-out property <string> live-sel-scene;
+    changed live-sel-track => { root.live-selection-changed(); }
+    changed live-sel-scene => { root.live-selection-changed(); }
+    callback live-selection-changed;
+    callback live-action(string, string);
+    callback live-edit(string, string, string);
+    callback live-new-slot(string, string, string);
+    callback set-master(string, float);
+    callback master-hold(string, bool);
 
     VerticalLayout {
         // ── Barre du haut ──────────────────────────────────────────────
@@ -338,8 +363,8 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     alignment: center;
                     ToolButton {
-                        text: root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
-                        active: root.midi-clock;
+                        text: root.link-clock ? (root.link-peers > 0 ? "LINK " + root.link-peers : "LINK ○") : root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
+                        active: root.midi-clock || root.link-clock;
                         enabled: root.engine-connected;
                         accessible-label: @tr("Source du tempo");
                         clicked => { root.action("clock_source"); }
@@ -361,9 +386,25 @@ export component AppWindow inherits Window {
 
         // ── Zone de travail ───────────────────────────────────────────
         // Panneaux modulables à venir : médias, aperçu, sortie, inspecteur au-dessus de la timeline.
+        HorizontalLayout {
+        vertical-stretch: 1;
         Rectangle {
-            vertical-stretch: 1;
+            horizontal-stretch: 1;
             background: Theme.bg;
+            if root.current-page == "live": LivePage {
+                columns: root.live-columns;
+                scenes: root.live-scenes;
+                quantize: root.live-quantize;
+                recording: root.live-recording;
+                playing: root.playing;
+                selected: root.live-selected;
+                patterns: root.pattern-names;
+                sel-track <=> root.live-sel-track;
+                sel-scene <=> root.live-sel-scene;
+                live-action(what, arg) => { root.live-action(what, arg); }
+                live-edit(what, id, arg) => { root.live-edit(what, id, arg); }
+                new-slot(t, s, k) => { root.live-new-slot(t, s, k); }
+            }
             if root.current-page == "media": MediaPage {
                 rows: root.media-rows;
                 selected <=> root.selected-media;
@@ -389,7 +430,7 @@ export component AppWindow inherits Window {
                 delete-row(id, r) => { root.seq-delete-row(id, r); }
                 place(id) => { root.seq-place(id); }
             }
-            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media": Text {
+            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live": Text {
                 text: @tr("Page à venir");
                 color: Theme.muted;
             }
@@ -431,6 +472,19 @@ export component AppWindow inherits Window {
                 delete-clip(t, id) => { root.delete-clip(t, id); }
                 fade(t, id, out) => { root.fade(t, id, out); }
             }
+        }
+        // masters toujours visibles pendant le jeu (pages Timeline et Live)
+        if root.current-page == "timeline" || root.current-page == "live": MastersStrip {
+            video: root.master-video;
+            light: root.master-light;
+            strobe: root.master-strobe;
+            flash: root.master-flash;
+            blackout: root.blackout;
+            enabled: root.engine-connected;
+            set-master(m, v) => { root.set-master(m, v); }
+            hold(what, on) => { root.master-hold(what, on); }
+            toggle-blackout => { root.action("blackout"); }
+        }
         }
 
         // ── Barre d'état ──────────────────────────────────────────────

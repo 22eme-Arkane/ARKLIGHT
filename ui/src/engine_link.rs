@@ -201,6 +201,9 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_playhead(s.beats as f32);
     app.set_blackout(s.blackout);
     app.set_midi_clock(s.clock_source == arklight_live_protocol::ClockSource::MidiClock);
+    app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);
+    app.set_link_peers(s.link.peers as i32);
+    crate::show_view::live_state(app, &s.live);
     app.set_midi_clock_present(s.midi.clock_present);
     app.set_midi_devices(s.midi.devices.join(", ").into());
     app.set_midi_learning(s.midi.learning.map(|a| a.key()).unwrap_or("").into());

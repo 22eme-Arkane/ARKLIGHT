@@ -1,0 +1,512 @@
+// Page Live : grille de clips et de cues, façon vue Session d'Ableton / Resolume.
+// Une colonne par piste (vidéo puis lumière), une ligne par scène ; les lancements partent à la
+// prochaine division de la quantification (temps, mesure, 4 mesures). Chaque piste suit la
+// timeline, une case de la grille ou rien ; « Retour à la timeline » lui rend la main.
+// Les masters (vidéo, lumière, strobe, flash, noir) restent visibles à droite.
+
+import { Theme, ToolButton } from "theme.slint";
+
+/// Une case de la grille.
+export struct LiveCell {
+    /// identifiant de la case (vide : case libre)
+    slot: string,
+    label: string,
+    /// « video », « cue », « pattern » (vide : case libre)
+    kind: string,
+    /// couleur du cue (donnée du show), si `use-color`
+    color: color,
+    use-color: bool,
+    bright: bool,
+    /// la piste joue cette case
+    playing: bool,
+    /// lancement de cette case en attente de la quantification
+    queued: bool,
+}
+
+/// Une colonne : une piste et ses cases (une par scène, dans l'ordre des scènes).
+export struct LiveColumn {
+    track: string,
+    name: string,
+    /// « video » ou « light »
+    kind: string,
+    cells: [LiveCell],
+    /// ce que suit la piste : « timeline », « slot », « stopped »
+    state: string,
+    /// bascule en attente (vide : aucune)
+    next: string,
+}
+
+export struct SceneView {
+    id: string,
+    name: string,
+    /// toutes les cases de la scène jouent
+    playing: bool,
+    /// une de ses cases attend son lancement
+    queued: bool,
+}
+
+/// Case choisie (inspecteur).
+export struct LiveSlotView {
+    /// une case existe à cet endroit
+    exists: bool,
+    slot: string,
+    track: string,
+    track-name: string,
+    /// « video » ou « light » (famille de la piste)
+    track-kind: string,
+    scene: string,
+    scene-name: string,
+    kind: string,
+    label: string,
+    color: color,
+    /// effet du cue : « static », « beat_flash », « pulse », « strobe »
+    effect: string,
+    fade-in: float,
+}
+
+component Label inherits Text {
+    color: Theme.muted;
+    font-size: Theme.small;
+    vertical-alignment: center;
+}
+
+/// Fader vertical (0..1) : glisser ou cliquer pour régler.
+export component Fader inherits Rectangle {
+    in property <string> label;
+    /// valeur reçue du moteur
+    in property <float> value;
+    callback moved(float);
+    width: 44px;
+    property <float> shown: touch.pressed ? root.dragged : root.value;
+    property <float> dragged;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.shown * 100) + " %";
+    VerticalLayout {
+        spacing: 4px;
+        Text { text: root.label; color: Theme.muted; font-size: Theme.tiny; font-weight: 700; horizontal-alignment: center; }
+        track := Rectangle {
+            vertical-stretch: 1;
+            border-radius: Theme.radius;
+            background: Theme.panel-2;
+            border-width: 1px;
+            border-color: Theme.line;
+            Rectangle {
+                y: parent.height * (1 - root.shown);
+                height: parent.height * root.shown;
+                border-radius: Theme.radius;
+                background: Theme.accent.with-alpha(0.35);
+            }
+            Rectangle {
+                y: parent.height * (1 - root.shown) - 3px;
+                height: 6px;
+                x: 2px;
+                width: parent.width - 4px;
+                border-radius: 2px;
+                background: Theme.accent;
+            }
+            touch := TouchArea {
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        root.dragged = clamp(1 - self.mouse-y / self.height, 0, 1);
+                        root.moved(root.dragged);
+                    }
+                }
+                moved => {
+                    root.dragged = clamp(1 - self.mouse-y / self.height, 0, 1);
+                    root.moved(root.dragged);
+                }
+            }
+        }
+        Text { text: round(root.shown * 100) + " %"; color: Theme.text; font-family: Theme.mono; font-size: Theme.tiny; horizontal-alignment: center; }
+    }
+}
+
+/// Bouton actif tant qu'il est maintenu (strobe, flash).
+export component HoldButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback hold(bool);
+    height: 40px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: root.on ? Theme.accent : Theme.line;
+    background: root.on ? Theme.accent : Theme.panel-2;
+    accessible-role: button;
+    accessible-label: root.text;
+    Text {
+        text: root.text;
+        color: root.on ? Theme.on-accent : Theme.text;
+        font-size: Theme.small;
+        font-weight: 700;
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.hold(true);
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                root.hold(false);
+            }
+        }
+    }
+}
+
+/// Masters toujours visibles : vidéo, lumière, strobe, flash, noir.
+export component MastersStrip inherits Rectangle {
+    in property <float> video;
+    in property <float> light;
+    in property <bool> strobe;
+    in property <bool> flash;
+    in property <bool> blackout;
+    in property <bool> enabled;
+    callback set-master(string, float);
+    callback hold(string, bool);
+    callback toggle-blackout;
+    width: 118px;
+    background: Theme.panel;
+    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        Text { text: @tr("MASTERS"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; horizontal-alignment: center; }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+            alignment: center;
+            Fader { label: @tr("VIDÉO"); value: root.video; moved(v) => { root.set-master("video", v); } }
+            Fader { label: @tr("LUM."); value: root.light; moved(v) => { root.set-master("light", v); } }
+        }
+        HoldButton { text: @tr("STROBE"); on: root.strobe; hold(on) => { root.hold("strobe", on); } }
+        HoldButton { text: @tr("FLASH"); on: root.flash; hold(on) => { root.hold("flash", on); } }
+        ToolButton { height: 40px; text: @tr("NOIR"); active: root.blackout; enabled: root.enabled; clicked => { root.toggle-blackout(); } }
+    }
+}
+
+/// Une case de la grille.
+component Cell inherits Rectangle {
+    in property <LiveCell> cell;
+    in property <string> column-kind;
+    in property <bool> selected;
+    in property <bool> blink;
+    callback launch;
+    callback select;
+    height: 44px;
+    border-radius: Theme.radius;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? Theme.accent : (root.cell.queued && root.blink ? Theme.accent : Theme.line);
+    property <color> fill: root.cell.use-color ? root.cell.color : (root.column-kind == "video" ? Theme.video-clip : Theme.light-clip);
+    property <color> ink: root.cell.use-color ? (root.cell.bright ? Theme.ink-dark : Theme.ink-light) : (root.column-kind == "video" ? Theme.video-clip-text : Theme.light-clip-text);
+    background: root.cell.slot == "" ? Theme.panel : root.fill.with-alpha(root.cell.playing ? 1 : (root.cell.queued && root.blink ? 0.85 : 0.5));
+    accessible-role: button;
+    accessible-label: root.cell.slot == "" ? @tr("Case libre") : root.cell.label;
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 8px;
+        spacing: 6px;
+        // bouton de lancement (triangle), comme dans Ableton
+        if root.cell.slot != "": Rectangle {
+            width: 26px;
+            Path {
+                width: 12px;
+                height: 12px;
+                commands: "M 0 0 L 12 6 L 0 12 Z";
+                fill: root.cell.playing ? root.ink : root.ink.with-alpha(0.7);
+                stroke-width: 0;
+            }
+            TouchArea { clicked => { root.launch(); } }
+        }
+        Text {
+            text: root.cell.slot == "" ? "" : root.cell.label;
+            color: root.ink;
+            font-size: Theme.small;
+            font-weight: root.cell.playing ? 700 : 400;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    // clic sur le reste de la case : la choisir (inspecteur)
+    TouchArea {
+        x: root.cell.slot == "" ? 0 : 30px;
+        width: parent.width - self.x;
+        clicked => { root.select(); }
+        double-clicked => { root.launch(); }
+    }
+}
+
+export component LivePage inherits Rectangle {
+    in property <[LiveColumn]> columns;
+    in property <[SceneView]> scenes;
+    in property <string> quantize;
+    in property <bool> recording;
+    in property <bool> playing;
+    in property <LiveSlotView> selected;
+    in property <[string]> patterns;
+    in-out property <string> sel-track;
+    in-out property <string> sel-scene;
+    /// actions vers le moteur : (« launch_slot », id), (« launch_scene », id), (« stop_track », piste),
+    /// (« stop_all », ""), (« timeline », piste ou ""), (« quantize », clé), (« record », "")
+    callback live-action(string, string);
+    /// édition de la grille : (quoi, identifiant, argument)
+    callback live-edit(string, string, string);
+    callback new-slot(string, string, string);
+    background: Theme.bg;
+
+    property <bool> blink;
+    Timer {
+        interval: 250ms;
+        running: true;
+        triggered => { root.blink = !root.blink; }
+    }
+
+    // largeur des colonnes : la grille tient dans la page (entre 96 et 170 px par colonne)
+    property <length> scene-width: 150px;
+    property <length> inspector-width: 250px;
+    property <length> cell-width: max(96px, min(170px, (root.width - root.inspector-width - 36px - root.scene-width - 6px * root.columns.length) / max(1, root.columns.length)));
+
+    HorizontalLayout {
+        // ── grille ──
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding: 18px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text { text: @tr("Live"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+                Rectangle { width: 16px; }
+                Label { text: @tr("Quantification"); }
+                for q in [
+                    { key: "none", label: @tr("Aucune") },
+                    { key: "beat", label: @tr("Temps") },
+                    { key: "bar", label: @tr("Mesure") },
+                    { key: "four_bars", label: @tr("4 mesures") },
+                ]: VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: q.label; active: root.quantize == q.key; clicked => { root.live-action("quantize", q.key); } }
+                }
+                Rectangle { width: 16px; }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } } }
+                Rectangle { width: 16px; }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton {
+                        text: root.recording ? @tr("● Enregistrement…") : @tr("● Enregistrer dans la timeline");
+                        active: root.recording;
+                        clicked => { root.live-action("record", ""); }
+                    }
+                }
+            }
+
+            if root.scenes.length == 0: Text {
+                text: @tr("Aucune scène : « + Scène » ajoute une ligne à la grille.");
+                color: Theme.muted;
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: max(self.height, grid.preferred-height);
+                content-width: max(self.width, grid.preferred-width);
+                grid := HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for col in root.columns: VerticalLayout {
+                        width: root.cell-width;
+                        spacing: 4px;
+                        alignment: start;
+                        // en-tête de colonne
+                        Rectangle {
+                            height: 34px;
+                            border-radius: Theme.radius;
+                            background: Theme.panel;
+                            Rectangle { x: 0; width: 4px; border-radius: 2px; background: col.kind == "video" ? Theme.video-clip : Theme.light-clip; }
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 6px;
+                                spacing: 6px;
+                                Text { text: col.track; color: Theme.text; font-weight: 700; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
+                                Text { text: col.name; color: Theme.muted; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                            }
+                        }
+                        for cell[i] in col.cells: Cell {
+                            cell: cell;
+                            column-kind: col.kind;
+                            blink: root.blink;
+                            selected: root.sel-track == col.track && i < root.scenes.length && root.sel-scene == root.scenes[i].id;
+                            launch => { root.live-action("launch_slot", cell.slot); }
+                            select => { root.sel-track = col.track; root.sel-scene = root.scenes[i].id; }
+                        }
+                        // pied de colonne : ce que suit la piste, arrêt, retour à la timeline
+                        Rectangle {
+                            height: 54px;
+                            border-radius: Theme.radius;
+                            background: Theme.panel;
+                            VerticalLayout {
+                                padding: 4px;
+                                spacing: 4px;
+                                Text {
+                                    horizontal-alignment: center;
+                                    font-size: Theme.tiny;
+                                    color: col.next != "" && root.blink ? Theme.accent : Theme.muted;
+                                    text: col.next == "timeline" ? @tr("→ timeline")
+                                        : col.next == "stopped" ? @tr("→ arrêt")
+                                        : col.next == "slot" ? @tr("→ case")
+                                        : col.state == "timeline" ? @tr("suit la timeline")
+                                        : col.state == "stopped" ? @tr("arrêtée")
+                                        : @tr("joue la grille");
+                                }
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    ToolButton { horizontal-stretch: 1; height: 24px; text: "■"; accessible-label: @tr("Arrêter la piste"); active: col.state == "stopped"; clicked => { root.live-action("stop_track", col.track); } }
+                                    ToolButton { horizontal-stretch: 1; height: 24px; text: @tr("TL"); accessible-label: @tr("Retour à la timeline"); active: col.state == "timeline"; clicked => { root.live-action("timeline", col.track); } }
+                                }
+                            }
+                        }
+                    }
+                    // colonne des scènes (lancement d'une ligne entière)
+                    VerticalLayout {
+                        width: root.scene-width;
+                        spacing: 4px;
+                        alignment: start;
+                        Rectangle {
+                            height: 34px;
+                            border-radius: Theme.radius;
+                            background: Theme.panel;
+                            Text { text: @tr("SCÈNES"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+                        }
+                        for sc in root.scenes: Rectangle {
+                            height: 44px;
+                            border-radius: Theme.radius;
+                            border-width: root.sel-scene == sc.id && root.sel-track == "" ? 2px : 1px;
+                            border-color: root.sel-scene == sc.id && root.sel-track == "" ? Theme.accent : (sc.queued && root.blink ? Theme.accent : Theme.line);
+                            background: sc.playing ? Theme.accent.with-alpha(0.25) : Theme.panel-2;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 8px;
+                                spacing: 6px;
+                                Rectangle {
+                                    width: 26px;
+                                    Path {
+                                        width: 12px;
+                                        height: 12px;
+                                        commands: "M 0 0 L 12 6 L 0 12 Z";
+                                        fill: sc.playing ? Theme.accent : Theme.text;
+                                        stroke-width: 0;
+                                    }
+                                    TouchArea { clicked => { root.live-action("launch_scene", sc.id); } }
+                                }
+                                Text { text: sc.name; color: Theme.text; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                            }
+                            TouchArea {
+                                x: 30px;
+                                width: parent.width - 30px;
+                                clicked => { root.sel-track = ""; root.sel-scene = sc.id; }
+                                double-clicked => { root.live-action("launch_scene", sc.id); }
+                            }
+                        }
+                        ToolButton { text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
+                    }
+                }
+            }
+        }
+
+        // ── inspecteur ──
+        Rectangle {
+            width: root.inspector-width;
+            background: Theme.panel;
+            Rectangle { x: 0; width: 1px; background: Theme.line; }
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                alignment: start;
+                Text { text: @tr("INSPECTEUR"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+
+                if root.sel-scene == "": Text {
+                    text: @tr("Choisis une case ou une scène de la grille.");
+                    color: Theme.muted;
+                    font-size: Theme.small;
+                    wrap: word-wrap;
+                }
+
+                // scène choisie
+                if root.sel-scene != "" && root.sel-track == "": VerticalLayout {
+                    spacing: 8px;
+                    Label { text: @tr("Scène"); }
+                    Rectangle {
+                        height: 28px;
+                        border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: scene-name.has-focus ? Theme.accent : Theme.line;
+                        background: Theme.panel-2;
+                        scene-name := TextInput {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            vertical-alignment: center;
+                            color: Theme.text;
+                            text: root.selected.scene-name;
+                            accessible-label: @tr("Nom de la scène");
+                            accepted => { root.live-edit("rename_scene", root.sel-scene, self.text); self.clear-focus(); }
+                        }
+                    }
+                    ToolButton { text: @tr("Lancer la scène"); active: true; clicked => { root.live-action("launch_scene", root.sel-scene); } }
+                    ToolButton { text: @tr("Supprimer la scène"); clicked => { root.live-edit("delete_scene", root.sel-scene, ""); root.sel-scene = ""; } }
+                }
+
+                // case libre : la créer
+                if root.sel-scene != "" && root.sel-track != "" && !root.selected.exists: VerticalLayout {
+                    spacing: 8px;
+                    Text { text: @tr("{} · {}", root.selected.track-name, root.selected.scene-name); color: Theme.text; font-weight: 700; overflow: elide; }
+                    Label { text: @tr("Case libre"); }
+                    if root.selected.track-kind == "light": ToolButton { text: @tr("+ Cue"); clicked => { root.new-slot(root.sel-track, root.sel-scene, "cue"); } }
+                    if root.selected.track-kind == "light" && root.patterns.length > 0: ToolButton { text: @tr("+ Pattern"); clicked => { root.new-slot(root.sel-track, root.sel-scene, "pattern"); } }
+                    if root.selected.track-kind == "video": ToolButton { text: @tr("+ Clip vidéo…"); clicked => { root.new-slot(root.sel-track, root.sel-scene, "video"); } }
+                }
+
+                // case existante
+                if root.sel-scene != "" && root.sel-track != "" && root.selected.exists: VerticalLayout {
+                    spacing: 8px;
+                    Text { text: @tr("{} · {}", root.selected.track-name, root.selected.scene-name); color: Theme.text; font-weight: 700; overflow: elide; }
+                    Text { text: root.selected.label; color: Theme.muted; font-size: Theme.small; overflow: elide; }
+                    ToolButton { text: @tr("Lancer"); active: true; clicked => { root.live-action("launch_slot", root.selected.slot); } }
+
+                    if root.selected.kind == "cue": VerticalLayout {
+                        spacing: 8px;
+                        Label { text: @tr("Couleur"); }
+                        HorizontalLayout {
+                            spacing: 3px;
+                            for c[i] in Theme.cue-palette: Rectangle {
+                                width: 20px;
+                                height: 20px;
+                                border-radius: 3px;
+                                background: c;
+                                border-width: 1px;
+                                border-color: Theme.line;
+                                TouchArea { clicked => { root.live-edit("color", root.selected.slot, i); } }
+                            }
+                        }
+                        Label { text: @tr("Effet"); }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            for e in [
+                                { key: "static", label: @tr("Fixe") },
+                                { key: "beat_flash", label: @tr("Flash") },
+                                { key: "pulse", label: @tr("Pulse") },
+                                { key: "strobe", label: @tr("Strobe") },
+                            ]: ToolButton { text: e.label; active: root.selected.effect == e.key; clicked => { root.live-edit("effect", root.selected.slot, e.key); } }
+                        }
+                    }
+                    if root.selected.kind == "video": ToolButton { text: @tr("Média suivant"); clicked => { root.live-edit("next_media", root.selected.slot, ""); } }
+                    if root.selected.kind == "pattern": ToolButton { text: @tr("Pattern suivant"); clicked => { root.live-edit("next_pattern", root.selected.slot, ""); } }
+                    if root.selected.kind != "pattern": ToolButton {
+                        text: root.selected.fade-in > 0 ? @tr("Fondu d'entrée : {} temps", root.selected.fade-in) : @tr("Fondu d'entrée : aucun");
+                        clicked => { root.live-edit("fade", root.selected.slot, ""); }
+                    }
+                    ToolButton { text: @tr("Supprimer la case"); clicked => { root.live-edit("delete_slot", root.selected.slot, ""); } }
+                }
+            }
+        }
+    }
+}

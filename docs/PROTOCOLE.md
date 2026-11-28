@@ -137,6 +137,22 @@ relâché : seul l'appui déclenche (strobe et flash suivent le bouton).
 
 L'état porte `remote` : `web_urls`, `web_clients`, `osc`, `osc_messages`, `last_error`.
 
+## Ableton Link
+
+`set_clock_source` avec `link` (bouton INT → MIDI → LINK de la barre du haut, ou option
+`--link` du moteur) : le moteur rejoint la session Link du réseau local (Ableton Live,
+Rekordbox, Traktor, Serato…). Le tempo suit la session et la phase est alignée sur la mesure
+(quantum de 4 temps) ; un tap ou un tempo tapé est proposé à toute la session. Sans autre
+participant, le moteur fonde sa propre session.
+
+Implémentation native du protocole (`engine/src/link.rs`), sans la bibliothèque d'Ableton
+(GPLv2). Vérifiée entre deux participants ARKLIGHT (en mémoire et sur de vraies sockets), **pas
+encore avec un vrai logiciel Link** : à essayer avec Ableton Live ou Rekordbox avant un show.
+Au premier usage, Windows demande d'autoriser le moteur sur le réseau privé.
+
+L'état porte `link` : `enabled`, `peers` (autres participants de la session), `bpm`, `synced`,
+`last_error`.
+
 ## Démarrage
 
 L'interface se connecte au moteur ; si aucun moteur ne répond, elle lance `arklight-live-engine`

@@ -10,6 +10,7 @@ mod actions;
 mod clock;
 mod control;
 mod dmx;
+mod link;
 mod live;
 mod midi_clock;
 mod osc;
@@ -41,6 +42,7 @@ Utilisation : arklight-live-engine [options]
   --no-video            pas de sortie vidéo
   --bpm N               tempo de départ (124 par défaut)
   --midi-clock          le tempo suit la MIDI clock reçue (table de mixage, logiciel DJ)
+  --link                le tempo et la phase suivent la session Ableton Link du réseau
   --web ADRESSE:PORT    interface tablette (0.0.0.0:47811 par défaut : tout le réseau local)
   --no-web              pas d'interface tablette
   --osc ADRESSE:PORT    écoute OSC (0.0.0.0:8000 par défaut)
@@ -67,6 +69,7 @@ struct Config {
     bpm: f64,
     play: bool,
     midi_clock: bool,
+    link: bool,
     dmx: dmx::DmxConfig,
     duration: Option<f64>,
     web: Option<std::net::SocketAddr>,
@@ -79,7 +82,7 @@ enum Mode {
 }
 
 fn parse_args() -> Result<Mode, String> {
-    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, screen: Some(Screen::Auto), bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
+    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, link: false, screen: Some(Screen::Auto), bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
     let mut args = std::env::args().skip(1);
     let num = |name: &str, v: Option<String>| -> Result<f64, String> {
         v.as_deref().and_then(|s| s.parse::<f64>().ok()).filter(|n| n.is_finite()).ok_or_else(|| format!("{name} attend un nombre"))
@@ -105,6 +108,7 @@ fn parse_args() -> Result<Mode, String> {
             "--bpm" => cfg.bpm = num("--bpm", args.next())?,
             "--play" => cfg.play = true,
             "--midi-clock" => cfg.midi_clock = true,
+            "--link" => cfg.link = true,
             "--web" => cfg.web = Some(args.next().ok_or("--web attend ADRESSE:PORT")?.parse().map_err(|_| "--web attend ADRESSE:PORT (0.0.0.0:47811)")?),
             "--no-web" => cfg.web = None,
             "--osc" => cfg.osc = Some(args.next().ok_or("--osc attend ADRESSE:PORT")?.parse().map_err(|_| "--osc attend ADRESSE:PORT (0.0.0.0:8000)")?),
@@ -282,6 +286,13 @@ fn main() {
     if let Some(addr) = cfg.osc {
         let s = shared.clone();
         spawn_resilient("osc", shared.clone(), move || osc::run(&s, addr));
+    }
+    {
+        let s = shared.clone();
+        spawn_resilient("link", shared.clone(), move || link::run(&s));
+    }
+    if cfg.link {
+        actions::apply(&shared, &arklight_live_protocol::Action::SetClockSource { source: arklight_live_protocol::ClockSource::Link });
     }
     if cfg.midi_clock {
         actions::apply(&shared, &arklight_live_protocol::Action::SetClockSource { source: arklight_live_protocol::ClockSource::MidiClock });

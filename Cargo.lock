@@ -283,6 +283,7 @@ dependencies = [
  "pollster",
  "serde_json",
  "snap",
+ "socket2",
  "wgpu",
  "windows-sys 0.61.2",
  "winit",

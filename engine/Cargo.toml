@@ -23,6 +23,8 @@ wgpu.workspace = true
 winit.workspace = true
 pollster.workspace = true
 snap.workspace = true
+# Ableton Link : écoute du port multicast partagé avec les autres logiciels Link (SO_REUSEADDR)
+socket2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 # priorités des fils (DMX en priorité haute) : même crate qu'ARKLIGHT

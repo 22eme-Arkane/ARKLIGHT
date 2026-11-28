@@ -1,0 +1,279 @@
+# Traductions anglaises de l'interface d'ARKLIGHT LIVE.
+# Le texte source (msgid) est le français écrit dans les fichiers .slint avec @tr().
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid "Timeline"
+msgstr "Timeline"
+
+msgid "Live"
+msgstr "Live"
+
+msgid "Séquenceur"
+msgstr "Sequencer"
+
+msgid "Lumière"
+msgstr "Lighting"
+
+msgid "Mapping"
+msgstr "Mapping"
+
+msgid "Simulateur"
+msgstr "Simulator"
+
+msgid "Médias"
+msgstr "Media"
+
+msgid "Sorties"
+msgstr "Outputs"
+
+msgid "Réglages"
+msgstr "Settings"
+
+msgid "Clair"
+msgstr "Light"
+
+msgid "Sombre"
+msgstr "Dark"
+
+msgid "Page à venir"
+msgstr "Coming soon"
+
+msgid "VIDÉO"
+msgstr "VIDEO"
+
+msgid "LUMIÈRE"
+msgstr "LIGHTING"
+
+msgid "AUDIO"
+msgstr "AUDIO"
+
+msgid "Muet"
+msgstr "Mute"
+
+msgid "Solo"
+msgstr "Solo"
+
+msgid "Verrouiller"
+msgstr "Lock"
+
+msgid "● Moteur connecté"
+msgstr "● Engine connected"
+
+msgid "○ Moteur non connecté"
+msgstr "○ Engine not connected"
+
+msgid "○ Démarrage du moteur…"
+msgstr "○ Starting engine…"
+
+msgid "Tempo"
+msgstr "Tempo"
+
+msgid "NOIR"
+msgstr "BLACKOUT"
+
+msgid "DMX {} · univers {} · {} Hz · {}"
+msgstr "DMX {} · universe {} · {} Hz · {}"
+
+msgid "Vidéo {} · {} i/s · {}"
+msgstr "Video {} · {} fps · {}"
+
+msgid "aucun clip"
+msgstr "no clip"
+
+msgid "Pas de sortie vidéo"
+msgstr "No video output"
+
+msgid "LANGUE"
+msgstr "LANGUAGE"
+
+msgid "APPARENCE"
+msgstr "APPEARANCE"
+
+msgid "Resolve (sombre)"
+msgstr "Resolve (dark)"
+
+msgid "Studio clair"
+msgstr "Light studio"
+
+msgid "MISES À JOUR"
+msgstr "UPDATES"
+
+msgid "ARKLIGHT LIVE version {}"
+msgstr "ARKLIGHT LIVE version {}"
+
+msgid "Recherche d'une mise à jour…"
+msgstr "Checking for updates…"
+
+msgid "Tu as la dernière version."
+msgstr "You have the latest version."
+
+msgid "Aucune version publiée pour l'instant."
+msgstr "No version published yet."
+
+msgid "Vérification impossible ({})."
+msgstr "Could not check ({})."
+
+msgid "Nouvelle version {} disponible."
+msgstr "New version {} available."
+
+msgid "Téléchargement de la version {} : {}"
+msgstr "Downloading version {}: {}"
+
+msgid "Arrête la lecture avant d'installer une mise à jour."
+msgstr "Stop playback before installing an update."
+
+msgid "Cette version n'a pas d'installeur."
+msgstr "This version has no installer."
+
+msgid "Rechercher une mise à jour"
+msgstr "Check for updates"
+
+msgid "Télécharger et installer"
+msgstr "Download and install"
+
+msgid "Les mises à jour ne s'installent jamais pendant la lecture."
+msgstr "Updates are never installed during playback."
+
+msgid "Nouvelle version {} disponible — Réglages"
+msgstr "New version {} available — Settings"
+
+msgid "Ouvrir"
+msgstr "Open"
+
+msgid "Enregistrer"
+msgstr "Save"
+
+msgid "+ Clip vidéo"
+msgstr "+ Video clip"
+
+msgid "+ Cue lumière"
+msgstr "+ Light cue"
+
+msgid "Fixe"
+msgstr "Static"
+
+msgid "Flash"
+msgstr "Flash"
+
+msgid "Mesure"
+msgstr "Bar pulse"
+
+msgid "Strobe"
+msgstr "Strobe"
+
+msgid "Supprimer"
+msgstr "Delete"
+
+msgid "Source du tempo"
+msgstr "Tempo source"
+
+msgid "+ Pattern"
+msgstr "+ Pattern"
+
+msgid "Aucun pattern : « + Pattern » en crée un."
+msgstr "No pattern yet: “+ Pattern” creates one."
+
+msgid "Pas"
+msgstr "Steps"
+
+msgid "Mesures"
+msgstr "Bars"
+
+msgid "+ Ligne"
+msgstr "+ Row"
+
+msgid "Poser dans la timeline"
+msgstr "Place on the timeline"
+
+msgid "Clique sur une case pour l'allumer. « T » : flash qui décroît pendant le pas ; « G » : plein pendant tout le pas. Posé dans la timeline, le pattern se répète sur toute la longueur du bloc."
+msgstr "Click a cell to turn it on. “T”: a flash that fades during the step; “G”: full for the whole step. Placed on the timeline, the pattern repeats over the whole block."
+
+msgid "CONTRÔLEUR MIDI"
+msgstr "MIDI CONTROLLER"
+
+msgid "Aucune entrée MIDI branchée."
+msgstr "No MIDI input connected."
+
+msgid "Entrées : {}"
+msgstr "Inputs: {}"
+
+msgid "Lecture / pause"
+msgstr "Play / pause"
+
+msgid "Stop"
+msgstr "Stop"
+
+msgid "Tap tempo"
+msgstr "Tap tempo"
+
+msgid "Noir général"
+msgstr "Blackout"
+
+msgid "Tempo +1"
+msgstr "Tempo +1"
+
+msgid "Tempo −1"
+msgstr "Tempo −1"
+
+msgid "Marqueur suivant"
+msgstr "Next marker"
+
+msgid "Marqueur précédent"
+msgstr "Previous marker"
+
+msgid "Touche un bouton…"
+msgstr "Press a button…"
+
+msgid "Apprendre"
+msgstr "Learn"
+
+msgid "Oublier"
+msgstr "Forget"
+
+msgid "Importer…"
+msgstr "Import…"
+
+msgid "Ajouter à la timeline"
+msgstr "Add to timeline"
+
+msgid "Générer un média optimisé"
+msgstr "Generate Optimized Media"
+
+msgid "Retirer"
+msgstr "Remove"
+
+msgid "Génération du média optimisé : {}…"
+msgstr "Generating optimized media: {}…"
+
+msgid "Les vidéos HAP se lisent en direct. Les autres doivent passer par « Générer un média optimisé » (HAP)."
+msgstr "HAP videos play live. Others must go through “Generate Optimized Media” (HAP)."
+
+msgid "Les vidéos HAP se lisent en direct. FFmpeg n'est pas installé : « Générer un média optimisé » sera disponible une fois FFmpeg installé."
+msgstr "HAP videos play live. FFmpeg is not installed: “Generate Optimized Media” will be available once FFmpeg is installed."
+
+msgid "Aucun média : « Importer… » ajoute des vidéos au show."
+msgstr "No media: “Import…” adds videos to the show."
+
+msgid "introuvable"
+msgstr "missing"
+
+msgid "HAP · prêt pour le direct"
+msgstr "HAP · ready for live"
+
+msgid "à optimiser"
+msgstr "needs optimizing"
+
+msgid "Fondu ↗"
+msgstr "Fade in"
+
+msgid "Fondu ↘"
+msgstr "Fade out"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Lecture"
+msgstr "Play"

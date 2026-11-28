@@ -1,0 +1,5 @@
+# Français : langue source, aucune traduction (sert au retour au français depuis l'anglais).
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"

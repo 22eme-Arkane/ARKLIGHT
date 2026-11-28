@@ -1,0 +1,11 @@
+# Rust
+target/
+
+# Médias et shows de test
+*.mov
+*.mp4
+media/
+
+# Système
+Thumbs.db
+.DS_Store

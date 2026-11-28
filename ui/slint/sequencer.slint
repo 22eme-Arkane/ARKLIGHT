@@ -1,0 +1,177 @@
+// Page Séquenceur : patterns de 16, 32 ou 64 pas sur 1, 2 ou 4 mesures, en plusieurs lignes.
+// Une case allumée déclenche sa ligne (flash « T », ou plein pendant le pas « G »). Un pattern
+// posé dans la timeline devient un bloc qui se répète sur toute sa longueur.
+
+import { Theme, ToolButton } from "theme.slint";
+
+export struct PatternRowView {
+    name: string,
+    /// couleur de la ligne (donnée du show)
+    color: color,
+    gate: bool,
+    /// valeur de chaque pas (0 = éteint)
+    steps: [float],
+}
+
+export struct PatternView {
+    id: string,
+    name: string,
+    steps: int,
+    bars: int,
+    rows: [PatternRowView],
+}
+
+component Label inherits Text {
+    color: Theme.muted;
+    font-size: Theme.small;
+    vertical-alignment: center;
+}
+
+export component SequencerPage inherits Rectangle {
+    in property <[PatternView]> patterns;
+    in-out property <int> selected: 0;
+    in property <float> playhead;
+    in property <int> beats-per-bar: 4;
+    callback add-pattern;
+    callback set-steps(string, int);
+    callback set-bars(string, int);
+    callback toggle-step(string, int, int);
+    callback add-row(string);
+    callback row-color(string, int);
+    callback row-mode(string, int);
+    callback delete-row(string, int);
+    callback place(string);
+    background: Theme.bg;
+
+    property <bool> has-pattern: root.selected >= 0 && root.selected < root.patterns.length;
+    property <PatternView> p: root.patterns[root.selected];
+    property <float> length-beats: max(1, root.p.bars * root.beats-per-bar);
+    // pas en cours (repère par rapport au début de la mesure 1)
+    property <int> current: floor(Math.mod(root.playhead, root.length-beats) / root.length-beats * root.p.steps);
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Text { text: @tr("Séquenceur"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+            Rectangle { width: 16px; }
+            for pat[i] in root.patterns: VerticalLayout {
+                alignment: center;
+                ToolButton { text: pat.name; active: i == root.selected; clicked => { root.selected = i; } }
+            }
+            VerticalLayout {
+                alignment: center;
+                ToolButton { text: @tr("+ Pattern"); clicked => { root.add-pattern(); root.selected = root.patterns.length; } }
+            }
+        }
+
+        if !root.has-pattern: Text {
+            text: @tr("Aucun pattern : « + Pattern » en crée un.");
+            color: Theme.muted;
+        }
+
+        if root.has-pattern: HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Label { text: @tr("Pas"); }
+            for n in [16, 32, 64]: VerticalLayout {
+                alignment: center;
+                ToolButton { text: n; active: root.p.steps == n; clicked => { root.set-steps(root.p.id, n); } }
+            }
+            Rectangle { width: 14px; }
+            Label { text: @tr("Mesures"); }
+            for n in [1, 2, 4]: VerticalLayout {
+                alignment: center;
+                ToolButton { text: n; active: root.p.bars == n; clicked => { root.set-bars(root.p.id, n); } }
+            }
+            Rectangle { width: 14px; }
+            VerticalLayout {
+                alignment: center;
+                ToolButton { text: @tr("+ Ligne"); clicked => { root.add-row(root.p.id); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                ToolButton { text: @tr("Poser dans la timeline"); active: true; clicked => { root.place(root.p.id); } }
+            }
+        }
+
+        // numéros des pas (un sur quatre)
+        if root.has-pattern: HorizontalLayout {
+            height: 14px;
+            Rectangle { width: 230px; }
+            HorizontalLayout {
+                spacing: 2px;
+                for i in root.p.steps: Rectangle {
+                    horizontal-stretch: 1;
+                    if Math.mod(i, 4) == 0: Text {
+                        x: 2px;
+                        text: i + 1;
+                        color: i == root.current ? Theme.accent : Theme.muted;
+                        font-family: Theme.mono;
+                        font-size: Theme.tiny;
+                    }
+                }
+            }
+        }
+
+        if root.has-pattern: VerticalLayout {
+            spacing: 4px;
+            for row[r] in root.p.rows: HorizontalLayout {
+                height: 30px;
+                spacing: 0px;
+                // en-tête de ligne : nom, couleur, mode, suppression
+                Rectangle {
+                    width: 230px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        padding-right: 10px;
+                        Text { text: row.name; color: Theme.text; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 20px;
+                                height: 20px;
+                                border-radius: 3px;
+                                background: row.color;
+                                border-width: 1px;
+                                border-color: Theme.line;
+                                TouchArea { clicked => { root.row-color(root.p.id, r); } }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            ToolButton { text: row.gate ? "G" : "T"; height: 22px; clicked => { root.row-mode(root.p.id, r); } }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            ToolButton { text: "×"; height: 22px; clicked => { root.delete-row(root.p.id, r); } }
+                        }
+                    }
+                }
+                // les pas, groupés par 4
+                HorizontalLayout {
+                    spacing: 2px;
+                    for v[i] in row.steps: Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 3px;
+                        background: v > 0 ? row.color.with-alpha(0.35 + 0.65 * v) : (Math.mod(floor(i / 4), 2) == 0 ? Theme.panel-2 : Theme.panel);
+                        border-width: i == root.current ? 2px : 1px;
+                        border-color: i == root.current ? Theme.accent : Theme.line;
+                        TouchArea { clicked => { root.toggle-step(root.p.id, r, i); } }
+                    }
+                }
+            }
+        }
+
+        if root.has-pattern: Text {
+            text: @tr("Clique sur une case pour l'allumer. « T » : flash qui décroît pendant le pas ; « G » : plein pendant tout le pas. Posé dans la timeline, le pattern se répète sur toute la longueur du bloc.");
+            color: Theme.muted;
+            font-size: Theme.small;
+            wrap: word-wrap;
+        }
+    }
+}

@@ -1,0 +1,549 @@
+// Fenêtre principale d'ARKLIGHT LIVE. Maquettes de référence (piste « Resolve ») :
+// https://claude.ai/artifact/Wdh3m5qWyzCGTpSG1b4p6k
+//
+// Organisation : barre du haut (nom, transport, BPM, position), zone de travail
+// (timeline pour l'instant), barre d'état, puis barre de navigation EN BAS avec icônes,
+// façon barre de pages DaVinci Resolve (comme dans PANDORA).
+
+import { Theme, ToolButton, NavItem } from "theme.slint";
+import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
+import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
+import { MediaPage, MediaRow } from "media.slint";
+export { Theme }
+
+/// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
+export struct MidiRow {
+    key: string,
+    /// bouton appris (« note 36 · canal 1 »), vide sinon
+    source: string,
+}
+
+/// Titre de section de la page Réglages.
+component SectionTitle inherits Text {
+    color: Theme.muted;
+    font-size: Theme.tiny;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+/// Page Réglages : langue, apparence, mises à jour.
+component SettingsPage inherits Rectangle {
+    in property <string> language;
+    in property <string> app-version;
+    in property <int> update-state;
+    in property <string> update-detail;
+    in property <string> update-version;
+    callback choose-language(string);
+    callback choose-light(bool);
+    callback check-update;
+    callback install-update;
+    in property <[MidiRow]> midi-rows;
+    in property <string> midi-devices;
+    in property <string> midi-learning;
+    callback midi-learn(string);
+    callback midi-forget(string);
+    background: Theme.bg;
+
+    // défilement quand la page dépasse la hauteur de la fenêtre
+    Flickable {
+        content-height: max(self.height, content.preferred-height);
+        content := VerticalLayout {
+        padding: 32px;
+        spacing: 22px;
+        alignment: start;
+        Text { text: @tr("Réglages"); color: Theme.text; font-size: 20px; font-weight: 700; }
+
+        VerticalLayout {
+            spacing: 8px;
+            SectionTitle { text: @tr("LANGUE"); }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                ToolButton { text: "Français"; active: root.language == "fr"; clicked => { root.choose-language("fr"); } }
+                ToolButton { text: "English"; active: root.language == "en"; clicked => { root.choose-language("en"); } }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            SectionTitle { text: @tr("APPARENCE"); }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                ToolButton { text: @tr("Resolve (sombre)"); active: !Theme.light; clicked => { root.choose-light(false); } }
+                ToolButton { text: @tr("Studio clair"); active: Theme.light; clicked => { root.choose-light(true); } }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: @tr("CONTRÔLEUR MIDI"); }
+            Text {
+                text: root.midi-devices == "" ? @tr("Aucune entrée MIDI branchée.") : @tr("Entrées : {}", root.midi-devices);
+                color: Theme.muted;
+                font-size: Theme.small;
+            }
+            for row in root.midi-rows: HorizontalLayout {
+                spacing: 8px;
+                height: 28px;
+                alignment: start;
+                Text {
+                    width: 190px;
+                    vertical-alignment: center;
+                    color: Theme.text;
+                    text: row.key == "toggle_play" ? @tr("Lecture / pause")
+                        : row.key == "stop" ? @tr("Stop")
+                        : row.key == "tap" ? @tr("Tap tempo")
+                        : row.key == "blackout" ? @tr("Noir général")
+                        : row.key == "bpm_up" ? @tr("Tempo +1")
+                        : row.key == "bpm_down" ? @tr("Tempo −1")
+                        : row.key == "next_marker" ? @tr("Marqueur suivant")
+                        : row.key == "prev_marker" ? @tr("Marqueur précédent")
+                        : row.key;
+                }
+                Text {
+                    width: 210px;
+                    vertical-alignment: center;
+                    font-family: Theme.mono;
+                    font-size: Theme.small;
+                    color: root.midi-learning == row.key ? Theme.accent : (row.source == "" ? Theme.muted : Theme.text);
+                    text: root.midi-learning == row.key ? @tr("Touche un bouton…") : (row.source == "" ? "—" : row.source);
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: @tr("Apprendre"); active: root.midi-learning == row.key; clicked => { root.midi-learn(row.key); } }
+                }
+                if row.source != "": VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: @tr("Oublier"); clicked => { root.midi-forget(row.key); } }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            SectionTitle { text: @tr("MISES À JOUR"); }
+            Text { text: @tr("ARKLIGHT LIVE version {}", root.app-version); color: Theme.text; }
+            Text {
+                color: root.update-state == 4 || root.update-state == 7 ? Theme.accent-2 : root.update-state == 5 ? Theme.accent : Theme.muted;
+                wrap: word-wrap;
+                text: root.update-state == 1 ? @tr("Recherche d'une mise à jour…")
+                    : root.update-state == 2 ? @tr("Tu as la dernière version.")
+                    : root.update-state == 3 ? @tr("Aucune version publiée pour l'instant.")
+                    : root.update-state == 4 ? @tr("Vérification impossible ({}).", root.update-detail)
+                    : root.update-state == 5 ? @tr("Nouvelle version {} disponible.", root.update-version)
+                    : root.update-state == 6 ? @tr("Téléchargement de la version {} : {}", root.update-version, root.update-detail)
+                    : root.update-state == 7 ? @tr("Arrête la lecture avant d'installer une mise à jour.")
+                    : root.update-state == 8 ? @tr("Cette version n'a pas d'installeur.")
+                    : "";
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                ToolButton { text: @tr("Rechercher une mise à jour"); enabled: root.update-state != 1 && root.update-state != 6; clicked => { root.check-update(); } }
+                if root.update-state == 5 || root.update-state == 7: ToolButton { text: @tr("Télécharger et installer"); active: true; clicked => { root.install-update(); } }
+            }
+            Text {
+                text: @tr("Les mises à jour ne s'installent jamais pendant la lecture.");
+                color: Theme.muted;
+                font-size: Theme.small;
+            }
+        }
+    }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "ARKLIGHT LIVE";
+    icon: @image-url("logo.png");
+    preferred-width: 1440px;
+    preferred-height: 900px;
+    background: Theme.bg;
+    default-font-family: Theme.ui-font;
+    default-font-size: Theme.font;
+
+    in-out property <string> current-page: "timeline";
+    in-out property <string> language: "fr";
+    in-out property <bool> playing: false;
+    in-out property <string> bpm: "124.00";
+    in-out property <string> position: "001.1.1";
+    // État du moteur (reçu par la socket locale, voir docs/PROTOCOLE.md)
+    in-out property <bool> engine-connected: false;
+    in-out property <bool> engine-starting: false;
+    in-out property <bool> blackout: false;
+    /// tempo suivi sur la MIDI clock, et MIDI clock reçue
+    in property <bool> midi-clock;
+    in property <bool> midi-clock-present;
+    in-out property <string> dmx-target;
+    in-out property <int> dmx-universe;
+    in-out property <string> dmx-rate;
+    in-out property <string> dmx-fixture;
+    in-out property <float> dmx-level;
+    in-out property <bool> video-running;
+    in-out property <string> video-output;
+    in-out property <string> video-fps;
+    in-out property <string> video-clip;
+    in-out property <string> engine-error;
+    /// saisie du tempo en cours : l'état du moteur ne doit pas écraser ce qu'on tape
+    out property <bool> bpm-editing: bpm-input.has-focus;
+    // Mise à jour (état transmis par ui/src/updates.rs)
+    in property <string> app-version;
+    in property <int> update-state;
+    in property <string> update-detail;
+    in property <string> update-version;
+
+    // Show en cours (reçu du moteur), pistes séparées par famille comme dans DaVinci Resolve.
+    in property <string> show-name;
+    in property <[TrackInfo]> video-tracks;
+    in property <[TrackInfo]> light-tracks;
+    in property <[TrackInfo]> audio-tracks;
+    in property <[MarkerView]> markers;
+    in property <float> playhead;
+    in property <int> beats-per-bar: 4;
+
+    /// Changement de langue (« fr » ou « en ») : géré côté Rust.
+    callback set-language(string);
+    /// Apparence changée (true = Studio clair) : enregistrée côté Rust.
+    callback appearance-changed(bool);
+    /// Actions envoyées au moteur : « toggle_play », « stop », « tap », « blackout ».
+    callback action(string);
+    callback set-bpm(string);
+    callback nudge-bpm(float);
+    callback check-update;
+    callback install-update;
+    /// timeline : se placer (en temps), muet / solo / verrou d'une piste
+    callback seek(float);
+    callback track-toggle(string, string);
+    /// fichier show
+    callback open-show;
+    callback save-show;
+    /// édition de la timeline
+    in property <bool> selected-is-cue;
+    in-out property <string> selected-track;
+    in-out property <string> selected-clip;
+    changed selected-track => { root.selection-changed(root.selected-track, root.selected-clip); }
+    changed selected-clip => { root.selection-changed(root.selected-track, root.selected-clip); }
+    callback clip-move(string, string, float);
+    callback clip-resize(string, string, float);
+    callback add-video(string);
+    callback add-cue(string);
+    callback cue-color(string, string, int);
+    callback cue-effect(string, string, string);
+    callback delete-clip(string, string);
+    callback fade(string, string, bool);
+    callback selection-changed(string, string);
+    /// séquenceur à pas
+    in property <[PatternView]> patterns;
+    in-out property <int> selected-pattern: 0;
+    callback seq-add-pattern;
+    callback seq-set-steps(string, int);
+    callback seq-set-bars(string, int);
+    callback seq-toggle-step(string, int, int);
+    callback seq-add-row(string);
+    callback seq-row-color(string, int);
+    callback seq-row-mode(string, int);
+    callback seq-delete-row(string, int);
+    callback seq-place(string);
+    /// page Médias
+    in property <[MediaRow]> media-rows;
+    in-out property <int> selected-media: -1;
+    in property <bool> ffmpeg;
+    in property <string> optimizing;
+    callback media-import;
+    callback media-add(string);
+    callback media-optimize(string);
+    callback media-remove(string);
+    /// MIDI learn (page Réglages)
+    in property <[MidiRow]> midi-rows;
+    in property <string> midi-devices;
+    in property <string> midi-learning;
+    callback midi-learn(string);
+    callback midi-forget(string);
+
+    VerticalLayout {
+        // ── Barre du haut ──────────────────────────────────────────────
+        Rectangle {
+            height: 44px;
+            background: Theme.panel;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Image { source: @image-url("logo.png"); width: 24px; height: 24px; }
+                }
+                Text {
+                    text: "ARKLIGHT LIVE";
+                    color: Theme.accent;
+                    font-weight: 700;
+                    letter-spacing: 1px;
+                    vertical-alignment: center;
+                }
+                Text { text: root.show-name; color: Theme.muted; vertical-alignment: center; overflow: elide; max-width: 260px; }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: @tr("Ouvrir"); clicked => { root.open-show(); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: @tr("Enregistrer"); clicked => { root.save-show(); } }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                // Transport : l'état affiché est toujours celui du moteur
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 4px;
+                        ToolButton { icon: root.playing ? "pause" : "play"; accessible-label: root.playing ? @tr("Pause") : @tr("Lecture"); active: root.playing; enabled: root.engine-connected; clicked => { root.action("toggle_play"); } }
+                        ToolButton { icon: "stop"; accessible-label: @tr("Stop"); enabled: root.engine-connected; clicked => { root.action("stop"); } }
+                    }
+                }
+                Rectangle { width: 10px; }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: "−"; enabled: root.engine-connected; clicked => { root.nudge-bpm(-1); } }
+                }
+                // BPM modifiable : taper une valeur puis Entrée
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 74px;
+                        height: 28px;
+                        border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: bpm-input.has-focus ? Theme.accent : Theme.line;
+                        background: Theme.panel-2;
+                        bpm-input := TextInput {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            text <=> root.bpm;
+                            color: Theme.text;
+                            font-family: Theme.mono;
+                            font-size: 14px;
+                            font-weight: 600;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                            enabled: root.engine-connected;
+                            accessible-label: @tr("Tempo");
+                            accepted => { root.set-bpm(self.text); self.clear-focus(); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: "+"; enabled: root.engine-connected; clicked => { root.nudge-bpm(1); } }
+                }
+                Text { text: "BPM"; color: Theme.muted; vertical-alignment: center; }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton {
+                        text: root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
+                        active: root.midi-clock;
+                        enabled: root.engine-connected;
+                        accessible-label: @tr("Source du tempo");
+                        clicked => { root.action("clock_source"); }
+                    }
+                }
+                Rectangle { width: 8px; }
+                Text { text: root.position; color: Theme.text; font-family: Theme.mono; font-size: 14px; vertical-alignment: center; }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: "TAP"; enabled: root.engine-connected; clicked => { root.action("tap"); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: @tr("NOIR"); active: root.blackout; enabled: root.engine-connected; clicked => { root.action("blackout"); } }
+                }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        }
+
+        // ── Zone de travail ───────────────────────────────────────────
+        // Panneaux modulables à venir : médias, aperçu, sortie, inspecteur au-dessus de la timeline.
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.bg;
+            if root.current-page == "media": MediaPage {
+                rows: root.media-rows;
+                selected <=> root.selected-media;
+                ffmpeg: root.ffmpeg;
+                optimizing: root.optimizing;
+                import => { root.media-import(); }
+                add-to-timeline(p) => { root.media-add(p); }
+                optimize(p) => { root.media-optimize(p); }
+                remove(p) => { root.media-remove(p); }
+            }
+            if root.current-page == "sequencer": SequencerPage {
+                patterns: root.patterns;
+                selected <=> root.selected-pattern;
+                playhead: root.playhead;
+                beats-per-bar: root.beats-per-bar;
+                add-pattern => { root.seq-add-pattern(); }
+                set-steps(id, n) => { root.seq-set-steps(id, n); }
+                set-bars(id, n) => { root.seq-set-bars(id, n); }
+                toggle-step(id, r, i) => { root.seq-toggle-step(id, r, i); }
+                add-row(id) => { root.seq-add-row(id); }
+                row-color(id, r) => { root.seq-row-color(id, r); }
+                row-mode(id, r) => { root.seq-row-mode(id, r); }
+                delete-row(id, r) => { root.seq-delete-row(id, r); }
+                place(id) => { root.seq-place(id); }
+            }
+            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media": Text {
+                text: @tr("Page à venir");
+                color: Theme.muted;
+            }
+            if root.current-page == "settings": SettingsPage {
+                language: root.language;
+                app-version: root.app-version;
+                update-state: root.update-state;
+                update-detail: root.update-detail;
+                update-version: root.update-version;
+                choose-language(lang) => { root.language = lang; root.set-language(lang); }
+                choose-light(light) => { Theme.light = light; root.appearance-changed(light); }
+                check-update => { root.check-update(); }
+                install-update => { root.install-update(); }
+                midi-rows: root.midi-rows;
+                midi-devices: root.midi-devices;
+                midi-learning: root.midi-learning;
+                midi-learn(k) => { root.midi-learn(k); }
+                midi-forget(k) => { root.midi-forget(k); }
+            }
+            if root.current-page == "timeline": Timeline {
+                video-tracks: root.video-tracks;
+                light-tracks: root.light-tracks;
+                audio-tracks: root.audio-tracks;
+                markers: root.markers;
+                playhead: root.playhead;
+                playing: root.playing;
+                beats-per-bar: root.beats-per-bar;
+                seek(b) => { root.seek(b); }
+                track-toggle(id, what) => { root.track-toggle(id, what); }
+                selected-is-cue: root.selected-is-cue;
+                selected-track <=> root.selected-track;
+                selected-clip <=> root.selected-clip;
+                clip-move(t, id, start) => { root.clip-move(t, id, start); }
+                clip-resize(t, id, length) => { root.clip-resize(t, id, length); }
+                add-video(t) => { root.add-video(t); }
+                add-cue(t) => { root.add-cue(t); }
+                cue-color(t, id, i) => { root.cue-color(t, id, i); }
+                cue-effect(t, id, e) => { root.cue-effect(t, id, e); }
+                delete-clip(t, id) => { root.delete-clip(t, id); }
+                fade(t, id, out) => { root.fade(t, id, out); }
+            }
+        }
+
+        // ── Barre d'état ──────────────────────────────────────────────
+        Rectangle {
+            height: 24px;
+            background: Theme.panel;
+            Rectangle { y: 0; height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 18px;
+                Text {
+                    text: root.engine-connected ? @tr("● Moteur connecté") : root.engine-starting ? @tr("○ Démarrage du moteur…") : @tr("○ Moteur non connecté");
+                    color: root.engine-connected ? Theme.accent : Theme.muted;
+                    font-family: Theme.mono;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                }
+                if root.engine-connected: HorizontalLayout {
+                    spacing: 6px;
+                    // témoin du PAR : s'allume avec le gradateur
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 10px;
+                            height: 10px;
+                            border-radius: 2px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            background: Theme.light-clip.with-alpha(root.dmx-level);
+                        }
+                    }
+                    Text {
+                        text: @tr("DMX {} · univers {} · {} Hz · {}", root.dmx-target, root.dmx-universe, root.dmx-rate, root.dmx-fixture);
+                        color: Theme.muted;
+                        font-family: Theme.mono;
+                        font-size: Theme.small;
+                        vertical-alignment: center;
+                    }
+                }
+                if root.engine-connected: Text {
+                    text: root.video-running
+                        ? @tr("Vidéo {} · {} i/s · {}", root.video-output, root.video-fps, root.video-clip == "" ? @tr("aucun clip") : root.video-clip)
+                        : @tr("Pas de sortie vidéo");
+                    color: Theme.muted;
+                    font-family: Theme.mono;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if root.update-state == 5: Text {
+                    text: @tr("Nouvelle version {} disponible — Réglages", root.update-version);
+                    color: Theme.accent;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                    TouchArea { clicked => { root.current-page = "settings"; } }
+                }
+                if root.engine-error != "": Text {
+                    text: root.engine-error;
+                    color: Theme.accent-2;
+                    font-size: Theme.small;
+                    overflow: elide;
+                    max-width: 420px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // ── Barre de navigation (en bas, façon Resolve / PANDORA) ─────
+        Rectangle {
+            height: 64px;
+            background: Theme.panel;
+            Rectangle { y: 0; height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                // Langue
+                HorizontalLayout {
+                    width: 180px;
+                    spacing: 6px;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        ToolButton { text: "FR"; active: root.language == "fr"; clicked => { root.language = "fr"; root.set-language("fr"); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        ToolButton { text: "EN"; active: root.language == "en"; clicked => { root.language = "en"; root.set-language("en"); } }
+                    }
+                }
+                // Pages, par groupes séparés d'un trait
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    NavItem { icon: "nav-media"; label: @tr("Médias"); active: root.current-page == "media"; clicked => { root.current-page = "media"; } }
+                    NavItem { icon: "nav-timeline"; label: @tr("Timeline"); active: root.current-page == "timeline"; clicked => { root.current-page = "timeline"; } }
+                    NavItem { icon: "nav-live"; label: @tr("Live"); active: root.current-page == "live"; clicked => { root.current-page = "live"; } }
+                    NavItem { icon: "nav-sequencer"; label: @tr("Séquenceur"); active: root.current-page == "sequencer"; clicked => { root.current-page = "sequencer"; } }
+                    VerticalLayout { alignment: center; padding-left: 6px; padding-right: 6px; Rectangle { width: 1px; height: 32px; background: Theme.line; } }
+                    NavItem { icon: "nav-lighting"; label: @tr("Lumière"); active: root.current-page == "light"; clicked => { root.current-page = "light"; } }
+                    NavItem { icon: "nav-mapping"; label: @tr("Mapping"); active: root.current-page == "mapping"; clicked => { root.current-page = "mapping"; } }
+                    NavItem { icon: "nav-simulator"; label: @tr("Simulateur"); active: root.current-page == "simulator"; clicked => { root.current-page = "simulator"; } }
+                    VerticalLayout { alignment: center; padding-left: 6px; padding-right: 6px; Rectangle { width: 1px; height: 32px; background: Theme.line; } }
+                    NavItem { icon: "nav-outputs"; label: @tr("Sorties"); active: root.current-page == "outputs"; clicked => { root.current-page = "outputs"; } }
+                }
+                // Apparence (Resolve sombre / Studio clair) et réglages
+                HorizontalLayout {
+                    width: 180px;
+                    alignment: end;
+                    NavItem { icon: "nav-appearance"; label: Theme.light ? @tr("Sombre") : @tr("Clair"); clicked => { Theme.light = !Theme.light; root.appearance-changed(Theme.light); } }
+                    NavItem { icon: "nav-settings"; label: @tr("Réglages"); active: root.current-page == "settings"; clicked => { root.current-page = "settings"; } }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,14 @@
+Lecture du morceau de démo depuis la timeline (160 temps à 124 BPM)…
+OK   Intro bleue — 468 trames, gradateur 153–153
+OK   Fondu d'entrée de l'intro — gradateur 4 → 72
+OK   Montée violette en pulsation — gradateur 0–255
+OK   Strobe avant le drop — 31 bascules allumé / éteint en 4 temps
+OK   Drop : flashs blancs et rouge du pattern — 30 trames blanches, 160 rouges
+OK   Outro ambre — 468 trames
+OK   Fondu de sortie de l'outro — gradateur 119 → 4
+OK   Noir après la fin du morceau — 65 trames
+OK   DMX régulier — 44.0 Hz, 0 trame(s) en retard, 0 erreur(s)
+OK   Vidéo sans image en retard — 225 i/s, 18787 images, 0 en retard
+OK   Pas de trou dans l'Art-Net — plus long écart 25 ms
+
+RÉSULTAT : VALIDÉ (11/11)

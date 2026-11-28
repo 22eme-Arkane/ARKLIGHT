@@ -1,0 +1,77 @@
+ARKLIGHT LIVE — moteur 0.0.1
+[show] « Démo » : 1 projecteur(s) → Art-Net 127.0.0.1 univers 0
+[dmx] Astera AX9 PowerPAR · DIM RGB · adr. 1
+[vidéo] media/test.mov : Hap 640×360 · 30.00 i/s · 120 images · boucle de 8 temps
+Moteur prêt — commandes sur 127.0.0.1:47810
+[commandes] client connecté 127.0.0.1:58016
+[midi] entrées : aucune
+[commandes] surveillance 0 (protocole 1)
+[vidéo] carte graphique : NVIDIA GeForce RTX 4070 Laptop GPU (Vulkan)
+[bilan 1 min] 032.1.2 124.0 BPM · DMX 44.0 Hz, 2647 trames, 0 en retard (max 5.0 ms), 0 erreurs · vidéo 221.1 i/s, 12769 images, 0 pas prêtes
+[bilan 2 min] 063.1.1 124.0 BPM · DMX 44.0 Hz, 5284 trames, 0 en retard (max 5.0 ms), 0 erreurs · vidéo 239.0 i/s, 26692 images, 0 pas prêtes
+[bilan 3 min] 094.1.1 124.0 BPM · DMX 44.0 Hz, 7921 trames, 0 en retard (max 5.0 ms), 0 erreurs · vidéo 231.0 i/s, 40722 images, 0 pas prêtes
+[bilan 4 min] 125.1.2 124.0 BPM · DMX 44.0 Hz, 10567 trames, 0 en retard (max 5.0 ms), 0 erreurs · vidéo 240.0 i/s, 54788 images, 0 pas prêtes
+[bilan 5 min] 156.1.1 124.0 BPM · DMX 44.0 Hz, 13205 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 239.0 i/s, 68528 images, 0 pas prêtes
+[bilan 6 min] 187.1.2 124.0 BPM · DMX 44.0 Hz, 15849 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 240.0 i/s, 82568 images, 0 pas prêtes
+[bilan 7 min] 218.1.1 124.0 BPM · DMX 44.0 Hz, 18486 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 238.0 i/s, 96417 images, 0 pas prêtes
+[bilan 8 min] 249.1.1 124.0 BPM · DMX 44.0 Hz, 21123 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 234.1 i/s, 110004 images, 0 pas prêtes
+[bilan 9 min] 280.1.2 124.0 BPM · DMX 44.0 Hz, 23769 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 236.9 i/s, 123833 images, 0 pas prêtes
+[bilan 10 min] 311.1.2 124.0 BPM · DMX 44.0 Hz, 26407 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 230.0 i/s, 137481 images, 0 pas prêtes
+[bilan 11 min] 342.1.1 124.0 BPM · DMX 44.0 Hz, 29045 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 234.1 i/s, 151210 images, 0 pas prêtes
+[bilan 12 min] 373.1.1 124.0 BPM · DMX 44.0 Hz, 31684 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 234.0 i/s, 165039 images, 0 pas prêtes
+[bilan 13 min] 404.1.1 124.0 BPM · DMX 44.0 Hz, 34321 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 234.1 i/s, 178559 images, 0 pas prêtes
+[bilan 14 min] 435.1.2 124.0 BPM · DMX 44.0 Hz, 36967 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 239.9 i/s, 192346 images, 0 pas prêtes
+[bilan 15 min] 466.1.1 124.0 BPM · DMX 44.0 Hz, 39604 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 231.0 i/s, 206015 images, 0 pas prêtes
+[bilan 16 min] 497.1.1 124.0 BPM · DMX 44.0 Hz, 42243 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 235.1 i/s, 219713 images, 0 pas prêtes
+[bilan 17 min] 528.1.1 124.0 BPM · DMX 44.0 Hz, 44883 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 238.0 i/s, 233542 images, 0 pas prêtes
+[bilan 18 min] 559.1.1 124.0 BPM · DMX 44.0 Hz, 47524 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 228.0 i/s, 247443 images, 0 pas prêtes
+[bilan 19 min] 590.1.1 124.0 BPM · DMX 44.0 Hz, 50161 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 234.9 i/s, 261308 images, 0 pas prêtes
+[bilan 20 min] 621.1.2 124.0 BPM · DMX 44.0 Hz, 52808 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 236.0 i/s, 274881 images, 0 pas prêtes
+[bilan 21 min] 652.1.2 124.0 BPM · DMX 44.0 Hz, 55446 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 231.1 i/s, 288896 images, 0 pas prêtes
+[bilan 22 min] 683.1.1 124.0 BPM · DMX 44.0 Hz, 58084 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 232.0 i/s, 302611 images, 0 pas prêtes
+[bilan 23 min] 714.1.1 124.0 BPM · DMX 44.0 Hz, 60721 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 240.0 i/s, 316552 images, 0 pas prêtes
+[bilan 24 min] 745.1.2 124.0 BPM · DMX 44.0 Hz, 63368 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 235.0 i/s, 330033 images, 0 pas prêtes
+[bilan 25 min] 776.1.2 124.0 BPM · DMX 44.0 Hz, 66007 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 229.1 i/s, 343682 images, 0 pas prêtes
+[bilan 26 min] 807.1.1 124.0 BPM · DMX 44.0 Hz, 68644 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 239.1 i/s, 357342 images, 0 pas prêtes
+[bilan 27 min] 838.1.1 124.0 BPM · DMX 44.0 Hz, 71281 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 238.1 i/s, 371433 images, 0 pas prêtes
+[bilan 28 min] 869.1.2 124.0 BPM · DMX 44.0 Hz, 73927 trames, 0 en retard (max 5.5 ms), 0 erreurs · vidéo 237.1 i/s, 385550 images, 0 pas prêtes
+[bilan 29 min] 900.1.1 124.0 BPM · DMX 44.0 Hz, 76564 trames, 0 en retard (max 10.3 ms), 0 erreurs · vidéo 237.0 i/s, 399163 images, 0 pas prêtes
+[bilan 30 min] 931.1.1 124.0 BPM · DMX 44.0 Hz, 79201 trames, 0 en retard (max 10.3 ms), 0 erreurs · vidéo 230.0 i/s, 412742 images, 0 pas prêtes
+[bilan 31 min] 962.1.2 124.0 BPM · DMX 44.0 Hz, 81847 trames, 0 en retard (max 10.3 ms), 0 erreurs · vidéo 231.1 i/s, 426210 images, 0 pas prêtes
+[bilan 32 min] 993.1.1 124.0 BPM · DMX 44.0 Hz, 84483 trames, 0 en retard (max 10.3 ms), 0 erreurs · vidéo 236.0 i/s, 440192 images, 0 pas prêtes
+[bilan 33 min] 1024.1.2 124.0 BPM · DMX 44.0 Hz, 87129 trames, 0 en retard (max 10.3 ms), 0 erreurs · vidéo 234.8 i/s, 454213 images, 0 pas prêtes
+[bilan 34 min] 1055.1.2 124.0 BPM · DMX 44.0 Hz, 89768 trames, 0 en retard (max 10.3 ms), 0 erreurs · vidéo 230.0 i/s, 468029 images, 0 pas prêtes
+[bilan 35 min] 1086.1.2 124.0 BPM · DMX 44.0 Hz, 92407 trames, 0 en retard (max 10.3 ms), 0 erreurs · vidéo 236.9 i/s, 481907 images, 0 pas prêtes
+[bilan 36 min] 1117.1.1 124.0 BPM · DMX 44.0 Hz, 95043 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 495841 images, 0 pas prêtes
+[bilan 37 min] 1148.1.2 124.0 BPM · DMX 44.0 Hz, 97688 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 510267 images, 0 pas prêtes
+[bilan 38 min] 1179.1.1 124.0 BPM · DMX 44.0 Hz, 100324 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 524644 images, 0 pas prêtes
+[bilan 39 min] 1210.1.1 124.0 BPM · DMX 44.0 Hz, 102959 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 539019 images, 0 pas prêtes
+[bilan 40 min] 1241.1.1 124.0 BPM · DMX 44.0 Hz, 105604 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 239.9 i/s, 553443 images, 0 pas prêtes
+[bilan 41 min] 1272.1.1 124.0 BPM · DMX 44.0 Hz, 108240 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 567515 images, 0 pas prêtes
+[bilan 42 min] 1303.1.1 124.0 BPM · DMX 44.0 Hz, 110885 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 581940 images, 0 pas prêtes
+[bilan 43 min] 1334.1.1 124.0 BPM · DMX 44.0 Hz, 113520 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 596311 images, 0 pas prêtes
+[bilan 44 min] 1365.1.2 124.0 BPM · DMX 44.0 Hz, 116165 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 610736 images, 0 pas prêtes
+[bilan 45 min] 1396.1.1 124.0 BPM · DMX 44.0 Hz, 118801 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 625111 images, 0 pas prêtes
+[bilan 46 min] 1427.1.2 124.0 BPM · DMX 44.0 Hz, 121445 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 639530 images, 0 pas prêtes
+[bilan 47 min] 1458.1.1 124.0 BPM · DMX 44.0 Hz, 124081 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 653905 images, 0 pas prêtes
+[bilan 48 min] 1489.1.2 124.0 BPM · DMX 44.0 Hz, 126726 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 668331 images, 0 pas prêtes
+[bilan 49 min] 1520.1.1 124.0 BPM · DMX 44.0 Hz, 129361 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 682701 images, 0 pas prêtes
+[bilan 50 min] 1551.1.2 124.0 BPM · DMX 44.0 Hz, 132006 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 697126 images, 0 pas prêtes
+[bilan 51 min] 1582.1.1 124.0 BPM · DMX 44.0 Hz, 134642 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 711501 images, 0 pas prêtes
+[bilan 52 min] 1613.1.2 124.0 BPM · DMX 44.0 Hz, 137286 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 725318 images, 0 pas prêtes
+[bilan 53 min] 1644.1.1 124.0 BPM · DMX 44.0 Hz, 139921 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 739562 images, 0 pas prêtes
+[bilan 54 min] 1675.1.2 124.0 BPM · DMX 44.0 Hz, 142566 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 753744 images, 0 pas prêtes
+[bilan 55 min] 1706.1.1 124.0 BPM · DMX 44.0 Hz, 145201 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 767754 images, 0 pas prêtes
+[bilan 56 min] 1737.1.2 124.0 BPM · DMX 44.0 Hz, 147846 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 782044 images, 0 pas prêtes
+[bilan 57 min] 1768.1.1 124.0 BPM · DMX 44.0 Hz, 150482 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 796417 images, 0 pas prêtes
+[bilan 58 min] 1799.1.2 124.0 BPM · DMX 44.0 Hz, 153126 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 810799 images, 0 pas prêtes
+[bilan 59 min] 1830.1.1 124.0 BPM · DMX 44.0 Hz, 155762 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.0 i/s, 825106 images, 0 pas prêtes
+[bilan 60 min] 1861.1.2 124.0 BPM · DMX 44.0 Hz, 158407 trames, 1 en retard (max 25.9 ms), 0 erreurs · vidéo 240.1 i/s, 839496 images, 0 pas prêtes
+Durée atteinte : arrêt du moteur
+[commandes] client parti 127.0.0.1:58016 (fin)
+── Bilan ──────────────────────────────
+Durée            3600.3 s
+Position         1861.1.2 à 124.00 BPM
+DMX              158408 trames, 44.0 Hz, 1 en retard, retard max 25.92 ms, 0 erreurs d'envoi
+Vidéo            839497 images, 240.1 i/s, 0 pas prêtes à temps
+                 dernière erreur : fermeture de la sortie refusée pendant la lecture

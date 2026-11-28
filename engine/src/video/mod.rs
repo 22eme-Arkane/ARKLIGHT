@@ -1,0 +1,194 @@
+//! Vidéo : lecture d'un clip HAP calé sur le tempo, sortie plein écran (wgpu).
+//!
+//! Deux fils : le **lecteur** lit et décompresse à l'avance les images qui vont être affichées
+//! (selon l'horloge maître), le **rendu** (fil principal) ne fait qu'envoyer à la carte
+//! graphique l'image prête. Image pas prête à temps : la dernière reste à l'écran.
+
+pub mod hap;
+pub use arklight_live_media::mov;
+pub mod output;
+pub mod testclip;
+
+use crate::shared::{Shared, lock};
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// Images préparées à l'avance (environ 0,2 s à 60 i/s).
+const LOOKAHEAD: usize = 12;
+/// Pas de la prévision : une image de sortie à 60 i/s.
+const LOOKAHEAD_STEP: f64 = 1.0 / 60.0;
+
+/// Image décompressée, prête pour la carte graphique.
+pub struct Frame {
+    pub index: u32,
+    pub format: hap::TexFormat,
+    pub data: Vec<u8>,
+}
+
+pub struct Clip {
+    pub path: PathBuf,
+    pub media_bpm: f64,
+    pub track: mov::Track,
+    pub format: hap::TexFormat,
+    /// longueur de la boucle, en temps : le clip se cale sur le tempo
+    pub loop_beats: f64,
+    cache: Mutex<HashMap<u32, Arc<Frame>>>,
+}
+
+impl Clip {
+    /// Ouvre un clip HAP. `clip_bpm` : tempo auquel le clip a été conçu (sa durée y fait un
+    /// nombre entier de temps).
+    pub fn open(path: &Path, clip_bpm: f64) -> Result<Clip, String> {
+        let track = mov::open(path)?;
+        let format = hap::codec_format(&track.codec)
+            .ok_or_else(|| format!("format « {} » : seuls les clips HAP sont lus (Hap, Hap Alpha, Hap Q, Hap R)", track.codec_name()))?;
+        if track.width == 0 || track.height == 0 || track.width > 16384 || track.height > 16384 {
+            return Err(format!("taille d'image impossible ({}×{})", track.width, track.height));
+        }
+        let loop_beats = (track.duration() * clip_bpm / 60.0).round().max(1.0);
+        Ok(Clip { path: path.to_path_buf(), media_bpm: clip_bpm, track, format, loop_beats, cache: Mutex::new(HashMap::new()) })
+    }
+
+    pub fn frame_count(&self) -> u32 {
+        self.track.samples.len() as u32
+    }
+
+    /// Image à afficher pour une position de l'horloge.
+    pub fn frame_at(&self, beats: f64) -> u32 {
+        let n = self.frame_count().max(1);
+        let beats = if beats.is_finite() { beats } else { 0.0 };
+        let p = beats.rem_euclid(self.loop_beats) / self.loop_beats;
+        ((p * n as f64).floor() as u32).min(n - 1)
+    }
+
+    /// Image prête, si le lecteur l'a déjà préparée.
+    pub fn ready(&self, index: u32) -> Option<Arc<Frame>> {
+        lock(&self.cache).get(&index).cloned()
+    }
+
+    pub fn describe(&self) -> String {
+        format!(
+            "{} {}×{} · {:.2} i/s · {} images · boucle de {} temps",
+            self.format.name(),
+            self.track.width,
+            self.track.height,
+            self.track.fps,
+            self.frame_count(),
+            self.loop_beats
+        )
+    }
+}
+
+/// Fil du lecteur : prépare les prochaines images du show selon l'horloge (tous les clips qui
+/// seront visibles dans les ~0,2 s à venir, y compris le début du clip suivant).
+pub fn reader(shared: &Shared) {
+    crate::priority::raise_thread(crate::priority::Level::AboveNormal);
+    let mut files: HashMap<PathBuf, File> = HashMap::new();
+    let mut raw: Vec<u8> = Vec::new();
+    let mut decoder = snap::raw::Decoder::new();
+    let mut wanted: Vec<(usize, u32)> = Vec::with_capacity(LOOKAHEAD * crate::show::MAX_LAYERS);
+    let mut layers = Vec::with_capacity(crate::show::MAX_LAYERS);
+    while !shared.quitting() {
+        let show = shared.prepared();
+        // images des prochains instants : (clip, image)
+        let t = shared.transport();
+        wanted.clear();
+        for k in 0..LOOKAHEAD {
+            let ahead = if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 };
+            show.layers_at(t.beats + ahead, &mut layers);
+            for l in &layers {
+                let key = (Arc::as_ptr(&l.clip) as usize, l.clip.frame_at(l.local));
+                if !wanted.contains(&key) {
+                    wanted.push(key);
+                }
+            }
+        }
+        for clip in &show.clips {
+            let id = Arc::as_ptr(clip) as usize;
+            lock(&clip.cache).retain(|i, _| wanted.contains(&(id, *i)));
+        }
+        files.retain(|path, _| show.clips.iter().any(|c| &c.path == path));
+
+        let missing = wanted.iter().find_map(|&(id, i)| {
+            let clip = show.clips.iter().find(|c| Arc::as_ptr(c) as usize == id)?;
+            (!lock(&clip.cache).contains_key(&i)).then(|| (clip.clone(), i))
+        });
+        let Some((clip, index)) = missing else {
+            std::thread::sleep(Duration::from_millis(2));
+            continue;
+        };
+        if !files.contains_key(&clip.path) {
+            match File::open(&clip.path) {
+                Ok(f) => {
+                    files.insert(clip.path.clone(), f);
+                }
+                Err(e) => {
+                    lock(&shared.video).last_error = format!("clip illisible : {e}");
+                    std::thread::sleep(Duration::from_millis(500));
+                    continue;
+                }
+            }
+        }
+        let Some((offset, size)) = clip.track.samples.get(index as usize).copied() else { continue };
+        raw.resize(size as usize, 0);
+        let read = files.get_mut(&clip.path).map(|f| f.seek(SeekFrom::Start(offset)).and_then(|_| f.read_exact(&mut raw)));
+        if let Some(Err(e)) = read {
+            lock(&shared.video).last_error = format!("lecture de l'image {index} : {e}");
+            files.remove(&clip.path); // rouvert au prochain tour (clé USB rebranchée…)
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        }
+        let mut data = Vec::with_capacity(clip.format.data_len(clip.track.width, clip.track.height));
+        let expected = clip.format.data_len(clip.track.width, clip.track.height);
+        match hap::decode(&raw, &mut data, &mut decoder) {
+            Ok(format) if data.len() >= expected => {
+                data.truncate(expected);
+                lock(&clip.cache).insert(index, Arc::new(Frame { index, format, data }));
+            }
+            Ok(_) => {
+                lock(&shared.video).last_error = format!("image {index} trop courte");
+                insert_placeholder(&clip, index);
+            }
+            Err(e) => {
+                lock(&shared.video).last_error = format!("image {index} : {e}");
+                insert_placeholder(&clip, index);
+            }
+        }
+    }
+}
+
+/// Image abîmée : on la marque comme « prête » en reprenant la plus proche déjà décodée, pour
+/// ne pas la relire en boucle ; à défaut, le rendu garde simplement la dernière image.
+fn insert_placeholder(clip: &Clip, index: u32) {
+    let mut cache = lock(&clip.cache);
+    let near = cache.values().min_by_key(|f| f.index.abs_diff(index)).cloned();
+    if let Some(f) = near {
+        cache.insert(index, f);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frame_follows_beats() {
+        let dir = std::env::temp_dir().join(format!("arklight-live-clip-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("c.mov");
+        testclip::TestClip { width: 32, height: 16, fps: 30, bpm: 120.0, beats: 8 }.write(&path).unwrap();
+        let clip = Clip::open(&path, 120.0).unwrap();
+        assert_eq!(clip.loop_beats, 8.0);
+        assert_eq!(clip.frame_count(), 120);
+        assert_eq!(clip.frame_at(0.0), 0);
+        assert_eq!(clip.frame_at(4.0), 60);
+        assert_eq!(clip.frame_at(8.0), 0, "boucle");
+        assert_eq!(clip.frame_at(-1.0), 105);
+        assert_eq!(clip.frame_at(f64::INFINITY), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

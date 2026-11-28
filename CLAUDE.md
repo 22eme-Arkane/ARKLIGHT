@@ -1,0 +1,173 @@
+# CLAUDE.md — ARKLIGHT LIVE
+
+Instructions pour Claude Code sur ce projet. Le cahier des charges complet (document vivant) :
+https://claude.ai/artifact/Nqn1m9CEe8Mc95SCJfmxwq — en cas de doute, il fait foi.
+
+## Le projet en bref
+
+Logiciel Windows de live vidéo + lumière sur timeline musicale (façon DaVinci Resolve), avec
+séquenceur à pas (16/32/64), grille live (façon Resolume), lumière DMX (façon Blackout), mapping de
+projection, pixel mapping et simulateur 3D. Utilisé en show : **il ne doit jamais planter en live**.
+La stabilité passe avant toute fonctionnalité.
+
+Langue : identifiants de code en anglais ; commentaires, docs et textes d'interface en français
+(traduits en anglais via `@tr`), comme dans ARKLIGHT.
+
+## Fusion avec ARKLIGHT (décidée le 28/11/2026)
+
+ARKLIGHT LIVE va absorber ARKLIGHT : tous ses projecteurs (y compris cinéma) et toutes ses
+fonctions y seront intégrés, et le programme gardera à terme le seul nom **ARKLIGHT**.
+En attendant : réutiliser les crates d'ARKLIGHT comme dépendances (jamais de copie), et ne pas
+figer le nom « ARKLIGHT LIVE » là où il serait pénible à changer (dossier des réglages : une
+seule constante, `ui/src/settings.rs`). Le plan d'intégration et le renommage restent à faire.
+
+## Architecture (décidée)
+
+Workspace Rust unique, deux programmes séparés :
+
+- `engine/` (`arklight-live-engine`) — joue le show : horloge maître, rendu vidéo (wgpu), mapping,
+  sorties vidéo, DMX (Art-Net/sACN), entrées MIDI/OSC/tablette. Continue à jouer même si
+  l'interface est fermée ou plantée.
+- `ui/` (`arklight-live`, Slint) — édite et pilote le show. Ne fait jamais de temps réel critique.
+  Fichiers `.slint` dans `ui/slint/`, traductions dans `ui/translations/`.
+- `protocol/` (`arklight-live-protocol`) — messages échangés et format du show, partagés par les deux programmes.
+- `media-probe/` (`arklight-live-media`) — lecture des en-têtes de médias (QuickTime, HAP), partagée.
+- `common/` (`arkane-common`) — mécaniques communes reprises d'ARKLIGHT (mise à jour automatique).
+- Lien UI ↔ moteur : socket locale pour les commandes et l'état (`docs/PROTOCOLE.md`) ;
+  mémoire partagée pour l'aperçu vidéo (à venir).
+- Toute commande (souris, MIDI, OSC, tablette, clavier) devient une **action** du moteur.
+  Aucun contrôleur n'est codé en dur.
+- Une seule **horloge maître**, dans le moteur.
+- Fichier show : format texte lisible et versionnable (JSON via serde).
+
+## Réutiliser ARKLIGHT — ne pas recoder ce qui existe
+
+ARKLIGHT (`..\ARKLIGHT PC\rust`, même auteur, Apache-2.0, Rust + Slint + wgpu) contient déjà
+beaucoup de briques. Avant d'écrire une fonction, vérifier si elle existe là-bas.
+Les crates sont déclarées dans `[workspace.dependencies]` du `Cargo.toml` racine (chemin relatif).
+
+| Besoin | Où le prendre dans ARKLIGHT |
+|---|---|
+| Simulateur 3D (scène, projecteurs, faisceaux, ombres) | `arklight-render` |
+| Bibliothèque de projecteurs, moteur lumière, DMX, annuler/rétablir | `arklight-core` |
+| Art-Net, sACN, RDM | `arklight-net` |
+| Contrôleurs MIDI | `arklight-midi` |
+| Fournisseurs d'IA, AIODOS, Ollama, clés | `arklight-ai` |
+| Plan de feu, exports | `arklight-plot` |
+| Mise à jour automatique (Releases GitHub) | `arklight-desktop/src/update.rs` |
+| Traduction FR/EN (`@tr`, .po, `i18n.rs`) | `arklight-desktop/build.rs`, `src/i18n.rs`, `ui/translations/` |
+| Raccourcis personnalisables, clavier AZERTY dessiné | `arklight-desktop/src/shortcuts.rs` |
+| Instance unique, nouveautés, projets, dictée / commande vocale | `arklight-desktop/src/single.rs`, `news.rs`, `projects.rs`, `dictation.rs`, `voice.rs` |
+| Composants d'interface, icônes, dialogues | `arklight-desktop/ui/*.slint`, `ui/icons/` |
+
+Le code d'`arklight-desktop` est une application, pas une bibliothèque : pour le réutiliser,
+extraire les mécaniques communes (mise à jour, i18n, raccourcis, instance unique…) dans une crate
+partagée (ex. `arkane-common`) utilisée par les deux logiciels, plutôt que de copier-coller.
+**Ne jamais modifier ARKLIGHT sans le demander à Matthieu.**
+
+## Règles de stabilité (obligatoires dans `engine/`)
+
+- Pas de `unwrap()` / `expect()` / `panic!` dans les chemins exécutés pendant le show.
+- Pas de chargement de fichier, de décodage lourd ni d'allocation importante dans la boucle de
+  rendu ou DMX : tout est préparé à l'avance.
+- Repli : clip illisible → dernière image conservée ; commande manquante → DMX figé sur son dernier état.
+- Fils d'exécution séparés : horloge, rendu, DMX (~44 Hz), entrées.
+- Pas de mise à jour, de génération IA ni de tâche lourde en mode show.
+- Chaque version se valide par un test d'endurance (1 h pour la V0, 8 h avant un vrai show).
+
+## Vocabulaire (à utiliser dans le code)
+
+| Français | Code |
+|---|---|
+| Show | `Show` |
+| Piste | `Track` |
+| Clip vidéo | `VideoClip` |
+| Cue lumière | `LightCue` |
+| Pattern / pas | `Pattern` / `Step` |
+| Scène | `Scene` |
+| Fixture | `Fixture` |
+| Surface | `Surface` |
+| Action | `Action` |
+| Média optimisé / proxy | `OptimizedMedia` / `ProxyMedia` |
+
+## Interface
+
+- Deux apparences dès le départ : **Resolve** (sombre, par défaut) et **Studio clair**, au choix.
+  Détails : `docs/THEME.md` et `ui/slint/theme.slint` (global `Theme`, propriété `light`).
+  Ne jamais coder une couleur en dur : toujours passer par `Theme`.
+- Maquettes : https://claude.ai/artifact/Wdh3m5qWyzCGTpSG1b4p6k (artboards « 01 · Resolve » et « 05 · Apparence claire »).
+- **Navigation en bas** avec icônes et libellés, façon barre de pages Resolve, comme dans PANDORA
+  (pas d'onglets en haut). Icônes de la barre redessinées d'après la planche PANDORA
+  (`ui/slint/icons/nav-*.svg`), les autres reprises d'ARKLIGHT (`ui/slint/icons/`).
+- **Timeline** : en-têtes de pistes à gauche, séparés en familles VIDÉO / LUMIÈRE / AUDIO,
+  avec muet (M), solo (S) et verrou par piste, comme dans DaVinci Resolve.
+- Panneaux modulables (déplacer, redimensionner, réduire, masquer, espaces de travail sauvegardés)
+  et détachables sur un autre écran (ex. simulateur 3D sur un écran, programme sur l'autre).
+- Vocabulaire des médias repris de Resolve : « Générer un média optimisé », « Générer un média proxy »,
+  « Utiliser le média optimisé si disponible », « Gestion des médias ».
+
+## V0 — Socle : validée (28/11/2026, voir `essais/BILAN.md`)
+
+Objectif : un clip vidéo et un PAR synchronisés sur un BPM, 1 h sans décrochage.
+
+1. ✅ Protocole UI ↔ moteur : `docs/PROTOCOLE.md`, crate `protocol/`.
+2. ✅ Moteur : horloge maître + tap tempo (`clock.rs`), fils séparés relancés s'ils plantent (`main.rs`).
+3. ✅ Art-Net 1 univers via `arklight-net` ; PAR pris dans la bibliothèque d'`arklight-core`
+   (Astera AX9, mode DIM RGB par défaut) qui flashe sur chaque temps (`dmx.rs`).
+4. ✅ Clip HAP (Hap, Hap Alpha, Hap Q, Hap R) calé sur le tempo, plein écran sur le 2e écran
+   (`video/`). Clip de test : `--make-test-clip`. Pas d'encodeur HAP sur ce PC (pas de ffmpeg).
+5. ✅ UI reliée au moteur (`ui/src/engine_link.rs`) : transport, BPM, TAP, noir, état DMX/vidéo ;
+   lance le moteur s'il ne répond pas.
+6. Socle commun : ✅ traduction FR/EN, ✅ réglages mémorisés (langue, apparence) ;
+   ✅ mise à jour automatique : crate `common/` (`arkane-common`), page Réglages ; dépôt des versions
+   à confirmer (`ui/src/updates.rs`, `SOURCE`).
+7. ✅ Test d'endurance d'1 h (3e passage) : horloge ±2 ms, DMX 44 Hz sans perte, vidéo sans retard,
+   mémoire stable. Relancer : `.\scripts\essai-v0.ps1 -Endurance 3600` + `scripts/surveillance.py`.
+
+## V1 — Timeline : validée (28/11/2026, `scripts/validation-v1.py` 11/11)
+
+Plan et tranches : `docs/V1_PLAN.md`. Fait :
+- ✅ Modèle de show (`protocol/src/show.rs`, JSON) : 4 pistes vidéo, 2 lumière, audio ; clips
+  vidéo, cues lumière (fixe, flash, pulsation, strobe), patterns, marqueurs, patch ; HTP / LTP.
+- ✅ Moteur : show préparé à côté puis basculé (`engine/src/show.rs`) ; « aller à » ; 4 couches
+  vidéo composées avec leur opacité (`video/output.rs`) ; cues et patterns sur les projecteurs
+  patchés ; priorités Windows et anti-veille en lecture (`priority.rs`).
+- ✅ Patterns à pas 16/32/64 sur 1/2/4 mesures, lignes « trigger » ou « gate », posés dans la
+  timeline comme des blocs répétés ; page Séquenceur (`ui/slint/sequencer.slint`).
+- ✅ MIDI clock en entrée (`engine/src/midi_clock.rs`, entrées d'`arklight-midi`), bouton INT / MIDI ;
+  MIDI learn (boutons → actions, rangés dans le show, page Réglages).
+- ✅ Interface : timeline (`ui/slint/timeline.slint`) : règle en mesures avec marqueurs, tête de
+  lecture, zoom (Ctrl + molette), clic pour se placer ; ajouter, glisser, rogner, supprimer clips et
+  cues, couleur et effet des cues ; muet / solo / verrou ; ouvrir / enregistrer (`ui/src/show_view.rs`).
+- ✅ Icônes de navigation d'après les planches PANDORA (`docs/design/pandora/`, `ui/slint/icons/nav-*.svg`) ;
+  logo : celui d'ARKLIGHT (choix de Matthieu).
+- Morceau de démo : `shows/demo-morceau.json` ; essai : `.\scripts\essai-v1.ps1`.
+- ✅ Page Médias (`ui/slint/media.slint`) : médias du show, infos lues par la crate `media-probe/`
+  (`arklight-live-media`, en-têtes QuickTime partagés avec le moteur), « Générer un média
+  optimisé » (HAP Q par FFmpeg ; FFmpeg absent de ce PC : non essayé).
+- ✅ Fondus d'entrée et de sortie des clips vidéo et des cues (`fade_in` / `fade_out`, en temps).
+- Validation : `scripts/validation-v1.py` (joue le morceau de démo en entier et vérifie le DMX envoyé).
+
+## Version suivante : V2 — Live
+
+Cahier des charges : grille live, scènes, quantification ; enregistrement live vers timeline ;
+Ableton Link ; interface tablette. Validation : un set improvisé de 30 min.
+Avant un vrai show : endurance de 8 h, essai sur un vrai node Art-Net et un vrai contrôleur MIDI.
+
+## Commandes
+
+```
+cargo run -p arklight-live-engine -- --help    # moteur (options : clip, sortie, Art-Net, projecteur…)
+cargo run -p arklight-live-ui                   # interface (lance le moteur s'il ne tourne pas)
+cargo test --workspace
+.\scripts\essai-v0.ps1                         # essai V0 : clip de test + PAR + interface
+.\scripts\essai-v1.ps1                         # essai V1 : morceau de démo + interface
+python scripts/surveillance.py 3600 journal.txt # surveillance d'un test d'endurance (moteur lancé avec --artnet 127.0.0.1)
+python scripts/validation-v1.py rapport.txt     # validation V1 (moteur lancé avec --show shows/demo-morceau.json --artnet 127.0.0.1)
+```
+
+## Autres références
+
+- FilmCraft / ArtCraft (Rust, MIT/Apache 2.0) : `..\artcraft-main` — mécaniques de montage et de compositing (titrage).
+- PANDORA : module des fournisseurs d'IA (Seedance…) à partager pour « Générer une loop ».
+- QLC+ (timeline lumière), Chataigne (séquencement MIDI/OSC/DMX), Open Fixture Library.

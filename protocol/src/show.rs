@@ -1,0 +1,638 @@
+//! Le show : fichier projet (JSON lisible et versionnable), partagé par l'interface et le moteur.
+//!
+//! Positions et durées en **temps** (beats, fractionnaires), à partir de 0 : la timeline suit le
+//! tempo. Mesure 1 = temps 0 à 4 (en 4/4).
+
+use serde::{Deserialize, Serialize};
+
+/// Version du format de fichier.
+pub const SHOW_FORMAT: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Show {
+    #[serde(default = "format_version")]
+    pub format: u32,
+    pub name: String,
+    pub bpm: f64,
+    #[serde(default = "four")]
+    pub beats_per_bar: u32,
+    /// pistes, de haut en bas comme dans la timeline (V4… V1, L1, L2, A1)
+    pub tracks: Vec<Track>,
+    /// projecteurs patchés
+    #[serde(default)]
+    pub fixtures: Vec<FixturePatch>,
+    /// marqueurs de structure (intro, couplet, refrain, drop, break)
+    #[serde(default)]
+    pub markers: Vec<Marker>,
+    /// patterns du séquenceur à pas, posés dans la timeline comme des blocs
+    #[serde(default)]
+    pub patterns: Vec<Pattern>,
+    /// boutons MIDI appris (MIDI learn) → actions du moteur
+    #[serde(default)]
+    pub midi_map: Vec<MidiMapping>,
+    /// médias du show (page Médias), chemins de fichiers
+    #[serde(default)]
+    pub media: Vec<String>,
+    #[serde(default)]
+    pub dmx: DmxOutput,
+}
+
+fn format_version() -> u32 {
+    SHOW_FORMAT
+}
+fn four() -> u32 {
+    4
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackKind {
+    Video,
+    Light,
+    Audio,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Track {
+    /// identifiant stable (« V1 », « L2 »…)
+    pub id: String,
+    pub kind: TrackKind,
+    pub name: String,
+    #[serde(default)]
+    pub mute: bool,
+    #[serde(default)]
+    pub solo: bool,
+    #[serde(default)]
+    pub lock: bool,
+    #[serde(default)]
+    pub clips: Vec<Clip>,
+}
+
+/// Un bloc posé sur une piste.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Clip {
+    pub id: String,
+    /// début, en temps
+    pub start: f64,
+    /// durée, en temps
+    pub length: f64,
+    pub content: ClipContent,
+}
+
+/// Facteur de fondu (0..1) à l'instant `beat` d'un bloc [start, end[ avec ses fondus.
+pub fn fade_factor(beat: f64, start: f64, end: f64, fade_in: f64, fade_out: f64) -> f64 {
+    let mut f = 1.0;
+    if fade_in.is_finite() && fade_in > 0.0 {
+        f = f64::min(f, (beat - start) / fade_in);
+    }
+    if fade_out.is_finite() && fade_out > 0.0 {
+        f = f64::min(f, (end - beat) / fade_out);
+    }
+    if f.is_finite() { f.clamp(0.0, 1.0) } else { 1.0 }
+}
+
+impl Clip {
+    pub fn end(&self) -> f64 {
+        self.start + self.length
+    }
+
+    /// Fondus du clip (vidéo ou cue), en temps.
+    pub fn fades(&self) -> (f64, f64) {
+        match &self.content {
+            ClipContent::Video(v) => (v.fade_in, v.fade_out),
+            ClipContent::Light(q) => (q.fade_in, q.fade_out),
+            _ => (0.0, 0.0),
+        }
+    }
+
+    pub fn contains(&self, beat: f64) -> bool {
+        beat >= self.start && beat < self.end()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClipContent {
+    Video(VideoClip),
+    Light(LightCue),
+    Audio(AudioRef),
+    /// bloc de pattern (piste lumière) : le pattern se répète sur toute la durée du bloc
+    Pattern(PatternRef),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PatternRef {
+    /// identifiant du pattern dans `Show::patterns`
+    pub pattern: String,
+}
+
+/// Ce qu'un bouton de contrôleur peut déclencher (toujours une action du moteur).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ControlAction {
+    TogglePlay,
+    Stop,
+    Tap,
+    Blackout,
+    BpmUp,
+    BpmDown,
+    NextMarker,
+    PrevMarker,
+}
+
+impl ControlAction {
+    pub const ALL: [ControlAction; 8] = [
+        ControlAction::TogglePlay,
+        ControlAction::Stop,
+        ControlAction::Tap,
+        ControlAction::Blackout,
+        ControlAction::BpmUp,
+        ControlAction::BpmDown,
+        ControlAction::NextMarker,
+        ControlAction::PrevMarker,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            ControlAction::TogglePlay => "toggle_play",
+            ControlAction::Stop => "stop",
+            ControlAction::Tap => "tap",
+            ControlAction::Blackout => "blackout",
+            ControlAction::BpmUp => "bpm_up",
+            ControlAction::BpmDown => "bpm_down",
+            ControlAction::NextMarker => "next_marker",
+            ControlAction::PrevMarker => "prev_marker",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<ControlAction> {
+        ControlAction::ALL.into_iter().find(|a| a.key() == key)
+    }
+}
+
+/// Un bouton MIDI : note ou contrôleur (CC), canal 1..16.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum MidiSource {
+    Note { channel: u8, note: u8 },
+    Cc { channel: u8, cc: u8 },
+}
+
+impl MidiSource {
+    /// Bouton pressé dans ce message (note jouée, ou CC qui passe au-dessus de la moitié).
+    pub fn pressed(data: &[u8]) -> Option<MidiSource> {
+        let (&status, rest) = data.split_first()?;
+        let channel = (status & 0x0f) + 1;
+        match (status & 0xf0, rest) {
+            (0x90, [note, vel, ..]) if *vel > 0 => Some(MidiSource::Note { channel, note: *note & 0x7f }),
+            (0xb0, [cc, value, ..]) if *value >= 64 => Some(MidiSource::Cc { channel, cc: *cc & 0x7f }),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            MidiSource::Note { channel, note } => format!("note {note} · canal {channel}"),
+            MidiSource::Cc { channel, cc } => format!("CC {cc} · canal {channel}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MidiMapping {
+    pub source: MidiSource,
+    pub action: ControlAction,
+}
+
+/// Longueurs proposées, comme dans le cahier des charges.
+pub const PATTERN_STEPS: [u32; 3] = [16, 32, 64];
+pub const PATTERN_BARS: [u32; 3] = [1, 2, 4];
+
+/// Pattern du séquenceur : 16, 32 ou 64 pas sur 1, 2 ou 4 mesures, en plusieurs lignes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Pattern {
+    pub id: String,
+    pub name: String,
+    pub steps: u32,
+    pub bars: u32,
+    #[serde(default)]
+    pub rows: Vec<PatternRow>,
+}
+
+/// Une ligne du pattern : une cible lumière et ses pas.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PatternRow {
+    pub name: String,
+    /// projecteurs visés (identifiants du patch) ; vide : tous
+    #[serde(default)]
+    pub fixtures: Vec<String>,
+    #[serde(default = "white")]
+    pub color: [f64; 3],
+    #[serde(default)]
+    pub mode: StepMode,
+    /// valeur de chaque pas : 0 = éteint, sinon vélocité (0..1) ; autant de valeurs que de pas
+    pub steps: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepMode {
+    /// déclencher : flash qui décroît pendant le pas
+    #[default]
+    Trigger,
+    /// maintenir : plein pendant tout le pas
+    Gate,
+}
+
+impl Pattern {
+    /// Pattern vide de `steps` pas sur `bars` mesures, avec une ligne « Flash » blanche.
+    pub fn new(id: &str, name: &str, steps: u32, bars: u32) -> Pattern {
+        Pattern { id: id.into(), name: name.into(), steps, bars, rows: vec![PatternRow::new("Flash", steps as usize)] }
+    }
+
+    /// Durée d'un tour du pattern, en temps.
+    pub fn length_beats(&self, beats_per_bar: u32) -> f64 {
+        (self.bars.max(1) * beats_per_bar.max(1)) as f64
+    }
+
+    /// Pas joué à `local` temps du début du bloc : (numéro du pas, avancée dans le pas 0..1).
+    pub fn step_at(&self, local: f64, beats_per_bar: u32) -> (usize, f64) {
+        let len = self.length_beats(beats_per_bar);
+        let steps = self.steps.max(1) as f64;
+        let pos = if local.is_finite() { local.rem_euclid(len) } else { 0.0 } / len * steps;
+        let index = (pos.floor() as usize).min(self.steps.max(1) as usize - 1);
+        (index, pos.fract())
+    }
+
+    /// Change le nombre de pas : les pas existants sont étirés ou resserrés (le motif garde sa place).
+    pub fn set_steps(&mut self, steps: u32) {
+        let old = self.steps.max(1) as usize;
+        for row in &mut self.rows {
+            let mut next = vec![0.0; steps as usize];
+            for (i, v) in row.steps.iter().enumerate().take(old) {
+                let j = i * steps as usize / old;
+                if let Some(slot) = next.get_mut(j) {
+                    *slot = f64::max(*slot, *v);
+                }
+            }
+            row.steps = next;
+        }
+        self.steps = steps;
+    }
+}
+
+impl PatternRow {
+    pub fn new(name: &str, steps: usize) -> PatternRow {
+        PatternRow { name: name.into(), fixtures: Vec::new(), color: white(), mode: StepMode::Trigger, steps: vec![0.0; steps] }
+    }
+}
+
+/// Clip vidéo : un média HAP, calé sur le tempo.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VideoClip {
+    /// chemin du fichier (absolu, ou relatif au dossier du show)
+    pub media: String,
+    /// tempo d'origine du média : fixe la longueur de sa boucle (voir le moteur)
+    #[serde(default = "default_clip_bpm")]
+    pub media_bpm: f64,
+    /// décalage dans le média, en temps
+    #[serde(default)]
+    pub offset: f64,
+    #[serde(default = "one")]
+    pub opacity: f64,
+    /// fondus d'entrée et de sortie, en temps (0 : coupe franche)
+    #[serde(default)]
+    pub fade_in: f64,
+    #[serde(default)]
+    pub fade_out: f64,
+}
+
+fn default_clip_bpm() -> f64 {
+    120.0
+}
+fn one() -> f64 {
+    1.0
+}
+
+/// Cue lumière : état ou animation des projecteurs visés.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LightCue {
+    pub name: String,
+    /// projecteurs visés (identifiants du patch) ; vide : tous
+    #[serde(default)]
+    pub fixtures: Vec<String>,
+    /// couleur RVB 0..1
+    #[serde(default = "white")]
+    pub color: [f64; 3],
+    /// intensité 0..1
+    #[serde(default = "one")]
+    pub intensity: f64,
+    #[serde(default)]
+    pub effect: CueEffect,
+    /// fondus d'entrée et de sortie, en temps (0 : coupe franche)
+    #[serde(default)]
+    pub fade_in: f64,
+    #[serde(default)]
+    pub fade_out: f64,
+}
+
+fn white() -> [f64; 3] {
+    [1.0, 1.0, 1.0]
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CueEffect {
+    /// état fixe
+    #[default]
+    Static,
+    /// flash sur chaque temps, décroissance rapide
+    BeatFlash,
+    /// flash toutes les `every` temps (1 = chaque temps, 4 = chaque mesure)
+    Pulse { every: f64 },
+    /// stroboscope : `per_beat` éclairs par temps
+    Strobe { per_beat: f64 },
+}
+
+/// Audio de référence (forme d'onde) : affichage seulement en V1.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AudioRef {
+    pub media: String,
+}
+
+/// Un projecteur patché (modèle de la bibliothèque d'ARKLIGHT).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FixturePatch {
+    pub id: String,
+    pub name: String,
+    /// identifiant dans la bibliothèque (« astera.ax9 »)
+    pub fixture: String,
+    pub mode: String,
+    /// adresse DMX (1..512)
+    pub address: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Marker {
+    pub beat: f64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DmxOutput {
+    /// destination Art-Net
+    pub target: String,
+    pub universe: u16,
+}
+
+impl Default for DmxOutput {
+    fn default() -> Self {
+        Self { target: "255.255.255.255".into(), universe: 0 }
+    }
+}
+
+/// Durée d'un clip « sans fin » (show de démonstration, mode `--clip`) : un milliard de temps,
+/// plus de 6 ans à 300 BPM. (Avec 4096 temps, le test d'endurance V0 s'est retrouvé sans vidéo
+/// ni flash au bout de 33 minutes.)
+pub const LONG: f64 = 1.0e9;
+
+impl Show {
+    /// Show vide : les pistes de la V1 (4 vidéo, 2 lumière, 1 audio) et un PAR.
+    pub fn empty(name: &str) -> Show {
+        let track = |id: &str, kind, name: &str| Track { id: id.into(), kind, name: name.into(), mute: false, solo: false, lock: false, clips: Vec::new() };
+        Show {
+            format: SHOW_FORMAT,
+            name: name.into(),
+            bpm: 124.0,
+            beats_per_bar: 4,
+            tracks: vec![
+                track("V4", TrackKind::Video, "Vidéo 4"),
+                track("V3", TrackKind::Video, "Vidéo 3"),
+                track("V2", TrackKind::Video, "Vidéo 2"),
+                track("V1", TrackKind::Video, "Vidéo 1"),
+                track("L1", TrackKind::Light, "Lumière 1"),
+                track("L2", TrackKind::Light, "Lumière 2"),
+                track("A1", TrackKind::Audio, "Audio de référence"),
+            ],
+            fixtures: vec![FixturePatch { id: "par1".into(), name: "PAR face".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 1 }],
+            markers: Vec::new(),
+            patterns: Vec::new(),
+            midi_map: Vec::new(),
+            media: Vec::new(),
+            dmx: DmxOutput::default(),
+        }
+    }
+
+    /// Show de démonstration : un clip sur V1 et un flash sur chaque temps sur L1, sans fin.
+    pub fn demo(media: Option<&str>, media_bpm: f64) -> Show {
+        let mut show = Show::empty("Démo");
+        if let Some(media) = media {
+            if let Some(v1) = show.track_mut("V1") {
+                v1.clips.push(Clip {
+                    id: "c1".into(),
+                    start: 0.0,
+                    length: LONG,
+                    content: ClipContent::Video(VideoClip { media: media.into(), media_bpm, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+                });
+            }
+        }
+        if let Some(l1) = show.track_mut("L1") {
+            l1.clips.push(Clip {
+                id: "q1".into(),
+                start: 0.0,
+                length: LONG,
+                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0 }),
+            });
+        }
+        show
+    }
+
+    /// Rend absolus les chemins de médias relatifs au dossier `base` du fichier show : le show
+    /// circule ensuite entre le moteur et l'interface sans perdre ses médias.
+    pub fn absolutize_media(&mut self, base: &std::path::Path) {
+        let fix = |m: &mut String| {
+            if std::path::Path::new(m.as_str()).is_relative() {
+                *m = base.join(&*m).to_string_lossy().into_owned();
+            }
+        };
+        self.media.iter_mut().for_each(fix);
+        for t in &mut self.tracks {
+            for c in &mut t.clips {
+                match &mut c.content {
+                    ClipContent::Video(v) => fix(&mut v.media),
+                    ClipContent::Audio(a) => fix(&mut a.media),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    pub fn track_mut(&mut self, id: &str) -> Option<&mut Track> {
+        self.tracks.iter_mut().find(|t| t.id == id)
+    }
+
+    /// Une piste joue-t-elle ? (muet et solo, comme dans Resolve : si une piste de la même
+    /// famille est en solo, seules les pistes en solo jouent)
+    pub fn track_audible(&self, track: &Track) -> bool {
+        if track.mute {
+            return false;
+        }
+        let any_solo = self.tracks.iter().any(|t| t.kind == track.kind && t.solo);
+        !any_solo || track.solo
+    }
+
+    /// Fin du dernier clip (hors clips « sans fin »), en temps.
+    pub fn length(&self) -> f64 {
+        self.tracks.iter().flat_map(|t| &t.clips).map(|c| if c.length >= LONG { c.start } else { c.end() }).fold(0.0, f64::max)
+    }
+
+    /// Problèmes qui empêchent de jouer ce show (vide : tout va bien).
+    pub fn validate(&self) -> Vec<String> {
+        let mut errors = Vec::new();
+        if self.format > SHOW_FORMAT {
+            errors.push(format!("show au format {} : ce logiciel lit le format {SHOW_FORMAT}", self.format));
+        }
+        if !self.bpm.is_finite() || !(20.0..=300.0).contains(&self.bpm) {
+            errors.push(format!("tempo {} hors plage (20 à 300)", self.bpm));
+        }
+        for t in &self.tracks {
+            for c in &t.clips {
+                if !c.start.is_finite() || !c.length.is_finite() || c.length <= 0.0 || c.start < 0.0 {
+                    errors.push(format!("{} : clip « {} » mal placé", t.id, c.id));
+                }
+                let ok = matches!(
+                    (&t.kind, &c.content),
+                    (TrackKind::Video, ClipContent::Video(_))
+                        | (TrackKind::Light, ClipContent::Light(_) | ClipContent::Pattern(_))
+                        | (TrackKind::Audio, ClipContent::Audio(_))
+                );
+                if !ok {
+                    errors.push(format!("{} : le clip « {} » n'a pas sa place sur cette piste", t.id, c.id));
+                }
+                if let ClipContent::Pattern(r) = &c.content {
+                    if !self.patterns.iter().any(|p| p.id == r.pattern) {
+                        errors.push(format!("{} : le bloc « {} » vise un pattern inconnu ({})", t.id, c.id, r.pattern));
+                    }
+                }
+            }
+        }
+        for p in &self.patterns {
+            if !PATTERN_STEPS.contains(&p.steps) || !PATTERN_BARS.contains(&p.bars) {
+                errors.push(format!("pattern « {} » : {} pas sur {} mesure(s) (16, 32 ou 64 pas sur 1, 2 ou 4 mesures)", p.name, p.steps, p.bars));
+            }
+            if p.rows.iter().any(|r| r.steps.len() != p.steps as usize) {
+                errors.push(format!("pattern « {} » : une ligne n'a pas {} pas", p.name, p.steps));
+            }
+        }
+        for f in &self.fixtures {
+            if f.address == 0 || f.address > 512 {
+                errors.push(format!("projecteur « {} » : adresse {} invalide", f.id, f.address));
+            }
+        }
+        errors
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn demo_lasts_for_ever() {
+        let show = Show::demo(Some("m.mov"), 120.0);
+        // 8 heures à 300 BPM : la démo joue toujours
+        let beat = 8.0 * 3600.0 * 300.0 / 60.0;
+        assert!(show.tracks.iter().flat_map(|t| &t.clips).all(|c| c.contains(beat)));
+    }
+
+    #[test]
+    fn demo_roundtrip_and_valid() {
+        let show = Show::demo(Some("media/test.mov"), 120.0);
+        assert!(show.validate().is_empty());
+        let json = serde_json::to_string_pretty(&show).unwrap();
+        let back: Show = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, show);
+        assert!(json.contains("\"type\": \"beat_flash\""));
+    }
+
+    #[test]
+    fn solo_and_mute() {
+        let mut show = Show::empty("t");
+        show.tracks[0].solo = true; // V4 en solo
+        assert!(show.track_audible(&show.tracks[0]));
+        assert!(!show.track_audible(&show.tracks[1]), "V3 coupée par le solo de V4");
+        assert!(show.track_audible(&show.tracks[4]), "les pistes lumière ne sont pas touchées");
+        show.tracks[4].mute = true;
+        assert!(!show.track_audible(&show.tracks[4]));
+    }
+
+    #[test]
+    fn validation_catches_errors() {
+        let mut show = Show::empty("t");
+        show.bpm = 0.0;
+        show.tracks[4].clips.push(Clip {
+            id: "x".into(),
+            start: 0.0,
+            length: 4.0,
+            content: ClipContent::Video(VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+        });
+        let e = show.validate();
+        assert_eq!(e.len(), 2, "{e:?}");
+    }
+
+    #[test]
+    fn pattern_steps_and_resize() {
+        let mut p = Pattern::new("p1", "P", 16, 1);
+        // 16 pas sur une mesure de 4 temps : un pas par double croche
+        assert_eq!(p.step_at(0.0, 4), (0, 0.0));
+        assert_eq!(p.step_at(1.125, 4), (4, 0.5));
+        assert_eq!(p.step_at(4.0, 4), (0, 0.0), "boucle");
+        p.rows[0].steps[4] = 1.0;
+        p.rows[0].steps[12] = 0.5;
+        p.set_steps(32);
+        assert_eq!(p.rows[0].steps.len(), 32);
+        assert_eq!(p.rows[0].steps[8], 1.0);
+        assert_eq!(p.rows[0].steps[24], 0.5);
+        p.set_steps(16);
+        assert_eq!(p.rows[0].steps[4], 1.0);
+        let mut show = Show::empty("t");
+        show.patterns.push(p);
+        show.tracks[4].clips.push(Clip { id: "b".into(), start: 0.0, length: 16.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
+        assert!(show.validate().is_empty());
+        show.tracks[4].clips[0].content = ClipContent::Pattern(PatternRef { pattern: "zz".into() });
+        assert_eq!(show.validate().len(), 1);
+    }
+
+    #[test]
+    fn fades() {
+        assert_eq!(fade_factor(5.0, 0.0, 16.0, 0.0, 0.0), 1.0);
+        assert_eq!(fade_factor(1.0, 0.0, 16.0, 4.0, 0.0), 0.25);
+        assert_eq!(fade_factor(14.0, 0.0, 16.0, 0.0, 4.0), 0.5);
+        assert_eq!(fade_factor(-1.0, 0.0, 16.0, 4.0, 4.0), 0.0);
+        assert_eq!(fade_factor(8.0, 0.0, 16.0, f64::NAN, 4.0), 1.0);
+    }
+
+    #[test]
+    fn midi_buttons() {
+        assert_eq!(MidiSource::pressed(&[0x91, 36, 100]), Some(MidiSource::Note { channel: 2, note: 36 }));
+        assert_eq!(MidiSource::pressed(&[0x90, 36, 0]), None, "note relâchée");
+        assert_eq!(MidiSource::pressed(&[0x80, 36, 64]), None);
+        assert_eq!(MidiSource::pressed(&[0xb0, 7, 127]), Some(MidiSource::Cc { channel: 1, cc: 7 }));
+        assert_eq!(MidiSource::pressed(&[0xb0, 7, 10]), None);
+        assert_eq!(MidiSource::pressed(&[0xf8]), None);
+        assert_eq!(ControlAction::from_key("bpm_up"), Some(ControlAction::BpmUp));
+        let m = MidiMapping { source: MidiSource::Note { channel: 1, note: 60 }, action: ControlAction::Tap };
+        let json = serde_json::to_string(&m).unwrap();
+        assert_eq!(json, r#"{"source":{"type":"note","channel":1,"note":60},"action":"tap"}"#);
+    }
+
+    #[test]
+    fn minimal_file_loads() {
+        let json = r#"{"name":"m","bpm":128,"tracks":[{"id":"L1","kind":"light","name":"L","clips":[
+            {"id":"q","start":0,"length":8,"content":{"type":"light","name":"rouge","color":[1,0,0]}}]}]}"#;
+        let show: Show = serde_json::from_str(json).unwrap();
+        assert_eq!(show.beats_per_bar, 4);
+        assert!(matches!(&show.tracks[0].clips[0].content, ClipContent::Light(c) if c.intensity == 1.0 && c.effect == CueEffect::Static));
+        assert_eq!(show.length(), 8.0);
+    }
+}

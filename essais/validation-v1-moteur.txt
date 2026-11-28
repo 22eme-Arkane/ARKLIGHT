@@ -1,0 +1,11 @@
+ARKLIGHT LIVE — moteur 0.0.1
+[show] « Démo — un morceau » : 1 projecteur(s) → Art-Net 127.0.0.1 univers 0
+[dmx] Astera AX9 PowerPAR · DIM RGB · adr. 1
+[vidéo] shows\../media/test.mov : Hap 640×360 · 30.00 i/s · 120 images · boucle de 8 temps
+Moteur prêt — commandes sur 127.0.0.1:47810
+[midi] entrées : aucune
+[vidéo] carte graphique : NVIDIA GeForce RTX 4070 Laptop GPU (Vulkan)
+[commandes] client connecté 127.0.0.1:57958
+[commandes] validation-v1 0 (protocole 2)
+[bilan 1 min] 029.4.4 124.0 BPM · DMX 44.0 Hz, 2645 trames, 0 en retard (max 1.5 ms), 0 erreurs · vidéo 228.0 i/s, 13318 images, 0 pas prêtes
+[commandes] client parti 127.0.0.1:57958 (Une connexion existante a dû être fermée par l’hôte distant. (os error 10054))

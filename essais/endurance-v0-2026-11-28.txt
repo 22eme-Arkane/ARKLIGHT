@@ -1,0 +1,195 @@
+Test d'endurance V0 — moteur release, clip media/test.mov (fenêtre), Art-Net 127.0.0.1, PAR Astera AX9 DIM RGB, 124 BPM, 3600 s
+[  1.00 min] 032.1.1 · DMX 44.0 Hz, 2645 trames, retard max 18.3 ms · Art-Net reçu 2642, écart max 41 ms · vidéo 226 i/s, 13103 images · dérive max 8.81 ms · 0 anomalies
+[  1.37 min] ANOMALIE trou Art-Net de 114 ms
+[  1.37 min] ANOMALIE trame DMX en retard (total 1)
+[  1.44 min] ANOMALIE trame DMX en retard (total 2)
+[  1.44 min] ANOMALIE trou Art-Net de 104 ms
+[  1.44 min] ANOMALIE trame DMX en retard (total 3)
+[  2.00 min] 063.1.1 · DMX 44.0 Hz, 5274 trames, retard max 91.5 ms · Art-Net reçu 5271, écart max 114 ms · vidéo 227 i/s, 26743 images · dérive max 8.81 ms · 5 anomalies
+[  2.68 min] ANOMALIE trame DMX en retard (total 4)
+[  2.68 min] ANOMALIE trame DMX en retard (total 5)
+[  2.69 min] ANOMALIE trame DMX en retard (total 6)
+[  2.74 min] ANOMALIE trame DMX en retard (total 7)
+[  2.75 min] ANOMALIE trame DMX en retard (total 8)
+[  2.78 min] ANOMALIE trame DMX en retard (total 9)
+[  2.80 min] ANOMALIE trame DMX en retard (total 10)
+[  2.82 min] ANOMALIE trame DMX en retard (total 11)
+[  3.00 min] 094.1.1 · DMX 44.0 Hz, 7904 trames, retard max 91.5 ms · Art-Net reçu 7901, écart max 114 ms · vidéo 215 i/s, 39874 images · dérive max 8.81 ms · 13 anomalies
+[  3.71 min] ANOMALIE trame DMX en retard (total 12)
+[  3.74 min] ANOMALIE trame DMX en retard (total 13)
+[  3.86 min] ANOMALIE trame DMX en retard (total 14)
+[  3.86 min] ANOMALIE trame DMX en retard (total 15)
+[  3.88 min] ANOMALIE trou Art-Net de 105 ms
+[  3.88 min] ANOMALIE trame DMX en retard (total 16)
+[  4.00 min] 125.1.1 · DMX 44.0 Hz, 10535 trames, retard max 91.5 ms · Art-Net reçu 10532, écart max 114 ms · vidéo 212 i/s, 53113 images · dérive max 8.81 ms · 19 anomalies
+[  5.00 min] 156.1.1 · DMX 44.0 Hz, 13175 trames, retard max 91.5 ms · Art-Net reçu 13172, écart max 114 ms · vidéo 223 i/s, 66373 images · dérive max 8.81 ms · 19 anomalies
+[  5.09 min] ANOMALIE trame DMX en retard (total 17)
+[  5.09 min] ANOMALIE trame DMX en retard (total 18)
+[  5.97 min] ANOMALIE trame DMX en retard (total 19)
+[  5.98 min] ANOMALIE trame DMX en retard (total 20)
+[  6.00 min] 187.1.1 · DMX 44.2 Hz, 15809 trames, retard max 91.5 ms · Art-Net reçu 15806, écart max 114 ms · vidéo 197 i/s, 79668 images · dérive max 8.81 ms · 23 anomalies
+[  6.03 min] ANOMALIE trou Art-Net de 79 ms
+[  6.03 min] ANOMALIE trame DMX en retard (total 22)
+[  6.26 min] ANOMALIE trame DMX en retard (total 23)
+[  6.50 min] ANOMALIE trou Art-Net de 66 ms
+[  6.50 min] ANOMALIE trame DMX en retard (total 24)
+[  6.56 min] ANOMALIE trou Art-Net de 122 ms
+[  6.56 min] ANOMALIE trame DMX en retard (total 25)
+[  6.66 min] ANOMALIE trou Art-Net de 102 ms
+[  6.66 min] ANOMALIE trame DMX en retard (total 26)
+[  6.72 min] ANOMALIE trou Art-Net de 91 ms
+[  6.72 min] ANOMALIE trame DMX en retard (total 27)
+[  6.94 min] ANOMALIE trou Art-Net de 70 ms
+[  6.94 min] ANOMALIE trame DMX en retard (total 28)
+[  7.00 min] 218.1.1 · DMX 43.9 Hz, 18429 trames, retard max 99.5 ms · Art-Net reçu 18426, écart max 122 ms · vidéo 214 i/s, 92607 images · dérive max 8.81 ms · 36 anomalies
+[  7.75 min] ANOMALIE trame DMX en retard (total 29)
+[  7.78 min] ANOMALIE trou Art-Net de 150 ms
+[  7.78 min] ANOMALIE trame DMX en retard (total 30)
+[  8.00 min] 249.1.1 · DMX 44.0 Hz, 21062 trames, retard max 127.8 ms · Art-Net reçu 21059, écart max 150 ms · vidéo 217 i/s, 105798 images · dérive max 8.81 ms · 39 anomalies
+[  8.17 min] ANOMALIE trame DMX en retard (total 31)
+[  8.54 min] ANOMALIE trame DMX en retard (total 32)
+[  9.00 min] 280.1.1 · DMX 44.0 Hz, 23701 trames, retard max 127.8 ms · Art-Net reçu 23698, écart max 150 ms · vidéo 204 i/s, 118694 images · dérive max 8.81 ms · 41 anomalies
+[ 10.00 min] 311.1.1 · DMX 44.0 Hz, 26341 trames, retard max 127.8 ms · Art-Net reçu 26338, écart max 150 ms · vidéo 217 i/s, 127231 images · dérive max 8.81 ms · 41 anomalies
+[ 10.06 min] ANOMALIE trame DMX en retard (total 33)
+[ 10.06 min] ANOMALIE trame DMX en retard (total 34)
+[ 10.12 min] ANOMALIE trou Art-Net de 71 ms
+[ 10.12 min] ANOMALIE trame DMX en retard (total 35)
+[ 10.51 min] ANOMALIE trou Art-Net de 70 ms
+[ 10.51 min] ANOMALIE trame DMX en retard (total 36)
+[ 11.00 min] 342.1.1 · DMX 44.0 Hz, 28972 trames, retard max 127.8 ms · Art-Net reçu 28969, écart max 150 ms · vidéo 221 i/s, 140342 images · dérive max 8.81 ms · 47 anomalies
+[ 12.00 min] 373.1.1 · DMX 44.0 Hz, 31612 trames, retard max 127.8 ms · Art-Net reçu 31609, écart max 150 ms · vidéo 230 i/s, 153863 images · dérive max 8.81 ms · 47 anomalies
+[ 13.00 min] 404.1.1 · DMX 44.0 Hz, 34252 trames, retard max 127.8 ms · Art-Net reçu 34249, écart max 150 ms · vidéo 223 i/s, 167482 images · dérive max 8.81 ms · 47 anomalies
+[ 14.00 min] 435.1.1 · DMX 44.0 Hz, 36893 trames, retard max 127.8 ms · Art-Net reçu 36890, écart max 150 ms · vidéo 226 i/s, 181064 images · dérive max 8.81 ms · 47 anomalies
+[ 15.00 min] 466.1.1 · DMX 44.0 Hz, 39533 trames, retard max 127.8 ms · Art-Net reçu 39530, écart max 150 ms · vidéo 222 i/s, 194628 images · dérive max 8.81 ms · 47 anomalies
+[ 16.00 min] 497.1.1 · DMX 44.0 Hz, 42172 trames, retard max 127.8 ms · Art-Net reçu 42169, écart max 150 ms · vidéo 231 i/s, 207815 images · dérive max 8.81 ms · 47 anomalies
+[ 17.00 min] 528.1.1 · DMX 44.0 Hz, 44813 trames, retard max 127.8 ms · Art-Net reçu 44810, écart max 150 ms · vidéo 224 i/s, 221368 images · dérive max 8.81 ms · 47 anomalies
+[ 17.38 min] ANOMALIE trame DMX en retard (total 37)
+[ 17.41 min] ANOMALIE trame DMX en retard (total 38)
+[ 17.41 min] ANOMALIE trame DMX en retard (total 39)
+[ 17.41 min] ANOMALIE trame DMX en retard (total 40)
+[ 17.42 min] ANOMALIE trame DMX en retard (total 41)
+[ 17.42 min] ANOMALIE trame DMX en retard (total 42)
+[ 17.42 min] ANOMALIE trame DMX en retard (total 43)
+[ 17.42 min] ANOMALIE trame DMX en retard (total 44)
+[ 17.42 min] ANOMALIE trame DMX en retard (total 45)
+[ 17.42 min] ANOMALIE trame DMX en retard (total 46)
+[ 17.43 min] ANOMALIE trame DMX en retard (total 47)
+[ 17.44 min] ANOMALIE trame DMX en retard (total 48)
+[ 17.45 min] ANOMALIE trame DMX en retard (total 49)
+[ 17.45 min] ANOMALIE trame DMX en retard (total 50)
+[ 17.45 min] ANOMALIE trame DMX en retard (total 51)
+[ 18.00 min] 559.1.1 · DMX 44.0 Hz, 47435 trames, retard max 127.8 ms · Art-Net reçu 47432, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 19.00 min] 590.1.1 · DMX 44.0 Hz, 50073 trames, retard max 127.8 ms · Art-Net reçu 50070, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 20.00 min] 620.4.4 · DMX 44.1 Hz, 52713 trames, retard max 127.8 ms · Art-Net reçu 52710, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 21.00 min] 652.1.1 · DMX 44.0 Hz, 55353 trames, retard max 127.8 ms · Art-Net reçu 55350, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 22.00 min] 683.1.1 · DMX 44.0 Hz, 57994 trames, retard max 127.8 ms · Art-Net reçu 57991, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 23.00 min] 714.1.1 · DMX 44.0 Hz, 60633 trames, retard max 127.8 ms · Art-Net reçu 60630, écart max 150 ms · vidéo 57 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 24.00 min] 745.1.1 · DMX 44.0 Hz, 63274 trames, retard max 127.8 ms · Art-Net reçu 63271, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 25.00 min] 776.1.1 · DMX 44.0 Hz, 65914 trames, retard max 127.8 ms · Art-Net reçu 65911, écart max 150 ms · vidéo 57 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 26.00 min] 807.1.1 · DMX 44.0 Hz, 68553 trames, retard max 127.8 ms · Art-Net reçu 68550, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 27.00 min] 838.1.1 · DMX 44.0 Hz, 71194 trames, retard max 127.8 ms · Art-Net reçu 71191, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 28.00 min] 868.4.4 · DMX 44.0 Hz, 73832 trames, retard max 127.8 ms · Art-Net reçu 73829, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 29.00 min] 899.4.4 · DMX 44.0 Hz, 76472 trames, retard max 127.8 ms · Art-Net reçu 76469, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 8.81 ms · 62 anomalies
+[ 29.05 min] ANOMALIE trame DMX en retard (total 52)
+[ 29.18 min] ANOMALIE trame DMX en retard (total 53)
+[ 29.45 min] ANOMALIE trame DMX en retard (total 54)
+[ 29.49 min] ANOMALIE trame DMX en retard (total 55)
+[ 29.61 min] ANOMALIE trou Art-Net de 66 ms
+[ 29.61 min] ANOMALIE trame DMX en retard (total 56)
+[ 29.67 min] ANOMALIE trame DMX en retard (total 57)
+[ 29.73 min] ANOMALIE trame DMX en retard (total 58)
+[ 29.85 min] ANOMALIE trame DMX en retard (total 59)
+[ 29.92 min] ANOMALIE trame DMX en retard (total 60)
+[ 30.00 min] 931.1.1 · DMX 43.9 Hz, 79101 trames, retard max 127.8 ms · Art-Net reçu 79098, écart max 150 ms · vidéo 57 i/s, 226659 images · dérive max 8.81 ms · 72 anomalies
+[ 30.05 min] ANOMALIE trame DMX en retard (total 61)
+[ 30.40 min] ANOMALIE trame DMX en retard (total 62)
+[ 30.45 min] ANOMALIE trame DMX en retard (total 63)
+[ 30.65 min] ANOMALIE trame DMX en retard (total 64)
+[ 31.00 min] 962.1.1 · DMX 44.0 Hz, 81736 trames, retard max 127.8 ms · Art-Net reçu 81733, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 8.81 ms · 76 anomalies
+[ 31.18 min] ANOMALIE trame DMX en retard (total 65)
+[ 32.00 min] ANOMALIE trame DMX en retard (total 66)
+[ 32.00 min] 992.4.4 · DMX 44.0 Hz, 84373 trames, retard max 127.8 ms · Art-Net reçu 84370, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 78 anomalies
+[ 32.14 min] ANOMALIE trame DMX en retard (total 67)
+[ 32.50 min] ANOMALIE trame DMX en retard (total 68)
+[ 32.52 min] ANOMALIE trame DMX en retard (total 69)
+[ 32.75 min] ANOMALIE trame DMX en retard (total 70)
+[ 32.76 min] ANOMALIE trame DMX en retard (total 71)
+[ 32.77 min] ANOMALIE trame DMX en retard (total 72)
+[ 32.77 min] ANOMALIE trame DMX en retard (total 73)
+[ 32.77 min] ANOMALIE trame DMX en retard (total 74)
+[ 32.82 min] ANOMALIE trame DMX en retard (total 75)
+[ 32.84 min] ANOMALIE trame DMX en retard (total 76)
+[ 32.86 min] ANOMALIE trame DMX en retard (total 77)
+[ 32.90 min] ANOMALIE trame DMX en retard (total 78)
+[ 32.91 min] ANOMALIE trame DMX en retard (total 79)
+[ 32.91 min] ANOMALIE trou Art-Net de 66 ms
+[ 32.91 min] ANOMALIE trame DMX en retard (total 80)
+[ 32.93 min] ANOMALIE trou Art-Net de 70 ms
+[ 32.93 min] ANOMALIE trame DMX en retard (total 81)
+[ 32.95 min] ANOMALIE trame DMX en retard (total 82)
+[ 32.95 min] ANOMALIE trame DMX en retard (total 83)
+[ 32.96 min] ANOMALIE trame DMX en retard (total 84)
+[ 33.00 min] 1024.1.1 · DMX 44.0 Hz, 86990 trames, retard max 127.8 ms · Art-Net reçu 86987, écart max 150 ms · vidéo 56 i/s, 226659 images · dérive max 8.81 ms · 98 anomalies
+[ 33.01 min] ANOMALIE trou Art-Net de 61 ms
+[ 33.01 min] ANOMALIE trame DMX en retard (total 85)
+[ 33.02 min] ANOMALIE trou Art-Net de 69 ms
+[ 33.02 min] ANOMALIE trame DMX en retard (total 86)
+[ 33.02 min] ANOMALIE trame DMX en retard (total 87)
+[ 33.02 min] ANOMALIE trame DMX en retard (total 88)
+[ 33.03 min] ANOMALIE trame DMX en retard (total 89)
+[ 33.03 min] ANOMALIE trame DMX en retard (total 90)
+[ 33.04 min] ANOMALIE trou Art-Net de 68 ms
+[ 33.04 min] ANOMALIE trame DMX en retard (total 91)
+[ 33.82 min] ANOMALIE trou Art-Net de 64 ms
+[ 33.82 min] ANOMALIE trame DMX en retard (total 92)
+[ 33.83 min] ANOMALIE trame DMX en retard (total 93)
+[ 33.95 min] ANOMALIE trame DMX en retard (total 94)
+[ 34.00 min] 1054.4.4 · DMX 44.0 Hz, 89614 trames, retard max 127.8 ms · Art-Net reçu 89611, écart max 150 ms · vidéo 57 i/s, 226659 images · dérive max 8.81 ms · 112 anomalies
+[ 35.00 min] 1086.1.1 · DMX 44.0 Hz, 92255 trames, retard max 127.8 ms · Art-Net reçu 92252, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 8.81 ms · 112 anomalies
+[ 36.00 min] 1116.4.4 · DMX 44.0 Hz, 94893 trames, retard max 127.8 ms · Art-Net reçu 94890, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 112 anomalies
+[ 37.00 min] 1147.4.4 · DMX 44.0 Hz, 97533 trames, retard max 127.8 ms · Art-Net reçu 97530, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 8.81 ms · 112 anomalies
+[ 38.00 min] 1178.4.4 · DMX 44.0 Hz, 100174 trames, retard max 127.8 ms · Art-Net reçu 100171, écart max 150 ms · vidéo 55 i/s, 226659 images · dérive max 8.81 ms · 112 anomalies
+[ 39.00 min] 1210.1.1 · DMX 44.0 Hz, 102814 trames, retard max 127.8 ms · Art-Net reçu 102811, écart max 150 ms · vidéo 56 i/s, 226659 images · dérive max 8.81 ms · 112 anomalies
+[ 40.00 min] 1240.4.4 · DMX 44.0 Hz, 105454 trames, retard max 127.8 ms · Art-Net reçu 105451, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 8.81 ms · 112 anomalies
+[ 40.76 min] ANOMALIE trame DMX en retard (total 95)
+[ 41.00 min] 1271.4.4 · DMX 44.1 Hz, 108092 trames, retard max 127.8 ms · Art-Net reçu 108089, écart max 150 ms · vidéo 56 i/s, 226659 images · dérive max 8.81 ms · 113 anomalies
+[ 42.00 min] 1302.4.4 · DMX 44.1 Hz, 110732 trames, retard max 127.8 ms · Art-Net reçu 110729, écart max 150 ms · vidéo 55 i/s, 226659 images · dérive max 8.81 ms · 113 anomalies
+[ 43.00 min] 1333.4.4 · DMX 44.1 Hz, 113372 trames, retard max 127.8 ms · Art-Net reçu 113369, écart max 150 ms · vidéo 57 i/s, 226659 images · dérive max 8.81 ms · 113 anomalies
+[ 44.00 min] 1364.4.4 · DMX 44.0 Hz, 116012 trames, retard max 127.8 ms · Art-Net reçu 116009, écart max 150 ms · vidéo 56 i/s, 226659 images · dérive max 8.81 ms · 113 anomalies
+[ 45.00 min] 1395.4.4 · DMX 44.1 Hz, 118652 trames, retard max 127.8 ms · Art-Net reçu 118649, écart max 150 ms · vidéo 56 i/s, 226659 images · dérive max 8.81 ms · 113 anomalies
+[ 46.00 min] 1426.4.4 · DMX 43.9 Hz, 121291 trames, retard max 127.8 ms · Art-Net reçu 121288, écart max 150 ms · vidéo 55 i/s, 226659 images · dérive max 8.81 ms · 113 anomalies
+[ 47.00 min] 1457.4.4 · DMX 44.0 Hz, 123931 trames, retard max 127.8 ms · Art-Net reçu 123928, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 8.81 ms · 113 anomalies
+[ 47.93 min] ANOMALIE trame DMX en retard (total 96)
+[ 48.00 min] 1488.4.4 · DMX 44.0 Hz, 126571 trames, retard max 127.8 ms · Art-Net reçu 126568, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 8.81 ms · 114 anomalies
+[ 49.00 min] 1519.4.4 · DMX 44.0 Hz, 129210 trames, retard max 127.8 ms · Art-Net reçu 129207, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 8.81 ms · 114 anomalies
+[ 49.36 min] ANOMALIE trame DMX en retard (total 97)
+[ 49.53 min] ANOMALIE trame DMX en retard (total 98)
+[ 49.71 min] ANOMALIE trame DMX en retard (total 99)
+[ 50.00 min] 1550.4.4 · DMX 43.9 Hz, 131847 trames, retard max 127.8 ms · Art-Net reçu 131844, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 8.81 ms · 117 anomalies
+[ 50.70 min] ANOMALIE trame DMX en retard (total 100)
+[ 51.00 min] 1581.4.4 · DMX 44.0 Hz, 134485 trames, retard max 127.8 ms · Art-Net reçu 134482, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 8.81 ms · 118 anomalies
+[ 51.88 min] ANOMALIE trame DMX en retard (total 101)
+[ 52.00 min] 1612.4.4 · DMX 44.0 Hz, 137124 trames, retard max 127.8 ms · Art-Net reçu 137121, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 10.33 ms · 119 anomalies
+[ 53.00 min] 1643.4.4 · DMX 44.0 Hz, 139765 trames, retard max 127.8 ms · Art-Net reçu 139762, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 10.33 ms · 119 anomalies
+[ 53.07 min] ANOMALIE trame DMX en retard (total 102)
+[ 54.00 min] 1674.4.4 · DMX 43.9 Hz, 142402 trames, retard max 127.8 ms · Art-Net reçu 142399, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 10.33 ms · 120 anomalies
+[ 54.06 min] ANOMALIE trame DMX en retard (total 103)
+[ 54.36 min] ANOMALIE trame DMX en retard (total 104)
+[ 55.00 min] 1705.4.4 · DMX 44.0 Hz, 145041 trames, retard max 127.8 ms · Art-Net reçu 145038, écart max 150 ms · vidéo 59 i/s, 226659 images · dérive max 10.33 ms · 122 anomalies
+[ 55.54 min] ANOMALIE trame DMX en retard (total 105)
+[ 55.75 min] ANOMALIE trame DMX en retard (total 106)
+[ 56.00 min] 1736.4.4 · DMX 44.0 Hz, 147678 trames, retard max 127.8 ms · Art-Net reçu 147675, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 10.33 ms · 124 anomalies
+[ 57.00 min] 1767.4.4 · DMX 44.0 Hz, 150317 trames, retard max 127.8 ms · Art-Net reçu 150314, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 10.33 ms · 124 anomalies
+[ 57.93 min] ANOMALIE trou Art-Net de 65 ms
+[ 57.93 min] ANOMALIE trame DMX en retard (total 107)
+[ 58.00 min] 1798.4.4 · DMX 44.0 Hz, 152957 trames, retard max 127.8 ms · Art-Net reçu 152954, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 10.33 ms · 126 anomalies
+[ 58.06 min] ANOMALIE trame DMX en retard (total 108)
+[ 58.06 min] ANOMALIE trame DMX en retard (total 109)
+[ 58.06 min] ANOMALIE trame DMX en retard (total 110)
+[ 59.00 min] 1829.4.4 · DMX 44.0 Hz, 155592 trames, retard max 127.8 ms · Art-Net reçu 155589, écart max 150 ms · vidéo 60 i/s, 226659 images · dérive max 10.33 ms · 129 anomalies
+[ 60.00 min] 1860.4.4 · DMX 44.0 Hz, 158233 trames, retard max 127.8 ms · Art-Net reçu 158230, écart max 150 ms · vidéo 58 i/s, 226659 images · dérive max 10.33 ms · 129 anomalies
+[ 60.00 min] moteur arrêté (fin du test)
+[ 60.00 min] ── BILAN DE SURVEILLANCE ──
+[ 60.00 min] états reçus 78182, plus long silence 1716 ms ; Art-Net reçu 158240 trames, plus long écart 150 ms ; dérive d'horloge max 10.33 ms
+[ 60.00 min] 129 anomalies : trou Art-Net de 114 ms | trame DMX en retard (total 1) | trame DMX en retard (total 2) | trou Art-Net de 104 ms | trame DMX en retard (total 3) | trame DMX en retard (total 4) | trame DMX en retard (total 5) | trame DMX en retard (total 6) | trame DMX en retard (total 7) | trame DMX en retard (total 8) | trame DMX en retard (total 9) | trame DMX en retard (total 10) | trame DMX en retard (total 11) | trame DMX en retard (total 12) | trame DMX en retard (total 13) | trame DMX en retard (total 14) | trame DMX en retard (total 15) | trou Art-Net de 105 ms | trame DMX en retard (total 16) | trame DMX en retard (total 17)
+[ 60.00 min] RÉSULTAT : À EXAMINER

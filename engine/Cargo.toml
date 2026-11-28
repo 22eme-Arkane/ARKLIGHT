@@ -1,0 +1,29 @@
+[package]
+name = "arklight-live-engine"
+description = "Moteur temps réel d'ARKLIGHT LIVE : horloge, vidéo, mapping, DMX"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+arklight-live-protocol.workspace = true
+# en-têtes QuickTime des clips (partagés avec la page Médias de l'interface)
+arklight-live-media.workspace = true
+# bibliothèque de projecteurs et encodage des canaux DMX (repris d'ARKLIGHT)
+arklight-core.workspace = true
+# paquets Art-Net (repris d'ARKLIGHT)
+arklight-net.workspace = true
+# entrées MIDI (WinMM) reprises d'ARKLIGHT : MIDI clock, et plus tard MIDI learn
+arklight-midi.workspace = true
+serde_json.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+pollster.workspace = true
+snap.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# priorités des fils (DMX en priorité haute) : même crate qu'ARKLIGHT
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Power"] }

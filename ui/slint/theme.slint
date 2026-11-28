@@ -1,0 +1,183 @@
+// Thèmes d'ARKLIGHT LIVE (voir docs/THEME.md) : « Resolve » (sombre, par défaut) et
+// « Studio clair », au choix (bouton Apparence de la barre du bas, puis Réglages).
+// Même organisation que le thème d'ARKLIGHT (arklight-desktop/ui/theme.slint).
+// Icônes : barre de navigation d'après la planche PANDORA (nav-*.svg), les autres reprises
+// d'ARKLIGHT (arklight-desktop/ui/icons) ; toutes blanches, teintées ici.
+
+export global Theme {
+    in-out property <bool> light: false;
+
+    out property <color> bg: light ? #e7e5df : #1f1f22;
+    out property <color> panel: light ? #f5f4f0 : #28282b;
+    out property <color> panel-2: light ? #ffffff : #303034;
+    out property <color> line: light ? #d2cfc6 : #3b3b40;
+    out property <color> text: light ? #1d1c1a : #e6e6e8;
+    out property <color> muted: light ? #5f5c55 : #a0a0a7;
+    out property <color> accent: light ? #2f5bd3 : #e8833a;
+    out property <color> accent-2: light ? #d9622b : #4f86d9;
+    out property <color> on-accent: light ? #ffffff : #1f1f22;
+    out property <color> video-clip: light ? #c8d5f6 : #3d6fb0;
+    out property <color> video-clip-text: light ? #14244f : #ffffff;
+    out property <color> light-clip: light ? #f6d9bf : #2f8a7c;
+    out property <color> light-clip-text: light ? #4a230c : #ffffff;
+    out property <color> audio-track: light ? #8a867c : #a0a0a7;
+    /// texte posé sur une couleur choisie par l'utilisateur (cue) : foncé sur clair, clair sur foncé
+    out property <color> ink-dark: #1d1c1a;
+    out property <color> ink-light: #ffffff;
+
+    out property <length> radius: light ? 6px : 4px;
+    out property <length> font: 12px;
+    out property <length> small: 11px;
+    out property <length> tiny: 10px;
+    out property <string> ui-font: "Inter";
+    out property <string> mono: "JetBrains Mono";
+}
+
+/// Icône (traits fins d'ARKLIGHT), à la couleur voulue.
+export component Icon inherits Image {
+    in property <string> name;
+    in property <color> tint: Theme.text;
+    width: 22px;
+    height: 22px;
+    colorize: root.tint;
+    image-fit: contain;
+    // icônes de la barre de navigation : redessinées d'après la planche PANDORA (docs/design/pandora)
+    source: root.name == "play" ? @image-url("icons/play.svg")
+        : root.name == "pause" ? @image-url("icons/pause.svg")
+        : root.name == "stop" ? @image-url("icons/stop.svg")
+        : root.name == "nav-media" ? @image-url("icons/nav-media.svg")
+        : root.name == "nav-timeline" ? @image-url("icons/nav-timeline.svg")
+        : root.name == "nav-live" ? @image-url("icons/nav-live.svg")
+        : root.name == "nav-sequencer" ? @image-url("icons/nav-sequencer.svg")
+        : root.name == "nav-lighting" ? @image-url("icons/nav-lighting.svg")
+        : root.name == "nav-mapping" ? @image-url("icons/nav-mapping.svg")
+        : root.name == "nav-simulator" ? @image-url("icons/nav-simulator.svg")
+        : root.name == "nav-outputs" ? @image-url("icons/nav-outputs.svg")
+        : root.name == "nav-settings" ? @image-url("icons/nav-settings.svg")
+        : root.name == "nav-appearance" ? @image-url("icons/nav-appearance.svg")
+        : root.name == "folder" ? @image-url("icons/folder.svg")
+        : root.name == "layers" ? @image-url("icons/layers.svg")
+        : root.name == "grid" ? @image-url("icons/grid.svg")
+        : root.name == "steps" ? @image-url("icons/steps.svg")
+        : root.name == "ambient" ? @image-url("icons/ambient.svg")
+        : root.name == "polygon" ? @image-url("icons/polygon.svg")
+        : root.name == "cube" ? @image-url("icons/cube.svg")
+        : root.name == "fullscreen" ? @image-url("icons/fullscreen.svg")
+        : root.name == "exposure" ? @image-url("icons/exposure.svg")
+        : root.name == "lock" ? @image-url("icons/lock.svg")
+        : @image-url("icons/dots.svg");
+}
+
+/// Bouton simple de la barre d'outils.
+export component ToolButton inherits Rectangle {
+    in property <string> text;
+    /// icône à la place du texte (« play », « pause », « stop »…)
+    in property <string> icon;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    callback clicked;
+    opacity: root.enabled ? 1 : 0.45;
+    height: 28px;
+    min-width: 32px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent : (touch.has-hover ? Theme.muted : Theme.line);
+    background: Theme.panel-2;
+    accessible-role: button;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Icon {
+                    width: 14px;
+                    height: 14px;
+                    name: root.icon;
+                    tint: root.active ? Theme.accent : Theme.text;
+                }
+            }
+        }
+        if root.icon == "": Text {
+            text: root.text;
+            color: root.active ? Theme.accent : Theme.text;
+            font-size: Theme.font;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Page de la barre de navigation du bas : icône au-dessus d'un libellé court,
+/// façon barre de pages DaVinci Resolve (comme dans PANDORA).
+export component NavItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked;
+    width: 72px;
+    height: 54px;
+    accessible-role: tab;
+    accessible-label: root.label;
+    VerticalLayout {
+        alignment: center;
+        spacing: 3px;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                name: root.icon;
+                tint: root.active ? Theme.accent : (touch.has-hover ? Theme.text : Theme.muted);
+            }
+        }
+        Text {
+            text: root.label;
+            horizontal-alignment: center;
+            font-size: Theme.tiny;
+            font-weight: root.active ? 700 : 600;
+            color: root.active ? Theme.accent : (touch.has-hover ? Theme.text : Theme.muted);
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Petit bouton à bascule d'en-tête de piste (M = muet, S = solo, verrou).
+export component TrackToggle inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> on;
+    in property <color> on-color: Theme.accent;
+    callback clicked;
+    width: 20px;
+    height: 18px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: root.on ? root.on-color : Theme.line;
+    background: root.on ? root.on-color : transparent;
+    accessible-role: checkbox;
+    accessible-checked: root.on;
+    accessible-label: root.label;
+    if root.icon != "": Icon {
+        width: 11px;
+        height: 11px;
+        name: root.icon;
+        tint: root.on ? Theme.on-accent : Theme.muted;
+    }
+    if root.icon == "": Text {
+        text: root.text;
+        font-size: Theme.tiny;
+        font-weight: 700;
+        color: root.on ? Theme.on-accent : Theme.muted;
+    }
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}

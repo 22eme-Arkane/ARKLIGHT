@@ -1,0 +1,150 @@
+//! Serveur de commandes : socket TCP locale, un message JSON par ligne (docs/PROTOCOLE.md).
+//!
+//! Un fil par client. Un client lent, muet ou qui plante ne gêne ni les autres ni le show.
+
+use crate::actions;
+use crate::shared::{Shared, lock};
+use arklight_live_protocol::{Command, MAX_LINE, Message, PROTOCOL_VERSION, encode};
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// Intervalle d'envoi de l'état (~30 par seconde).
+const STATE_PERIOD: Duration = Duration::from_millis(33);
+
+pub fn serve(listener: TcpListener, shared: Arc<Shared>) {
+    for stream in listener.incoming() {
+        if shared.quitting() {
+            return;
+        }
+        match stream {
+            Ok(stream) => {
+                let shared = shared.clone();
+                let spawned = std::thread::Builder::new().name("client".into()).spawn(move || {
+                    let peer = stream.peer_addr().map(|a| a.to_string()).unwrap_or_default();
+                    println!("[commandes] client connecté {peer}");
+                    let result = client(stream, &shared);
+                    println!("[commandes] client parti {peer} ({})", result.err().map(|e| e.to_string()).unwrap_or_else(|| "fin".into()));
+                });
+                if let Err(e) = spawned {
+                    eprintln!("[commandes] fil client impossible : {e}");
+                }
+            }
+            Err(e) => {
+                eprintln!("[commandes] connexion refusée : {e}");
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    }
+}
+
+fn send(stream: &mut TcpStream, msg: &Message) -> std::io::Result<()> {
+    let mut line = encode(msg);
+    line.push('\n');
+    stream.write_all(line.as_bytes())
+}
+
+fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
+    stream.set_nodelay(true)?;
+    stream.set_read_timeout(Some(Duration::from_millis(10)))?;
+    // un client qui ne lit plus ne doit pas bloquer son fil indéfiniment
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+    send(&mut stream, &Message::Hello { engine: "arklight-live-engine".into(), version: env!("CARGO_PKG_VERSION").into(), protocol: PROTOCOL_VERSION })?;
+
+    let mut pending: Vec<u8> = Vec::with_capacity(4096);
+    let mut discarding = false;
+    let mut buf = [0u8; 4096];
+    let mut next_state = Instant::now();
+    loop {
+        if shared.quitting() {
+            return Ok(());
+        }
+        match stream.read(&mut buf) {
+            Ok(0) => return Ok(()),
+            Ok(n) => {
+                for &b in &buf[..n] {
+                    if b == b'\n' {
+                        if !discarding {
+                            let line = String::from_utf8_lossy(&pending).into_owned();
+                            handle_line(line.trim(), &mut stream, shared)?;
+                        }
+                        pending.clear();
+                        discarding = false;
+                    } else if !discarding {
+                        pending.push(b);
+                        if pending.len() > MAX_LINE {
+                            pending.clear();
+                            discarding = true;
+                            send(&mut stream, &Message::Error { message: "ligne trop longue, ignorée".into() })?;
+                        }
+                    }
+                }
+            }
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {}
+            Err(e) => return Err(e),
+        }
+        let now = Instant::now();
+        if now >= next_state {
+            send(&mut stream, &Message::State(shared.state()))?;
+            next_state = now + STATE_PERIOD;
+        }
+    }
+}
+
+fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared) -> std::io::Result<()> {
+    if line.is_empty() {
+        return Ok(());
+    }
+    let cmd = match serde_json::from_str::<Command>(line) {
+        Ok(c) => c,
+        Err(e) => return send(stream, &Message::Error { message: format!("commande illisible : {e}") }),
+    };
+    match cmd {
+        Command::Hello { client, version, protocol } => {
+            println!("[commandes] {client} {version} (protocole {protocol})");
+            if protocol != PROTOCOL_VERSION {
+                send(stream, &Message::Error { message: format!("protocole {protocol} ; le moteur parle le protocole {PROTOCOL_VERSION}") })?;
+            }
+        }
+        Command::Action { action } => actions::apply(shared, &action),
+        Command::GetState => send(stream, &Message::State(shared.state()))?,
+        Command::MidiLearn { action } => {
+            lock(&shared.midi).learning = action;
+            if let Some(a) = action {
+                println!("[midi] apprentissage : touche un bouton pour « {} »", a.key());
+            }
+        }
+        Command::MidiForget { action } => {
+            if let Err(e) = shared.edit_show(|show| show.midi_map.retain(|m| m.action != action)) {
+                send(stream, &Message::Error { message: e.join(" ; ") })?;
+            }
+        }
+        Command::GetShow => send(stream, &Message::Show { show: Box::new(shared.prepared().show.clone()) })?,
+        Command::SetShow { show } => {
+            // préparation dans ce fil (celui du client), jamais dans les boucles temps réel
+            let previous = shared.prepared();
+            match crate::show::prepare(*show, shared.next_rev(), None, Some(&previous)) {
+                Ok((prepared, warnings)) => {
+                    println!("[show] « {} » chargé (version {})", prepared.show.name, prepared.rev);
+                    for w in &warnings {
+                        println!("[show] {w}");
+                    }
+                    crate::describe_video(shared, &prepared);
+                    shared.install(prepared);
+                    send(stream, &Message::ShowLoaded { ok: true, errors: warnings })?;
+                }
+                Err(errors) => send(stream, &Message::ShowLoaded { ok: false, errors })?,
+            }
+        }
+        Command::Quit { force } => {
+            if shared.transport().playing && !force {
+                send(stream, &Message::Error { message: "lecture en cours : arrêt du moteur refusé".into() })?;
+            } else {
+                println!("[commandes] arrêt du moteur demandé");
+                shared.request_quit();
+            }
+        }
+    }
+    Ok(())
+}

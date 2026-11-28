@@ -1,0 +1,557 @@
+//! Le show côté interface : copie du show du moteur, affichée dans la timeline, modifiée par
+//! l'interface puis renvoyée au moteur (`set_show`). Le moteur reste la référence : à la
+//! connexion et à chaque nouveau show, l'interface redemande son show.
+
+use crate::engine_link::EngineLink;
+use crate::{AppWindow, ClipView, MarkerView, MediaRow, MidiRow, PatternRowView, PatternView, TrackInfo};
+use arklight_live_protocol::Command;
+use arklight_live_protocol::show::{Clip, ClipContent, CueEffect, LightCue, PATTERN_BARS, PATTERN_STEPS, Pattern, PatternRef, PatternRow, Show, StepMode, TrackKind, VideoClip};
+use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+thread_local! {
+    /// show affiché (fil de l'interface seulement)
+    static CURRENT: RefCell<Option<Show>> = const { RefCell::new(None) };
+    /// fichier du show, s'il a été ouvert ou enregistré
+    static PATH: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+/// Show reçu du moteur.
+pub fn received(app: &AppWindow, show: Show) {
+    refresh(app, &show);
+    CURRENT.with(|c| *c.borrow_mut() = Some(show));
+}
+
+fn color(rgb: [f64; 3]) -> Color {
+    let c = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Color::from_rgb_u8(c(rgb[0]), c(rgb[1]), c(rgb[2]))
+}
+
+fn file_name(media: &str) -> String {
+    Path::new(media).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| media.to_string())
+}
+
+fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
+    let rows: Vec<TrackInfo> = show
+        .tracks
+        .iter()
+        .filter(|t| t.kind == kind)
+        .map(|t| {
+            let clips: Vec<ClipView> = t
+                .clips
+                .iter()
+                .map(|c| {
+                    let (label, tint) = match &c.content {
+                        ClipContent::Video(v) => (file_name(&v.media), None),
+                        ClipContent::Light(q) => (q.name.clone(), Some(q.color)),
+                        ClipContent::Audio(a) => (file_name(&a.media), None),
+                        ClipContent::Pattern(r) => {
+                            let name = show.patterns.iter().find(|p| p.id == r.pattern).map(|p| p.name.clone()).unwrap_or_else(|| r.pattern.clone());
+                            (format!("{name} · pattern"), None)
+                        }
+                    };
+                    ClipView {
+                        id: c.id.as_str().into(),
+                        start: c.start as f32,
+                        length: c.length as f32,
+                        label: label.into(),
+                        // couleur de la cue (donnée du show) ; sinon couleur de la famille (thème)
+                        use_color: tint.is_some(),
+                        // luminance perçue : texte foncé sur une couleur claire
+                        bright: tint.is_some_and(|[r, g, b]| 0.299 * r + 0.587 * g + 0.114 * b > 0.6),
+                        fade_in: c.fades().0 as f32,
+                        fade_out: c.fades().1 as f32,
+                        color: color(tint.unwrap_or([0.0, 0.0, 0.0])),
+                    }
+                })
+                .collect();
+            TrackInfo {
+                code: t.id.as_str().into(),
+                name: t.name.as_str().into(),
+                muted: t.mute,
+                solo: t.solo,
+                locked: t.lock,
+                clips: ModelRc::from(Rc::new(VecModel::from(clips))),
+            }
+        })
+        .collect();
+    ModelRc::from(Rc::new(VecModel::from(rows)))
+}
+
+fn refresh(app: &AppWindow, show: &Show) {
+    app.set_show_name(SharedString::from(show.name.as_str()));
+    app.set_beats_per_bar(show.beats_per_bar.max(1) as i32);
+    app.set_video_tracks(tracks(show, TrackKind::Video));
+    app.set_light_tracks(tracks(show, TrackKind::Light));
+    app.set_audio_tracks(tracks(show, TrackKind::Audio));
+    let markers: Vec<MarkerView> = show.markers.iter().map(|m| MarkerView { beat: m.beat as f32, name: m.name.as_str().into() }).collect();
+    app.set_markers(ModelRc::from(Rc::new(VecModel::from(markers))));
+    app.set_patterns(patterns_model(show));
+    app.set_media_rows(media_rows(show));
+    // une ligne par action pilotable, avec le bouton appris
+    let rows: Vec<MidiRow> = arklight_live_protocol::show::ControlAction::ALL
+        .iter()
+        .map(|a| MidiRow {
+            key: a.key().into(),
+            source: show.midi_map.iter().find(|m| m.action == *a).map(|m| m.source.label()).unwrap_or_default().into(),
+        })
+        .collect();
+    app.set_midi_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+}
+
+/// Modifie le show affiché, l'affiche et l'envoie au moteur.
+fn edit(app: &AppWindow, link: &EngineLink, change: impl FnOnce(&mut Show)) {
+    let show = CURRENT.with(|c| {
+        let mut c = c.borrow_mut();
+        let show = c.as_mut()?;
+        change(show);
+        Some(show.clone())
+    });
+    if let Some(show) = show {
+        refresh(app, &show);
+        link.send(Command::SetShow { show: Box::new(show) });
+    }
+}
+
+/// Muet, solo ou verrou d'une piste.
+pub fn toggle(app: &AppWindow, link: &EngineLink, id: &str, what: &str) {
+    edit(app, link, |show| {
+        if let Some(t) = show.track_mut(id) {
+            match what {
+                "mute" => t.mute = !t.mute,
+                "solo" => t.solo = !t.solo,
+                "lock" => t.lock = !t.lock,
+                _ => {}
+            }
+        }
+    });
+}
+
+/// Ouvre un fichier show et l'envoie au moteur. Erreur : message lisible.
+pub fn open(app: &AppWindow, link: &EngineLink) -> Result<(), String> {
+    let Some(path) = rfd::FileDialog::new().add_filter("Show", &["json"]).set_title("Ouvrir un show").pick_file() else { return Ok(()) };
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{} : {e}", path.display()))?;
+    let mut show: Show = serde_json::from_str(&text).map_err(|e| format!("show illisible : {e}"))?;
+    if let Some(base) = path.parent() {
+        show.absolutize_media(base);
+    }
+    let problems = show.validate();
+    if !problems.is_empty() {
+        return Err(problems.join(" ; "));
+    }
+    PATH.with(|p| *p.borrow_mut() = Some(path));
+    refresh(app, &show);
+    CURRENT.with(|c| *c.borrow_mut() = Some(show.clone()));
+    link.send(Command::SetShow { show: Box::new(show) });
+    Ok(())
+}
+
+/// Enregistre le show affiché (JSON lisible).
+pub fn save() -> Result<(), String> {
+    let Some(show) = CURRENT.with(|c| c.borrow().clone()) else { return Err("aucun show à enregistrer".into()) };
+    let previous = PATH.with(|p| p.borrow().clone());
+    let mut dialog = rfd::FileDialog::new().add_filter("Show", &["json"]).set_title("Enregistrer le show");
+    dialog = match &previous {
+        Some(p) => dialog.set_directory(p.parent().unwrap_or(Path::new("."))).set_file_name(p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
+        None => dialog.set_file_name(format!("{}.json", if show.name.is_empty() { "show" } else { &show.name })),
+    };
+    let Some(path) = dialog.save_file() else { return Ok(()) };
+    let json = serde_json::to_string_pretty(&show).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, json).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("{} : {e}", path.display()))?;
+    PATH.with(|p| *p.borrow_mut() = Some(path));
+    Ok(())
+}
+
+// ── Édition de la timeline ──────────────────────────────────────────────
+
+/// Couleurs proposées pour les cues (mêmes que la barre d'édition, dans le même ordre).
+const CUE_COLORS: [[f64; 3]; 9] = [
+    [1.0, 1.0, 1.0],
+    [1.0, 0.165, 0.165],
+    [1.0, 0.541, 0.0],
+    [1.0, 0.831, 0.0],
+    [0.165, 1.0, 0.353],
+    [0.0, 0.831, 1.0],
+    [0.165, 0.302, 1.0],
+    [0.706, 0.235, 1.0],
+    [1.0, 0.235, 0.706],
+];
+
+/// Identifiant libre : préfixe + numéro suivant.
+fn next_id(show: &Show, prefix: &str) -> String {
+    let n = show.tracks.iter().flat_map(|t| &t.clips).filter_map(|c| c.id.strip_prefix(prefix)?.parse::<u32>().ok()).max().unwrap_or(0);
+    format!("{prefix}{}", n + 1)
+}
+
+/// Piste visée : celle choisie si elle est de la bonne famille, sinon V1 (la plus basse des
+/// pistes vidéo, comme dans Resolve) ou L1 (la première des pistes lumière).
+fn target_track(show: &Show, wanted: &str, kind: TrackKind) -> Option<String> {
+    let mut family = show.tracks.iter().filter(|t| t.kind == kind);
+    show.tracks
+        .iter()
+        .find(|t| t.id == wanted && t.kind == kind)
+        .or_else(|| if kind == TrackKind::Video { family.last() } else { family.next() })
+        .map(|t| t.id.clone())
+}
+
+fn locked(show: &Show, track: &str) -> bool {
+    show.tracks.iter().any(|t| t.id == track && t.lock)
+}
+
+/// Ajoute un clip vidéo (fichier HAP choisi) à la tête de lecture, calé sur la mesure.
+pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), String> {
+    let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, track, TrackKind::Video))) else {
+        return Err("aucune piste vidéo".into());
+    };
+    if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
+        return Err(format!("piste {target} verrouillée"));
+    }
+    let Some(file) = rfd::FileDialog::new().add_filter("HAP (.mov)", &["mov"]).set_title("Ajouter un clip vidéo").pick_file() else { return Ok(()) };
+    let playhead = app.get_playhead() as f64;
+    edit(app, link, |show| {
+        let bar = show.beats_per_bar.max(1) as f64;
+        let id = next_id(show, "c");
+        if let Some(t) = show.track_mut(&target) {
+            t.clips.push(Clip {
+                id,
+                start: (playhead / bar).floor() * bar,
+                length: 4.0 * bar,
+                content: ClipContent::Video(VideoClip { media: file.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+            });
+        }
+    });
+    Ok(())
+}
+
+/// Ajoute une cue lumière d'une mesure à la tête de lecture, calée sur le temps.
+pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), String> {
+    let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, track, TrackKind::Light))) else {
+        return Err("aucune piste lumière".into());
+    };
+    if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
+        return Err(format!("piste {target} verrouillée"));
+    }
+    let playhead = app.get_playhead() as f64;
+    edit(app, link, |show| {
+        let bar = show.beats_per_bar.max(1) as f64;
+        let id = next_id(show, "q");
+        let name = format!("Cue {}", id.trim_start_matches('q'));
+        if let Some(t) = show.track_mut(&target) {
+            t.clips.push(Clip {
+                id,
+                start: playhead.floor(),
+                length: bar,
+                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0 }),
+            });
+        }
+    });
+    Ok(())
+}
+
+/// Modifie un clip (sauf sur une piste verrouillée).
+fn edit_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str, change: impl FnOnce(&mut Clip, f64)) {
+    edit(app, link, |show| {
+        let bar = show.beats_per_bar.max(1) as f64;
+        if let Some(t) = show.track_mut(track).filter(|t| !t.lock) {
+            if let Some(c) = t.clips.iter_mut().find(|c| c.id == id) {
+                change(c, bar);
+            }
+        }
+    });
+}
+
+pub fn move_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str, start: f64) {
+    edit_clip(app, link, track, id, |c, _| c.start = start.max(0.0).round());
+}
+
+pub fn resize_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str, length: f64) {
+    edit_clip(app, link, track, id, |c, _| c.length = length.round().max(1.0));
+}
+
+pub fn cue_color(app: &AppWindow, link: &EngineLink, track: &str, id: &str, index: usize) {
+    let Some(&color) = CUE_COLORS.get(index) else { return };
+    edit_clip(app, link, track, id, |c, _| {
+        if let ClipContent::Light(q) = &mut c.content {
+            q.color = color;
+        }
+    });
+}
+
+pub fn cue_effect(app: &AppWindow, link: &EngineLink, track: &str, id: &str, effect: &str) {
+    edit_clip(app, link, track, id, |c, bar| {
+        if let ClipContent::Light(q) = &mut c.content {
+            q.effect = match effect {
+                "beat_flash" => CueEffect::BeatFlash,
+                "pulse" => CueEffect::Pulse { every: bar },
+                "strobe" => CueEffect::Strobe { per_beat: 4.0 },
+                _ => CueEffect::Static,
+            };
+        }
+    });
+}
+
+/// Durées de fondu proposées, en temps (un clic passe à la suivante).
+const FADES: [f64; 5] = [0.0, 1.0, 2.0, 4.0, 8.0];
+
+/// Fondu d'entrée (`out` faux) ou de sortie du clip : passe à la durée suivante.
+pub fn cycle_fade(app: &AppWindow, link: &EngineLink, track: &str, id: &str, out: bool) {
+    edit_clip(app, link, track, id, |c, _| {
+        let length = c.length;
+        let field = match &mut c.content {
+            ClipContent::Video(v) => if out { &mut v.fade_out } else { &mut v.fade_in },
+            ClipContent::Light(q) => if out { &mut q.fade_out } else { &mut q.fade_in },
+            _ => return,
+        };
+        let i = FADES.iter().position(|f| (*f - *field).abs() < 1e-9).map_or(1, |i| (i + 1) % FADES.len());
+        // un fondu ne dépasse pas la moitié du clip
+        *field = FADES[i].min(length / 2.0);
+    });
+}
+
+pub fn delete_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str) {
+    edit(app, link, |show| {
+        if let Some(t) = show.track_mut(track).filter(|t| !t.lock) {
+            t.clips.retain(|c| c.id != id);
+        }
+    });
+}
+
+/// La sélection est-elle une cue lumière ?
+pub fn is_cue(track: &str, id: &str) -> bool {
+    CURRENT.with(|c| {
+        c.borrow().as_ref().is_some_and(|s| s.tracks.iter().any(|t| t.id == track && t.clips.iter().any(|c| c.id == id && matches!(c.content, ClipContent::Light(_)))))
+    })
+}
+
+// ── Séquenceur à pas ────────────────────────────────────────────────────
+
+fn patterns_model(show: &Show) -> ModelRc<PatternView> {
+    let views: Vec<PatternView> = show
+        .patterns
+        .iter()
+        .map(|p| {
+            let rows: Vec<PatternRowView> = p
+                .rows
+                .iter()
+                .map(|r| PatternRowView {
+                    name: r.name.as_str().into(),
+                    color: color(r.color),
+                    gate: r.mode == StepMode::Gate,
+                    steps: ModelRc::from(Rc::new(VecModel::from(r.steps.iter().map(|v| *v as f32).collect::<Vec<_>>()))),
+                })
+                .collect();
+            PatternView { id: p.id.as_str().into(), name: p.name.as_str().into(), steps: p.steps as i32, bars: p.bars as i32, rows: ModelRc::from(Rc::new(VecModel::from(rows))) }
+        })
+        .collect();
+    ModelRc::from(Rc::new(VecModel::from(views)))
+}
+
+fn edit_pattern(app: &AppWindow, link: &EngineLink, id: &str, change: impl FnOnce(&mut Pattern)) {
+    edit(app, link, |show| {
+        if let Some(p) = show.patterns.iter_mut().find(|p| p.id == id) {
+            change(p);
+        }
+    });
+}
+
+pub fn seq_add_pattern(app: &AppWindow, link: &EngineLink) {
+    edit(app, link, |show| {
+        let n = show.patterns.iter().filter_map(|p| p.id.strip_prefix('p')?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
+        show.patterns.push(Pattern::new(&format!("p{n}"), &format!("Pattern {n}"), 16, 1));
+    });
+}
+
+pub fn seq_set_steps(app: &AppWindow, link: &EngineLink, id: &str, steps: u32) {
+    if PATTERN_STEPS.contains(&steps) {
+        edit_pattern(app, link, id, |p| p.set_steps(steps));
+    }
+}
+
+pub fn seq_set_bars(app: &AppWindow, link: &EngineLink, id: &str, bars: u32) {
+    if PATTERN_BARS.contains(&bars) {
+        edit_pattern(app, link, id, |p| p.bars = bars);
+    }
+}
+
+pub fn seq_toggle_step(app: &AppWindow, link: &EngineLink, id: &str, row: usize, step: usize) {
+    edit_pattern(app, link, id, |p| {
+        if let Some(v) = p.rows.get_mut(row).and_then(|r| r.steps.get_mut(step)) {
+            *v = if *v > 0.0 { 0.0 } else { 1.0 };
+        }
+    });
+}
+
+pub fn seq_add_row(app: &AppWindow, link: &EngineLink, id: &str) {
+    edit_pattern(app, link, id, |p| {
+        let mut row = PatternRow::new(&format!("Ligne {}", p.rows.len() + 1), p.steps as usize);
+        row.color = CUE_COLORS[(p.rows.len() + 1) % CUE_COLORS.len()];
+        p.rows.push(row);
+    });
+}
+
+pub fn seq_row_color(app: &AppWindow, link: &EngineLink, id: &str, row: usize) {
+    edit_pattern(app, link, id, |p| {
+        if let Some(r) = p.rows.get_mut(row) {
+            let i = CUE_COLORS.iter().position(|c| *c == r.color).map_or(0, |i| (i + 1) % CUE_COLORS.len());
+            r.color = CUE_COLORS[i];
+        }
+    });
+}
+
+pub fn seq_row_mode(app: &AppWindow, link: &EngineLink, id: &str, row: usize) {
+    edit_pattern(app, link, id, |p| {
+        if let Some(r) = p.rows.get_mut(row) {
+            r.mode = if r.mode == StepMode::Gate { StepMode::Trigger } else { StepMode::Gate };
+        }
+    });
+}
+
+pub fn seq_delete_row(app: &AppWindow, link: &EngineLink, id: &str, row: usize) {
+    edit_pattern(app, link, id, |p| {
+        if row < p.rows.len() {
+            p.rows.remove(row);
+        }
+    });
+}
+
+/// Pose le pattern dans la timeline (piste lumière choisie, sinon L1), calé sur la mesure,
+/// pour 4 tours.
+pub fn seq_place(app: &AppWindow, link: &EngineLink, id: &str) -> Result<(), String> {
+    let wanted = app.get_selected_track().to_string();
+    let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, &wanted, TrackKind::Light))) else {
+        return Err("aucune piste lumière".into());
+    };
+    if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
+        return Err(format!("piste {target} verrouillée"));
+    }
+    let playhead = app.get_playhead() as f64;
+    edit(app, link, |show| {
+        let bpb = show.beats_per_bar.max(1);
+        let Some(length) = show.patterns.iter().find(|p| p.id == id).map(|p| p.length_beats(bpb) * 4.0) else { return };
+        let clip_id = next_id(show, "b");
+        let bar = bpb as f64;
+        if let Some(t) = show.track_mut(&target) {
+            t.clips.push(Clip { id: clip_id, start: (playhead / bar).floor() * bar, length, content: ClipContent::Pattern(PatternRef { pattern: id.to_string() }) });
+        }
+    });
+    Ok(())
+}
+
+// ── Médias ──────────────────────────────────────────────────────────────
+
+thread_local! {
+    /// infos des médias déjà lues (l'en-tête n'est relu qu'à l'import ou à la conversion)
+    static PROBED: RefCell<std::collections::HashMap<String, Option<arklight_live_media::MediaInfo>>> = RefCell::new(std::collections::HashMap::new());
+}
+
+fn media_rows(show: &Show) -> ModelRc<MediaRow> {
+    let rows: Vec<MediaRow> = show
+        .media
+        .iter()
+        .map(|path| {
+            let info = PROBED.with(|p| p.borrow_mut().entry(path.clone()).or_insert_with(|| arklight_live_media::probe(Path::new(path)).ok()).clone());
+            let (text, hap, missing) = match info {
+                Some(i) => (format!("{} · {}×{} · {:.2} i/s · {:.1} s", i.codec, i.width, i.height, i.fps, i.duration), i.hap, false),
+                None => (String::new(), false, true),
+            };
+            MediaRow { path: path.as_str().into(), name: file_name(path).into(), info: text.into(), hap, missing }
+        })
+        .collect();
+    ModelRc::from(Rc::new(VecModel::from(rows)))
+}
+
+/// Importe des vidéos dans les médias du show.
+pub fn media_import(app: &AppWindow, link: &EngineLink) {
+    let Some(files) = rfd::FileDialog::new().add_filter("Vidéo", &["mov", "mp4", "m4v"]).set_title("Importer des médias").pick_files() else { return };
+    edit(app, link, |show| {
+        for f in files {
+            let p = f.to_string_lossy().into_owned();
+            PROBED.with(|c| c.borrow_mut().remove(&p));
+            if !show.media.contains(&p) {
+                show.media.push(p);
+            }
+        }
+    });
+}
+
+pub fn media_remove(app: &AppWindow, link: &EngineLink, path: &str) {
+    edit(app, link, |show| show.media.retain(|m| m != path));
+}
+
+/// Pose un média des médias du show sur la piste vidéo choisie (sinon V1), à la tête de lecture.
+pub fn media_add(app: &AppWindow, link: &EngineLink, path: &str) -> Result<(), String> {
+    let wanted = app.get_selected_track().to_string();
+    let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, &wanted, TrackKind::Video))) else {
+        return Err("aucune piste vidéo".into());
+    };
+    if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
+        return Err(format!("piste {target} verrouillée"));
+    }
+    let playhead = app.get_playhead() as f64;
+    let path = path.to_string();
+    edit(app, link, |show| {
+        let bar = show.beats_per_bar.max(1) as f64;
+        let id = next_id(show, "c");
+        if let Some(t) = show.track_mut(&target) {
+            t.clips.push(Clip {
+                id,
+                start: (playhead / bar).floor() * bar,
+                length: 4.0 * bar,
+                content: ClipContent::Video(VideoClip { media: path, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+            });
+        }
+    });
+    Ok(())
+}
+
+/// FFmpeg est-il installé (dans le PATH) ?
+pub fn ffmpeg_available() -> bool {
+    let mut cmd = std::process::Command::new("ffmpeg");
+    cmd.arg("-version").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd.status().is_ok_and(|s| s.success())
+}
+
+/// « Générer un média optimisé » : conversion en HAP Q par FFmpeg, à côté de l'original (gardé),
+/// dans un fil à part ; le média optimisé rejoint les médias du show.
+pub fn media_optimize(app: &AppWindow, link: &EngineLink, path: &str) {
+    let src = std::path::PathBuf::from(path);
+    let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "media".into());
+    let out = src.with_file_name(format!("{stem}_HAP.mov"));
+    app.set_optimizing(file_name(path).into());
+    let weak = app.as_weak();
+    let link = link.clone();
+    let _ = std::thread::Builder::new().name("média optimisé".into()).spawn(move || {
+        let mut cmd = std::process::Command::new("ffmpeg");
+        cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"]).arg(&src).args(["-an", "-c:v", "hap", "-format", "hap_q", "-chunks", "4"]).arg(&out);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let result = match cmd.output() {
+            Ok(o) if o.status.success() => Ok(out.to_string_lossy().into_owned()),
+            Ok(o) => Err(String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("FFmpeg a échoué").to_string()),
+            Err(e) => Err(format!("FFmpeg : {e}")),
+        };
+        let _ = weak.upgrade_in_event_loop(move |app| {
+            app.set_optimizing("".into());
+            match result {
+                Ok(out) => edit(&app, &link, |show| {
+                    PROBED.with(|c| c.borrow_mut().remove(&out));
+                    if !show.media.contains(&out) {
+                        show.media.push(out);
+                    }
+                }),
+                Err(e) => app.set_engine_error(format!("média optimisé : {e}").into()),
+            }
+        });
+    });
+}

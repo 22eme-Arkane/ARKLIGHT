@@ -1,0 +1,47 @@
+# ARKLIGHT LIVE — live vidéo + lumière sur timeline musicale.
+# Deux programmes : `engine` (joue le show) et `ui` (interface Slint). Voir CLAUDE.md.
+[workspace]
+resolver = "3"
+members = ["common", "protocol", "media-probe", "engine", "ui"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+authors = ["22eme ARKANE"]
+publish = false
+
+[workspace.dependencies]
+# Modules d'ARKLIGHT réutilisés (même auteur, Apache-2.0), pris dans le dossier voisin.
+# Ils ne sont compilés que lorsqu'un programme les utilise.
+arklight-core = { path = "../ARKLIGHT PC/rust/crates/arklight-core" }
+arklight-render = { path = "../ARKLIGHT PC/rust/crates/arklight-render" }
+arklight-net = { path = "../ARKLIGHT PC/rust/crates/arklight-net" }
+arklight-midi = { path = "../ARKLIGHT PC/rust/crates/arklight-midi" }
+arklight-ai = { path = "../ARKLIGHT PC/rust/crates/arklight-ai" }
+arklight-plot = { path = "../ARKLIGHT PC/rust/crates/arklight-plot" }
+
+arklight-live-protocol = { path = "protocol" }
+arkane-common = { path = "common" }
+arklight-live-media = { path = "media-probe" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Mêmes versions et options qu'ARKLIGHT : la vue 3D partage la carte graphique avec Slint.
+wgpu = "30"
+slint = { version = "1.18", default-features = false, features = ["std", "backend-winit", "renderer-femtovg-wgpu", "unstable-wgpu-30", "unstable-winit-030", "accessibility", "compat-1-2"] }
+slint-build = "1.18"
+# même version que celle de Slint (fonction unstable-winit-030)
+winit = "0.30"
+pollster = "0.4"
+# décompression des images HAP
+snap = "1"
+
+[profile.dev.package."*"]
+# dépendances optimisées même en développement : la vidéo et la 3D restent fluides
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+panic = "unwind"   # un plantage doit pouvoir être détecté par le superviseur, qui relance le moteur

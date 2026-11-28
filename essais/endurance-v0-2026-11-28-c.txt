@@ -1,0 +1,128 @@
+Test d'endurance V0, 3e passage — version complète (anti-veille, blocs sans fin, 4 couches, show), clip media/test.mov (fenêtre), Art-Net 127.0.0.1, PAR Astera AX9 DIM RGB, 124 BPM, 3600 s
+[  1.00 min] 032.1.1 · DMX 44.0 Hz, 2644 trames, retard max 1.4 ms · Art-Net reçu 2642, écart max 24 ms · vidéo 226 i/s, 13527 images · dérive max 0.82 ms · 0 anomalies
+[  1.00 min] mémoire privée 478.2 Mo
+[  2.00 min] 063.1.1 · DMX 44.0 Hz, 5284 trames, retard max 1.4 ms · Art-Net reçu 5282, écart max 24 ms · vidéo 231 i/s, 27208 images · dérive max 0.82 ms · 0 anomalies
+[  2.00 min] mémoire privée 478.0 Mo
+[  3.00 min] 094.1.1 · DMX 44.0 Hz, 7922 trames, retard max 1.4 ms · Art-Net reçu 7920, écart max 24 ms · vidéo 221 i/s, 40789 images · dérive max 1.02 ms · 0 anomalies
+[  3.00 min] mémoire privée 478.0 Mo
+[  4.00 min] 125.1.1 · DMX 44.0 Hz, 10562 trames, retard max 1.6 ms · Art-Net reçu 10560, écart max 24 ms · vidéo 221 i/s, 54508 images · dérive max 1.02 ms · 0 anomalies
+[  4.00 min] mémoire privée 478.0 Mo
+[  5.00 min] 156.1.1 · DMX 44.0 Hz, 13203 trames, retard max 1.6 ms · Art-Net reçu 13201, écart max 24 ms · vidéo 228 i/s, 68122 images · dérive max 1.02 ms · 0 anomalies
+[  5.00 min] mémoire privée 477.9 Mo
+[  6.00 min] 187.1.1 · DMX 44.0 Hz, 15844 trames, retard max 1.6 ms · Art-Net reçu 15842, écart max 24 ms · vidéo 228 i/s, 81782 images · dérive max 1.02 ms · 0 anomalies
+[  6.00 min] mémoire privée 478.0 Mo
+[  7.00 min] 218.1.1 · DMX 44.0 Hz, 18482 trames, retard max 1.6 ms · Art-Net reçu 18480, écart max 24 ms · vidéo 228 i/s, 95370 images · dérive max 1.02 ms · 0 anomalies
+[  7.00 min] mémoire privée 478.0 Mo
+[  8.00 min] 249.1.1 · DMX 44.0 Hz, 21122 trames, retard max 1.6 ms · Art-Net reçu 21120, écart max 24 ms · vidéo 230 i/s, 109030 images · dérive max 1.02 ms · 0 anomalies
+[  8.00 min] mémoire privée 478.0 Mo
+[  9.00 min] 280.1.1 · DMX 44.0 Hz, 23763 trames, retard max 1.6 ms · Art-Net reçu 23761, écart max 24 ms · vidéo 228 i/s, 122741 images · dérive max 1.02 ms · 0 anomalies
+[  9.00 min] mémoire privée 477.9 Mo
+[ 10.00 min] 311.1.1 · DMX 44.0 Hz, 26403 trames, retard max 1.6 ms · Art-Net reçu 26401, écart max 24 ms · vidéo 235 i/s, 136478 images · dérive max 1.02 ms · 0 anomalies
+[ 10.00 min] mémoire privée 477.9 Mo
+[ 11.00 min] 342.1.1 · DMX 44.0 Hz, 29043 trames, retard max 1.6 ms · Art-Net reçu 29041, écart max 24 ms · vidéo 226 i/s, 150027 images · dérive max 1.60 ms · 0 anomalies
+[ 11.00 min] mémoire privée 477.9 Mo
+[ 12.00 min] 373.1.1 · DMX 44.0 Hz, 31682 trames, retard max 1.6 ms · Art-Net reçu 31680, écart max 24 ms · vidéo 220 i/s, 163761 images · dérive max 1.60 ms · 0 anomalies
+[ 12.00 min] mémoire privée 477.9 Mo
+[ 13.00 min] 404.1.1 · DMX 44.0 Hz, 34323 trames, retard max 1.6 ms · Art-Net reçu 34321, écart max 24 ms · vidéo 235 i/s, 177406 images · dérive max 1.60 ms · 0 anomalies
+[ 13.00 min] mémoire privée 477.9 Mo
+[ 14.00 min] 435.1.1 · DMX 44.0 Hz, 36963 trames, retard max 1.6 ms · Art-Net reçu 36961, écart max 24 ms · vidéo 234 i/s, 191174 images · dérive max 1.60 ms · 0 anomalies
+[ 14.00 min] mémoire privée 477.9 Mo
+[ 15.00 min] 466.1.1 · DMX 44.0 Hz, 39603 trames, retard max 1.6 ms · Art-Net reçu 39601, écart max 30 ms · vidéo 230 i/s, 204819 images · dérive max 1.60 ms · 0 anomalies
+[ 15.00 min] mémoire privée 477.9 Mo
+[ 16.00 min] 497.1.1 · DMX 44.0 Hz, 42242 trames, retard max 1.6 ms · Art-Net reçu 42240, écart max 30 ms · vidéo 227 i/s, 218527 images · dérive max 1.60 ms · 0 anomalies
+[ 16.00 min] mémoire privée 477.9 Mo
+[ 17.00 min] 528.1.1 · DMX 44.0 Hz, 44882 trames, retard max 1.6 ms · Art-Net reçu 44880, écart max 30 ms · vidéo 228 i/s, 232294 images · dérive max 1.60 ms · 0 anomalies
+[ 17.00 min] mémoire privée 477.9 Mo
+[ 18.00 min] 559.1.1 · DMX 44.0 Hz, 47521 trames, retard max 1.6 ms · Art-Net reçu 47519, écart max 30 ms · vidéo 222 i/s, 245933 images · dérive max 1.60 ms · 0 anomalies
+[ 18.00 min] mémoire privée 477.9 Mo
+[ 19.00 min] 590.1.1 · DMX 44.0 Hz, 50163 trames, retard max 1.6 ms · Art-Net reçu 50161, écart max 30 ms · vidéo 229 i/s, 259511 images · dérive max 1.60 ms · 0 anomalies
+[ 19.00 min] mémoire privée 477.9 Mo
+[ 20.00 min] 621.1.1 · DMX 44.0 Hz, 52802 trames, retard max 1.6 ms · Art-Net reçu 52800, écart max 30 ms · vidéo 240 i/s, 272913 images · dérive max 1.60 ms · 0 anomalies
+[ 20.00 min] mémoire privée 495.8 Mo
+[ 21.00 min] 652.1.1 · DMX 44.0 Hz, 55441 trames, retard max 1.6 ms · Art-Net reçu 55439, écart max 30 ms · vidéo 240 i/s, 287311 images · dérive max 1.60 ms · 0 anomalies
+[ 21.00 min] mémoire privée 495.8 Mo
+[ 22.00 min] 683.1.1 · DMX 44.0 Hz, 58083 trames, retard max 1.6 ms · Art-Net reçu 58081, écart max 30 ms · vidéo 239 i/s, 301591 images · dérive max 1.60 ms · 0 anomalies
+[ 22.00 min] mémoire privée 495.8 Mo
+[ 23.00 min] 714.1.1 · DMX 44.0 Hz, 60722 trames, retard max 1.6 ms · Art-Net reçu 60720, écart max 30 ms · vidéo 239 i/s, 315902 images · dérive max 1.60 ms · 0 anomalies
+[ 23.00 min] mémoire privée 495.9 Mo
+[ 24.00 min] 745.1.1 · DMX 44.0 Hz, 63362 trames, retard max 1.6 ms · Art-Net reçu 63360, écart max 30 ms · vidéo 240 i/s, 330209 images · dérive max 1.60 ms · 0 anomalies
+[ 24.00 min] mémoire privée 495.9 Mo
+[ 24.54 min] ANOMALIE trame DMX en retard (total 1)
+[ 25.00 min] 776.1.1 · DMX 44.0 Hz, 66000 trames, retard max 26.8 ms · Art-Net reçu 65998, écart max 50 ms · vidéo 240 i/s, 344058 images · dérive max 2.03 ms · 1 anomalies
+[ 25.00 min] mémoire privée 496.0 Mo
+[ 26.00 min] 807.1.1 · DMX 44.0 Hz, 68639 trames, retard max 26.8 ms · Art-Net reçu 68638, écart max 50 ms · vidéo 234 i/s, 358256 images · dérive max 2.03 ms · 1 anomalies
+[ 26.00 min] mémoire privée 496.0 Mo
+[ 27.00 min] 838.1.1 · DMX 44.0 Hz, 71280 trames, retard max 26.8 ms · Art-Net reçu 71278, écart max 50 ms · vidéo 233 i/s, 372513 images · dérive max 2.03 ms · 1 anomalies
+[ 27.00 min] mémoire privée 496.0 Mo
+[ 28.00 min] 869.1.1 · DMX 44.0 Hz, 73920 trames, retard max 26.8 ms · Art-Net reçu 73918, écart max 50 ms · vidéo 238 i/s, 386796 images · dérive max 2.03 ms · 1 anomalies
+[ 28.00 min] mémoire privée 495.9 Mo
+[ 29.00 min] 900.1.1 · DMX 44.0 Hz, 76561 trames, retard max 26.8 ms · Art-Net reçu 76559, écart max 50 ms · vidéo 236 i/s, 401093 images · dérive max 2.03 ms · 1 anomalies
+[ 29.00 min] mémoire privée 495.9 Mo
+[ 30.00 min] 931.1.1 · DMX 44.0 Hz, 79200 trames, retard max 26.8 ms · Art-Net reçu 79198, écart max 50 ms · vidéo 238 i/s, 415408 images · dérive max 2.03 ms · 1 anomalies
+[ 30.00 min] mémoire privée 495.9 Mo
+[ 31.00 min] 962.1.1 · DMX 44.0 Hz, 81840 trames, retard max 26.8 ms · Art-Net reçu 81838, écart max 50 ms · vidéo 235 i/s, 429707 images · dérive max 2.03 ms · 1 anomalies
+[ 31.00 min] mémoire privée 495.9 Mo
+[ 32.00 min] 993.1.1 · DMX 44.0 Hz, 84481 trames, retard max 26.8 ms · Art-Net reçu 84479, écart max 50 ms · vidéo 239 i/s, 444018 images · dérive max 2.03 ms · 1 anomalies
+[ 32.00 min] mémoire privée 495.9 Mo
+[ 33.00 min] 1023.4.4 · DMX 44.0 Hz, 87119 trames, retard max 26.8 ms · Art-Net reçu 87117, écart max 50 ms · vidéo 240 i/s, 458307 images · dérive max 2.03 ms · 1 anomalies
+[ 33.00 min] mémoire privée 495.9 Mo
+[ 34.00 min] 1055.1.1 · DMX 44.0 Hz, 89760 trames, retard max 26.8 ms · Art-Net reçu 89758, écart max 50 ms · vidéo 237 i/s, 472619 images · dérive max 2.03 ms · 1 anomalies
+[ 34.00 min] mémoire privée 495.9 Mo
+[ 35.00 min] 1085.4.4 · DMX 44.0 Hz, 92399 trames, retard max 26.8 ms · Art-Net reçu 92397, écart max 50 ms · vidéo 236 i/s, 486932 images · dérive max 2.03 ms · 1 anomalies
+[ 35.00 min] mémoire privée 495.9 Mo
+[ 36.00 min] 1116.4.4 · DMX 44.0 Hz, 95039 trames, retard max 26.8 ms · Art-Net reçu 95037, écart max 50 ms · vidéo 238 i/s, 501243 images · dérive max 2.03 ms · 1 anomalies
+[ 36.00 min] mémoire privée 495.8 Mo
+[ 37.00 min] 1147.4.4 · DMX 44.0 Hz, 97679 trames, retard max 26.8 ms · Art-Net reçu 97677, écart max 50 ms · vidéo 238 i/s, 515524 images · dérive max 2.03 ms · 1 anomalies
+[ 37.00 min] mémoire privée 495.9 Mo
+[ 38.00 min] 1179.1.1 · DMX 44.0 Hz, 100320 trames, retard max 26.8 ms · Art-Net reçu 100318, écart max 50 ms · vidéo 235 i/s, 529823 images · dérive max 2.03 ms · 1 anomalies
+[ 38.00 min] mémoire privée 495.9 Mo
+[ 39.00 min] 1210.1.1 · DMX 44.0 Hz, 102960 trames, retard max 26.8 ms · Art-Net reçu 102958, écart max 50 ms · vidéo 234 i/s, 544122 images · dérive max 2.03 ms · 1 anomalies
+[ 39.00 min] mémoire privée 495.9 Mo
+[ 40.00 min] 1241.1.1 · DMX 44.0 Hz, 105601 trames, retard max 26.8 ms · Art-Net reçu 105599, écart max 50 ms · vidéo 234 i/s, 558438 images · dérive max 2.03 ms · 1 anomalies
+[ 40.00 min] mémoire privée 495.9 Mo
+[ 41.00 min] 1271.4.4 · DMX 44.0 Hz, 108239 trames, retard max 26.8 ms · Art-Net reçu 108237, écart max 50 ms · vidéo 240 i/s, 572744 images · dérive max 2.03 ms · 1 anomalies
+[ 41.00 min] mémoire privée 495.8 Mo
+[ 42.00 min] 1302.4.4 · DMX 44.0 Hz, 110879 trames, retard max 26.8 ms · Art-Net reçu 110877, écart max 50 ms · vidéo 239 i/s, 587059 images · dérive max 2.03 ms · 1 anomalies
+[ 42.00 min] mémoire privée 495.9 Mo
+[ 43.00 min] 1334.1.1 · DMX 44.0 Hz, 113520 trames, retard max 26.8 ms · Art-Net reçu 113518, écart max 50 ms · vidéo 240 i/s, 601369 images · dérive max 2.03 ms · 1 anomalies
+[ 43.00 min] mémoire privée 495.9 Mo
+[ 44.00 min] 1365.1.1 · DMX 44.0 Hz, 116160 trames, retard max 26.8 ms · Art-Net reçu 116158, écart max 50 ms · vidéo 238 i/s, 615674 images · dérive max 2.03 ms · 1 anomalies
+[ 44.00 min] mémoire privée 495.9 Mo
+[ 45.00 min] 1396.1.1 · DMX 44.0 Hz, 118800 trames, retard max 26.8 ms · Art-Net reçu 118798, écart max 50 ms · vidéo 236 i/s, 629987 images · dérive max 2.03 ms · 1 anomalies
+[ 45.00 min] mémoire privée 495.9 Mo
+[ 46.00 min] 1427.1.1 · DMX 44.0 Hz, 121440 trames, retard max 26.8 ms · Art-Net reçu 121438, écart max 50 ms · vidéo 238 i/s, 644308 images · dérive max 2.03 ms · 1 anomalies
+[ 46.00 min] mémoire privée 495.9 Mo
+[ 47.00 min] 1458.1.1 · DMX 44.0 Hz, 124080 trames, retard max 26.8 ms · Art-Net reçu 124078, écart max 50 ms · vidéo 237 i/s, 658615 images · dérive max 2.03 ms · 1 anomalies
+[ 47.00 min] mémoire privée 495.9 Mo
+[ 48.00 min] 1489.1.1 · DMX 44.0 Hz, 126720 trames, retard max 26.8 ms · Art-Net reçu 126718, écart max 50 ms · vidéo 239 i/s, 672940 images · dérive max 2.03 ms · 1 anomalies
+[ 48.00 min] mémoire privée 495.9 Mo
+[ 49.00 min] 1520.1.1 · DMX 44.0 Hz, 129359 trames, retard max 26.8 ms · Art-Net reçu 129357, écart max 50 ms · vidéo 238 i/s, 687223 images · dérive max 2.03 ms · 1 anomalies
+[ 49.00 min] mémoire privée 495.9 Mo
+[ 50.00 min] 1551.1.1 · DMX 44.0 Hz, 131999 trames, retard max 26.8 ms · Art-Net reçu 131997, écart max 50 ms · vidéo 237 i/s, 701528 images · dérive max 2.03 ms · 1 anomalies
+[ 50.00 min] mémoire privée 495.9 Mo
+[ 51.00 min] 1582.1.1 · DMX 44.0 Hz, 134639 trames, retard max 26.8 ms · Art-Net reçu 134637, écart max 50 ms · vidéo 237 i/s, 715836 images · dérive max 2.03 ms · 1 anomalies
+[ 51.00 min] mémoire privée 495.9 Mo
+[ 52.00 min] 1612.4.4 · DMX 44.0 Hz, 137279 trames, retard max 26.8 ms · Art-Net reçu 137277, écart max 50 ms · vidéo 235 i/s, 730143 images · dérive max 2.03 ms · 1 anomalies
+[ 52.00 min] mémoire privée 495.9 Mo
+[ 53.00 min] 1644.1.1 · DMX 44.0 Hz, 139919 trames, retard max 26.8 ms · Art-Net reçu 139917, écart max 50 ms · vidéo 236 i/s, 744442 images · dérive max 2.03 ms · 1 anomalies
+[ 53.00 min] mémoire privée 495.9 Mo
+[ 54.00 min] 1675.1.1 · DMX 44.0 Hz, 142560 trames, retard max 26.8 ms · Art-Net reçu 142558, écart max 50 ms · vidéo 235 i/s, 758753 images · dérive max 2.03 ms · 1 anomalies
+[ 54.00 min] mémoire privée 495.9 Mo
+[ 55.00 min] 1705.4.4 · DMX 44.0 Hz, 145199 trames, retard max 26.8 ms · Art-Net reçu 145197, écart max 50 ms · vidéo 240 i/s, 773064 images · dérive max 2.03 ms · 1 anomalies
+[ 55.00 min] mémoire privée 495.9 Mo
+[ 56.00 min] 1737.1.1 · DMX 44.0 Hz, 147840 trames, retard max 26.8 ms · Art-Net reçu 147838, écart max 50 ms · vidéo 239 i/s, 787377 images · dérive max 2.03 ms · 1 anomalies
+[ 56.00 min] mémoire privée 495.9 Mo
+[ 57.00 min] 1768.1.1 · DMX 44.0 Hz, 150480 trames, retard max 26.8 ms · Art-Net reçu 150478, écart max 50 ms · vidéo 235 i/s, 801686 images · dérive max 2.03 ms · 1 anomalies
+[ 57.00 min] mémoire privée 495.9 Mo
+[ 58.00 min] 1798.4.4 · DMX 44.0 Hz, 153119 trames, retard max 26.8 ms · Art-Net reçu 153117, écart max 50 ms · vidéo 239 i/s, 815962 images · dérive max 2.03 ms · 1 anomalies
+[ 58.00 min] mémoire privée 495.9 Mo
+[ 59.00 min] 1830.1.1 · DMX 44.0 Hz, 155759 trames, retard max 26.8 ms · Art-Net reçu 155757, écart max 50 ms · vidéo 237 i/s, 830278 images · dérive max 2.03 ms · 1 anomalies
+[ 59.00 min] mémoire privée 495.9 Mo
+[ 60.00 min] 1861.1.1 · DMX 44.0 Hz, 158400 trames, retard max 26.8 ms · Art-Net reçu 158398, écart max 50 ms · vidéo 238 i/s, 844599 images · dérive max 2.03 ms · 1 anomalies
+[ 60.00 min] mémoire privée 495.9 Mo
+[ 60.00 min] moteur arrêté (fin du test)
+[ 60.00 min] ── BILAN DE SURVEILLANCE ──
+[ 60.00 min] états reçus 86253, plus long silence 583 ms ; Art-Net reçu 158398 trames, plus long écart 50 ms ; dérive d'horloge max 2.03 ms
+[ 60.00 min] mémoire privée : 478.0 Mo à 3 min → 495.9 Mo à la fin (max 496.0 Mo)
+[ 60.00 min] 1 anomalies : trame DMX en retard (total 1)
+[ 60.00 min] RÉSULTAT : À EXAMINER

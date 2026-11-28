@@ -1,0 +1,640 @@
+Test d'endurance V0, 2e passage — nouvelle version (priorités Windows, détection de sortie masquée, 4 couches, show), clip media/test.mov (fenêtre), Art-Net 127.0.0.1, PAR Astera AX9 DIM RGB, 124 BPM, 3600 s
+[  1.00 min] 031.4.1 · DMX 44.0 Hz, 2623 trames, retard max 1.8 ms · Art-Net reçu 2623, écart max 28 ms · vidéo 218 i/s, 12650 images · dérive max 5.19 ms · 0 anomalies
+[  1.01 min] mémoire privée 479.9 Mo
+[  1.01 min] ANOMALIE aucun état pendant 521 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 475 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 47 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 47 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 45 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 47 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 45 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 51 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 46 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 46 ms
+[  1.01 min] ANOMALIE dérive d'horloge de 46 ms
+[  2.00 min] 062.4.1 · DMX 44.0 Hz, 5262 trames, retard max 5.0 ms · Art-Net reçu 5262, écart max 35 ms · vidéo 239 i/s, 26574 images · dérive max 474.62 ms · 12 anomalies
+[  2.01 min] mémoire privée 498.7 Mo
+[  2.01 min] ANOMALIE dérive d'horloge de 354 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  2.01 min] ANOMALIE dérive d'horloge de 33 ms
+[  3.00 min] 093.4.1 · DMX 44.0 Hz, 7902 trames, retard max 5.0 ms · Art-Net reçu 7902, écart max 35 ms · vidéo 231 i/s, 40620 images · dérive max 474.62 ms · 22 anomalies
+[  3.01 min] mémoire privée 498.6 Mo
+[  3.01 min] ANOMALIE dérive d'horloge de 377 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  3.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  4.00 min] 124.4.1 · DMX 44.0 Hz, 10542 trames, retard max 5.0 ms · Art-Net reçu 10542, écart max 35 ms · vidéo 240 i/s, 54659 images · dérive max 474.62 ms · 32 anomalies
+[  4.01 min] mémoire privée 498.6 Mo
+[  4.01 min] ANOMALIE dérive d'horloge de 357 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  4.01 min] ANOMALIE dérive d'horloge de 28 ms
+[  5.00 min] 155.4.1 · DMX 44.0 Hz, 13183 trames, retard max 5.5 ms · Art-Net reçu 13183, écart max 35 ms · vidéo 240 i/s, 68410 images · dérive max 474.62 ms · 42 anomalies
+[  5.01 min] mémoire privée 498.6 Mo
+[  5.01 min] ANOMALIE dérive d'horloge de 279 ms
+[  5.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  5.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  5.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  5.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  5.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  5.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  5.01 min] ANOMALIE dérive d'horloge de 29 ms
+[  5.38 min] ANOMALIE dérive d'horloge de 21 ms
+[  5.38 min] ANOMALIE dérive d'horloge de 21 ms
+[  6.00 min] 186.4.1 · DMX 44.0 Hz, 15822 trames, retard max 5.5 ms · Art-Net reçu 15822, écart max 35 ms · vidéo 240 i/s, 82422 images · dérive max 474.62 ms · 52 anomalies
+[  6.01 min] mémoire privée 498.7 Mo
+[  6.01 min] ANOMALIE aucun état pendant 758 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 717 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 34 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 44 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 33 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 44 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 44 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  6.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  7.00 min] 217.4.1 · DMX 44.0 Hz, 18461 trames, retard max 5.5 ms · Art-Net reçu 18461, écart max 35 ms · vidéo 235 i/s, 96283 images · dérive max 716.53 ms · 71 anomalies
+[  7.01 min] mémoire privée 498.7 Mo
+[  7.01 min] ANOMALIE dérive d'horloge de 332 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  7.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  8.00 min] 248.4.1 · DMX 44.0 Hz, 21100 trames, retard max 5.5 ms · Art-Net reçu 21100, écart max 38 ms · vidéo 233 i/s, 109879 images · dérive max 716.53 ms · 80 anomalies
+[  8.01 min] mémoire privée 498.5 Mo
+[  8.01 min] ANOMALIE dérive d'horloge de 344 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 39 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 43 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  8.01 min] ANOMALIE dérive d'horloge de 25 ms
+[  9.00 min] 279.4.1 · DMX 44.0 Hz, 23742 trames, retard max 5.5 ms · Art-Net reçu 23742, écart max 38 ms · vidéo 236 i/s, 123683 images · dérive max 716.53 ms · 90 anomalies
+[  9.01 min] mémoire privée 498.5 Mo
+[  9.01 min] ANOMALIE dérive d'horloge de 457 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 42 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 40 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 41 ms
+[  9.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 10.00 min] 310.4.1 · DMX 44.0 Hz, 26381 trames, retard max 5.5 ms · Art-Net reçu 26381, écart max 38 ms · vidéo 229 i/s, 137339 images · dérive max 716.53 ms · 102 anomalies
+[ 10.01 min] mémoire privée 498.5 Mo
+[ 10.01 min] ANOMALIE dérive d'horloge de 336 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 10.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 11.00 min] 341.4.1 · DMX 44.0 Hz, 29021 trames, retard max 5.5 ms · Art-Net reçu 29021, écart max 38 ms · vidéo 146 i/s, 151079 images · dérive max 716.53 ms · 111 anomalies
+[ 11.01 min] mémoire privée 498.6 Mo
+[ 11.01 min] ANOMALIE dérive d'horloge de 330 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 11.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 12.00 min] 372.4.1 · DMX 44.0 Hz, 31660 trames, retard max 5.5 ms · Art-Net reçu 31660, écart max 39 ms · vidéo 234 i/s, 164907 images · dérive max 716.53 ms · 120 anomalies
+[ 12.01 min] mémoire privée 498.5 Mo
+[ 12.01 min] ANOMALIE dérive d'horloge de 350 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 44 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 37 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 12.01 min] ANOMALIE dérive d'horloge de 24 ms
+[ 13.00 min] 403.4.1 · DMX 44.0 Hz, 34301 trames, retard max 5.5 ms · Art-Net reçu 34301, écart max 39 ms · vidéo 234 i/s, 178451 images · dérive max 716.53 ms · 130 anomalies
+[ 13.01 min] mémoire privée 498.5 Mo
+[ 13.01 min] ANOMALIE dérive d'horloge de 352 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 13.01 min] ANOMALIE dérive d'horloge de 24 ms
+[ 14.00 min] 434.4.1 · DMX 44.0 Hz, 36939 trames, retard max 5.5 ms · Art-Net reçu 36939, écart max 42 ms · vidéo 240 i/s, 192194 images · dérive max 716.53 ms · 140 anomalies
+[ 14.01 min] mémoire privée 498.5 Mo
+[ 14.01 min] ANOMALIE dérive d'horloge de 347 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 14.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 15.00 min] 465.4.1 · DMX 44.0 Hz, 39580 trames, retard max 5.5 ms · Art-Net reçu 39580, écart max 42 ms · vidéo 231 i/s, 205885 images · dérive max 716.53 ms · 149 anomalies
+[ 15.01 min] mémoire privée 498.5 Mo
+[ 15.01 min] ANOMALIE dérive d'horloge de 394 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 15.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 16.00 min] 496.4.1 · DMX 44.0 Hz, 42220 trames, retard max 5.5 ms · Art-Net reçu 42220, écart max 42 ms · vidéo 230 i/s, 219589 images · dérive max 716.53 ms · 160 anomalies
+[ 16.01 min] mémoire privée 498.5 Mo
+[ 16.01 min] ANOMALIE dérive d'horloge de 375 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 16.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 17.00 min] 527.3.4 · DMX 44.0 Hz, 44859 trames, retard max 5.5 ms · Art-Net reçu 44859, écart max 42 ms · vidéo 238 i/s, 233410 images · dérive max 716.53 ms · 170 anomalies
+[ 17.01 min] mémoire privée 498.5 Mo
+[ 17.01 min] ANOMALIE dérive d'horloge de 326 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 17.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 18.00 min] 558.3.4 · DMX 44.0 Hz, 47499 trames, retard max 5.5 ms · Art-Net reçu 47499, écart max 42 ms · vidéo 228 i/s, 247309 images · dérive max 716.53 ms · 179 anomalies
+[ 18.01 min] mémoire privée 498.5 Mo
+[ 18.01 min] ANOMALIE dérive d'horloge de 334 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 18.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 19.00 min] 589.3.4 · DMX 44.0 Hz, 50138 trames, retard max 5.5 ms · Art-Net reçu 50138, écart max 42 ms · vidéo 235 i/s, 261183 images · dérive max 716.53 ms · 188 anomalies
+[ 19.01 min] mémoire privée 498.5 Mo
+[ 19.01 min] ANOMALIE dérive d'horloge de 354 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 19.01 min] ANOMALIE dérive d'horloge de 36 ms
+[ 20.00 min] 620.3.4 · DMX 44.0 Hz, 52778 trames, retard max 5.5 ms · Art-Net reçu 52778, écart max 42 ms · vidéo 236 i/s, 274716 images · dérive max 716.53 ms · 198 anomalies
+[ 20.01 min] mémoire privée 498.5 Mo
+[ 20.01 min] ANOMALIE dérive d'horloge de 339 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 20.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 21.00 min] 651.3.4 · DMX 44.0 Hz, 55418 trames, retard max 5.5 ms · Art-Net reçu 55418, écart max 42 ms · vidéo 231 i/s, 288745 images · dérive max 716.53 ms · 207 anomalies
+[ 21.01 min] mémoire privée 498.5 Mo
+[ 21.01 min] ANOMALIE dérive d'horloge de 332 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 21.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 22.00 min] 682.3.4 · DMX 44.0 Hz, 58057 trames, retard max 5.5 ms · Art-Net reçu 58057, écart max 42 ms · vidéo 232 i/s, 302467 images · dérive max 716.53 ms · 216 anomalies
+[ 22.01 min] mémoire privée 498.5 Mo
+[ 22.01 min] ANOMALIE dérive d'horloge de 338 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 22.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 23.00 min] 713.3.4 · DMX 44.0 Hz, 60698 trames, retard max 5.5 ms · Art-Net reçu 60698, écart max 42 ms · vidéo 240 i/s, 316425 images · dérive max 716.53 ms · 225 anomalies
+[ 23.01 min] mémoire privée 498.5 Mo
+[ 23.01 min] ANOMALIE dérive d'horloge de 308 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 23.01 min] ANOMALIE dérive d'horloge de 37 ms
+[ 24.00 min] 744.3.4 · DMX 44.0 Hz, 63338 trames, retard max 5.5 ms · Art-Net reçu 63338, écart max 42 ms · vidéo 232 i/s, 329872 images · dérive max 716.53 ms · 234 anomalies
+[ 24.01 min] mémoire privée 498.5 Mo
+[ 24.01 min] ANOMALIE dérive d'horloge de 337 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 24.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 25.00 min] 775.3.4 · DMX 44.0 Hz, 65977 trames, retard max 5.5 ms · Art-Net reçu 65977, écart max 42 ms · vidéo 233 i/s, 343526 images · dérive max 716.53 ms · 243 anomalies
+[ 25.01 min] mémoire privée 498.5 Mo
+[ 25.01 min] ANOMALIE dérive d'horloge de 367 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 34 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 34 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 25.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 26.00 min] 806.3.4 · DMX 44.0 Hz, 68617 trames, retard max 5.5 ms · Art-Net reçu 68617, écart max 42 ms · vidéo 233 i/s, 357195 images · dérive max 716.53 ms · 253 anomalies
+[ 26.01 min] mémoire privée 498.5 Mo
+[ 26.01 min] ANOMALIE dérive d'horloge de 401 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 26.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 27.00 min] 837.3.4 · DMX 44.0 Hz, 71257 trames, retard max 5.5 ms · Art-Net reçu 71257, écart max 42 ms · vidéo 240 i/s, 371305 images · dérive max 716.53 ms · 264 anomalies
+[ 27.01 min] mémoire privée 498.5 Mo
+[ 27.01 min] ANOMALIE dérive d'horloge de 373 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 33 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 27.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 28.00 min] 868.3.4 · DMX 44.0 Hz, 73897 trames, retard max 5.5 ms · Art-Net reçu 73897, écart max 42 ms · vidéo 232 i/s, 385387 images · dérive max 716.53 ms · 274 anomalies
+[ 28.01 min] mémoire privée 498.7 Mo
+[ 28.01 min] ANOMALIE dérive d'horloge de 370 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 28.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 29.00 min] 899.3.4 · DMX 44.0 Hz, 76536 trames, retard max 10.3 ms · Art-Net reçu 76536, écart max 45 ms · vidéo 228 i/s, 399010 images · dérive max 716.53 ms · 284 anomalies
+[ 29.01 min] mémoire privée 498.7 Mo
+[ 29.01 min] ANOMALIE dérive d'horloge de 309 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 29.01 min] ANOMALIE dérive d'horloge de 28 ms
+[ 30.00 min] 930.3.4 · DMX 44.0 Hz, 79175 trames, retard max 10.3 ms · Art-Net reçu 79175, écart max 45 ms · vidéo 230 i/s, 412605 images · dérive max 716.53 ms · 293 anomalies
+[ 30.01 min] mémoire privée 498.7 Mo
+[ 30.01 min] ANOMALIE dérive d'horloge de 332 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 33 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 30.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 31.00 min] 961.3.4 · DMX 44.0 Hz, 81816 trames, retard max 10.3 ms · Art-Net reçu 81816, écart max 45 ms · vidéo 231 i/s, 426044 images · dérive max 716.53 ms · 302 anomalies
+[ 31.01 min] mémoire privée 498.7 Mo
+[ 31.01 min] ANOMALIE dérive d'horloge de 331 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 35 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 31.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 32.00 min] 992.3.4 · DMX 44.0 Hz, 84456 trames, retard max 10.3 ms · Art-Net reçu 84456, écart max 45 ms · vidéo 236 i/s, 440044 images · dérive max 716.53 ms · 311 anomalies
+[ 32.01 min] mémoire privée 498.5 Mo
+[ 32.01 min] ANOMALIE dérive d'horloge de 378 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 34 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 32.01 min] ANOMALIE dérive d'horloge de 23 ms
+[ 33.00 min] 1023.3.4 · DMX 44.0 Hz, 87095 trames, retard max 10.3 ms · Art-Net reçu 87095, écart max 45 ms · vidéo 225 i/s, 454028 images · dérive max 716.53 ms · 322 anomalies
+[ 33.01 min] mémoire privée 498.5 Mo
+[ 33.01 min] ANOMALIE dérive d'horloge de 391 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 33.01 min] ANOMALIE dérive d'horloge de 21 ms
+[ 34.00 min] 1054.3.4 · DMX 44.0 Hz, 89736 trames, retard max 10.3 ms · Art-Net reçu 89736, écart max 45 ms · vidéo 235 i/s, 467862 images · dérive max 716.53 ms · 333 anomalies
+[ 34.01 min] mémoire privée 498.5 Mo
+[ 34.01 min] ANOMALIE dérive d'horloge de 353 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 34.01 min] ANOMALIE dérive d'horloge de 26 ms
+[ 35.00 min] 1085.3.4 · DMX 44.0 Hz, 92376 trames, retard max 10.3 ms · Art-Net reçu 92376, écart max 45 ms · vidéo 237 i/s, 481741 images · dérive max 716.53 ms · 343 anomalies
+[ 35.01 min] mémoire privée 498.5 Mo
+[ 35.01 min] ANOMALIE dérive d'horloge de 353 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 35.01 min] ANOMALIE dérive d'horloge de 25 ms
+[ 35.54 min] ANOMALIE trame DMX en retard (total 1)
+[ 36.00 min] 1116.3.4 · DMX 44.0 Hz, 95014 trames, retard max 25.9 ms · Art-Net reçu 95014, écart max 49 ms · vidéo 240 i/s, 495684 images · dérive max 716.53 ms · 354 anomalies
+[ 36.00 min] mémoire privée 498.5 Mo
+[ 36.00 min] ANOMALIE dérive d'horloge de 164 ms
+[ 36.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 36.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 36.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 36.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 37.00 min] 1147.3.4 · DMX 44.0 Hz, 97654 trames, retard max 25.9 ms · Art-Net reçu 97654, écart max 49 ms · vidéo 240 i/s, 510081 images · dérive max 716.53 ms · 359 anomalies
+[ 37.00 min] mémoire privée 498.5 Mo
+[ 37.00 min] ANOMALIE dérive d'horloge de 235 ms
+[ 37.00 min] ANOMALIE dérive d'horloge de 40 ms
+[ 37.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 37.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 37.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 37.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 37.01 min] ANOMALIE dérive d'horloge de 27 ms
+[ 38.00 min] 1178.3.4 · DMX 44.0 Hz, 100294 trames, retard max 25.9 ms · Art-Net reçu 100294, écart max 49 ms · vidéo 240 i/s, 524481 images · dérive max 716.53 ms · 366 anomalies
+[ 38.00 min] mémoire privée 498.5 Mo
+[ 38.00 min] ANOMALIE dérive d'horloge de 184 ms
+[ 38.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 38.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 38.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 38.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 39.00 min] 1209.3.4 · DMX 44.0 Hz, 102934 trames, retard max 25.9 ms · Art-Net reçu 102934, écart max 49 ms · vidéo 240 i/s, 538881 images · dérive max 716.53 ms · 371 anomalies
+[ 39.00 min] mémoire privée 498.5 Mo
+[ 39.00 min] ANOMALIE dérive d'horloge de 202 ms
+[ 39.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 39.00 min] ANOMALIE dérive d'horloge de 40 ms
+[ 39.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 39.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 39.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 40.00 min] 1240.3.4 · DMX 44.0 Hz, 105574 trames, retard max 25.9 ms · Art-Net reçu 105574, écart max 49 ms · vidéo 240 i/s, 553280 images · dérive max 716.53 ms · 377 anomalies
+[ 40.00 min] mémoire privée 498.5 Mo
+[ 40.00 min] ANOMALIE dérive d'horloge de 178 ms
+[ 40.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 40.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 40.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 40.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 40.00 min] ANOMALIE dérive d'horloge de 25 ms
+[ 41.00 min] 1271.3.4 · DMX 44.0 Hz, 108214 trames, retard max 25.9 ms · Art-Net reçu 108214, écart max 49 ms · vidéo 240 i/s, 567373 images · dérive max 716.53 ms · 383 anomalies
+[ 41.00 min] mémoire privée 498.5 Mo
+[ 41.00 min] ANOMALIE dérive d'horloge de 179 ms
+[ 41.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 41.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 41.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 41.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 42.00 min] 1302.3.4 · DMX 44.0 Hz, 110853 trames, retard max 25.9 ms · Art-Net reçu 110853, écart max 49 ms · vidéo 240 i/s, 581770 images · dérive max 716.53 ms · 388 anomalies
+[ 42.00 min] mémoire privée 498.5 Mo
+[ 42.00 min] ANOMALIE dérive d'horloge de 168 ms
+[ 42.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 42.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 42.00 min] ANOMALIE dérive d'horloge de 44 ms
+[ 42.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 43.00 min] 1333.3.3 · DMX 44.0 Hz, 113492 trames, retard max 25.9 ms · Art-Net reçu 113492, écart max 49 ms · vidéo 240 i/s, 596159 images · dérive max 716.53 ms · 393 anomalies
+[ 43.00 min] mémoire privée 498.5 Mo
+[ 43.00 min] ANOMALIE dérive d'horloge de 191 ms
+[ 43.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 43.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 43.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 43.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 43.00 min] ANOMALIE dérive d'horloge de 34 ms
+[ 44.00 min] 1364.3.4 · DMX 44.0 Hz, 116133 trames, retard max 25.9 ms · Art-Net reçu 116133, écart max 49 ms · vidéo 240 i/s, 610563 images · dérive max 716.53 ms · 399 anomalies
+[ 44.00 min] mémoire privée 498.5 Mo
+[ 44.00 min] ANOMALIE dérive d'horloge de 190 ms
+[ 44.00 min] ANOMALIE dérive d'horloge de 33 ms
+[ 44.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 44.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 44.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 44.00 min] ANOMALIE dérive d'horloge de 32 ms
+[ 45.00 min] 1395.3.4 · DMX 44.0 Hz, 118773 trames, retard max 25.9 ms · Art-Net reçu 118773, écart max 49 ms · vidéo 240 i/s, 624959 images · dérive max 716.53 ms · 405 anomalies
+[ 45.01 min] mémoire privée 498.5 Mo
+[ 45.01 min] ANOMALIE dérive d'horloge de 256 ms
+[ 45.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 45.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 45.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 45.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 45.01 min] ANOMALIE dérive d'horloge de 43 ms
+[ 45.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 46.00 min] 1426.3.3 · DMX 44.0 Hz, 121412 trames, retard max 25.9 ms · Art-Net reçu 121412, écart max 49 ms · vidéo 240 i/s, 639347 images · dérive max 716.53 ms · 412 anomalies
+[ 46.00 min] mémoire privée 498.5 Mo
+[ 46.00 min] ANOMALIE dérive d'horloge de 176 ms
+[ 46.00 min] ANOMALIE dérive d'horloge de 34 ms
+[ 46.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 46.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 46.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 46.00 min] ANOMALIE dérive d'horloge de 21 ms
+[ 47.00 min] 1457.3.3 · DMX 44.0 Hz, 124053 trames, retard max 25.9 ms · Art-Net reçu 124053, écart max 49 ms · vidéo 240 i/s, 653750 images · dérive max 716.53 ms · 418 anomalies
+[ 47.00 min] mémoire privée 498.5 Mo
+[ 47.00 min] ANOMALIE dérive d'horloge de 184 ms
+[ 47.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 47.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 47.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 47.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 48.00 min] 1488.3.3 · DMX 44.0 Hz, 126693 trames, retard max 25.9 ms · Art-Net reçu 126693, écart max 49 ms · vidéo 240 i/s, 668150 images · dérive max 716.53 ms · 423 anomalies
+[ 48.00 min] mémoire privée 498.5 Mo
+[ 48.00 min] ANOMALIE dérive d'horloge de 163 ms
+[ 48.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 48.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 48.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 48.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.00 min] 1519.3.3 · DMX 44.0 Hz, 129332 trames, retard max 25.9 ms · Art-Net reçu 129332, écart max 49 ms · vidéo 240 i/s, 682542 images · dérive max 716.53 ms · 428 anomalies
+[ 49.01 min] mémoire privée 498.5 Mo
+[ 49.01 min] ANOMALIE aucun état pendant 771 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 716 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 40 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 41 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 42 ms
+[ 49.01 min] ANOMALIE dérive d'horloge de 29 ms
+[ 50.00 min] 1550.3.3 · DMX 44.0 Hz, 131973 trames, retard max 25.9 ms · Art-Net reçu 131973, écart max 49 ms · vidéo 240 i/s, 696944 images · dérive max 716.53 ms · 448 anomalies
+[ 50.00 min] mémoire privée 498.5 Mo
+[ 50.00 min] ANOMALIE dérive d'horloge de 189 ms
+[ 50.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 50.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 50.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 50.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 50.00 min] ANOMALIE dérive d'horloge de 23 ms
+[ 51.00 min] 1581.3.3 · DMX 44.0 Hz, 134612 trames, retard max 25.9 ms · Art-Net reçu 134612, écart max 49 ms · vidéo 240 i/s, 711340 images · dérive max 716.53 ms · 454 anomalies
+[ 51.00 min] mémoire privée 498.5 Mo
+[ 51.00 min] ANOMALIE dérive d'horloge de 185 ms
+[ 51.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 51.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 51.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 51.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 52.00 min] 1612.3.3 · DMX 44.0 Hz, 137251 trames, retard max 25.9 ms · Art-Net reçu 137251, écart max 49 ms · vidéo 240 i/s, 725129 images · dérive max 716.53 ms · 459 anomalies
+[ 52.00 min] mémoire privée 498.5 Mo
+[ 52.00 min] ANOMALIE dérive d'horloge de 200 ms
+[ 52.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 52.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 52.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 52.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 52.00 min] ANOMALIE dérive d'horloge de 40 ms
+[ 53.00 min] 1643.3.3 · DMX 44.0 Hz, 139891 trames, retard max 25.9 ms · Art-Net reçu 139891, écart max 49 ms · vidéo 240 i/s, 739398 images · dérive max 716.53 ms · 465 anomalies
+[ 53.00 min] mémoire privée 498.5 Mo
+[ 53.00 min] ANOMALIE dérive d'horloge de 221 ms
+[ 53.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 53.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 53.00 min] ANOMALIE dérive d'horloge de 40 ms
+[ 53.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 53.00 min] ANOMALIE dérive d'horloge de 40 ms
+[ 53.01 min] ANOMALIE dérive d'horloge de 26 ms
+[ 54.00 min] 1674.3.3 · DMX 44.0 Hz, 142532 trames, retard max 25.9 ms · Art-Net reçu 142532, écart max 49 ms · vidéo 240 i/s, 753559 images · dérive max 716.53 ms · 472 anomalies
+[ 54.00 min] mémoire privée 498.5 Mo
+[ 54.00 min] ANOMALIE dérive d'horloge de 224 ms
+[ 54.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 54.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 54.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 54.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 54.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 55.00 min] 1705.3.3 · DMX 44.0 Hz, 145171 trames, retard max 25.9 ms · Art-Net reçu 145171, écart max 49 ms · vidéo 240 i/s, 767592 images · dérive max 716.53 ms · 478 anomalies
+[ 55.00 min] mémoire privée 498.5 Mo
+[ 55.00 min] ANOMALIE dérive d'horloge de 217 ms
+[ 55.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 55.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 55.00 min] ANOMALIE dérive d'horloge de 40 ms
+[ 55.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 55.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 55.01 min] ANOMALIE dérive d'horloge de 27 ms
+[ 56.00 min] 1736.3.3 · DMX 44.0 Hz, 147812 trames, retard max 25.9 ms · Art-Net reçu 147812, écart max 49 ms · vidéo 240 i/s, 781858 images · dérive max 716.53 ms · 485 anomalies
+[ 56.00 min] mémoire privée 498.5 Mo
+[ 56.00 min] ANOMALIE dérive d'horloge de 190 ms
+[ 56.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 56.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 56.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 56.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 56.00 min] ANOMALIE dérive d'horloge de 23 ms
+[ 57.00 min] 1767.3.3 · DMX 44.0 Hz, 150451 trames, retard max 25.9 ms · Art-Net reçu 150451, écart max 49 ms · vidéo 240 i/s, 796246 images · dérive max 716.53 ms · 491 anomalies
+[ 57.00 min] mémoire privée 498.5 Mo
+[ 57.00 min] ANOMALIE dérive d'horloge de 181 ms
+[ 57.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 57.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 57.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 57.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 58.00 min] 1798.3.3 · DMX 44.0 Hz, 153090 trames, retard max 25.9 ms · Art-Net reçu 153090, écart max 49 ms · vidéo 240 i/s, 810600 images · dérive max 716.53 ms · 496 anomalies
+[ 58.00 min] mémoire privée 498.5 Mo
+[ 58.00 min] ANOMALIE dérive d'horloge de 184 ms
+[ 58.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 58.00 min] ANOMALIE dérive d'horloge de 40 ms
+[ 58.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 58.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 58.00 min] ANOMALIE dérive d'horloge de 34 ms
+[ 59.00 min] 1829.3.3 · DMX 44.0 Hz, 155731 trames, retard max 25.9 ms · Art-Net reçu 155731, écart max 49 ms · vidéo 240 i/s, 824936 images · dérive max 716.53 ms · 502 anomalies
+[ 59.00 min] mémoire privée 505.2 Mo
+[ 59.00 min] ANOMALIE dérive d'horloge de 192 ms
+[ 59.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 59.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 59.00 min] ANOMALIE dérive d'horloge de 33 ms
+[ 59.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 59.00 min] ANOMALIE dérive d'horloge de 33 ms
+[ 60.00 min] 1860.3.3 · DMX 44.0 Hz, 158371 trames, retard max 25.9 ms · Art-Net reçu 158371, écart max 49 ms · vidéo 240 i/s, 839300 images · dérive max 716.53 ms · 508 anomalies
+[ 60.00 min] mémoire privée 505.4 Mo
+[ 60.00 min] ANOMALIE dérive d'horloge de 188 ms
+[ 60.00 min] ANOMALIE dérive d'horloge de 42 ms
+[ 60.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 60.00 min] ANOMALIE dérive d'horloge de 41 ms
+[ 60.00 min] ANOMALIE dérive d'horloge de 43 ms
+[ 60.01 min] moteur arrêté (fin du test)
+[ 60.01 min] ── BILAN DE SURVEILLANCE ──
+[ 60.01 min] états reçus 86683, plus long silence 1718 ms ; Art-Net reçu 158407 trames, plus long écart 49 ms ; dérive d'horloge max 716.53 ms
+[ 60.01 min] mémoire privée : 498.6 Mo à 3 min → 505.4 Mo à la fin (max 505.4 Mo)
+[ 60.01 min] 513 anomalies : aucun état pendant 521 ms | dérive d'horloge de 475 ms | dérive d'horloge de 47 ms | dérive d'horloge de 47 ms | dérive d'horloge de 45 ms | dérive d'horloge de 47 ms | dérive d'horloge de 45 ms | dérive d'horloge de 51 ms | dérive d'horloge de 41 ms | dérive d'horloge de 46 ms | dérive d'horloge de 46 ms | dérive d'horloge de 46 ms | dérive d'horloge de 354 ms | dérive d'horloge de 41 ms | dérive d'horloge de 42 ms | dérive d'horloge de 41 ms | dérive d'horloge de 42 ms | dérive d'horloge de 42 ms | dérive d'horloge de 42 ms | dérive d'horloge de 40 ms
+[ 60.01 min] RÉSULTAT : À EXAMINER

@@ -1,0 +1,99 @@
+// Page Médias : les médias du show, leur format, et « Générer un média optimisé » (HAP, via
+// FFmpeg), avec le vocabulaire de DaVinci Resolve.
+
+import { Theme, ToolButton } from "theme.slint";
+
+export struct MediaRow {
+    path: string,
+    name: string,
+    /// « Hap 640×360 · 30 i/s · 4,0 s »
+    info: string,
+    /// lisible en direct (HAP)
+    hap: bool,
+    /// fichier introuvable ou illisible
+    missing: bool,
+}
+
+export component MediaPage inherits Rectangle {
+    in property <[MediaRow]> rows;
+    in-out property <int> selected: -1;
+    /// FFmpeg trouvé sur l'ordinateur
+    in property <bool> ffmpeg;
+    /// conversion en cours (nom du fichier), vide sinon
+    in property <string> optimizing;
+    callback import;
+    callback add-to-timeline(string);
+    callback optimize(string);
+    callback remove(string);
+    background: Theme.bg;
+
+    property <bool> has-selection: root.selected >= 0 && root.selected < root.rows.length;
+    property <MediaRow> sel: root.rows[root.selected];
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Text { text: @tr("Médias"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+            Rectangle { width: 16px; }
+            VerticalLayout { alignment: center; ToolButton { text: @tr("Importer…"); clicked => { root.import(); } } }
+            if root.has-selection: VerticalLayout {
+                alignment: center;
+                ToolButton { text: @tr("Ajouter à la timeline"); active: true; clicked => { root.add-to-timeline(root.sel.path); } }
+            }
+            if root.has-selection && !root.sel.hap && !root.sel.missing: VerticalLayout {
+                alignment: center;
+                ToolButton {
+                    text: @tr("Générer un média optimisé");
+                    enabled: root.ffmpeg && root.optimizing == "";
+                    clicked => { root.optimize(root.sel.path); }
+                }
+            }
+            if root.has-selection: VerticalLayout {
+                alignment: center;
+                ToolButton { text: @tr("Retirer"); clicked => { root.remove(root.sel.path); root.selected = -1; } }
+            }
+        }
+
+        Text {
+            color: Theme.muted;
+            font-size: Theme.small;
+            wrap: word-wrap;
+            text: root.optimizing != "" ? @tr("Génération du média optimisé : {}…", root.optimizing)
+                : root.ffmpeg ? @tr("Les vidéos HAP se lisent en direct. Les autres doivent passer par « Générer un média optimisé » (HAP).")
+                : @tr("Les vidéos HAP se lisent en direct. FFmpeg n'est pas installé : « Générer un média optimisé » sera disponible une fois FFmpeg installé.");
+        }
+
+        if root.rows.length == 0: Text {
+            text: @tr("Aucun média : « Importer… » ajoute des vidéos au show.");
+            color: Theme.muted;
+        }
+
+        for row[i] in root.rows: Rectangle {
+            height: 34px;
+            border-radius: Theme.radius;
+            background: i == root.selected ? Theme.panel-2 : Theme.panel;
+            border-width: 1px;
+            border-color: i == root.selected ? Theme.accent : Theme.line;
+            TouchArea { clicked => { root.selected = i; } }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 12px;
+                Rectangle { width: 4px; background: Theme.video-clip; }
+                Text { text: row.name; color: Theme.text; width: 260px; overflow: elide; vertical-alignment: center; }
+                Text { text: row.missing ? @tr("introuvable") : row.info; color: row.missing ? Theme.accent-2 : Theme.muted; font-family: Theme.mono; font-size: Theme.small; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                Text {
+                    text: row.missing ? "" : row.hap ? @tr("HAP · prêt pour le direct") : @tr("à optimiser");
+                    color: row.hap ? Theme.accent : Theme.muted;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

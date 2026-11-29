@@ -4,7 +4,7 @@
 use crate::live::TrackMode;
 use crate::shared::{Shared, lock};
 use arklight_live_protocol::show::{ControlAction, TrackKind};
-use arklight_live_protocol::{Action, Master};
+use arklight_live_protocol::{Action, ClockSource, Master};
 use std::time::Instant;
 
 /// Bouton de contrôleur → action du moteur.
@@ -32,7 +32,27 @@ pub fn control(shared: &Shared, action: ControlAction) {
 }
 
 pub fn apply(shared: &Shared, action: &Action) {
-    if live_action(shared, action) {
+    apply_with(shared, action, true);
+}
+
+/// Action venue d'un logiciel lié (OSC) : appliquée sans être réannoncée en OSC (sinon deux
+/// logiciels liés se renverraient la même scène sans fin).
+pub fn apply_remote(shared: &Shared, action: &Action) {
+    // tempo reçu d'un autre logiciel : ignoré quand l'horloge suit déjà une source (Link avec
+    // des participants, MIDI clock, audio) — sinon un tempo périodique déjà dépassé écraserait
+    // le changement que la source vient d'apporter
+    if matches!(action, Action::SetBpm { .. } | Action::NudgeBpm { .. }) {
+        let source = lock(&shared.transport).source;
+        let link_peers = lock(&shared.link).peers;
+        if link_peers > 0 || !matches!(source, ClockSource::Internal) {
+            return;
+        }
+    }
+    apply_with(shared, action, false);
+}
+
+fn apply_with(shared: &Shared, action: &Action, echo: bool) {
+    if live_action(shared, action, echo) {
         return;
     }
     let mut t = lock(&shared.transport);
@@ -70,7 +90,7 @@ pub fn apply(shared: &Shared, action: &Action) {
 }
 
 /// Actions de la grille live et des masters. `false` : pas une action live.
-fn live_action(shared: &Shared, action: &Action) -> bool {
+fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
     match action {
         Action::LaunchSlot { slot } => {
             let show = shared.prepared();
@@ -80,8 +100,10 @@ fn live_action(shared: &Shared, action: &Action) -> bool {
         }
         Action::LaunchScene { scene } => {
             let show = shared.prepared();
-            if !show.show.scenes.iter().any(|s| &s.id == scene) {
-                return true;
+            let Some(index) = show.show.scenes.iter().position(|s| &s.id == scene) else { return true };
+            // les logiciels liés (sortie OSC) lancent la même scène
+            if echo {
+                lock(&shared.osc_events).push(format!("/arklight/scene/{}", index + 1));
             }
             // chaque piste (hors audio) lance sa case de la scène, ou s'arrête si elle n'en a pas
             let plan: Vec<(usize, Launch)> = show
@@ -129,6 +151,7 @@ fn live_action(shared: &Shared, action: &Action) -> bool {
         Action::SetFlash { on } => lock(&shared.live).snap.masters.flash = *on,
         Action::SetRecord { on } => record(shared, *on),
         Action::SetTestPattern { on } => shared.test_pattern.store(*on, std::sync::atomic::Ordering::Relaxed),
+        Action::SetAudioInput { on, device } => *lock(&shared.audio_control) = (*on, *device),
         _ => return false,
     }
     true
@@ -256,9 +279,9 @@ mod tests {
         let live = s.live();
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
-        show.light_at(7.9, &live, &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        show.light_at(7.9, &live, &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0, "avant la mesure : rien");
-        show.light_at(8.0, &live, &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        show.light_at(8.0, &live, &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].color, [1.0, 0.0, 0.0], "à la mesure : la scène A");
         // L2 n'a pas de case dans la scène : arrêtée ; les pistes vidéo aussi
         let state = s.state();
@@ -278,24 +301,24 @@ mod tests {
         let beat = s.transport().beats;
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
-        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
         assert_eq!(out[0].color, [0.0, 0.0, 1.0]);
         apply(&s, &Action::SetMaster { master: Master::Light, value: 0.25 });
-        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.25);
         apply(&s, &Action::SetFlash { on: true });
-        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0], crate::show::FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0], ..crate::show::FixtureLook::OFF }, "flash : plein blanc, hors master");
         apply(&s, &Action::SetFlash { on: false });
         apply(&s, &Action::ReturnToTimeline { track: None });
-        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0, "timeline vide");
         // une modification du show ne perd pas ce qui joue
         apply(&s, &Action::LaunchSlot { slot: "g1".into() });
         s.edit_show(|show| show.name = "renommé".into()).unwrap();
         let now = s.transport().beats + 0.01;
-        s.prepared().light_at(now, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        s.prepared().light_at(now, &s.live(), &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].color, [1.0, 0.0, 0.0], "la case g1 joue toujours après la modification");
     }
 

@@ -6,8 +6,8 @@
 use crate::clock::{Clock, TapTempo};
 use crate::live::{LiveRuntime, LiveSnapshot};
 use crate::show::PreparedShow;
-use arklight_live_protocol::{ClockSource, DmxState, EngineState, LinkState, LiveState, MidiState, RemoteState, VideoState};
-use std::sync::atomic::{AtomicBool, Ordering};
+use arklight_live_protocol::{AudioState, ClockSource, DmxState, EngineState, LinkState, LiveState, MidiState, NetworkState, RemoteState, VideoState};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -53,6 +53,18 @@ pub struct Shared {
     pub test_card: AtomicBool,
     /// couleurs de la vidéo (image réduite du canvas, palette) pour la lumière
     video_colors: Mutex<Arc<crate::video::colors::VideoColors>>,
+    /// entrée audio : état, demande (active, entrée), niveaux (bits f64 : général, basses, médiums, aigus)
+    pub audio: Mutex<AudioState>,
+    pub audio_control: Mutex<(bool, Option<u32>)>,
+    audio_levels: [AtomicU64; 4],
+    /// liaison avec d'autres logiciels
+    pub network: Mutex<NetworkState>,
+    /// messages OSC à envoyer (scènes lancées…)
+    pub osc_events: Mutex<Vec<String>>,
+    /// univers Art-Net reçus d'un autre logiciel : (univers, données, heure)
+    artnet_in: Mutex<Vec<(u16, [u8; 512], std::time::Instant)>>,
+    /// port d'envoi de notre Art-Net (nos trames reçues en retour sont ignorées)
+    artnet_out_port: AtomicU16,
 }
 
 impl Shared {
@@ -71,6 +83,13 @@ impl Shared {
             test_pattern: AtomicBool::new(false),
             test_card: AtomicBool::new(false),
             video_colors: Mutex::new(Arc::new(crate::video::colors::VideoColors::default())),
+            audio: Mutex::new(AudioState::default()),
+            audio_control: Mutex::new((false, None)),
+            audio_levels: [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)],
+            network: Mutex::new(NetworkState::default()),
+            osc_events: Mutex::new(Vec::new()),
+            artnet_in: Mutex::new(Vec::new()),
+            artnet_out_port: AtomicU16::new(0),
         }
     }
 
@@ -92,6 +111,53 @@ impl Shared {
         let live = lock(&self.live);
         let show = lock(&self.show).clone();
         (show, live.snap)
+    }
+
+    pub fn set_audio_levels(&self, l: crate::audio::Levels) {
+        for (slot, v) in self.audio_levels.iter().zip([l.level, l.bass, l.mid, l.high]) {
+            slot.store(v.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    /// Niveaux de l'entrée audio (sans verrou).
+    pub fn audio_levels(&self) -> crate::audio::Levels {
+        let v = |i: usize| f64::from_bits(self.audio_levels[i].load(Ordering::Relaxed));
+        crate::audio::Levels { level: v(0), bass: v(1), mid: v(2), high: v(3) }
+    }
+
+    pub fn store_artnet_in(&self, universe: u16, data: [u8; 512]) {
+        let mut v = lock(&self.artnet_in);
+        let now = std::time::Instant::now();
+        match v.iter_mut().find(|(u, _, _)| *u == universe) {
+            Some(e) => {
+                e.1 = data;
+                e.2 = now;
+            }
+            None => v.push((universe, data, now)),
+        }
+    }
+
+    /// Fusionne (HTP) les univers reçus depuis moins de 2 s dans `universes`.
+    pub fn merge_artnet_in(&self, universes: &mut [(u16, [u8; 512])]) {
+        let v = lock(&self.artnet_in);
+        for (u, data, at) in v.iter() {
+            if at.elapsed() > std::time::Duration::from_secs(2) {
+                continue;
+            }
+            if let Some((_, out)) = universes.iter_mut().find(|(x, _)| x == u) {
+                for (o, i) in out.iter_mut().zip(data.iter()) {
+                    *o = (*o).max(*i);
+                }
+            }
+        }
+    }
+
+    pub fn artnet_out_port(&self) -> u16 {
+        self.artnet_out_port.load(Ordering::Relaxed)
+    }
+
+    pub fn set_artnet_out_port(&self, port: u16) {
+        self.artnet_out_port.store(port, Ordering::Relaxed);
     }
 
     /// Couleurs de la vidéo (copie du pointeur).
@@ -173,6 +239,8 @@ impl Shared {
             link: lock(&self.link).clone(),
             remote: lock(&self.remote).clone(),
             palette: self.video_colors().palette.to_vec(),
+            audio: lock(&self.audio).clone(),
+            network: lock(&self.network).clone(),
             clock_source: source,
             midi: lock(&self.midi).clone(),
             playing: t.playing,

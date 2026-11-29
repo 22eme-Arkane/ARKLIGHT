@@ -254,6 +254,7 @@ pub fn run(shared: &Arc<Shared>) {
             rev_seen = show.rev;
             let mut used: Vec<u16> = show.patches.iter().map(|p| p.universe).collect();
             used.push(show.universe);
+            used.extend(show.show.network.artnet_in.iter().copied());
             used.sort_unstable();
             used.dedup();
             universes = used.into_iter().map(|u| (u, [0u8; 512])).collect();
@@ -281,7 +282,10 @@ pub fn run(shared: &Arc<Shared>) {
         if socket.is_none() && last_socket_try.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1)) {
             last_socket_try = Some(now);
             match open_socket() {
-                Ok(s) => socket = Some(s),
+                Ok(s) => {
+                    shared.set_artnet_out_port(s.local_addr().map(|a| a.port()).unwrap_or(0));
+                    socket = Some(s);
+                }
                 Err(e) => lock(&shared.dmx).last_error = format!("socket Art-Net : {e}"),
             }
         }
@@ -307,7 +311,8 @@ pub fn run(shared: &Arc<Shared>) {
                 last_beat = Some(b);
             }
             let video = shared.video_colors();
-            show.light_at(beat, &live, &video, &mut looks, &mut pixels);
+            let audio = shared.audio_levels();
+            show.light_at(beat, &live, &video, &audio, &mut looks, &mut pixels);
             for (i, (patch, look)) in show.patches.iter().zip(&looks).enumerate() {
                 let mut l = *look;
                 if t.blackout {
@@ -321,6 +326,8 @@ pub fn run(shared: &Arc<Shared>) {
             }
         }
 
+        // univers d'un autre logiciel (entrée Art-Net) : fusion HTP
+        shared.merge_artnet_in(&mut universes);
         let mut errors = 0u64;
         let mut last_error = None;
         for (u, data) in &universes {

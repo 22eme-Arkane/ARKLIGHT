@@ -505,6 +505,9 @@ fn open_sockets(ip: Ipv4Addr) -> std::io::Result<(UdpSocket, UdpSocket)> {
     Ok((multicast.into(), unicast.into()))
 }
 
+/// Interface réseau imposée pour Link (option `--link-ip`, essais sur la boucle locale).
+pub static LINK_IP: std::sync::OnceLock<Ipv4Addr> = std::sync::OnceLock::new();
+
 /// Fil Link : actif seulement quand la source du tempo est « Link ».
 pub fn run(shared: &Shared) {
     let epoch = Instant::now();
@@ -529,8 +532,9 @@ pub fn run(shared: &Shared) {
                 std::thread::sleep(Duration::from_millis(100));
                 continue;
             }
-            let ip = match crate::web::lan_address() {
-                Some(std::net::IpAddr::V4(ip)) => ip,
+            let ip = match (LINK_IP.get(), crate::web::lan_address()) {
+                (Some(ip), _) => *ip,
+                (None, Some(std::net::IpAddr::V4(ip))) => ip,
                 _ => Ipv4Addr::LOCALHOST,
             };
             match open_sockets(ip) {

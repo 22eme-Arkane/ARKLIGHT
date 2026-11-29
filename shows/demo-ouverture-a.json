@@ -1,0 +1,502 @@
+{
+  "format": 1,
+  "name": "Ouverture — ARKLIGHT (A)",
+  "bpm": 124.0,
+  "beats_per_bar": 4,
+  "tracks": [
+    {
+      "id": "V4",
+      "kind": "video",
+      "name": "Vidéo 4",
+      "clips": []
+    },
+    {
+      "id": "V3",
+      "kind": "video",
+      "name": "Vidéo 3",
+      "clips": []
+    },
+    {
+      "id": "V2",
+      "kind": "video",
+      "name": "Vidéo 2",
+      "clips": []
+    },
+    {
+      "id": "V1",
+      "kind": "video",
+      "name": "Fonds",
+      "clips": [
+        {
+          "id": "c1",
+          "start": 0,
+          "length": 32,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120,
+            "fade_in": 8
+          }
+        },
+        {
+          "id": "c2",
+          "start": 64,
+          "length": 64,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120
+          }
+        },
+        {
+          "id": "c3",
+          "start": 128,
+          "length": 32,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120,
+            "offset": 4,
+            "fade_out": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "kind": "light",
+      "name": "PAR face",
+      "clips": [
+        {
+          "id": "q1",
+          "start": 0,
+          "length": 32,
+          "content": {
+            "type": "light",
+            "name": "Intro bleue",
+            "color": [
+              0.165,
+              0.302,
+              1.0
+            ],
+            "intensity": 0.6,
+            "effect": {
+              "type": "static"
+            },
+            "fade_in": 8
+          }
+        },
+        {
+          "id": "q2",
+          "start": 32,
+          "length": 32,
+          "content": {
+            "type": "light",
+            "name": "Montée",
+            "color": [
+              0.706,
+              0.235,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "pulse",
+              "every": 4
+            }
+          }
+        },
+        {
+          "id": "q3",
+          "start": 64,
+          "length": 64,
+          "content": {
+            "type": "light",
+            "name": "Drop",
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "beat_flash"
+            }
+          }
+        },
+        {
+          "id": "q4",
+          "start": 128,
+          "length": 32,
+          "content": {
+            "type": "light",
+            "name": "Outro ambre",
+            "color": [
+              1.0,
+              0.541,
+              0.0
+            ],
+            "intensity": 0.5,
+            "effect": {
+              "type": "static"
+            },
+            "fade_out": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "kind": "light",
+      "name": "Strobes",
+      "clips": [
+        {
+          "id": "q5",
+          "start": 60,
+          "length": 4,
+          "content": {
+            "type": "light",
+            "name": "Strobe avant le drop",
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "strobe",
+              "per_beat": 4
+            }
+          }
+        },
+        {
+          "id": "b1",
+          "start": 64,
+          "length": 60,
+          "content": {
+            "type": "pattern",
+            "pattern": "p1"
+          }
+        },
+        {
+          "id": "q6",
+          "start": 124,
+          "length": 4,
+          "content": {
+            "type": "light",
+            "name": "Strobe fin du drop",
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "strobe",
+              "per_beat": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "A1",
+      "kind": "audio",
+      "name": "Audio de référence",
+      "clips": []
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "par1",
+      "name": "PAR face",
+      "fixture": "astera.ax9",
+      "mode": "4",
+      "address": 1
+    }
+  ],
+  "markers": [
+    {
+      "beat": 0,
+      "name": "Intro"
+    },
+    {
+      "beat": 32,
+      "name": "Montée"
+    },
+    {
+      "beat": 64,
+      "name": "Drop"
+    },
+    {
+      "beat": 128,
+      "name": "Outro"
+    }
+  ],
+  "dmx": {
+    "target": "127.0.0.2",
+    "universe": 0
+  },
+  "patterns": [
+    {
+      "id": "p1",
+      "name": "Drop 16 pas",
+      "steps": 16,
+      "bars": 1,
+      "rows": [
+        {
+          "name": "Flash 5 et 13",
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "mode": "trigger",
+          "steps": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "Rouge 1 et 9",
+          "color": [
+            1.0,
+            0.165,
+            0.165
+          ],
+          "mode": "gate",
+          "steps": [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ],
+  "media": [
+    "../media/test.mov"
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "name": "Intro"
+    },
+    {
+      "id": "s2",
+      "name": "Montée"
+    },
+    {
+      "id": "s3",
+      "name": "Drop"
+    },
+    {
+      "id": "s4",
+      "name": "Break"
+    },
+    {
+      "id": "s5",
+      "name": "Outro"
+    }
+  ],
+  "live": [
+    {
+      "id": "g1",
+      "track": "V1",
+      "scene": "s1",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "fade_in": 4
+      }
+    },
+    {
+      "id": "g2",
+      "track": "L1",
+      "scene": "s1",
+      "content": {
+        "type": "light",
+        "name": "Bleu nuit",
+        "color": [
+          0.165,
+          0.302,
+          1.0
+        ],
+        "intensity": 0.6,
+        "fade_in": 4
+      }
+    },
+    {
+      "id": "g3",
+      "track": "L1",
+      "scene": "s2",
+      "content": {
+        "type": "light",
+        "name": "Violet pulse",
+        "color": [
+          0.706,
+          0.235,
+          1.0
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "pulse",
+          "every": 4
+        }
+      }
+    },
+    {
+      "id": "g4",
+      "track": "L2",
+      "scene": "s2",
+      "content": {
+        "type": "light",
+        "name": "Strobe",
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "strobe",
+          "per_beat": 2
+        }
+      }
+    },
+    {
+      "id": "g5",
+      "track": "V1",
+      "scene": "s3",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 4
+      }
+    },
+    {
+      "id": "g6",
+      "track": "V2",
+      "scene": "s3",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "opacity": 0.5
+      }
+    },
+    {
+      "id": "g7",
+      "track": "L1",
+      "scene": "s3",
+      "content": {
+        "type": "light",
+        "name": "Flash blanc",
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "beat_flash"
+        }
+      }
+    },
+    {
+      "id": "g8",
+      "track": "L2",
+      "scene": "s3",
+      "content": {
+        "type": "pattern",
+        "pattern": "p1"
+      }
+    },
+    {
+      "id": "g9",
+      "track": "L1",
+      "scene": "s4",
+      "content": {
+        "type": "light",
+        "name": "Cyan",
+        "color": [
+          0.0,
+          0.831,
+          1.0
+        ],
+        "intensity": 0.4,
+        "fade_in": 0
+      }
+    },
+    {
+      "id": "g10",
+      "track": "V1",
+      "scene": "s5",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "fade_in": 2
+      }
+    },
+    {
+      "id": "g11",
+      "track": "L1",
+      "scene": "s5",
+      "content": {
+        "type": "light",
+        "name": "Ambre",
+        "color": [
+          1.0,
+          0.541,
+          0.0
+        ],
+        "intensity": 0.5,
+        "fade_in": 0
+      }
+    }
+  ],
+  "quantize": "bar",
+  "network": {
+    "osc_out": [
+      "127.0.0.1:9001"
+    ],
+    "artnet_in": [
+      5
+    ]
+  }
+}

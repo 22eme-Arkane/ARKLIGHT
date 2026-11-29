@@ -8,7 +8,7 @@ use crate::dmx::Patch;
 use crate::live::{LiveSnapshot, TrackMode, launch_fade};
 use crate::video::Clip;
 use crate::video::colors::VideoColors;
-use arklight_live_protocol::lighting::{ColorFrom, hue_rgb};
+use arklight_live_protocol::lighting::{AudioBand, ColorFrom, hue_rgb};
 use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, Pattern, Show, StepMode, TrackKind, fade_factor};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -378,12 +378,12 @@ impl PreparedShow {
     /// à pixels (voir `pixels_of`). `video` : couleurs de la vidéo (pixel mapping, palette). Le
     /// noir général est appliqué par la boucle DMX. Aucune allocation une fois les tableaux à
     /// leur taille.
-    pub fn light_at(&self, beat: f64, live: &LiveSnapshot, video: &VideoColors, out: &mut Vec<FixtureLook>, pixels: &mut Vec<[f64; 3]>) {
+    pub fn light_at(&self, beat: f64, live: &LiveSnapshot, video: &VideoColors, audio: &crate::audio::Levels, out: &mut Vec<FixtureLook>, pixels: &mut Vec<[f64; 3]>) {
         out.clear();
         out.resize(self.patches.len(), FixtureLook::OFF);
         pixels.clear();
         pixels.resize(self.pixel_total, [1.0, 1.0, 1.0]);
-        let ctx = LightCtx { patches: &self.patches, offsets: &self.pixel_offsets, video };
+        let ctx = LightCtx { patches: &self.patches, offsets: &self.pixel_offsets, video, audio };
         let on_timeline = |track: usize| live.mode(self.rev, track, beat) == TrackMode::Timeline;
         for p in &self.cues {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
@@ -442,6 +442,7 @@ struct LightCtx<'a> {
     patches: &'a [Patch],
     offsets: &'a [usize],
     video: &'a VideoColors,
+    audio: &'a crate::audio::Levels,
 }
 
 /// Un cue sur ses projecteurs : intensité HTP ; couleur et position des lyres LTP. L'effet est
@@ -453,7 +454,15 @@ fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64
     for (k, &i) in targets.iter().enumerate() {
         let phase = spread * k as f64 / n as f64;
         let env = envelope_at(cue.effect, beat, start, phase, k, n);
-        let level = (cue.intensity.clamp(0.0, 1.0) * env * fade).clamp(0.0, 1.0);
+        let react = match cue.fx.audio {
+            AudioBand::None => 1.0,
+            AudioBand::Level => ctx.audio.level,
+            AudioBand::Bass => ctx.audio.bass,
+            AudioBand::Mid => ctx.audio.mid,
+            AudioBand::High => ctx.audio.high,
+        };
+        let react = if react.is_finite() { react.clamp(0.0, 1.0) } else { 0.0 };
+        let level = (cue.intensity.clamp(0.0, 1.0) * env * fade * react).clamp(0.0, 1.0);
         let Some(look) = out.get_mut(i) else { continue };
         look.level = look.level.max(level);
         look.mapped = false;
@@ -581,14 +590,14 @@ mod tests {
         assert!(warnings.is_empty(), "{warnings:?}");
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
-        p.light_at(2.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(2.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0], ..FixtureLook::OFF });
         assert_eq!(out[1], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0], ..FixtureLook::OFF });
-        p.light_at(5.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(5.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         // par2 : intensité la plus haute (0,5), couleur du dernier cue (bleu)
         assert_eq!(out[1], FixtureLook { level: 0.5, color: [0.0, 0.0, 1.0], ..FixtureLook::OFF });
         assert_eq!(out[0].color, [1.0, 0.0, 0.0]);
-        p.light_at(10.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(10.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
         assert_eq!(out[1].level, 0.3);
     }
@@ -601,7 +610,7 @@ mod tests {
         let (p, _) = prepare(show.clone(), 1, None, None).unwrap();
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
-        p.light_at(1.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(1.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
         show.bpm = f64::NAN;
         assert!(prepare(show, 2, None, None).is_err());
@@ -625,17 +634,17 @@ mod tests {
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
         // intro : bleu fixe à 60 %, entré en fondu sur 2 mesures
-        p.light_at(10.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(10.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0], FixtureLook { level: 0.6, color: [0.165, 0.302, 1.0], ..FixtureLook::OFF });
-        p.light_at(4.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(4.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert!((out[0].level - 0.3).abs() < 1e-9, "{:?}", out[0]);
         // strobe avant le drop (L2) par-dessus la montée : HTP
-        p.light_at(60.05, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(60.05, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
         // pas de vidéo entre 32 et 64
         assert!(p.video_at(40.0).is_none());
         // drop : le pattern de L2 rougit le PAR sur le pas 1 (gate), par-dessus le flash blanc de L1
-        p.light_at(64.0 + 0.1, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(64.0 + 0.1, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.165, 0.165], ..FixtureLook::OFF });
     }
 
@@ -720,20 +729,20 @@ mod tests {
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
         // pas 1 (gate rouge), au début du bloc et au 2e tour
-        prep.light_at(4.1, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        prep.light_at(4.1, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0], ..FixtureLook::OFF });
-        prep.light_at(8.1, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        prep.light_at(8.1, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
         // pas 5 : flash blanc au début du pas
-        prep.light_at(5.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        prep.light_at(5.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0], ..FixtureLook::OFF });
         // pas 13 à mi-vélocité, en fin de pas : le flash a décru
-        prep.light_at(7.0 + 0.2, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        prep.light_at(7.0 + 0.2, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert!(out[0].level > 0.0 && out[0].level < 0.5, "{:?}", out[0]);
         // pas éteint, et hors du bloc
-        prep.light_at(4.6, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        prep.light_at(4.6, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
-        prep.light_at(12.5, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        prep.light_at(12.5, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
     }
 
@@ -749,11 +758,11 @@ mod tests {
         let (p, _) = prepare(show, 1, None, None).unwrap();
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
-        p.light_at(1.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(1.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.25);
-        p.light_at(6.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(6.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
-        p.light_at(12.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        p.light_at(12.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.5);
     }
 

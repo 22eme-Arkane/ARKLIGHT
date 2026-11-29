@@ -1,0 +1,13 @@
+Validation V5 — deux logiciels synchronisés (A : ARKLIGHT, B : logiciel partenaire)
+OK    Link : les deux logiciels se voient — A voit 1 participant(s), B 1
+OK    Link : même tempo (B a rejoint la session de A) — A 124.00 BPM, B 124.00 BPM
+OK    Link : même phase (mesures alignées) — écart max 0.001 temps (0 ms) sur 10 mesures
+OK    Link : tempo changé chez B, suivi par A — A 130.00, B 130.00
+OK    OSC : scène lancée sur A, lancée aussi sur B — B joue la case de la scène « Montée »
+OK    OSC : temps, mesures et tempo envoyés par A, reçus par B, sans boucle — A a envoyé 77 messages, B en a reçu 63
+OK    Art-Net : univers 5 du partenaire dans la sortie de A — 934 trames reçues de A pour l'univers 5, 691 avec le PAR du partenaire allumé
+OK    Art-Net : univers 0 de A toujours envoyé — 935 trames
+OK    Entrée Art-Net de A active — 803 trames reçues de B
+OK    DMX de A régulier — 44.0 Hz
+
+RÉSULTAT : VALIDÉ (10/10)

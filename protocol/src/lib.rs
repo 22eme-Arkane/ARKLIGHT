@@ -75,6 +75,13 @@ pub enum Action {
     SetRecord { on: bool },
     /// mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface)
     SetTestPattern { on: bool },
+    /// entrée audio (analyse : niveaux, basses / médiums / aigus, tempo) ; `device` : numéro
+    /// de l'entrée (absent : entrée par défaut)
+    SetAudioInput {
+        on: bool,
+        #[serde(default)]
+        device: Option<u32>,
+    },
 }
 
 /// Masters réglables.
@@ -93,6 +100,8 @@ pub enum ClockSource {
     Internal,
     MidiClock,
     Link,
+    /// tempo et temps détectés sur l'entrée audio
+    Audio,
 }
 
 /// Message de l'interface vers le moteur.
@@ -167,6 +176,41 @@ pub struct EngineState {
     /// palette extraite de la vidéo (5 couleurs dominantes du canvas)
     #[serde(default)]
     pub palette: Vec<[f64; 3]>,
+    #[serde(default)]
+    pub audio: AudioState,
+    /// liaison avec d'autres logiciels (sortie OSC, entrée Art-Net)
+    #[serde(default)]
+    pub network: NetworkState,
+}
+
+/// Entrée audio.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AudioState {
+    pub enabled: bool,
+    /// entrées audio de l'ordinateur
+    pub devices: Vec<String>,
+    /// entrée écoutée
+    pub device: String,
+    /// niveau général et bandes (0..1, gain automatique)
+    pub level: f64,
+    pub bass: f64,
+    pub mid: f64,
+    pub high: f64,
+    /// tempo détecté (0 : pas encore) et confiance (0..1)
+    pub bpm: f64,
+    pub confidence: f64,
+    pub last_error: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct NetworkState {
+    /// destinations de la sortie OSC et messages envoyés
+    pub osc_out: Vec<String>,
+    pub osc_sent: u64,
+    /// univers Art-Net reçus d'un autre logiciel (fusionnés) et trames reçues
+    pub artnet_in: Vec<u16>,
+    pub artnet_received: u64,
+    pub last_error: String,
 }
 
 /// Commandes à distance : interface tablette (page web) et OSC.

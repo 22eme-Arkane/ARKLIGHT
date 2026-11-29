@@ -97,7 +97,7 @@ fn listen(shared: &Shared, socket: &UdpSocket) {
         let show = shared.prepared();
         for m in &messages {
             for a in to_actions(&show.show, m, shared.transport().blackout) {
-                actions::apply(shared, &a);
+                actions::apply_remote(shared, &a);
             }
         }
         lock(&shared.remote).osc_messages += messages.len() as u64;

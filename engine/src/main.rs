@@ -7,12 +7,14 @@
 //! vidéo sur le fil principal. Un fil qui plante est relancé ; les autres continuent.
 
 mod actions;
+mod audio;
 mod clock;
 mod control;
 mod dmx;
 mod link;
 mod live;
 mod midi_clock;
+mod network;
 mod osc;
 mod priority;
 mod shared;
@@ -43,6 +45,11 @@ Utilisation : arklight-live-engine [options]
   --bpm N               tempo de départ (124 par défaut)
   --midi-clock          le tempo suit la MIDI clock reçue (table de mixage, logiciel DJ)
   --link                le tempo et la phase suivent la session Ableton Link du réseau
+  --link-ip IP          interface réseau de Link (par défaut : celle du réseau local)
+  --audio               écoute l'entrée audio (niveaux, tempo) dès le démarrage
+  --audio-device N      entrée audio n° N (par défaut : celle de Windows)
+  --artnet-in-ip IP     interface de l'entrée Art-Net (univers du show `network.artnet_in`)
+  --port N              port des commandes (47810 par défaut ; deux moteurs sur un ordinateur)
   --web ADRESSE:PORT    interface tablette (0.0.0.0:47811 par défaut : tout le réseau local)
   --no-web              pas d'interface tablette
   --osc ADRESSE:PORT    écoute OSC (0.0.0.0:8000 par défaut)
@@ -76,6 +83,10 @@ struct Config {
     dmx: dmx::DmxConfig,
     duration: Option<f64>,
     test_card: bool,
+    audio: bool,
+    audio_device: Option<u32>,
+    artnet_in_ip: std::net::IpAddr,
+    port: u16,
     web: Option<std::net::SocketAddr>,
     osc: Option<std::net::SocketAddr>,
 }
@@ -86,7 +97,7 @@ enum Mode {
 }
 
 fn parse_args() -> Result<Mode, String> {
-    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, link: false, screen: Some(Screen::Auto), bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, test_card: false, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
+    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, link: false, screen: Some(Screen::Auto), bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, test_card: false, audio: false, audio_device: None, artnet_in_ip: std::net::Ipv4Addr::UNSPECIFIED.into(), port: PORT, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
     let mut args = std::env::args().skip(1);
     let num = |name: &str, v: Option<String>| -> Result<f64, String> {
         v.as_deref().and_then(|s| s.parse::<f64>().ok()).filter(|n| n.is_finite()).ok_or_else(|| format!("{name} attend un nombre"))
@@ -113,6 +124,17 @@ fn parse_args() -> Result<Mode, String> {
             "--play" => cfg.play = true,
             "--midi-clock" => cfg.midi_clock = true,
             "--link" => cfg.link = true,
+            "--link-ip" => {
+                let ip: std::net::Ipv4Addr = args.next().ok_or("--link-ip attend une adresse IP")?.parse().map_err(|_| "--link-ip : adresse IPv4 attendue")?;
+                let _ = link::LINK_IP.set(ip);
+            }
+            "--audio" => cfg.audio = true,
+            "--audio-device" => {
+                cfg.audio = true;
+                cfg.audio_device = Some(num("--audio-device", args.next())? as u32);
+            }
+            "--artnet-in-ip" => cfg.artnet_in_ip = args.next().ok_or("--artnet-in-ip attend une adresse IP")?.parse().map_err(|_| "--artnet-in-ip : adresse IP attendue")?,
+            "--port" => cfg.port = num("--port", args.next())?.clamp(1.0, 65535.0) as u16,
             "--web" => cfg.web = Some(args.next().ok_or("--web attend ADRESSE:PORT")?.parse().map_err(|_| "--web attend ADRESSE:PORT (0.0.0.0:47811)")?),
             "--no-web" => cfg.web = None,
             "--test-card" => cfg.test_card = true,
@@ -204,10 +226,10 @@ fn main() {
     priority::raise_process();
 
     // Un seul moteur à la fois : le port de commandes fait office de verrou.
-    let listener = match TcpListener::bind(("127.0.0.1", PORT)) {
+    let listener = match TcpListener::bind(("127.0.0.1", cfg.port)) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("Port de commandes 127.0.0.1:{PORT} indisponible ({e}) : un moteur tourne déjà ?");
+            eprintln!("Port de commandes 127.0.0.1:{} indisponible ({e}) : un moteur tourne déjà ?", cfg.port);
             std::process::exit(3);
         }
     };
@@ -330,6 +352,22 @@ fn main() {
             }
         });
     }
+    {
+        let s = shared.clone();
+        spawn_resilient("audio", shared.clone(), move || audio::run(&s));
+    }
+    if cfg.audio {
+        *lock(&shared.audio_control) = (true, cfg.audio_device);
+    }
+    {
+        let s = shared.clone();
+        spawn_resilient("osc-sortie", shared.clone(), move || network::osc_out(&s));
+    }
+    {
+        let s = shared.clone();
+        let ip = cfg.artnet_in_ip;
+        spawn_resilient("artnet-entrée", shared.clone(), move || network::artnet_in(&s, ip));
+    }
     if cfg.test_card {
         shared.test_card.store(true, std::sync::atomic::Ordering::Relaxed);
     }
@@ -347,7 +385,7 @@ fn main() {
     if cfg.play {
         actions::apply(&shared, &arklight_live_protocol::Action::Play);
     }
-    println!("Moteur prêt — commandes sur 127.0.0.1:{PORT}");
+    println!("Moteur prêt — commandes sur 127.0.0.1:{}", cfg.port);
 
     match cfg.screen {
         Some(screen) => {

@@ -190,6 +190,21 @@ pub struct CueFx {
     /// mouvement des lyres
     #[serde(default)]
     pub movement: Movement,
+    /// réactivité audio : l'intensité suit une bande de l'entrée audio
+    #[serde(default)]
+    pub audio: AudioBand,
+}
+
+/// Bande de l'entrée audio qui module l'intensité d'un cue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AudioBand {
+    #[default]
+    None,
+    Level,
+    Bass,
+    Mid,
+    High,
 }
 
 /// Source de la couleur d'un cue.

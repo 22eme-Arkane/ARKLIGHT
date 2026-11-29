@@ -31,4 +31,4 @@ png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 # priorités des fils (DMX en priorité haute) : même crate qu'ARKLIGHT
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Power"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Power", "Win32_Media_Audio", "Win32_Media", "Win32_Security"] }

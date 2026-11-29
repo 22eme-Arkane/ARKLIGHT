@@ -50,6 +50,20 @@ pub struct Show {
     /// mapping de projection : canvas, sorties, surfaces, masques
     #[serde(default)]
     pub mapping: crate::mapping::Mapping,
+    /// liaison avec d'autres logiciels : sortie OSC, entrée Art-Net
+    #[serde(default)]
+    pub network: Network,
+}
+
+/// Liaison avec d'autres logiciels (le logiciel lumière d'un autre, un deuxième ARKLIGHT…).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Network {
+    /// destinations OSC (« 192.168.1.30:8000 ») : temps, mesures, tempo, scènes lancées
+    #[serde(default)]
+    pub osc_out: Vec<String>,
+    /// univers Art-Net reçus d'un autre logiciel, fusionnés à la sortie (HTP)
+    #[serde(default)]
+    pub artnet_in: Vec<u16>,
 }
 
 /// Une ligne de la grille live : la lancer lance toutes ses cases d'un coup.
@@ -555,6 +569,7 @@ impl Show {
             live: Vec::new(),
             quantize: Quantize::default(),
             mapping: crate::mapping::Mapping::default(),
+            network: Network::default(),
         }
     }
 
@@ -705,6 +720,11 @@ impl Show {
             }
         }
         errors.extend(self.mapping.validate());
+        for t in &self.network.osc_out {
+            if t.parse::<std::net::SocketAddr>().is_err() {
+                errors.push(format!("sortie OSC « {t} » : adresse:port attendu (192.168.1.30:8000)"));
+            }
+        }
         for f in &self.fixtures {
             if let Some(id) = f.fixture.strip_prefix("show:") {
                 match self.fixture_types.iter().find(|t| t.id == id) {

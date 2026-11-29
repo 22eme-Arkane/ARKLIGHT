@@ -1,0 +1,21 @@
+Validation V4 — « Démo — lumière avancée » : 8 projecteurs
+
+1. Mire de contrôle dans le canvas (30 s)
+OK    Deux univers Art-Net envoyés — univers [0, 1], 2684 trames
+OK    Matrice 8×4 : chaque pixel prend sa case de la mire — 32 pixels, 0 faux ; gradateur 255
+OK    Tube 1 (Astera Titan, 16 pixels) : ligne 6 de la mire — 0 pixel(s) faux
+OK    Tube 2 (Astera Titan, 16 pixels) : ligne 7 de la mire — 0 pixel(s) faux
+OK    Lyres : chenillard, une seule allumée à la fois — 1342/1342 trames
+OK    Lyres : cercle de rayon 0,2 autour de (0,5 ; 0,4), en mouvement — 1076 positions, 0 hors du cercle
+OK    Lyres : décalées les unes des autres (spread) — 4 positions distinctes à chaque instant
+OK    DMX sans retard (mire) — 44.0 Hz, univers [0, 1]
+OK    État des projecteurs pour le plan — 8 projecteurs dans l'état
+
+2. Vraie vidéo (30 s)
+OK    Matrice : les pixels suivent les images du clip — 22 états différents de la matrice
+ÉCHEC Matrice allumée par la vidéo — 605/1342 trames
+ÉCHEC Palette extraite de la vidéo — #000000 · #000000 · #000000 · #000000 · #000000
+OK    DMX régulier — 44.0 Hz, 0 en retard
+OK    Vidéo sans image en retard — 237 i/s, 0 en retard
+
+RÉSULTAT : À EXAMINER (12/14)

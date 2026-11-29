@@ -20,6 +20,8 @@ arklight-live-protocol.workspace = true
 arklight-live-media.workspace = true
 # mise à jour automatique (reprise d'ARKLIGHT)
 arkane-common.workspace = true
+# bibliothèque de projecteurs d'ARKLIGHT (page Lumière : encombrement DMX, noms)
+arklight-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # boîtes de dialogue Ouvrir / Enregistrer (même crate qu'ARKLIGHT)

@@ -122,6 +122,24 @@ Le show porte `mapping` (`protocol/src/mapping.rs`, voir `docs/V3_PLAN.md`) :
 sur la sortie choisie au lancement du moteur (`--output`). `--output window` met toutes les
 sorties en fenêtres. L'état porte `video.test_pattern`.
 
+## Lumière avancée (V4)
+
+Projecteurs définis dans le show (`fixture_types`, voir `protocol/src/lighting.rs`), patchés comme
+`"fixture":"show:spot"`. Patch : `universe`, `position` (plan), `canvas_area` (pixel mapping),
+`calibration` (gains R, V, B). Cue : effets `chase`, `wave`, `random` en plus des précédents, et
+`fx` :
+
+```json
+"fx":{"spread":1.0,"color_from":{"type":"video"},
+      "movement":{"type":"circle","center":[0.5,0.4],"size":0.2,"beats":8}}
+```
+
+`color_from` : `fixed`, `{"type":"rainbow","beats":8}`, `video`, `{"type":"palette","index":0}`.
+`movement` : `none`, `position`, `circle`, `eight`, `sweep`. L'état porte `dmx.universes`,
+`dmx.fixtures` (couleur, intensité, pan, tilt de chaque projecteur) et `palette` (5 couleurs de
+la vidéo). Option du moteur `--test-card` : mire de contrôle dans le canvas (essais du pixel
+mapping).
+
 ## Tablette (page web + WebSocket)
 
 Le moteur sert une page web sur `0.0.0.0:47811` (option `--web ADRESSE:PORT`, `--no-web` pour la

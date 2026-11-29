@@ -11,6 +11,7 @@ import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
+import { LightingPage, FixtureRow, CueFxView } from "lighting.slint";
 export { Theme }
 
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
@@ -316,6 +317,17 @@ export component AppWindow inherits Window {
     callback live-new-slot(string, string, string);
     callback set-master(string, float);
     callback master-hold(string, bool);
+    /// page Lumière
+    in property <[FixtureRow]> light-fixtures;
+    in property <string> light-sel-info;
+    in property <bool> light-has-selection;
+    in property <CueFxView> light-cue;
+    in property <[color]> light-palette;
+    in property <[color]> light-harmonies;
+    callback light-edit(string, string);
+    callback light-plan-press(float, float);
+    callback light-plan-move(float, float);
+    callback light-plan-release();
     /// page Mapping
     in property <[MapOutput]> map-outputs;
     in property <[MapShape]> map-shapes;
@@ -458,6 +470,18 @@ export component AppWindow inherits Window {
                 live-edit(what, id, arg) => { root.live-edit(what, id, arg); }
                 new-slot(t, s, k) => { root.live-new-slot(t, s, k); }
             }
+            if root.current-page == "light": LightingPage {
+                fixtures: root.light-fixtures;
+                sel-info: root.light-sel-info;
+                has-selection: root.light-has-selection;
+                cue: root.light-cue;
+                palette: root.light-palette;
+                harmonies: root.light-harmonies;
+                light-edit(w, a) => { root.light-edit(w, a); }
+                plan-press(x, y) => { root.light-plan-press(x, y); }
+                plan-move(x, y) => { root.light-plan-move(x, y); }
+                plan-release => { root.light-plan-release(); }
+            }
             if root.current-page == "mapping": MappingPage {
                 outputs: root.map-outputs;
                 shapes: root.map-shapes;
@@ -506,7 +530,7 @@ export component AppWindow inherits Window {
                 delete-row(id, r) => { root.seq-delete-row(id, r); }
                 place(id) => { root.seq-place(id); }
             }
-            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping": Text {
+            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light": Text {
                 text: @tr("Page à venir");
                 color: Theme.muted;
             }

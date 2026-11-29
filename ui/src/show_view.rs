@@ -21,7 +21,7 @@ thread_local! {
 /// Show reçu du moteur.
 pub fn received(app: &AppWindow, show: Show) {
     // glissé en cours sur la page Mapping : le show local est plus récent
-    if crate::mapping_view::dragging() {
+    if crate::mapping_view::dragging() || crate::lighting_view::dragging() {
         return;
     }
     refresh(app, &show);
@@ -105,6 +105,12 @@ fn refresh(app: &AppWindow, show: &Show) {
     app.set_midi_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
     refresh_live(app, show);
     crate::mapping_view::refresh(app, show);
+    crate::lighting_view::refresh(app, show);
+}
+
+/// Modifie le show affiché, l'affiche et l'envoie au moteur (pour les autres pages).
+pub fn edit_pub(app: &AppWindow, link: &EngineLink, change: impl FnOnce(&mut Show)) {
+    edit(app, link, change);
 }
 
 /// Modifie le show affiché sans l'envoyer (l'appelant l'envoie) ; renvoie le show modifié.

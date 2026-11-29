@@ -7,6 +7,7 @@
 //! n'arrête pas le show.
 
 mod engine_link;
+mod lighting_view;
 mod mapping_view;
 mod settings;
 mod show_view;
@@ -141,6 +142,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_selection_changed(move |track, clip| {
             if let Some(app) = weak.upgrade() {
                 app.set_selected_is_cue(show_view::is_cue(&track, &clip));
+                show_view::with_current(|show| lighting_view::refresh(&app, show));
             }
         });
     }
@@ -239,6 +241,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_live_selection_changed(move || {
             if let Some(app) = weak.upgrade() {
                 show_view::live_selection_changed(&app);
+                show_view::with_current(|show| lighting_view::refresh(&app, show));
             }
         });
     }
@@ -246,6 +249,21 @@ fn main() -> Result<(), slint::PlatformError> {
     on_edit!(on_live_new_slot, |a, l, track, scene, kind| if let Err(e) = show_view::live_new_slot(&a, &l, &track, &scene, &kind) {
         a.set_engine_error(e.into());
     });
+    // page Lumière
+    on_edit!(on_light_edit, |a, l, what, arg| lighting_view::edit(&a, &l, &what, &arg));
+    {
+        let weak = app.as_weak();
+        app.on_light_plan_press(move |x, y| {
+            if let Some(a) = weak.upgrade() {
+                lighting_view::plan_press(&a, x, y);
+            }
+        });
+    }
+    on_edit!(on_light_plan_move, |a, l, x, y| lighting_view::plan_move(&a, &l, x, y));
+    {
+        let link = link.clone();
+        app.on_light_plan_release(move || lighting_view::plan_release(&link));
+    }
     // page Mapping
     on_edit!(on_map_edit, |a, l, what, arg| mapping_view::edit(&a, &l, &what, &arg));
     on_edit!(on_map_out_press, |a, l, x, y| mapping_view::out_press(&a, &l, x, y));

@@ -1,0 +1,405 @@
+//! Page Lumière : patch, plan de scène en direct, réglages avancés du cue choisi.
+
+use crate::engine_link::EngineLink;
+use crate::show_view;
+use crate::{AppWindow, CueFxView, FixtureRow};
+use arklight_live_protocol::lighting::{ColorFrom, FixtureDef, Movement, harmonies};
+use arklight_live_protocol::show::{ClipContent, CueEffect, FixturePatch, LightCue, Show};
+use arklight_live_protocol::FixtureView;
+use slint::{Color, ModelRc, VecModel};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+#[derive(Default)]
+struct State {
+    selected: String,
+    dragging: bool,
+    /// dernier état des projecteurs reçu du moteur
+    views: Vec<FixtureView>,
+    palette: Vec<[f64; 3]>,
+}
+
+thread_local! {
+    static ST: RefCell<State> = RefCell::new(State::default());
+}
+
+fn rgb(c: [f64; 3], level: f64) -> Color {
+    let v = |x: f64| (x.clamp(0.0, 1.0) * level.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Color::from_rgb_u8(v(c[0]), v(c[1]), v(c[2]))
+}
+
+/// Canaux occupés par un projecteur du patch.
+fn footprint(show: &Show, f: &FixturePatch) -> usize {
+    if let Some(id) = f.fixture.strip_prefix("show:") {
+        return show.fixture_types.iter().find(|t| t.id == id).map(|t| t.footprint()).unwrap_or(1);
+    }
+    arklight_core::library().fixture(&f.fixture).and_then(|t| t.mode(Some(&f.mode))).map(|m| m.footprint()).unwrap_or(1)
+}
+
+fn type_name(show: &Show, f: &FixturePatch) -> String {
+    if let Some(id) = f.fixture.strip_prefix("show:") {
+        return show.fixture_types.iter().find(|t| t.id == id).map(|t| t.name.clone()).unwrap_or_else(|| id.into());
+    }
+    arklight_core::library().fixture(&f.fixture).map(|t| format!("{} {}", t.brand, t.name)).unwrap_or_else(|| f.fixture.clone())
+}
+
+fn has_pixels(show: &Show, f: &FixturePatch) -> bool {
+    if let Some(id) = f.fixture.strip_prefix("show:") {
+        return show.fixture_types.iter().any(|t| t.id == id && t.pixel_count() > 0);
+    }
+    arklight_core::library().fixture(&f.fixture).and_then(|t| t.mode(Some(&f.mode))).is_some_and(|m| m.compiled().slots.iter().any(|s| s.px >= 0))
+}
+
+/// Modèles de la page (patch et plan), avec les dernières couleurs reçues du moteur.
+pub fn refresh(app: &AppWindow, show: &Show) {
+    ST.with(|st| {
+        let st = st.borrow();
+        let rows: Vec<FixtureRow> = show
+            .fixtures
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let v = st.views.iter().find(|v| v.id == f.id).or(st.views.get(i));
+                let pos = f.position.unwrap_or([0.1 + 0.8 * ((i % 8) as f64 / 7.0), 0.2 + 0.15 * (i / 8) as f64]);
+                let moving = f.fixture.starts_with("show:") && show.fixture_types.iter().any(|t| Some(t.id.as_str()) == f.fixture.strip_prefix("show:") && t.has(arklight_live_protocol::lighting::ChannelKind::Pan));
+                FixtureRow {
+                    id: f.id.as_str().into(),
+                    name: f.name.as_str().into(),
+                    info: format!("{} · univ. {} · adr. {} ({} c.)", type_name(show, f), f.universe.unwrap_or(show.dmx.universe), f.address, footprint(show, f)).into(),
+                    selected: f.id == st.selected,
+                    x: pos[0] as f32,
+                    y: pos[1] as f32,
+                    color: v.map(|v| rgb(v.color, v.level.max(0.08))).unwrap_or(Color::from_rgb_u8(40, 40, 40)),
+                    level: v.map(|v| v.level as f32).unwrap_or(0.0),
+                    moving,
+                    pan: v.map(|v| v.pan as f32).unwrap_or(0.5),
+                    tilt: v.map(|v| v.tilt as f32).unwrap_or(0.5),
+                    pixels: has_pixels(show, f),
+                }
+            })
+            .collect();
+        app.set_light_fixtures(ModelRc::from(Rc::new(VecModel::from(rows))));
+        let sel = show.fixtures.iter().find(|f| f.id == st.selected);
+        app.set_light_has_selection(sel.is_some());
+        if let Some(f) = sel {
+            let area = f.canvas_area.unwrap_or([0.0, 0.0, 1.0, 1.0]);
+            app.set_light_sel_info(
+                format!(
+                    "{} — {}\nunivers {}, adresse {} à {}\nzone du canvas {:.0} %, {:.0} %, {:.0} × {:.0} %\ncorrection R {:.2} · V {:.2} · B {:.2}",
+                    f.name,
+                    type_name(show, f),
+                    f.universe.unwrap_or(show.dmx.universe),
+                    f.address,
+                    f.address as usize + footprint(show, f) - 1,
+                    area[0] * 100.0,
+                    area[1] * 100.0,
+                    area[2] * 100.0,
+                    area[3] * 100.0,
+                    f.calibration[0],
+                    f.calibration[1],
+                    f.calibration[2]
+                )
+                .into(),
+            );
+        }
+        let palette: Vec<Color> = st.palette.iter().map(|c| rgb(*c, 1.0)).collect();
+        app.set_light_palette(ModelRc::from(Rc::new(VecModel::from(palette))));
+    });
+    refresh_cue(app, show);
+}
+
+/// État du moteur : couleurs des projecteurs et palette.
+pub fn engine_state(app: &AppWindow, fixtures: &[FixtureView], palette: &[[f64; 3]]) {
+    let changed = ST.with(|st| {
+        let mut st = st.borrow_mut();
+        let changed = st.views != fixtures || st.palette != palette;
+        if changed {
+            st.views = fixtures.to_vec();
+            st.palette = palette.to_vec();
+        }
+        changed
+    });
+    if changed && app.get_current_page() == "light" {
+        show_view::with_current(|show| refresh(app, show));
+    }
+}
+
+/// Cue choisi : celui de la timeline s'il est sélectionné, sinon la case lumière de la grille.
+fn selected_cue(app: &AppWindow, show: &Show) -> Option<LightCue> {
+    let (track, clip) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+    let from_timeline = show.tracks.iter().find(|t| t.id == track).and_then(|t| t.clips.iter().find(|c| c.id == clip)).and_then(|c| match &c.content {
+        ClipContent::Light(q) => Some(q.clone()),
+        _ => None,
+    });
+    from_timeline.or_else(|| {
+        let (lt, ls) = (app.get_live_sel_track().to_string(), app.get_live_sel_scene().to_string());
+        show.slot_at(&lt, &ls).and_then(|s| match &s.content {
+            ClipContent::Light(q) => Some(q.clone()),
+            _ => None,
+        })
+    })
+}
+
+fn refresh_cue(app: &AppWindow, show: &Show) {
+    let Some(q) = selected_cue(app, show) else {
+        app.set_light_cue(CueFxView::default());
+        app.set_light_harmonies(ModelRc::default());
+        return;
+    };
+    let effect = match q.effect {
+        CueEffect::Static => "static",
+        CueEffect::BeatFlash => "beat_flash",
+        CueEffect::Pulse { .. } => "pulse",
+        CueEffect::Strobe { .. } => "strobe",
+        CueEffect::Chase { .. } => "chase",
+        CueEffect::Wave { .. } => "wave",
+        CueEffect::Random { .. } => "random",
+    };
+    let color_from = match q.fx.color_from {
+        ColorFrom::Fixed => "fixed".to_string(),
+        ColorFrom::Rainbow { .. } => "rainbow".into(),
+        ColorFrom::Video => "video".into(),
+        ColorFrom::Palette { index } => format!("palette:{index}"),
+    };
+    let movement = match q.fx.movement {
+        Movement::None => "none",
+        Movement::Position { .. } => "position",
+        Movement::Circle { .. } => "circle",
+        Movement::Eight { .. } => "eight",
+        Movement::Sweep { .. } => "sweep",
+    };
+    let spread = format!("{}", q.fx.spread);
+    app.set_light_cue(CueFxView {
+        exists: true,
+        name: q.name.as_str().into(),
+        effect: effect.into(),
+        spread: spread.into(),
+        color_from: color_from.into(),
+        movement: movement.into(),
+        color: rgb(q.color, 1.0),
+    });
+    let h: Vec<Color> = harmonies(q.color).into_iter().map(|(_, c)| rgb(c, 1.0)).collect();
+    app.set_light_harmonies(ModelRc::from(Rc::new(VecModel::from(h))));
+}
+
+/// Modifie le cue choisi (timeline ou grille) et l'envoie au moteur.
+fn edit_cue(app: &AppWindow, link: &EngineLink, change: impl Fn(&mut LightCue, u32)) {
+    let (track, clip) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+    let (lt, ls) = (app.get_live_sel_track().to_string(), app.get_live_sel_scene().to_string());
+    show_view::edit_pub(app, link, |show| {
+        let bar = show.beats_per_bar.max(1);
+        let in_timeline = show.tracks.iter_mut().find(|t| t.id == track && !t.lock).and_then(|t| t.clips.iter_mut().find(|c| c.id == clip)).and_then(|c| match &mut c.content {
+            ClipContent::Light(q) => Some(q),
+            _ => None,
+        });
+        if let Some(q) = in_timeline {
+            change(q, bar);
+            return;
+        }
+        let slot = show.live.iter_mut().find(|s| s.track == lt && s.scene == ls);
+        if let Some(ClipContent::Light(q)) = slot.map(|s| &mut s.content) {
+            change(q, bar);
+        }
+    });
+}
+
+fn next_address(show: &Show, universe: u16) -> u16 {
+    show.fixtures
+        .iter()
+        .filter(|f| f.universe.unwrap_or(show.dmx.universe) == universe)
+        .map(|f| f.address as usize + footprint(show, f))
+        .max()
+        .unwrap_or(1)
+        .min(512) as u16
+}
+
+fn fresh_id(show: &Show, prefix: &str) -> String {
+    (1..).map(|n| format!("{prefix}{n}")).find(|id| !show.fixtures.iter().any(|f| &f.id == id)).unwrap_or_else(|| prefix.into())
+}
+
+/// Édition : (quoi, argument).
+pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
+    let selected = ST.with(|st| st.borrow().selected.clone());
+    let with_selected = |change: &dyn Fn(&mut FixturePatch, &mut Vec<FixtureDef>)| {
+        show_view::edit_pub(app, link, |show| {
+            let types = &mut show.fixture_types;
+            if let Some(f) = show.fixtures.iter_mut().find(|f| f.id == selected) {
+                change(f, types);
+            }
+        });
+    };
+    match what {
+        "select" => {
+            ST.with(|st| st.borrow_mut().selected = arg.into());
+            show_view::with_current(|show| refresh(app, show));
+        }
+        "add" => {
+            let mut new_id = String::new();
+            show_view::edit_pub(app, link, |show| {
+                let (prefix, name, fixture, mode) = match arg {
+                    "lyre" => {
+                        if !show.fixture_types.iter().any(|t| t.id == "spot") {
+                            show.fixture_types.push(FixtureDef::moving_head("spot", "Lyre spot RVBW"));
+                        }
+                        ("lyre", "Lyre", "show:spot", "")
+                    }
+                    "matrice" => {
+                        if !show.fixture_types.iter().any(|t| t.id == "matrice") {
+                            show.fixture_types.push(FixtureDef::matrix("matrice", "Matrice LED 8×4", 8, 4));
+                        }
+                        ("mat", "Matrice", "show:matrice", "")
+                    }
+                    "tube" => ("tube", "Tube", "astera.titan", "42"),
+                    _ => ("par", "PAR", "astera.ax9", "4"),
+                };
+                let id = fresh_id(show, prefix);
+                let n = show.fixtures.iter().filter(|f| f.id.starts_with(prefix)).count() + 1;
+                let universe = show.dmx.universe;
+                let mut f = FixturePatch { id: id.clone(), name: format!("{name} {n}"), fixture: fixture.into(), mode: mode.into(), address: 1, ..Default::default() };
+                f.address = next_address(show, universe);
+                if f.address as usize + footprint(show, &f) > 513 {
+                    // univers plein : le suivant
+                    f.universe = Some(universe + 1);
+                    f.address = next_address(show, universe + 1);
+                }
+                f.position = Some([0.5, 0.5]);
+                show.fixtures.push(f);
+                new_id = id;
+            });
+            ST.with(|st| st.borrow_mut().selected = new_id);
+            show_view::with_current(|show| refresh(app, show));
+        }
+        "delete" => show_view::edit_pub(app, link, |show| show.fixtures.retain(|f| f.id != selected)),
+        "address" => {
+            let d: i32 = arg.parse().unwrap_or(0);
+            with_selected(&|f, _| f.address = (f.address as i32 + d).clamp(1, 512) as u16);
+        }
+        "universe" => {
+            let d: i32 = arg.parse().unwrap_or(0);
+            with_selected(&|f, _| f.universe = Some((f.universe.unwrap_or(0) as i32 + d).clamp(0, 32767) as u16));
+        }
+        "area" => {
+            let a = match arg {
+                "left" => [0.0, 0.0, 0.5, 1.0],
+                "right" => [0.5, 0.0, 0.5, 1.0],
+                "top" => [0.0, 0.0, 1.0, 0.5],
+                "bottom" => [0.0, 0.5, 1.0, 0.5],
+                "center" => [0.25, 0.25, 0.5, 0.5],
+                _ => [0.0, 0.0, 1.0, 1.0],
+            };
+            with_selected(&|f, _| f.canvas_area = Some(a));
+        }
+        "cal" => {
+            if arg == "reset" {
+                with_selected(&|f, _| f.calibration = [1.0; 3]);
+            } else if let Some((c, d)) = arg.split_once(':') {
+                let (c, d): (usize, f64) = (c.parse().unwrap_or(0).min(2), d.parse().unwrap_or(0.0));
+                with_selected(&|f, _| f.calibration[c] = (f.calibration[c] + d).clamp(0.0, 2.0));
+            }
+        }
+        // ── cue choisi ──
+        "effect" => edit_cue(app, link, |q, bar| {
+            q.effect = match arg {
+                "beat_flash" => CueEffect::BeatFlash,
+                "pulse" => CueEffect::Pulse { every: bar as f64 },
+                "strobe" => CueEffect::Strobe { per_beat: 4.0 },
+                "chase" => CueEffect::Chase { per_beat: 2.0 },
+                "wave" => CueEffect::Wave { beats: 4.0 },
+                "random" => CueEffect::Random { per_beat: 2.0 },
+                _ => CueEffect::Static,
+            };
+        }),
+        "spread" => {
+            let v: f64 = arg.parse().unwrap_or(0.0);
+            edit_cue(app, link, |q, _| q.fx.spread = v);
+        }
+        "color_from" => edit_cue(app, link, |q, _| {
+            q.fx.color_from = match arg {
+                "rainbow" => ColorFrom::Rainbow { beats: 8.0 },
+                "video" => ColorFrom::Video,
+                p if p.starts_with("palette:") => ColorFrom::Palette { index: p[8..].parse().unwrap_or(0) },
+                _ => ColorFrom::Fixed,
+            };
+        }),
+        "color" => {
+            // « #r,v,b » (harmonies)
+            let parts: Vec<f64> = arg.trim_start_matches('#').split(',').filter_map(|v| v.trim().parse::<f64>().ok()).collect();
+            if parts.len() == 3 {
+                edit_cue(app, link, |q, _| {
+                    q.color = [parts[0] / 255.0, parts[1] / 255.0, parts[2] / 255.0];
+                    q.fx.color_from = ColorFrom::Fixed;
+                });
+            }
+        }
+        "movement" => edit_cue(app, link, |q, bar| {
+            let beats = 2.0 * bar as f64;
+            q.fx.movement = match arg {
+                "circle" => Movement::Circle { center: [0.5, 0.4], size: 0.2, beats },
+                "eight" => Movement::Eight { center: [0.5, 0.4], size: 0.25, beats },
+                "sweep" => Movement::Sweep { center: [0.5, 0.35], size: 0.3, beats },
+                _ => Movement::None,
+            };
+        }),
+        _ => {}
+    }
+}
+
+/// Plan : appui sur un projecteur (le plus proche), glissé, relâché.
+pub fn plan_press(app: &AppWindow, x: f32, y: f32) {
+    let mut hit = None;
+    show_view::with_current(|show| {
+        hit = show
+            .fixtures
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let p = f.position.unwrap_or([0.1 + 0.8 * ((i % 8) as f64 / 7.0), 0.2 + 0.15 * (i / 8) as f64]);
+                (f.id.clone(), (p[0] - x as f64).hypot((p[1] - y as f64) * 9.0 / 16.0))
+            })
+            .filter(|(_, d)| *d < 0.04)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id);
+    });
+    if let Some(id) = hit {
+        ST.with(|st| {
+            let mut st = st.borrow_mut();
+            st.selected = id;
+            st.dragging = true;
+        });
+        show_view::with_current(|show| refresh(app, show));
+    }
+}
+
+pub fn plan_move(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    let (dragging, selected) = ST.with(|st| {
+        let st = st.borrow();
+        (st.dragging, st.selected.clone())
+    });
+    if !dragging {
+        return;
+    }
+    let (x, y) = ((x as f64).clamp(0.0, 1.0), (y as f64).clamp(0.0, 1.0));
+    // la position ne sert qu'au plan : changement local, envoyé au relâché
+    if let Some(show) = show_view::edit_local(app, |show| {
+        if let Some(f) = show.fixtures.iter_mut().find(|f| f.id == selected) {
+            f.position = Some([x, y]);
+        }
+    }) {
+        refresh(app, &show);
+    }
+    let _ = link;
+}
+
+pub fn plan_release(link: &EngineLink) {
+    let was = ST.with(|st| std::mem::replace(&mut st.borrow_mut().dragging, false));
+    if was {
+        if let Some(show) = show_view::current() {
+            link.send(arklight_live_protocol::Command::SetShow { show: Box::new(show) });
+        }
+    }
+}
+
+/// Un glissé est en cours sur le plan.
+pub fn dragging() -> bool {
+    ST.with(|st| st.borrow().dragging)
+}

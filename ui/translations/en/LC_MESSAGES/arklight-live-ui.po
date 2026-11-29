@@ -541,3 +541,114 @@ msgstr "Disable"
 
 msgid "Activer"
 msgstr "Enable"
+
+msgid "PATCH"
+msgstr "PATCH"
+
+msgid "+ PAR"
+msgstr "+ PAR"
+
+msgid "+ Lyre"
+msgstr "+ Moving head"
+
+msgid "+ Matrice"
+msgstr "+ Matrix"
+
+msgid "+ Tube Titan"
+msgstr "+ Titan tube"
+
+msgid "PROJECTEUR CHOISI"
+msgstr "SELECTED FIXTURE"
+
+msgid "Adresse"
+msgstr "Address"
+
+msgid "Univers"
+msgstr "Universe"
+
+msgid "Zone du canvas (pixel mapping)"
+msgstr "Canvas area (pixel mapping)"
+
+msgid "Tout"
+msgstr "All"
+
+msgid "Gauche"
+msgstr "Left"
+
+msgid "Droite"
+msgstr "Right"
+
+msgid "Haut"
+msgstr "Top"
+
+msgid "Bas"
+msgstr "Bottom"
+
+msgid "Centre"
+msgstr "Center"
+
+msgid "Correction de couleur"
+msgstr "Color correction"
+
+msgid "R −"
+msgstr "R −"
+
+msgid "V −"
+msgstr "G −"
+
+msgid "B −"
+msgstr "B −"
+
+msgid "Neutre"
+msgstr "Neutral"
+
+msgid "Retirer du patch"
+msgstr "Remove from patch"
+
+msgid "Plan de scène, vu de face : les projecteurs en direct. Tire un projecteur pour le placer."
+msgstr "Stage plan, front view: fixtures live. Drag a fixture to place it."
+
+msgid "Palette de la vidéo"
+msgstr "Video palette"
+
+msgid "CUE CHOISI"
+msgstr "SELECTED CUE"
+
+msgid "Choisis un cue dans la timeline ou une case lumière de la grille live."
+msgstr "Pick a cue in the timeline or a light slot in the live grid."
+
+msgid "Chenillard"
+msgstr "Chase"
+
+msgid "Vague"
+msgstr "Wave"
+
+msgid "Aléatoire"
+msgstr "Random"
+
+msgid "Décalage entre projecteurs : {}"
+msgstr "Spread across fixtures: {}"
+
+msgid "Arc-en-ciel"
+msgstr "Rainbow"
+
+msgid "Vidéo"
+msgstr "Video"
+
+msgid "Harmonies"
+msgstr "Harmonies"
+
+msgid "Mouvement des lyres"
+msgstr "Moving head motion"
+
+msgid "Aucun"
+msgstr "None"
+
+msgid "Cercle"
+msgstr "Circle"
+
+msgid "Huit"
+msgstr "Figure eight"
+
+msgid "Balayage"
+msgstr "Sweep"

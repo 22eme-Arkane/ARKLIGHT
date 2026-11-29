@@ -185,6 +185,17 @@ déformée par 4 coins ou grille, fondus de bords) → **sorties** (une fenêtre
 - Démo : `shows/demo-mapping.json`. Reste : essai sur un vrai volume avec un vrai projecteur ;
   calibrage par caméra (pas de caméra ici).
 
+## V4 — Lumière avancée : faite (29/11/2026, `scripts/validation-v4.py` 14/14)
+
+Plan : `docs/V4_PLAN.md`. Projecteurs de la bibliothèque d'ARKLIGHT (y compris à pixels) ou
+définis dans le show (`Show::fixture_types` : lyres, matrices, `show:<id>`), multi-univers,
+pan / tilt 16 bits, effets répartis (chenillard, vague, aléatoire, décalage), couleur fixe /
+arc-en-ciel / vidéo (pixel mapping) / palette, mouvements des lyres, correction de couleur.
+- Moteur : `engine/src/dmx.rs` (patch généralisé), `show.rs` (`light_at` avec pixels),
+  `video/colors.rs` + `thumb.wgsl` (canvas réduit relu sans attendre, palette).
+- Page Lumière : `ui/slint/lighting.slint`, `ui/src/lighting_view.rs` (patch, plan en direct, cue choisi).
+- Démo : `shows/demo-lumiere.json`. Reste : essai sur de vrais projecteurs ; simulateur 3D.
+
 ## Fonctions proposées pour la V2 et pas encore faites
 
 Animations de paramètres, Dashboard, crossfader A/B, decks, réactivité audio (avec la V5 : entrée
@@ -204,6 +215,7 @@ python scripts/validation-v1.py rapport.txt     # validation V1 (moteur lancé a
 python scripts/validation-v2.py 1800 rapport.txt # validation V2 : set improvisé de 30 min (moteur : --show shows/demo-morceau.json --artnet 127.0.0.1 --output window --web 127.0.0.1:47811 --osc 127.0.0.1:8000)
 cargo test -p arklight-live-engine -- --ignored link  # Link sur de vraies sockets (boucle locale)
 python scripts/validation-v3.py shows/demo-mapping.json rapport.txt 120  # validation V3 (mapping)
+python scripts/validation-v4.py rapport.txt 30   # validation V4 (pixel mapping, lyres, multi-univers)
 ```
 
 ## Autres références

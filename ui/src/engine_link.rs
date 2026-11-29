@@ -204,6 +204,7 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);
     app.set_link_peers(s.link.peers as i32);
     app.set_map_test_pattern(s.video.test_pattern);
+    crate::lighting_view::engine_state(app, &s.dmx.fixtures, &s.palette);
     app.set_remote_urls(s.remote.web_urls.join("  ·  ").into());
     app.set_remote_clients(s.remote.web_clients as i32);
     app.set_remote_osc(s.remote.osc.clone().into());

@@ -7,20 +7,30 @@
 export global Theme {
     in-out property <bool> light: false;
 
-    out property <color> bg: light ? #e7e5df : #1f1f22;
-    out property <color> panel: light ? #f5f4f0 : #28282b;
-    out property <color> panel-2: light ? #ffffff : #303034;
-    out property <color> line: light ? #d2cfc6 : #3b3b40;
-    out property <color> text: light ? #1d1c1a : #e6e6e8;
-    out property <color> muted: light ? #5f5c55 : #a0a0a7;
-    out property <color> accent: light ? #2f5bd3 : #e8833a;
-    out property <color> accent-2: light ? #d9622b : #4f86d9;
-    out property <color> on-accent: light ? #ffffff : #1f1f22;
-    out property <color> video-clip: light ? #c8d5f6 : #3d6fb0;
-    out property <color> video-clip-text: light ? #14244f : #ffffff;
-    out property <color> light-clip: light ? #f6d9bf : #2f8a7c;
-    out property <color> light-clip-text: light ? #4a230c : #ffffff;
-    out property <color> audio-track: light ? #8a867c : #a0a0a7;
+    // Teintes de PANDORA (thème « Noir » par défaut, « Clair » ; PANDORA/VS Code/ui/themes.py) :
+    // gris neutres un peu plus foncés que ceux de Resolve, jamais un noir pur
+    out property <color> bg: light ? #e8ebf4 : #111111;
+    out property <color> panel: light ? #f0f2f9 : #171717;
+    out property <color> panel-2: light ? #dde1ee : #202020;
+    out property <color> panel-3: light ? #d0d5e8 : #282828;
+    out property <color> line: light ? #b8c0d8 : #2c2c2c;
+    out property <color> line-bright: light ? #8e9abf : #363636;
+    out property <color> text: light ? #12152a : #e6ecf5;
+    out property <color> muted: light ? #3a4068 : #989898;
+    out property <color> dim: light ? #5e6898 : #4b4b4b;
+    /// orange (tête de lecture, actif, sélection), rouge (erreurs, muet, masques), turquoise et
+    /// violet (en attente, boutons principaux), vert (joue en ce moment)
+    out property <color> accent: light ? #c06018 : #ff8c42;
+    out property <color> accent-2: light ? #cc2840 : #ff4f6a;
+    out property <color> teal: light ? #2fa89f : #4ecdc4;
+    out property <color> violet: light ? #5e4edc : #7c6bff;
+    out property <color> green: light ? #1a8a55 : #3ddc97;
+    out property <color> on-accent: light ? #ffffff : #0a0a0a;
+    out property <color> video-clip: light ? #b9c8f0 : #35609e;
+    out property <color> video-clip-text: light ? #12152a : #ffffff;
+    out property <color> light-clip: light ? #bfe6e2 : #2a7a75;
+    out property <color> light-clip-text: light ? #10131f : #ffffff;
+    out property <color> audio-track: light ? #5e6898 : #989898;
     /// texte posé sur une couleur choisie par l'utilisateur (cue) : foncé sur clair, clair sur foncé
     out property <color> ink-dark: #1d1c1a;
     out property <color> ink-light: #ffffff;
@@ -108,7 +118,7 @@ export component ToolButton inherits Rectangle {
     min-width: 32px;
     border-radius: Theme.radius;
     border-width: 1px;
-    border-color: root.active ? Theme.accent : (touch.has-hover ? Theme.muted : Theme.line);
+    border-color: root.active ? Theme.accent : (touch.has-hover ? Theme.muted : Theme.line-bright);
     background: Theme.panel-2;
     accessible-role: button;
     accessible-label: root.text;

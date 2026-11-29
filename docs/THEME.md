@@ -2,7 +2,8 @@
 
 Deux apparences dès la V0, au choix (bouton « Clair / Sombre » de la barre du bas, puis Réglages) :
 
-- **Resolve** (par défaut) : anthracite, accent orange, sur le modèle de DaVinci Resolve.
+- **Sombre** (par défaut) : les gris neutres du thème « Noir » de PANDORA (un peu plus foncés que
+  ceux de Resolve, jamais un noir pur), accent orange ; choix de Matthieu (29/11/2026).
 - **Studio clair** : gris chaud clair, accent bleu, pour préparer un show en journée.
 
 Maquettes : https://claude.ai/artifact/Wdh3m5qWyzCGTpSG1b4p6k
@@ -11,19 +12,24 @@ Code : `ui/slint/theme.slint` (global `Theme`, propriété `light`).
 
 ## Couleurs
 
-| Rôle | Resolve | Studio clair | Propriété Slint |
+| Rôle | Sombre (PANDORA « Noir ») | Clair (PANDORA « Clair ») | Propriété Slint |
 |---|---|---|---|
-| Fond | `#1f1f22` | `#e7e5df` | `bg` |
-| Panneau | `#28282b` | `#f5f4f0` | `panel` |
-| Panneau 2 | `#303034` | `#ffffff` | `panel-2` |
-| Bordure | `#3b3b40` | `#d2cfc6` | `line` |
-| Texte | `#e6e6e8` | `#1d1c1a` | `text` |
-| Texte discret | `#a0a0a7` | `#5f5c55` | `muted` |
-| Accent | `#e8833a` | `#2f5bd3` | `accent` |
-| Accent 2 | `#4f86d9` | `#d9622b` | `accent-2` |
-| Clip vidéo (texte) | `#3d6fb0` (`#ffffff`) | `#c8d5f6` (`#14244f`) | `video-clip`, `video-clip-text` |
-| Clip lumière (texte) | `#2f8a7c` (`#ffffff`) | `#f6d9bf` (`#4a230c`) | `light-clip`, `light-clip-text` |
-| Piste audio | `#a0a0a7` | `#8a867c` | `audio-track` |
+| Fond | `#111111` | `#e8ebf4` | `bg` |
+| Panneau | `#171717` | `#f0f2f9` | `panel` |
+| Champ, bouton | `#202020` | `#dde1ee` | `panel-2` |
+| Survol, troisième niveau | `#282828` | `#d0d5e8` | `panel-3` |
+| Séparateur | `#2c2c2c` | `#b8c0d8` | `line` |
+| Bordure de bouton | `#363636` | `#8e9abf` | `line-bright` |
+| Texte | `#e6ecf5` | `#12152a` | `text` |
+| Texte secondaire | `#989898` | `#3a4068` | `muted` |
+| Texte éteint | `#4b4b4b` | `#5e6898` | `dim` |
+| Accent (tête de lecture, actif, sélection) | `#ff8c42` | `#c06018` | `accent` |
+| Erreur, muet, masque | `#ff4f6a` | `#cc2840` | `accent-2` |
+| En attente | `#4ecdc4` | `#2fa89f` | `teal` |
+| Bouton principal | `#7c6bff` | `#5e4edc` | `violet` |
+| Joue en ce moment | `#3ddc97` | `#1a8a55` | `green` |
+| Clip vidéo | `#35609e` | `#b9c8f0` | `video-clip` |
+| Clip lumière | `#2a7a75` | `#bfe6e2` | `light-clip` |
 
 ## Typographie
 

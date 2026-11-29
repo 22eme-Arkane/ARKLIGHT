@@ -415,6 +415,7 @@ export component AppWindow inherits Window {
     changed selected-clip => { root.selection-changed(root.selected-track, root.selected-clip); }
     callback clip-move(string, string, float);
     callback clip-resize(string, string, float);
+    callback clip-trim-start(string, string, float);
     callback add-video(string);
     callback add-cue(string);
     callback cue-color(string, string, int);
@@ -783,6 +784,7 @@ export component AppWindow inherits Window {
                 selected-clip <=> root.selected-clip;
                 clip-move(t, id, start) => { root.clip-move(t, id, start); }
                 clip-resize(t, id, length) => { root.clip-resize(t, id, length); }
+                clip-trim-start(t, id, start) => { root.clip-trim-start(t, id, start); }
                 add-video(t) => { root.add-video(t); }
                 add-cue(t) => { root.add-cue(t); }
                 cue-color(t, id, i) => { root.cue-color(t, id, i); }

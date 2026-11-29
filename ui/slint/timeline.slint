@@ -81,6 +81,8 @@ component TrackRow inherits Rectangle {
     callback select-clip(string);
     callback clip-move(string, float);
     callback clip-resize(string, float);
+    /// rognage du début : nouveau début (le contenu garde sa place dans le temps)
+    callback clip-trim-start(string, float);
     in property <color> kind-color;
     in property <color> clip-text;
     in property <length> row-height: 32px;
@@ -125,13 +127,17 @@ component TrackRow inherits Rectangle {
             clip: true;
             opacity: root.info.muted ? 0.35 : 1;
             for c in root.info.clips: clip-box := Rectangle {
-                // déplacement en cours (aimanté au temps), en temps
+                // déplacement et rognages en cours (aimantés au temps), en temps
                 property <float> drag-beats: 0;
                 property <float> grow-beats: 0;
+                property <float> trim-beats: 0;
+                // position dans le couloir au moment de l'appui : les poignées bougent avec le
+                // clip, la souris se mesure donc par rapport au couloir (sinon le clip tremble)
+                property <length> press-lane-x;
                 property <bool> chosen: root.selected-clip == c.id;
-                x: (c.start + self.drag-beats - root.scroll) * root.px-per-beat * 1px;
+                x: (c.start + self.drag-beats + self.trim-beats - root.scroll) * root.px-per-beat * 1px;
                 // largeur dessinée bornée (les blocs « sans fin » font un milliard de temps)
-                width: max(3px, min((c.length + self.grow-beats) * root.px-per-beat, 4000000) * 1px);
+                width: max(3px, min((c.length + self.grow-beats - self.trim-beats) * root.px-per-beat, 4000000) * 1px);
                 y: 3px;
                 height: parent.height - 6px;
                 border-radius: Theme.radius;
@@ -155,6 +161,7 @@ component TrackRow inherits Rectangle {
                     mouse-cursor: root.info.locked ? default : move;
                     pointer-event(e) => {
                         if (e.kind == PointerEventKind.down) {
+                            clip-box.press-lane-x = clip-box.x + self.mouse-x;
                             root.select-clip(c.id);
                         }
                         if (e.kind == PointerEventKind.up && clip-box.drag-beats != 0) {
@@ -164,16 +171,41 @@ component TrackRow inherits Rectangle {
                     }
                     moved => {
                         if (self.pressed && !root.info.locked) {
-                            clip-box.drag-beats = max(-c.start, round((self.mouse-x - self.pressed-x) / 1px / root.px-per-beat));
+                            clip-box.drag-beats = max(-c.start, round((clip-box.x + self.mouse-x - clip-box.press-lane-x) / 1px / root.px-per-beat));
                         }
                     }
                 }
-                // poignée de droite : rogner
+                // poignée de gauche : rogner le début
+                TouchArea {
+                    x: 0;
+                    width: 6px;
+                    mouse-cursor: root.info.locked ? default : ew-resize;
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down) {
+                            clip-box.press-lane-x = clip-box.x + self.mouse-x;
+                            root.select-clip(c.id);
+                        }
+                        if (e.kind == PointerEventKind.up && clip-box.trim-beats != 0) {
+                            root.clip-trim-start(c.id, c.start + clip-box.trim-beats);
+                            clip-box.trim-beats = 0;
+                        }
+                    }
+                    moved => {
+                        if (self.pressed && !root.info.locked) {
+                            clip-box.trim-beats = clamp(round((clip-box.x + self.mouse-x - clip-box.press-lane-x) / 1px / root.px-per-beat), -c.start, c.length - 1);
+                        }
+                    }
+                }
+                // poignée de droite : rogner la fin
                 TouchArea {
                     x: parent.width - 6px;
                     width: 6px;
                     mouse-cursor: root.info.locked ? default : ew-resize;
                     pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down) {
+                            clip-box.press-lane-x = clip-box.x + self.x + self.mouse-x;
+                            root.select-clip(c.id);
+                        }
                         if (e.kind == PointerEventKind.up && clip-box.grow-beats != 0) {
                             root.clip-resize(c.id, max(1, c.length + clip-box.grow-beats));
                             clip-box.grow-beats = 0;
@@ -181,7 +213,7 @@ component TrackRow inherits Rectangle {
                     }
                     moved => {
                         if (self.pressed && !root.info.locked) {
-                            clip-box.grow-beats = max(1 - c.length, round((self.mouse-x - self.pressed-x) / 1px / root.px-per-beat));
+                            clip-box.grow-beats = max(1 - c.length, round((clip-box.x + self.x + self.mouse-x - clip-box.press-lane-x) / 1px / root.px-per-beat));
                         }
                     }
                 }
@@ -290,6 +322,7 @@ export component Timeline inherits Rectangle {
     callback title-edit(string, string, string, string);
     callback clip-move(string, string, float);
     callback clip-resize(string, string, float);
+    callback clip-trim-start(string, string, float);
     callback add-video(string);
     callback add-cue(string);
     callback cue-color(string, string, int);
@@ -359,6 +392,7 @@ export component Timeline inherits Rectangle {
             select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
             clip-move(id, start) => { root.clip-move(t.code, id, start); }
             clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
+            clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
             kind-color: Theme.video-clip;
             clip-text: Theme.video-clip-text;
             px-per-beat: root.px-per-beat;
@@ -374,6 +408,7 @@ export component Timeline inherits Rectangle {
             select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
             clip-move(id, start) => { root.clip-move(t.code, id, start); }
             clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
+            clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
             kind-color: Theme.light-clip;
             clip-text: Theme.light-clip-text;
             px-per-beat: root.px-per-beat;
@@ -389,6 +424,7 @@ export component Timeline inherits Rectangle {
             select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
             clip-move(id, start) => { root.clip-move(t.code, id, start); }
             clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
+            clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
             kind-color: Theme.audio-track;
             clip-text: Theme.text;
             row-height: 44px;

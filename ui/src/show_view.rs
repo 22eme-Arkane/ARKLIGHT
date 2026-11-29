@@ -368,6 +368,19 @@ pub fn move_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str, star
     edit_clip(app, link, track, id, |c, _| c.start = start.max(0.0).round());
 }
 
+/// Rognage du début : le contenu reste à sa place dans le temps (le média avance d'autant).
+pub fn trim_clip_start(app: &AppWindow, link: &EngineLink, track: &str, id: &str, start: f64) {
+    edit_clip(app, link, track, id, |c, _| {
+        let start = start.round().clamp(0.0, c.start + c.length - 1.0);
+        let delta = start - c.start;
+        c.start = start;
+        c.length = (c.length - delta).max(1.0);
+        if let ClipContent::Video(v) = &mut c.content {
+            v.offset = (v.offset + delta).max(0.0);
+        }
+    });
+}
+
 pub fn resize_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str, length: f64) {
     edit_clip(app, link, track, id, |c, _| c.length = length.round().max(1.0));
 }

@@ -177,6 +177,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     on_edit!(on_clip_move, |a, l, track, id, start| show_view::move_clip(&a, &l, &track, &id, start as f64));
     on_edit!(on_clip_resize, |a, l, track, id, length| show_view::resize_clip(&a, &l, &track, &id, length as f64));
+    on_edit!(on_clip_trim_start, |a, l, track, id, start| show_view::trim_clip_start(&a, &l, &track, &id, start as f64));
     on_edit!(on_cue_color, |a, l, track, id, i| show_view::cue_color(&a, &l, &track, &id, i.max(0) as usize));
     on_edit!(on_cue_effect, |a, l, track, id, e| show_view::cue_effect(&a, &l, &track, &id, &e));
     on_edit!(on_delete_clip, |a, l, track, id| show_view::delete_clip(&a, &l, &track, &id));

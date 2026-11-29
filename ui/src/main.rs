@@ -6,9 +6,14 @@
 //! par la socket locale (docs/PROTOCOLE.md) et ne fait aucun temps réel : fermer l'interface
 //! n'arrête pas le show.
 
+mod commands;
 mod engine_link;
 mod lighting_view;
 mod mapping_view;
+mod monitors;
+mod projects;
+mod shortcut_page;
+mod shortcuts;
 mod settings;
 mod show_view;
 mod simulator;
@@ -143,13 +148,7 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let link = link.clone();
         let weak = app.as_weak();
-        app.on_open_show(move || {
-            if let Some(app) = weak.upgrade() {
-                if let Err(e) = show_view::open(&app, &link) {
-                    app.set_engine_error(e.into());
-                }
-            }
-        });
+        let _ = (&link, &weak);
     }
     // édition de la timeline : chaque modification part au moteur
     {
@@ -326,14 +325,113 @@ fn main() -> Result<(), slint::PlatformError> {
     on_edit!(on_seq_place, |a, l, id| if let Err(e) = show_view::seq_place(&a, &l, &id) {
         a.set_engine_error(e.into());
     });
+    // ── commandes (menu, raccourcis, clics droits), projets, saisie d'un nom ──
+    let ctx = commands::Ctx { link: link.clone(), settings: settings.clone() };
+    app.set_left_panel(settings.borrow().left_panel);
+    app.set_inspector_open(settings.borrow().inspector);
     {
+        let ctx = ctx.clone();
         let weak = app.as_weak();
-        app.on_save_show(move || {
-            if let (Err(e), Some(app)) = (show_view::save(), weak.upgrade()) {
-                app.set_engine_error(e.into());
+        app.on_command(move |id| {
+            if let Some(app) = weak.upgrade() {
+                commands::run(&app, &ctx, &id);
+                remember_panels(&app, &ctx);
             }
         });
     }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_open_show(move || {
+            if let Some(app) = weak.upgrade() {
+                commands::run(&app, &ctx, "file.open");
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_save_show(move || {
+            if let Some(app) = weak.upgrade() {
+                commands::run(&app, &ctx, "file.save");
+            }
+        });
+    }
+    {
+        let weak = app.as_weak();
+        app.on_project_new(move || {
+            if let Some(app) = weak.upgrade() {
+                ask_name(&app, "new_project", "", &slint::SharedString::from("Nom du nouveau projet"), "Nouveau projet");
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_project_open_other(move || {
+            if let Some(app) = weak.upgrade() {
+                commands::run(&app, &ctx, "file.open");
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_project_open(move |path| {
+            if let Some(app) = weak.upgrade() {
+                projects::open(&app, &ctx, std::path::Path::new(path.as_str()));
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_project_action(move |action, path| {
+            if let Some(app) = weak.upgrade() {
+                if action == "rename" {
+                    let stem = std::path::Path::new(path.as_str()).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    ask_name(&app, "rename_project", &path, &slint::SharedString::from("Renommer le projet"), &stem);
+                } else {
+                    projects::card_action(&app, &ctx, &action, &path, "");
+                }
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_projects_search(move |_| {
+            if let Some(app) = weak.upgrade() {
+                projects::refresh(&app, &ctx);
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_prompt_done(move |kind, arg, value| {
+            let Some(app) = weak.upgrade() else { return };
+            let value = value.trim().to_string();
+            if value.is_empty() {
+                return;
+            }
+            match kind.as_str() {
+                "new_project" => projects::create(&app, &ctx, &value),
+                "rename_project" => projects::card_action(&app, &ctx, "rename", &arg, &value),
+                other => show_view::rename(&app, &ctx.link, other, &arg, &value),
+            }
+        });
+    }
+    {
+        let settings = settings.clone();
+        let weak = app.as_weak();
+        app.on_shortcut_edit(move |what, id| {
+            if let Some(app) = weak.upgrade() {
+                shortcut_page::edit(&app, &mut settings.borrow_mut(), &what, &id);
+            }
+        });
+    }
+    install_keyboard(&app, &ctx);
 
     // entrée audio (page Réglages) : numéro de l'entrée, -1 pour celle par défaut
     {
@@ -373,4 +471,68 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     app.run()
+}
+
+/// Ouvre la fenêtre de saisie d'un nom ; la réponse arrive dans `prompt-done`.
+pub fn ask_name(app: &AppWindow, kind: &str, arg: &str, title: &slint::SharedString, value: &str) {
+    app.set_prompt_kind(kind.into());
+    app.set_prompt_arg(arg.into());
+    app.set_prompt_title(title.clone());
+    app.set_prompt_value(value.into());
+    app.set_prompt_open(true);
+}
+
+/// Panneaux repliés ou ouverts : retenus d'une session à l'autre.
+fn remember_panels(app: &AppWindow, ctx: &commands::Ctx) {
+    let mut s = ctx.settings.borrow_mut();
+    if s.left_panel != app.get_left_panel() || s.inspector != app.get_inspector_open() {
+        s.left_panel = app.get_left_panel();
+        s.inspector = app.get_inspector_open();
+        s.save();
+    }
+}
+
+/// Raccourcis clavier : lus sur les événements de la fenêtre, avant l'interface (une saisie de
+/// texte en cours les laisse passer ; « Modifier » de la page Raccourcis capte la combinaison).
+fn install_keyboard(app: &AppWindow, ctx: &commands::Ctx) {
+    use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
+    let weak = app.as_weak();
+    let ctx = ctx.clone();
+    let mut mods = winit::keyboard::ModifiersState::empty();
+    app.window().on_winit_window_event(move |_, event| {
+        let winit::event::WindowEvent::KeyboardInput { event: key, .. } = event else {
+            if let winit::event::WindowEvent::ModifiersChanged(m) = event {
+                mods = m.state();
+            }
+            return EventResult::Propagate;
+        };
+        if key.state != winit::event::ElementState::Pressed {
+            return EventResult::Propagate;
+        }
+        let Some(app) = weak.upgrade() else { return EventResult::Propagate };
+        let Some(chord) = shortcuts::chord(key, mods) else { return EventResult::Propagate };
+        // page Raccourcis : la combinaison va à l'action en cours de réglage
+        let capturing = app.global::<Keys>().get_capturing();
+        if !capturing.is_empty() {
+            if chord != "escape" {
+                shortcut_page::captured(&app, &mut ctx.settings.borrow_mut(), &capturing, &chord);
+            }
+            app.global::<Keys>().set_capturing("".into());
+            return EventResult::PreventDefault;
+        }
+        if app.global::<Keys>().get_typing() || app.get_prompt_open() {
+            return EventResult::Propagate;
+        }
+        let action = shortcut_page::shortcuts(&ctx.settings.borrow()).action_for(&chord);
+        let Some(action) = action else { return EventResult::Propagate };
+        if key.repeat && !action.repeat {
+            return EventResult::PreventDefault;
+        }
+        if commands::run(&app, &ctx, action.id) {
+            remember_panels(&app, &ctx);
+            EventResult::PreventDefault
+        } else {
+            EventResult::Propagate
+        }
+    });
 }

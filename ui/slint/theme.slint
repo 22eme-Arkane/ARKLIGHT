@@ -4,6 +4,13 @@
 // Icônes : barre de navigation d'après la planche PANDORA (nav-*.svg), les autres reprises
 // d'ARKLIGHT (arklight-desktop/ui/icons) ; toutes blanches, teintées ici.
 
+/// Clavier : saisie de texte en cours (les raccourcis la laissent passer) et action dont on
+/// règle le raccourci (page Raccourcis clavier : la prochaine combinaison pressée lui revient).
+export global Keys {
+    in-out property <bool> typing;
+    in-out property <string> capturing;
+}
+
 export global Theme {
     in-out property <bool> light: false;
 
@@ -57,7 +64,7 @@ export component Icon inherits Image {
     /// icône atténuée (page non choisie de la barre de navigation…)
     in property <bool> faded;
     /// icône de la planche PANDORA
-    out property <bool> art: root.name == "audio-track" || root.name == "blackout" || root.name == "bpm" || root.name == "dmx-network" || root.name == "engine" || root.name == "fullscreen" || root.name == "light-cue" || root.name == "light-track" || root.name == "lock" || root.name == "mute" || root.name == "nav-appearance" || root.name == "nav-lighting" || root.name == "nav-live" || root.name == "nav-mapping" || root.name == "nav-media" || root.name == "nav-outputs" || root.name == "nav-sequencer" || root.name == "nav-settings" || root.name == "nav-simulator" || root.name == "nav-timeline" || root.name == "optimized-media" || root.name == "pause" || root.name == "play" || root.name == "proxy-media" || root.name == "solo" || root.name == "stop" || root.name == "tap" || root.name == "undo" || root.name == "video-clip" || root.name == "video-track";
+    out property <bool> art: root.name == "audio-track" || root.name == "blackout" || root.name == "bpm" || root.name == "dmx-network" || root.name == "engine" || root.name == "fullscreen" || root.name == "light-cue" || root.name == "light-track" || root.name == "lock" || root.name == "mute" || root.name == "nav-appearance" || root.name == "nav-lighting" || root.name == "nav-live" || root.name == "nav-mapping" || root.name == "nav-media" || root.name == "nav-outputs" || root.name == "nav-projects" || root.name == "nav-sequencer" || root.name == "nav-settings" || root.name == "nav-simulator" || root.name == "nav-timeline" || root.name == "optimized-media" || root.name == "pause" || root.name == "play" || root.name == "proxy-media" || root.name == "solo" || root.name == "stop" || root.name == "tap" || root.name == "undo" || root.name == "video-clip" || root.name == "video-track";
     width: 22px;
     height: 22px;
     colorize: root.art ? transparent : root.tint;
@@ -80,6 +87,7 @@ export component Icon inherits Image {
         : root.name == "nav-mapping" ? (Theme.light ? @image-url("icons/pandora/nav-mapping-clair.png") : @image-url("icons/pandora/nav-mapping.png"))
         : root.name == "nav-media" ? (Theme.light ? @image-url("icons/pandora/nav-media-clair.png") : @image-url("icons/pandora/nav-media.png"))
         : root.name == "nav-outputs" ? (Theme.light ? @image-url("icons/pandora/nav-outputs-clair.png") : @image-url("icons/pandora/nav-outputs.png"))
+        : root.name == "nav-projects" ? (Theme.light ? @image-url("icons/pandora/nav-projects-clair.png") : @image-url("icons/pandora/nav-projects.png"))
         : root.name == "nav-sequencer" ? (Theme.light ? @image-url("icons/pandora/nav-sequencer-clair.png") : @image-url("icons/pandora/nav-sequencer.png"))
         : root.name == "nav-settings" ? (Theme.light ? @image-url("icons/pandora/nav-settings-clair.png") : @image-url("icons/pandora/nav-settings.png"))
         : root.name == "nav-simulator" ? (Theme.light ? @image-url("icons/pandora/nav-simulator-clair.png") : @image-url("icons/pandora/nav-simulator.png"))
@@ -219,5 +227,42 @@ export component TrackToggle inherits Rectangle {
     }
     TouchArea {
         clicked => { root.clicked(); }
+    }
+}
+
+/// Champ de texte d'une ligne (recherche, renommer…) : signale la saisie aux raccourcis.
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <length> font-size: Theme.font;
+    callback accepted(string);
+    callback edited(string);
+    public function focus-input() {
+        input.focus();
+        input.select-all();
+    }
+    height: 32px;
+    border-radius: Theme.radius + 2px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.teal : Theme.line-bright;
+    background: Theme.panel;
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        text <=> root.text;
+        color: Theme.text;
+        font-size: root.font-size;
+        vertical-alignment: center;
+        single-line: true;
+        changed has-focus => { Keys.typing = self.has-focus; }
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(self.text); }
+    }
+    if root.text == "": Text {
+        x: 10px;
+        text: root.placeholder;
+        color: Theme.dim;
+        font-size: root.font-size;
+        vertical-alignment: center;
     }
 }

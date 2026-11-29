@@ -365,6 +365,8 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
 
 /// Plan : appui sur un projecteur (le plus proche), glissé, relâché.
 pub fn plan_press(app: &AppWindow, x: f32, y: f32) {
+    // un glissé = une étape d'historique (Annuler)
+    show_view::remember_for_undo();
     let mut hit = None;
     show_view::with_current(|show| {
         hit = show

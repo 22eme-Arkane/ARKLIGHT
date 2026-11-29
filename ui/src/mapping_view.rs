@@ -401,6 +401,8 @@ fn clamp01(v: f32) -> f64 {
 
 /// Appui sur l'éditeur de la sortie : point à saisir, point de masque ajouté, ou forme choisie.
 pub fn out_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    // un glissé = une étape d'historique (Annuler)
+    show_view::remember_for_undo();
     let (x, y) = (clamp01(x), clamp01(y));
     let adding = SEL.with(|s| s.borrow().adding);
     if adding {
@@ -498,6 +500,8 @@ pub fn release(link: &EngineLink) {
 
 /// Appui sur l'éditeur du canvas : poignée de taille, déplacement de la zone, ou autre surface.
 pub fn canvas_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    // un glissé = une étape d'historique (Annuler)
+    show_view::remember_for_undo();
     let (x, y) = (clamp01(x), clamp01(y));
     let mut action = None;
     show_view::with_current(|show| {

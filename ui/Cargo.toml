@@ -26,6 +26,8 @@ serde.workspace = true
 serde_json.workspace = true
 # boîtes de dialogue Ouvrir / Enregistrer (même crate qu'ARKLIGHT)
 rfd = "0.17"
+# vignettes des projets (image de la sortie)
+png = "0.18"
 # simulateur 3D (page Simulateur) : moteur de rendu d'ARKLIGHT, dans la carte graphique de Slint
 arklight-render.workspace = true
 

@@ -15,6 +15,21 @@ pub struct Settings {
     /// apparence Studio clair (sinon Resolve, sombre)
     #[serde(default)]
     pub light: bool,
+    /// projets récents (chemins des shows), le plus récent d'abord
+    #[serde(default)]
+    pub recent: Vec<String>,
+    /// raccourcis clavier changés (action → touches) ; les autres gardent leurs touches par défaut
+    #[serde(default)]
+    pub shortcuts: std::collections::BTreeMap<String, Vec<String>>,
+    /// panneaux repliables : gauche (médias / effets), inspecteur
+    #[serde(default = "yes")]
+    pub left_panel: bool,
+    #[serde(default = "yes")]
+    pub inspector: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn path() -> Option<PathBuf> {

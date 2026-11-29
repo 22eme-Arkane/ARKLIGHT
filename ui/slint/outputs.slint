@@ -2,7 +2,7 @@
 // sorties vidéo, DMX (Art-Net), sortie OSC (temps, mesures, tempo, scènes), entrée Art-Net
 // fusionnée, Ableton Link, tablette. Les destinations sont rangées dans le show (`network`).
 
-import { Theme, ToolButton } from "theme.slint";
+import { Theme, ToolButton, Keys } from "theme.slint";
 
 component SectionTitle inherits Text {
     color: Theme.muted;
@@ -31,6 +31,7 @@ component AddField inherits HorizontalLayout {
         border-color: input.has-focus ? Theme.accent : Theme.line;
         background: Theme.panel-2;
         input := TextInput {
+            changed has-focus => { Keys.typing = self.has-focus; }
             x: 8px;
             width: parent.width - 16px;
             color: Theme.text;

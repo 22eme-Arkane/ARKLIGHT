@@ -1,0 +1,265 @@
+//! Commandes de l'interface : ce que lancent le menu, les raccourcis clavier et les clics droits
+//! (une même action, quel que soit le chemin). Chaque commande porte l'identifiant d'une action
+//! de `shortcuts::ACTIONS` (« edit.undo », « play.toggle », « page.live »…).
+
+use crate::AppWindow;
+use crate::engine_link::EngineLink;
+use crate::settings::Settings;
+use crate::show_view;
+use arklight_live_protocol::Action;
+use arklight_live_protocol::show::{Clip, Marker};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+thread_local! {
+    /// presse-papiers des clips (Copier / Couper, puis Coller)
+    static CLIPBOARD: RefCell<Option<(arklight_live_protocol::show::TrackKind, Clip)>> = const { RefCell::new(None) };
+}
+
+/// Ce dont les commandes ont besoin.
+#[derive(Clone)]
+pub struct Ctx {
+    pub link: EngineLink,
+    pub settings: Rc<RefCell<Settings>>,
+}
+
+/// Lance une commande ; `false` si elle n'existe pas ou ne s'applique pas ici.
+pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
+    let link = &ctx.link;
+    let page = app.get_current_page().to_string();
+    let error = |e: String| app.set_engine_error(e.into());
+    match id {
+        // ── Fichier
+        "file.new" => crate::ask_name(app, "new_project", "", &slint::SharedString::from("Nom du nouveau projet"), "Nouveau projet"),
+        "file.open" => {
+            if confirm_discard(app, ctx) {
+                match show_view::open(app, link) {
+                    Ok(Some(path)) => {
+                        crate::projects::add_recent(ctx, &path);
+                        app.set_current_page("timeline".into());
+                    }
+                    Ok(None) => {}
+                    Err(e) => error(e),
+                }
+            }
+        }
+        "file.save" | "file.save_as" => match show_view::save(id == "file.save_as") {
+            Ok(Some(path)) => crate::projects::saved(app, ctx, &path),
+            Ok(None) => {}
+            Err(e) => error(e),
+        },
+        "file.import" => show_view::media_import(app, link),
+        "file.quit" => {
+            if confirm_discard(app, ctx) {
+                let _ = slint::quit_event_loop();
+            }
+        }
+        // ── Édition
+        "edit.undo" | "edit.redo" => {
+            show_view::undo(app, link, id == "edit.redo");
+        }
+        "edit.delete" => return delete(app, link, &page),
+        "edit.copy" | "edit.cut" => {
+            let (track, clip) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+            if page != "timeline" || clip.is_empty() {
+                return false;
+            }
+            let found = show_view::current().and_then(|s| s.track(&track).and_then(|t| t.clips.iter().find(|c| c.id == clip).map(|c| (t.kind, c.clone()))));
+            CLIPBOARD.with(|c| *c.borrow_mut() = found);
+            if id == "edit.cut" {
+                show_view::delete_clip(app, link, &track, &clip);
+                app.set_selected_clip("".into());
+            }
+        }
+        "edit.paste" => {
+            let Some((kind, clip)) = CLIPBOARD.with(|c| c.borrow().clone()) else { return false };
+            let at = app.get_playhead().max(0.0).round() as f64;
+            let track = app.get_selected_track().to_string();
+            show_view::paste_clip(app, link, &track, kind, clip, at);
+        }
+        "edit.duplicate" => {
+            let (track, clip) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+            if page != "timeline" || clip.is_empty() {
+                return false;
+            }
+            show_view::duplicate_clip(app, link, &track, &clip);
+        }
+        "edit.split" | "edit.split_left" | "edit.split_right" => {
+            if page != "timeline" {
+                return false;
+            }
+            let keep = match id {
+                "edit.split_left" => show_view::Keep::Right,
+                "edit.split_right" => show_view::Keep::Left,
+                _ => show_view::Keep::Both,
+            };
+            let at = app.get_playhead().max(0.0).round() as f64;
+            show_view::split_at(app, link, &app.get_selected_track(), &app.get_selected_clip(), at, keep);
+        }
+        "edit.deselect" => {
+            app.set_selected_clip("".into());
+            app.set_live_sel_track("".into());
+            app.set_live_sel_scene("".into());
+            app.set_selected_media(-1);
+        }
+        "edit.shortcuts" => {
+            crate::shortcut_page::refresh(app, &ctx.settings.borrow());
+            app.set_current_page("shortcuts".into());
+        }
+        // ── Lecture
+        "play.toggle" => link.action(Action::TogglePlay),
+        "play.stop" => link.action(Action::Stop),
+        "play.back" | "play.forward" | "play.step_back" | "play.step_forward" | "play.jump_back" | "play.jump_forward" => {
+            let bar = app.get_beats_per_bar().max(1) as f64;
+            let delta = match id {
+                "play.back" => -bar,
+                "play.forward" => bar,
+                "play.step_back" => -1.0,
+                "play.step_forward" => 1.0,
+                "play.jump_back" => -4.0 * bar,
+                _ => 4.0 * bar,
+            };
+            let beat = (app.get_playhead() as f64 + delta).max(0.0);
+            // calé sur la grille (temps ou mesure) pour retomber juste
+            let grid = if delta.abs() >= bar { bar } else { 1.0 };
+            let beat = if delta > 0.0 { (beat / grid).floor() * grid } else { (beat / grid).ceil() * grid };
+            link.action(Action::Seek { beat });
+        }
+        "play.start" => link.action(Action::Seek { beat: 0.0 }),
+        "play.end" => link.action(Action::Seek { beat: show_view::current().map(|s| show_length(&s)).unwrap_or(0.0) }),
+        "play.prev_marker" | "play.next_marker" => {
+            let now = app.get_playhead() as f64;
+            let Some(show) = show_view::current() else { return false };
+            let target = if id == "play.next_marker" {
+                show.markers.iter().map(|m| m.beat).filter(|b| *b > now + 0.01).fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.min(b))))
+            } else {
+                show.markers.iter().map(|m| m.beat).filter(|b| *b < now - 0.5).fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.max(b))))
+            };
+            match target {
+                Some(beat) => link.action(Action::Seek { beat }),
+                None => return false,
+            }
+        }
+        "play.tap" => link.action(Action::Tap),
+        "play.blackout" => link.action(Action::SetBlackout { on: !app.get_blackout() }),
+        "marker.add" => {
+            let beat = app.get_playhead().max(0.0).round() as f64;
+            show_view::edit_pub(app, link, |show| {
+                if !show.markers.iter().any(|m| (m.beat - beat).abs() < 0.01) {
+                    let name = format!("Marqueur {}", show.markers.len() + 1);
+                    show.markers.push(Marker { beat, name });
+                    show.markers.sort_by(|a, b| a.beat.total_cmp(&b.beat));
+                }
+            });
+        }
+        // ── Affichage
+        "view.zoom_in" => app.set_tl_zoom((app.get_tl_zoom() * 1.25).clamp(1.5, 400.0)),
+        "view.zoom_out" => app.set_tl_zoom((app.get_tl_zoom() / 1.25).clamp(1.5, 400.0)),
+        "view.zoom_fit" => {
+            let beats = show_view::current().map(|s| show_length(&s)).unwrap_or(64.0).max(8.0);
+            app.set_tl_fit_beats(beats as f32);
+            app.set_tl_fit_request(app.get_tl_fit_request() + 1);
+        }
+        "view.left_panel" => app.set_left_panel(!app.get_left_panel()),
+        "view.inspector" => app.set_inspector_open(!app.get_inspector_open()),
+        // ── Pages
+        p if p.starts_with("page.") => {
+            let name = match &p[5..] {
+                "projects" => "projects",
+                "media" => "media",
+                "timeline" => "timeline",
+                "live" => "live",
+                "sequencer" => "sequencer",
+                "light" => "light",
+                "mapping" => "mapping",
+                "simulator" => "simulator",
+                "outputs" => "outputs",
+                "settings" => "settings",
+                _ => return false,
+            };
+            if name == "projects" {
+                crate::projects::refresh(app, ctx);
+            }
+            app.set_current_page(name.into());
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// Fin du show : fin du dernier clip (hors blocs sans fin) ou dernier marqueur.
+pub fn show_length(show: &arklight_live_protocol::show::Show) -> f64 {
+    let clips = show.tracks.iter().flat_map(|t| t.clips.iter()).map(|c| c.start + c.length).filter(|e| *e < 1.0e6).fold(0.0, f64::max);
+    let markers = show.markers.iter().map(|m| m.beat).fold(0.0, f64::max);
+    clips.max(markers)
+}
+
+/// Supprimer : ce qui est choisi dans la page en cours.
+fn delete(app: &AppWindow, link: &EngineLink, page: &str) -> bool {
+    match page {
+        "timeline" => {
+            let (track, clip) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+            if clip.is_empty() {
+                return false;
+            }
+            show_view::delete_clip(app, link, &track, &clip);
+            app.set_selected_clip("".into());
+        }
+        "live" => {
+            let sel = app.get_live_selected();
+            if sel.exists {
+                show_view::live_edit(app, link, "delete_slot", &sel.slot, "");
+            } else if app.get_live_sel_track().is_empty() && !app.get_live_sel_scene().is_empty() {
+                show_view::live_edit(app, link, "delete_scene", &app.get_live_sel_scene(), "");
+                app.set_live_sel_scene("".into());
+            } else {
+                return false;
+            }
+        }
+        "media" => {
+            let i = app.get_selected_media();
+            let Some(path) = show_view::current().and_then(|s| usize::try_from(i).ok().and_then(|i| s.media.get(i).cloned())) else { return false };
+            show_view::media_remove(app, link, &path);
+            app.set_selected_media(-1);
+        }
+        "sequencer" => {
+            let row = app.get_seq_selected_row();
+            let id = app.get_seq_selected_pattern_id().to_string();
+            if row < 0 || id.is_empty() {
+                return false;
+            }
+            show_view::seq_delete_row(app, link, &id, row as usize);
+            app.set_seq_selected_row(-1);
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// Show modifié et pas enregistré : propose de l'enregistrer. `false` : l'utilisateur annule.
+pub fn confirm_discard(app: &AppWindow, ctx: &Ctx) -> bool {
+    if !show_view::is_dirty() {
+        return true;
+    }
+    let answer = rfd::MessageDialog::new()
+        .set_title("ARKLIGHT LIVE")
+        .set_description("Le show a été modifié. L'enregistrer avant de continuer ?")
+        .set_buttons(rfd::MessageButtons::YesNoCancel)
+        .set_level(rfd::MessageLevel::Warning)
+        .show();
+    match answer {
+        rfd::MessageDialogResult::Yes => match show_view::save(false) {
+            Ok(Some(path)) => {
+                crate::projects::saved(app, ctx, &path);
+                true
+            }
+            Ok(None) => false,
+            Err(e) => {
+                app.set_engine_error(e.into());
+                false
+            }
+        },
+        rfd::MessageDialogResult::No => true,
+        _ => false,
+    }
+}

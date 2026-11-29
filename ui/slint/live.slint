@@ -4,7 +4,7 @@
 // timeline, une case de la grille ou rien ; « Retour à la timeline » lui rend la main.
 // Les masters (vidéo, lumière, strobe, flash, noir) restent visibles à droite.
 
-import { Theme, ToolButton } from "theme.slint";
+import { Theme, ToolButton, Keys } from "theme.slint";
 
 /// Une case de la grille.
 export struct LiveCell {
@@ -518,6 +518,7 @@ export component LivePage inherits Rectangle {
                         border-color: scene-name.has-focus ? Theme.accent : Theme.line;
                         background: Theme.panel-2;
                         scene-name := TextInput {
+                            changed has-focus => { Keys.typing = self.has-focus; }
                             x: 8px;
                             width: parent.width - 16px;
                             vertical-alignment: center;

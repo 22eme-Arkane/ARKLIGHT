@@ -5,16 +5,18 @@
 // (timeline pour l'instant), barre d'état, puis barre de navigation EN BAS avec icônes,
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
-import { Theme, ToolButton, NavItem } from "theme.slint";
+import { Theme, ToolButton, NavItem, Keys } from "theme.slint";
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
 import { LightingPage, FixtureRow, CueFxView } from "lighting.slint";
+import { ProjectsPage, ProjectCard } from "projects.slint";
+import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { OutputsPage } from "outputs.slint";
-export { Theme }
+export { Theme, Keys }
 
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
 export struct MidiRow {
@@ -303,6 +305,109 @@ export component AppWindow inherits Window {
     default-font-size: Theme.font;
 
     in-out property <string> current-page: "timeline";
+    /// une commande (menu, raccourci, clic droit) : « edit.undo », « page.live »… (ui/src/commands.rs)
+    callback command(string);
+    /// timeline : zoom (pixels par temps), défilement (en temps), « ajuster » demandé
+    in-out property <float> tl-zoom: 24;
+    in-out property <float> tl-scroll: 0;
+    in property <float> tl-fit-beats: 64;
+    in property <int> tl-fit-request;
+    /// panneaux repliables
+    in-out property <bool> left-panel: true;
+    in-out property <bool> inspector-open: true;
+    /// séquenceur : ligne choisie (Suppr), et son pattern
+    in-out property <int> seq-selected-row: -1;
+    in-out property <string> seq-selected-pattern-id;
+    /// page Projets
+    in property <[ProjectCard]> project-cards;
+    in-out property <string> projects-query;
+    in property <int> projects-missing;
+    callback project-new;
+    callback project-open-other;
+    callback project-open(string);
+    callback project-action(string, string);
+    callback projects-search(string);
+    /// page Raccourcis clavier
+    in property <[ShortcutRow]> shortcut-rows;
+    callback shortcut-edit(string, string);
+    /// saisie d'un nom (renommer…) : genre, objet visé, valeur
+    in-out property <bool> prompt-open;
+    in-out property <string> prompt-title;
+    in-out property <string> prompt-kind;
+    in-out property <string> prompt-arg;
+    in-out property <string> prompt-value;
+    callback prompt-done(string, string, string);
+
+    // ── Barre des menus (les touches de chaque action : Édition › Raccourcis clavier) ──
+    MenuBar {
+        Menu {
+            title: @tr("Fichier");
+            MenuItem { title: @tr("Nouveau projet…"); activated => { root.command("file.new"); } }
+            MenuItem { title: @tr("Ouvrir un projet…"); activated => { root.command("file.open"); } }
+            MenuItem { title: @tr("Projets récents"); activated => { root.command("page.projects"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Enregistrer"); activated => { root.command("file.save"); } }
+            MenuItem { title: @tr("Enregistrer sous…"); activated => { root.command("file.save_as"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Importer des médias…"); activated => { root.command("file.import"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Quitter"); activated => { root.command("file.quit"); } }
+        }
+        Menu {
+            title: @tr("Édition");
+            MenuItem { title: @tr("Annuler"); activated => { root.command("edit.undo"); } }
+            MenuItem { title: @tr("Rétablir"); activated => { root.command("edit.redo"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Couper"); activated => { root.command("edit.cut"); } }
+            MenuItem { title: @tr("Copier"); activated => { root.command("edit.copy"); } }
+            MenuItem { title: @tr("Coller à la tête de lecture"); activated => { root.command("edit.paste"); } }
+            MenuItem { title: @tr("Dupliquer"); activated => { root.command("edit.duplicate"); } }
+            MenuItem { title: @tr("Supprimer"); activated => { root.command("edit.delete"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Scinder à la tête de lecture"); activated => { root.command("edit.split"); } }
+            MenuItem { title: @tr("Ajouter un marqueur"); activated => { root.command("marker.add"); } }
+            MenuItem { title: @tr("Tout désélectionner"); activated => { root.command("edit.deselect"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Raccourcis clavier…"); activated => { root.command("edit.shortcuts"); } }
+        }
+        Menu {
+            title: @tr("Lecture");
+            MenuItem { title: @tr("Lecture / pause"); activated => { root.command("play.toggle"); } }
+            MenuItem { title: @tr("Stop"); activated => { root.command("play.stop"); } }
+            MenuItem { title: @tr("Aller au début"); activated => { root.command("play.start"); } }
+            MenuItem { title: @tr("Aller à la fin"); activated => { root.command("play.end"); } }
+            MenuItem { title: @tr("Marqueur précédent"); activated => { root.command("play.prev_marker"); } }
+            MenuItem { title: @tr("Marqueur suivant"); activated => { root.command("play.next_marker"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Tap tempo"); activated => { root.command("play.tap"); } }
+            MenuItem { title: @tr("Noir général"); activated => { root.command("play.blackout"); } }
+        }
+        Menu {
+            title: @tr("Affichage");
+            MenuItem { title: @tr("Zoom avant"); activated => { root.command("view.zoom_in"); } }
+            MenuItem { title: @tr("Zoom arrière"); activated => { root.command("view.zoom_out"); } }
+            MenuItem { title: @tr("Ajuster le zoom au show"); activated => { root.command("view.zoom_fit"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Panneau Médias / Effets"); checkable: true; checked: root.left-panel; activated => { root.command("view.left_panel"); } }
+            MenuItem { title: @tr("Inspecteur"); checkable: true; checked: root.inspector-open; activated => { root.command("view.inspector"); } }
+            MenuSeparator {}
+            MenuItem { title: Theme.light ? @tr("Apparence sombre") : @tr("Apparence claire"); activated => { Theme.light = !Theme.light; root.appearance-changed(Theme.light); } }
+        }
+        Menu {
+            title: @tr("Pages");
+            MenuItem { title: @tr("Projets"); activated => { root.command("page.projects"); } }
+            MenuItem { title: @tr("Médias"); activated => { root.command("page.media"); } }
+            MenuItem { title: @tr("Timeline"); activated => { root.command("page.timeline"); } }
+            MenuItem { title: @tr("Live"); activated => { root.command("page.live"); } }
+            MenuItem { title: @tr("Séquenceur"); activated => { root.command("page.sequencer"); } }
+            MenuItem { title: @tr("Lumière"); activated => { root.command("page.light"); } }
+            MenuItem { title: @tr("Mapping"); activated => { root.command("page.mapping"); } }
+            MenuItem { title: @tr("Simulateur"); activated => { root.command("page.simulator"); } }
+            MenuItem { title: @tr("Sorties"); activated => { root.command("page.outputs"); } }
+            MenuItem { title: @tr("Réglages"); activated => { root.command("page.settings"); } }
+        }
+    }
+
     in-out property <string> language: "fr";
     in-out property <bool> playing: false;
     in-out property <string> bpm: "124.00";
@@ -529,14 +634,6 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                 }
                 Text { text: root.show-name; color: Theme.muted; vertical-alignment: center; overflow: elide; max-width: 260px; }
-                VerticalLayout {
-                    alignment: center;
-                    ToolButton { text: @tr("Ouvrir"); clicked => { root.open-show(); } }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    ToolButton { text: @tr("Enregistrer"); clicked => { root.save-show(); } }
-                }
                 Rectangle { horizontal-stretch: 1; }
                 // Transport : l'état affiché est toujours celui du moteur
                 VerticalLayout {
@@ -563,6 +660,7 @@ export component AppWindow inherits Window {
                         border-color: bpm-input.has-focus ? Theme.accent : Theme.line;
                         background: Theme.panel-2;
                         bpm-input := TextInput {
+                            changed has-focus => { Keys.typing = self.has-focus; }
                             x: 8px;
                             width: parent.width - 16px;
                             text <=> root.bpm;
@@ -614,6 +712,21 @@ export component AppWindow inherits Window {
         Rectangle {
             horizontal-stretch: 1;
             background: Theme.bg;
+            if root.current-page == "projects": ProjectsPage {
+                cards: root.project-cards;
+                missing: root.projects-missing;
+                query <=> root.projects-query;
+                new-project => { root.project-new(); }
+                open-other => { root.project-open-other(); }
+                open(p) => { root.project-open(p); }
+                action(a, p) => { root.project-action(a, p); }
+                search(q) => { root.projects-search(q); }
+            }
+            if root.current-page == "shortcuts": ShortcutsPage {
+                rows: root.shortcut-rows;
+                edit(what, id) => { root.shortcut-edit(what, id); }
+                close => { root.current-page = "settings"; }
+            }
             if root.current-page == "live": LivePage {
                 columns: root.live-columns;
                 scenes: root.live-scenes;
@@ -691,7 +804,7 @@ export component AppWindow inherits Window {
                 delete-row(id, r) => { root.seq-delete-row(id, r); }
                 place(id) => { root.seq-place(id); }
             }
-            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light" && root.current-page != "simulator" && root.current-page != "outputs": Text {
+            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light" && root.current-page != "simulator" && root.current-page != "outputs" && root.current-page != "projects" && root.current-page != "shortcuts": Text {
                 text: @tr("Page à venir");
                 color: Theme.muted;
             }
@@ -773,6 +886,10 @@ export component AppWindow inherits Window {
                 playhead: root.playhead;
                 playing: root.playing;
                 beats-per-bar: root.beats-per-bar;
+                px-per-beat <=> root.tl-zoom;
+                scroll <=> root.tl-scroll;
+                fit-beats: root.tl-fit-beats;
+                fit-request: root.tl-fit-request;
                 seek(b) => { root.seek(b); }
                 track-toggle(id, what) => { root.track-toggle(id, what); }
                 selected-is-cue: root.selected-is-cue;
@@ -900,6 +1017,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
+                    NavItem { icon: "nav-projects"; label: @tr("Projets"); active: root.current-page == "projects"; clicked => { root.command("page.projects"); } }
                     NavItem { icon: "nav-media"; label: @tr("Médias"); active: root.current-page == "media"; clicked => { root.current-page = "media"; } }
                     NavItem { icon: "nav-timeline"; label: @tr("Timeline"); active: root.current-page == "timeline"; clicked => { root.current-page = "timeline"; } }
                     NavItem { icon: "nav-live"; label: @tr("Live"); active: root.current-page == "live"; clicked => { root.current-page = "live"; } }
@@ -916,9 +1034,17 @@ export component AppWindow inherits Window {
                     width: 180px;
                     alignment: end;
                     NavItem { icon: "nav-appearance"; label: Theme.light ? @tr("Sombre") : @tr("Clair"); clicked => { Theme.light = !Theme.light; root.appearance-changed(Theme.light); } }
-                    NavItem { icon: "nav-settings"; label: @tr("Réglages"); active: root.current-page == "settings"; clicked => { root.current-page = "settings"; } }
+                    NavItem { icon: "nav-settings"; label: @tr("Réglages"); active: root.current-page == "settings" || root.current-page == "shortcuts"; clicked => { root.current-page = "settings"; } }
                 }
             }
         }
+    }
+    if root.prompt-open: PromptDialog {
+        width: root.width;
+        height: root.height;
+        title: root.prompt-title;
+        value <=> root.prompt-value;
+        accepted(v) => { root.prompt-open = false; root.prompt-done(root.prompt-kind, root.prompt-arg, v); }
+        cancelled => { root.prompt-open = false; }
     }
 }

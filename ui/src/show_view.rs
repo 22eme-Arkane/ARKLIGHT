@@ -16,6 +16,53 @@ thread_local! {
     static CURRENT: RefCell<Option<Show>> = const { RefCell::new(None) };
     /// fichier du show, s'il a été ouvert ou enregistré
     static PATH: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    /// historique : états précédents (annuler) et annulés (rétablir), 200 au plus
+    static UNDO: RefCell<Vec<Show>> = const { RefCell::new(Vec::new()) };
+    static REDO: RefCell<Vec<Show>> = const { RefCell::new(Vec::new()) };
+    /// modifié depuis la dernière ouverture ou le dernier enregistrement
+    static DIRTY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+const UNDO_LIMIT: usize = 200;
+
+/// Garde l'état actuel pour « Annuler » (avant une modification, ou au début d'un glissé).
+pub fn remember_for_undo() {
+    if let Some(show) = CURRENT.with(|c| c.borrow().clone()) {
+        UNDO.with(|u| {
+            let mut u = u.borrow_mut();
+            if u.last() != Some(&show) {
+                u.push(show);
+                if u.len() > UNDO_LIMIT {
+                    u.remove(0);
+                }
+            }
+        });
+        REDO.with(|r| r.borrow_mut().clear());
+    }
+    DIRTY.with(|d| d.set(true));
+}
+
+/// Annuler (`redo` = false) ou rétablir la dernière modification.
+pub fn undo(app: &AppWindow, link: &EngineLink, redo: bool) -> bool {
+    let (from, to) = if redo { (&REDO, &UNDO) } else { (&UNDO, &REDO) };
+    let Some(previous) = from.with(|s| s.borrow_mut().pop()) else { return false };
+    if let Some(now) = CURRENT.with(|c| c.borrow_mut().replace(previous.clone())) {
+        to.with(|s| s.borrow_mut().push(now));
+    }
+    DIRTY.with(|d| d.set(true));
+    refresh(app, &previous);
+    link.send(Command::SetShow { show: Box::new(previous) });
+    true
+}
+
+pub fn is_dirty() -> bool {
+    DIRTY.with(|d| d.get())
+}
+
+fn forget_history() {
+    UNDO.with(|u| u.borrow_mut().clear());
+    REDO.with(|r| r.borrow_mut().clear());
+    DIRTY.with(|d| d.set(false));
 }
 
 /// Show reçu du moteur.
@@ -190,6 +237,7 @@ pub fn current() -> Option<Show> {
 
 /// Modifie le show affiché, l'affiche et l'envoie au moteur.
 fn edit(app: &AppWindow, link: &EngineLink, change: impl FnOnce(&mut Show)) {
+    let before = CURRENT.with(|c| c.borrow().clone());
     let show = CURRENT.with(|c| {
         let mut c = c.borrow_mut();
         let show = c.as_mut()?;
@@ -197,6 +245,21 @@ fn edit(app: &AppWindow, link: &EngineLink, change: impl FnOnce(&mut Show)) {
         Some(show.clone())
     });
     if let Some(show) = show {
+        // rien n'a changé : pas d'étape d'historique
+        if before.as_ref() == Some(&show) {
+            return;
+        }
+        if let Some(before) = before {
+            UNDO.with(|u| {
+                let mut u = u.borrow_mut();
+                u.push(before);
+                if u.len() > UNDO_LIMIT {
+                    u.remove(0);
+                }
+            });
+            REDO.with(|r| r.borrow_mut().clear());
+        }
+        DIRTY.with(|d| d.set(true));
         refresh(app, &show);
         link.send(Command::SetShow { show: Box::new(show) });
     }
@@ -217,11 +280,44 @@ pub fn toggle(app: &AppWindow, link: &EngineLink, id: &str, what: &str) {
 }
 
 /// Ouvre un fichier show et l'envoie au moteur. Erreur : message lisible.
-pub fn open(app: &AppWindow, link: &EngineLink) -> Result<(), String> {
-    let Some(path) = rfd::FileDialog::new().add_filter("Show", &["json"]).set_title("Ouvrir un show").pick_file() else { return Ok(()) };
-    let show = load(app, &path)?;
+pub fn open(app: &AppWindow, link: &EngineLink) -> Result<Option<PathBuf>, String> {
+    let mut dialog = rfd::FileDialog::new().add_filter("Show", &["json"]).set_title("Ouvrir un projet");
+    let dir = crate::projects::projects_dir();
+    if dir.is_dir() {
+        dialog = dialog.set_directory(dir);
+    }
+    let Some(path) = dialog.pick_file() else { return Ok(None) };
+    open_path(app, link, &path)?;
+    Ok(Some(path))
+}
+
+/// Ouvre ce show et l'envoie au moteur.
+pub fn open_path(app: &AppWindow, link: &EngineLink, path: &Path) -> Result<(), String> {
+    let show = load(app, path)?;
     link.send(Command::SetShow { show: Box::new(show) });
     Ok(())
+}
+
+/// Nouveau projet vide nommé `name`, enregistré dans `path`, ouvert.
+pub fn create_at(app: &AppWindow, link: &EngineLink, path: &Path, name: &str) -> Result<(), String> {
+    let show = Show::empty(name);
+    write_show(&show, path)?;
+    PATH.with(|p| *p.borrow_mut() = Some(path.to_path_buf()));
+    refresh(app, &show);
+    CURRENT.with(|c| *c.borrow_mut() = Some(show.clone()));
+    forget_history();
+    link.send(Command::SetShow { show: Box::new(show) });
+    Ok(())
+}
+
+/// Le fichier du show ouvert a été renommé (page Projets).
+pub fn moved(from: &Path, to: &Path, _name: &str) {
+    PATH.with(|p| {
+        let mut p = p.borrow_mut();
+        if p.as_deref() == Some(from) {
+            *p = Some(to.to_path_buf());
+        }
+    });
 }
 
 /// Show donné au lancement (`arklight-live.exe mon-show.json`) : envoyé au moteur dès la connexion.
@@ -246,24 +342,43 @@ fn load(app: &AppWindow, path: &Path) -> Result<Show, String> {
     PATH.with(|p| *p.borrow_mut() = Some(path));
     refresh(app, &show);
     CURRENT.with(|c| *c.borrow_mut() = Some(show.clone()));
+    forget_history();
     Ok(show)
 }
 
+/// Fichier du show en cours, s'il en a un.
+pub fn current_path() -> Option<PathBuf> {
+    PATH.with(|p| p.borrow().clone())
+}
+
 /// Enregistre le show affiché (JSON lisible).
-pub fn save() -> Result<(), String> {
+/// Enregistre le show : dans son fichier, ou en demandant où (`ask`, ou show jamais enregistré).
+/// Renvoie le fichier écrit (`None` : abandon).
+pub fn save(ask: bool) -> Result<Option<PathBuf>, String> {
     let Some(show) = CURRENT.with(|c| c.borrow().clone()) else { return Err("aucun show à enregistrer".into()) };
     let previous = PATH.with(|p| p.borrow().clone());
+    if let (false, Some(path)) = (ask, &previous) {
+        write_show(&show, path)?;
+        DIRTY.with(|d| d.set(false));
+        return Ok(Some(path.clone()));
+    }
     let mut dialog = rfd::FileDialog::new().add_filter("Show", &["json"]).set_title("Enregistrer le show");
     dialog = match &previous {
         Some(p) => dialog.set_directory(p.parent().unwrap_or(Path::new("."))).set_file_name(p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
         None => dialog.set_file_name(format!("{}.json", if show.name.is_empty() { "show" } else { &show.name })),
     };
-    let Some(path) = dialog.save_file() else { return Ok(()) };
-    let json = serde_json::to_string_pretty(&show).map_err(|e| e.to_string())?;
+    let Some(path) = dialog.save_file() else { return Ok(None) };
+    write_show(&show, &path)?;
+    PATH.with(|p| *p.borrow_mut() = Some(path.clone()));
+    DIRTY.with(|d| d.set(false));
+    Ok(Some(path))
+}
+
+/// Écrit le show (fichier temporaire puis remplacement : jamais de fichier à moitié écrit).
+fn write_show(show: &Show, path: &Path) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(show).map_err(|e| e.to_string())?;
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("{} : {e}", path.display()))?;
-    PATH.with(|p| *p.borrow_mut() = Some(path));
-    Ok(())
+    std::fs::write(&tmp, json).and_then(|_| std::fs::rename(&tmp, path)).map_err(|e| format!("{} : {e}", path.display()))
 }
 
 // ── Édition de la timeline ──────────────────────────────────────────────
@@ -422,6 +537,85 @@ pub fn cycle_fade(app: &AppWindow, link: &EngineLink, track: &str, id: &str, out
         let i = FADES.iter().position(|f| (*f - *field).abs() < 1e-9).map_or(1, |i| (i + 1) % FADES.len());
         // un fondu ne dépasse pas la moitié du clip
         *field = FADES[i].min(length / 2.0);
+    });
+}
+
+/// Partie gardée quand on scinde un clip.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Keep {
+    Both,
+    Left,
+    Right,
+}
+
+/// Scinde le clip choisi (ou, sans choix, celui de la piste choisie sous la tête de lecture) au
+/// temps `at` ; la seconde partie reprend le média là où la première s'arrête.
+pub fn split_at(app: &AppWindow, link: &EngineLink, track: &str, clip: &str, at: f64, keep: Keep) {
+    edit(app, link, |show| {
+        let Some(t) = show.tracks.iter_mut().find(|t| t.id == track) else { return };
+        let Some(i) = t.clips.iter().position(|c| (clip.is_empty() || c.id == clip) && c.start < at && c.start + c.length > at) else { return };
+        let original = t.clips[i].clone();
+        let mut right = original.clone();
+        right.start = at;
+        right.length = original.start + original.length - at;
+        if let ClipContent::Video(v) = &mut right.content {
+            v.offset += at - original.start;
+            v.fade_in = 0.0;
+        }
+        let mut left = original;
+        left.length = at - left.start;
+        if let ClipContent::Video(v) = &mut left.content {
+            v.fade_out = 0.0;
+        }
+        let ids: Vec<String> = t.clips.iter().map(|c| c.id.clone()).collect();
+        let prefix: String = left.id.chars().take_while(|c| c.is_alphabetic()).collect();
+        let mut n = 1;
+        right.id = loop {
+            let id = format!("{}{}", if prefix.is_empty() { "c" } else { &prefix }, ids.len() + n);
+            if !ids.contains(&id) {
+                break id;
+            }
+            n += 1;
+        };
+        t.clips.remove(i);
+        if keep != Keep::Right {
+            t.clips.push(left);
+        }
+        if keep != Keep::Left {
+            t.clips.push(right);
+        }
+        t.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+    });
+}
+
+/// Duplique un clip juste après lui-même.
+pub fn duplicate_clip(app: &AppWindow, link: &EngineLink, track: &str, clip: &str) {
+    edit(app, link, |show| {
+        let prefix = if matches!(show.track(track).map(|t| t.kind), Some(TrackKind::Light)) { "q" } else { "c" };
+        let id = next_id(show, prefix);
+        let Some(t) = show.track_mut(track) else { return };
+        let Some(c) = t.clips.iter().find(|c| c.id == clip).cloned() else { return };
+        let mut copy = c.clone();
+        copy.id = id;
+        copy.start = c.start + c.length;
+        t.clips.push(copy);
+    });
+}
+
+/// Colle un clip copié à `at`, sur la piste choisie si elle est de la même famille (sinon la
+/// première de cette famille).
+pub fn paste_clip(app: &AppWindow, link: &EngineLink, track: &str, kind: TrackKind, clip: Clip, at: f64) {
+    edit(app, link, |show| {
+        let target = show.track(track).filter(|t| t.kind == kind).map(|t| t.id.clone()).or_else(|| show.tracks.iter().find(|t| t.kind == kind).map(|t| t.id.clone()));
+        let Some(target) = target else { return };
+        let prefix = if kind == TrackKind::Light { "q" } else { "c" };
+        let id = next_id(show, prefix);
+        if let Some(t) = show.track_mut(&target) {
+            let mut c = clip;
+            c.id = id;
+            c.start = at;
+            t.clips.push(c);
+        }
     });
 }
 
@@ -1021,4 +1215,36 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         }
     });
     Ok(())
+}
+
+/// Renommer (fenêtre de saisie) : piste, ligne du séquenceur, scène, pattern.
+pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &str) {
+    let name = name.to_string();
+    edit(app, link, |show| match kind {
+        "track" => {
+            if let Some(t) = show.track_mut(arg) {
+                t.name = name;
+            }
+        }
+        "scene" => {
+            if let Some(s) = show.scenes.iter_mut().find(|s| s.id == arg) {
+                s.name = name;
+            }
+        }
+        "pattern" => {
+            if let Some(p) = show.patterns.iter_mut().find(|p| p.id == arg) {
+                p.name = name;
+            }
+        }
+        // « pattern:ligne »
+        "seq_row" => {
+            if let Some((id, row)) = arg.split_once(':')
+                && let (Some(p), Ok(row)) = (show.patterns.iter_mut().find(|p| p.id == id), row.parse::<usize>())
+                && let Some(r) = p.rows.get_mut(row)
+            {
+                r.name = name;
+            }
+        }
+        _ => {}
+    });
 }

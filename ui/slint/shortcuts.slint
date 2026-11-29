@@ -1,0 +1,112 @@
+// Page « Raccourcis clavier » (Édition › Raccourcis clavier…) et fenêtre de saisie d'un nom
+// (renommer un projet, une ligne du séquenceur, une piste…). Logique : ui/src/shortcut_page.rs.
+
+import { Theme, ToolButton, TextField, Keys } from "theme.slint";
+
+export struct ShortcutRow {
+    id: string,
+    group: string,
+    label: string,
+    /// touches affichées (« Ctrl+Z · Ctrl+Y »), vide : aucune
+    keys: string,
+    /// changé par l'utilisateur
+    custom: bool,
+}
+
+export component ShortcutsPage inherits Rectangle {
+    in property <[ShortcutRow]> rows;
+    callback edit(string, string);
+    callback close;
+    background: Theme.bg;
+    VerticalLayout {
+        padding: 28px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: @tr("Raccourcis clavier"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            ToolButton { text: @tr("Tout rétablir"); clicked => { root.edit("reset_all", ""); } }
+            ToolButton { text: @tr("Fermer"); clicked => { Keys.capturing = ""; root.close(); } }
+        }
+        Text {
+            text: Keys.capturing != "" ? @tr("Appuie sur la nouvelle combinaison… (Échap : annuler)") : @tr("« Modifier » puis appuie sur la combinaison voulue. Une touche déjà prise passe à cette action.");
+            color: Keys.capturing != "" ? Theme.accent : Theme.muted;
+            font-size: Theme.small;
+        }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                spacing: 2px;
+                for r[i] in root.rows: VerticalLayout {
+                    if i == 0 || root.rows[i - 1].group != r.group: Text {
+                        text: r.group == "Fichier" ? @tr("FICHIER") : r.group == "Édition" ? @tr("ÉDITION") : r.group == "Lecture" ? @tr("LECTURE") : r.group == "Affichage" ? @tr("AFFICHAGE") : @tr("PAGES");
+                        color: Theme.muted;
+                        font-size: Theme.tiny;
+                        font-weight: 700;
+                        letter-spacing: 1px;
+                        height: 30px;
+                        vertical-alignment: bottom;
+                    }
+                    Rectangle {
+                        height: 32px;
+                        border-radius: Theme.radius;
+                        background: Keys.capturing == r.id ? Theme.panel-3 : (mod(i, 2) == 0 ? Theme.panel : transparent);
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 8px;
+                            spacing: 8px;
+                            Text { text: r.label; width: 320px; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: Keys.capturing == r.id ? @tr("…") : (r.keys == "" ? "—" : r.keys);
+                                color: r.custom ? Theme.accent : Theme.muted;
+                                font-family: Theme.mono;
+                                font-size: Theme.small;
+                                vertical-alignment: center;
+                            }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Modifier"); height: 24px; active: Keys.capturing == r.id; clicked => { Keys.capturing = Keys.capturing == r.id ? "" : r.id; } } }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Retirer"); height: 24px; clicked => { root.edit("clear", r.id); } } }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Par défaut"); height: 24px; enabled: r.custom; clicked => { root.edit("reset", r.id); } } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Saisie d'un nom, par-dessus la fenêtre.
+export component PromptDialog inherits Rectangle {
+    in property <string> title;
+    in-out property <string> value;
+    callback accepted(string);
+    callback cancelled;
+    background: #000000a0;
+    TouchArea { clicked => { root.cancelled(); } }
+    Rectangle {
+        width: 440px;
+        height: 150px;
+        border-radius: 10px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line-bright;
+        TouchArea {}
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            Text { text: root.title; color: Theme.text; font-weight: 700; }
+            field := TextField {
+                text <=> root.value;
+                accepted(t) => { root.accepted(t); }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                ToolButton { text: @tr("Annuler"); clicked => { root.cancelled(); } }
+                ToolButton { text: @tr("OK"); active: true; clicked => { root.accepted(root.value); } }
+            }
+        }
+    }
+    init => { field.focus-input(); }
+}

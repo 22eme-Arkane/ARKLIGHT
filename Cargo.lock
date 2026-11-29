@@ -313,6 +313,7 @@ dependencies = [
  "arklight-live-media",
  "arklight-live-protocol",
  "arklight-render",
+ "png",
  "rfd",
  "serde",
  "serde_json",

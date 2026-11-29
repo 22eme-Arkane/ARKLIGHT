@@ -55,7 +55,7 @@ pub fn start(app: slint::Weak<AppWindow>) -> EngineLink {
 }
 
 fn run(app: slint::Weak<AppWindow>, rx: Receiver<Command>) {
-    let addr = SocketAddr::from(([127, 0, 0, 1], PORT));
+    let addr = SocketAddr::from(([127, 0, 0, 1], port()));
     let mut launched_at: Option<Instant> = None;
     loop {
         match TcpStream::connect_timeout(&addr, Duration::from_millis(300)) {
@@ -82,6 +82,12 @@ fn run(app: slint::Weak<AppWindow>, rx: Receiver<Command>) {
     }
 }
 
+/// Port du moteur : 47810, ou `ARKLIGHT_LIVE_PORT` (essais à côté d'une version en service,
+/// sans jamais toucher à son moteur).
+fn port() -> u16 {
+    std::env::var("ARKLIGHT_LIVE_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(PORT)
+}
+
 /// Lance `arklight-live-engine` placé à côté de l'interface, dans sa propre console.
 fn launch_engine() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -91,6 +97,10 @@ fn launch_engine() -> Result<(), String> {
         return Err(format!("moteur introuvable : {}", engine.display()));
     }
     let mut cmd = std::process::Command::new(&engine);
+    if port() != PORT {
+        // essais : moteur à part, sans tablette ni OSC (ports déjà pris par la version en service)
+        cmd.args(["--port", &port().to_string(), "--no-web", "--no-osc"]);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

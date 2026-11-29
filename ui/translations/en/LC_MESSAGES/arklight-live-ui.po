@@ -769,3 +769,12 @@ msgstr "{} fixtures · DMX sent by the engine · {}"
 
 msgid "Aucun projecteur patché : ajoute-les dans la page Lumière."
 msgstr "No fixture patched: add them in the Lighting page."
+
+msgid "À PROPOS"
+msgstr "ABOUT"
+
+msgid "ARKLIGHT LIVE — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."
+msgstr "ARKLIGHT LIVE — 22eme ARKANE — Apache 2.0 license (LICENSE and NOTICE files)."
+
+msgid "Made with Slint — interface sous licence Slint Royalty-free. Modules lumière et 3D d'ARKLIGHT. Ableton Link : protocole implémenté par ARKLIGHT (« Ableton » et « Link » sont des marques d'Ableton AG)."
+msgstr "Made with Slint — interface under the Slint Royalty-free license. Lighting and 3D modules from ARKLIGHT. Ableton Link: protocol implemented by ARKLIGHT (“Ableton” and “Link” are trademarks of Ableton AG)."

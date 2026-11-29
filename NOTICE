@@ -1,0 +1,27 @@
+ARKLIGHT LIVE
+Copyright 2026 22eme ARKANE
+
+Ce logiciel est distribué sous la licence Apache, version 2.0 (fichier LICENSE).
+This software is distributed under the Apache License, Version 2.0 (LICENSE file).
+
+Il réutilise les modules d'ARKLIGHT (même auteur, même licence) : bibliothèque de projecteurs,
+moteur lumière, rendu 3D, Art-Net / sACN, MIDI.
+It reuses ARKLIGHT's modules (same author, same license): fixture library, lighting engine,
+3D renderer, Art-Net / sACN, MIDI.
+
+Composants tiers / Third-party components:
+
+- Slint (https://slint.dev), interface : Slint Royalty-free Desktop, Mobile, and Web Applications
+  License 2.0. Attribution « Made with Slint » dans la page Réglages.
+- wgpu, winit, serde et les autres bibliothèques Rust : licences MIT, Apache-2.0, BSD, Zlib, ISC
+  ou équivalentes, indiquées dans chacune d'elles (Cargo.lock).
+- Open Fixture Library (https://open-fixture-library.org), profils DMX repris par ARKLIGHT : MIT.
+- Ableton Link : le protocole est implémenté ici directement (engine/src/link.rs), sans le code
+  de la bibliothèque d'Ableton (GPLv2). « Ableton » et « Link » sont des marques d'Ableton AG.
+  The Link protocol is implemented natively (engine/src/link.rs), without Ableton's GPLv2 library.
+  "Ableton" and "Link" are trademarks of Ableton AG.
+- HAP : format vidéo ouvert de Vidvox (https://hap.video) ; décodage écrit pour ce projet.
+
+ARKLIGHT LIVE n'est affilié à aucun des fabricants ou éditeurs cités ; leurs marques leur
+appartiennent. ARKLIGHT LIVE is not affiliated with the manufacturers or publishers mentioned;
+their trademarks belong to them.

@@ -43,6 +43,38 @@ Autres essais de la V2 : tablette (lancement de scène depuis le navigateur), OS
 masters, flash maintenu), enregistrement vers la timeline (10 blocs posés aux bons temps), Ableton
 Link entre deux participants ARKLIGHT (en mémoire et sur de vraies sockets).
 
+## V3 — Mapping : validée
+
+`scripts/validation-v3.py` sur `shows/demo-mapping.json` (vidéoprojecteur à surfaces déformées
+et masques, mur de télés) : rendu de contrôle de chaque sortie comparé point par point au canvas
+(176 + 128 points justes, fond noir, masques), puis 120 s en direct avec une fenêtre par sortie et
+la mire de calage : 240 i/s, 0 image en retard, DMX à 44 Hz. **10/10**
+(`validation-v3-2026-11-29.txt`).
+
+## V4 — Lumière avancée : validée
+
+`scripts/validation-v4.py` sur `shows/demo-lumiere.json` (lyres, matrice, tubes Titan, PAR, deux
+univers) : mire de contrôle dans le canvas (matrice 8×4 et deux tubes Titan justes pixel par
+pixel), lyres en chenillard et en cercle, décalées entre elles, deux univers à 44 Hz ; puis une
+vraie vidéo : la matrice suit les images du clip, palette extraite, vidéo sans image en retard. **14/14**
+(`validation-v4-2026-11-29.txt`).
+
+## V5 — Ouverture : validée
+
+`scripts/validation-v5.py` : deux moteurs sur le même ordinateur (A : `demo-ouverture-a.json`,
+B : `demo-ouverture-b.json`), liés par Ableton Link, OSC et Art-Net sur la boucle locale. Link :
+les deux se voient, B adopte le tempo de A, phases alignées à 1 ms près, tempo changé chez B suivi
+par A ; OSC : scène lancée sur A lancée aussi sur B, temps et mesures reçus sans boucle ; Art-Net :
+l'univers 5 de B ressort fusionné dans la sortie de A ; DMX de A à 44 Hz sans retard.
+**10/10** deux fois (`validation-v5-2026-11-29.txt`).
+
+Défaut trouvé : le tempo envoyé chaque seconde par OSC par A écrasait chez B le changement de
+tempo que Link venait d'apporter (passage à 9/10). **Corrigé** : un tempo reçu par OSC est ignoré
+quand l'horloge suit déjà une source (Link avec participants, MIDI clock, audio).
+
+Entrée audio : essais unitaires sur signaux synthétiques (tempos de 96 à 174 BPM retrouvés à
+moins de 1 BPM, phase à moins de 25 ms) ; pas d'écoute du micro dans les essais automatiques.
+
 ## Limites connues
 
 - « Générer un média optimisé » (FFmpeg) jamais essayé : FFmpeg absent de ce PC.
@@ -52,3 +84,5 @@ Link entre deux participants ARKLIGHT (en mémoire et sur de vraies sockets).
 - Ableton Link : implémentation native jamais essayée avec un vrai logiciel Link (Ableton Live,
   Rekordbox…) ; à faire avant de compter dessus.
 - Tablette et OSC essayés sur cet ordinateur seulement (127.0.0.1), pas encore en Wi-Fi.
+- Entrée audio jamais essayée sur un vrai set (table de mixage) ; mapping jamais essayé sur un
+  vrai vidéoprojecteur ; lyres et matrices jamais branchées.

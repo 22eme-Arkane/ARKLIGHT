@@ -1,21 +1,32 @@
 # ARKLIGHT LIVE
 
-> Nom provisoire.
+> Nom provisoire : le programme absorbera ARKLIGHT et en prendra le nom.
 
-Logiciel de live vidéo et de lumière construit sur une timeline calée sur la musique.
-Il réunit le VJing (type Resolume), le pilotage lumière (type Blackout) et le montage
-sur timeline (type DaVinci Resolve), avec un séquenceur à pas (16 / 32 / 64), du mapping
-de projection et un simulateur 3D repris d'ARKLIGHT.
+Logiciel Windows de live vidéo et de lumière construit sur une timeline calée sur la musique.
+Il réunit le VJing (grille live), le pilotage lumière DMX et le montage sur timeline (façon
+DaVinci Resolve), avec un séquenceur à pas (16 / 32 / 64), du mapping de projection, du pixel
+mapping et un simulateur 3D repris d'ARKLIGHT. Français et anglais. Licence Apache 2.0.
 
-Projet de 22ème Arkane. Outil dédié aux shows de Matthieu, publié en open source plus tard.
-Français et anglais.
+*English version below.*
 
-## Documents de référence
+## Ce qu'il sait faire
 
-- **Cahier des charges** (document vivant) : https://claude.ai/artifact/Nqn1m9CEe8Mc95SCJfmxwq
-- **Maquettes d'interface** (piste retenue : « Resolve ») : https://claude.ai/artifact/Wdh3m5qWyzCGTpSG1b4p6k
-- `docs/THEME.md` : couleurs et typographie de l'interface.
-- `CLAUDE.md` : règles de travail pour Claude Code.
+- **Timeline** : pistes vidéo, lumière et audio (muet, solo, verrou), clips vidéo HAP calés sur
+  le tempo, cues lumière (fixe, flash, pulsation, strobe, chenillard, vague, aléatoire), patterns
+  à pas, marqueurs, fondus.
+- **Live** : grille de cases et de scènes, lancements quantifiés (temps, mesure, 4 mesures),
+  masters (vidéo, lumière, strobe, flash, noir), enregistrement du live dans la timeline.
+- **Tempo** : horloge interne, tap tempo, MIDI clock, Ableton Link (protocole natif), suivi du
+  tempo détecté sur une entrée audio.
+- **Mapping** : canvas, surfaces déformées (4 coins ou grille), fondus de bords, masques,
+  plusieurs sorties plein écran, mire de calage.
+- **Lumière** : bibliothèque de projecteurs d'ARKLIGHT ou projecteurs définis dans le show
+  (lyres, matrices), multi-univers Art-Net, pan / tilt 16 bits, mouvements, pixel mapping par la
+  vidéo, palette extraite de la vidéo, réactivité au son.
+- **Ouverture** : tablette (page web servie par le moteur), OSC en entrée et en sortie, entrée
+  Art-Net fusionnée, MIDI learn.
+- **Simulateur 3D** : la scène rendue par le moteur 3D d'ARKLIGHT, projecteurs pilotés par les
+  trames DMX réellement envoyées.
 
 ## Architecture
 
@@ -23,16 +34,19 @@ Workspace Rust, deux programmes qui communiquent en local :
 
 | Dossier   | Programme              | Rôle |
 |-----------|------------------------|------|
-| `engine/` | `arklight-live-engine` | Moteur : horloge, rendu vidéo, mapping, sortie DMX, entrées MIDI/OSC, Ableton Link, page tablette |
-| `ui/`     | `arklight-live`        | Interface Slint : timeline, séquenceur, grille live, éditeurs, simulateur |
-| `protocol/` | `arklight-live-protocol` | Messages entre l'interface et le moteur (`docs/PROTOCOLE.md`) |
+| `engine/` | `arklight-live-engine` | Moteur : horloge, vidéo, mapping, DMX, MIDI/OSC/Link/audio, page tablette |
+| `ui/`     | `arklight-live`        | Interface Slint : timeline, séquenceur, live, lumière, mapping, simulateur |
+| `protocol/` | `arklight-live-protocol` | Messages interface ↔ moteur et format du show (`docs/PROTOCOLE.md`) |
+| `media-probe/` | `arklight-live-media` | Lecture des en-têtes de médias (QuickTime, HAP) |
+| `common/` | `arkane-common` | Mécaniques communes avec ARKLIGHT (mise à jour automatique) |
 
-Si l'interface plante, le moteur continue de jouer le show.
-Les modules d'ARKLIGHT (3D, DMX, MIDI, IA…) sont réutilisés depuis le dossier voisin `..\ARKLIGHT PC`.
+Si l'interface plante, le moteur continue de jouer le show. Les modules d'ARKLIGHT (3D, projecteurs,
+DMX, MIDI) sont utilisés depuis le dossier voisin `..\ARKLIGHT PC`.
 
 ## Construire
 
-Prérequis : [Rust](https://rustup.rs) 1.92 ou plus récent.
+Prérequis : [Rust](https://rustup.rs) 1.92 ou plus récent, et le dépôt d'ARKLIGHT dans le dossier
+voisin `..\ARKLIGHT PC`.
 
 ```
 cargo run -p arklight-live-engine -- --help
@@ -40,11 +54,30 @@ cargo run -p arklight-live-ui
 cargo test --workspace
 ```
 
-Essai de la V0 (clip HAP de test + PAR Art-Net + interface) : `.\scripts\essai-v0.ps1`.
-Essai de la V1 (morceau de démo joué depuis la timeline) : `.\scripts\essai-v1.ps1`.
-Essai de la V2 (grille live, tablette, OSC, Ableton Link) : `.\scripts\essai-v2.ps1`.
+Essais : `.\scripts\essai-v0.ps1` à `essai-v2.ps1` ; validations : `scripts/validation-v1.py` à
+`validation-v5.py` (voir `CLAUDE.md`). Bilan des essais : `essais/BILAN.md`.
 
-## Feuille de route
+## Documents
 
-Voir le cahier des charges : V0 Socle → V1 Timeline → V2 Live → V3 Mapping → V4 Lumière avancée
-→ V5 Ouverture → V6 Fonctions IA et avancées.
+- Cahier des charges : https://claude.ai/artifact/Nqn1m9CEe8Mc95SCJfmxwq
+- `docs/PROTOCOLE.md` (protocole et format du show), `docs/THEME.md` (apparences),
+  `docs/V1_PLAN.md` à `docs/V6_PLAN.md` (plans des versions).
+- `CONTRIBUTING.md` : règles pour contribuer.
+
+---
+
+# ARKLIGHT LIVE (English)
+
+Windows software for live video and lighting built around a music-synced timeline. It combines
+VJing (live clip grid), DMX lighting control and timeline editing (DaVinci Resolve style), with a
+16/32/64 step sequencer, projection mapping, pixel mapping and a 3D simulator taken from ARKLIGHT.
+French and English interface. Apache 2.0 license.
+
+- **Engine** (`arklight-live-engine`) plays the show — master clock, HAP video, mapping, Art-Net,
+  MIDI, OSC, Ableton Link (native protocol implementation), audio analysis, tablet web page — and
+  keeps playing if the interface closes or crashes.
+- **Interface** (`arklight-live`, Slint) edits and drives the show through a local socket
+  (`docs/PROTOCOLE.md`).
+
+Build with Rust 1.92+ (`cargo run -p arklight-live-ui`); ARKLIGHT must sit in the sibling folder
+`..\ARKLIGHT PC`. See `CONTRIBUTING.md` for the stability rules.

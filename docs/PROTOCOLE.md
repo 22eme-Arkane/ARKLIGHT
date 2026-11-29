@@ -23,6 +23,7 @@ L'aperçu vidéo passera plus tard par une **mémoire partagée** (pas dans la V
 | Show en cours | `{"cmd":"get_show"}` |
 | MIDI learn | `{"cmd":"midi_learn","action":"tap"}` (le prochain bouton touché déclenchera « tap » ; `null` annule) |
 | Oublier un bouton | `{"cmd":"midi_forget","action":"tap"}` |
+| Trames DMX (simulateur 3D) | `{"cmd":"watch_dmx","on":true}` : message `dmx` ~30 fois par seconde tant que `on` |
 | Arrêt du moteur | `{"cmd":"quit"}` (refusé pendant la lecture) ou `{"cmd":"quit","force":true}` |
 
 ### Actions (`action.type`)
@@ -40,7 +41,7 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `tap` | | tap tempo (moyenne des derniers appuis, remise à zéro après 2 s) |
 | `set_blackout` | `on` | noir général lumière |
 | `seek` | `beat` | place la tête de lecture (en temps depuis le début) |
-| `set_clock_source` | `source` | `internal` (horloge interne, tap), `midi_clock` (suit la MIDI clock reçue) ou `link` (suit la session Ableton Link) |
+| `set_clock_source` | `source` | `internal` (horloge interne, tap), `midi_clock` (suit la MIDI clock reçue), `link` (suit la session Ableton Link) ou `audio` (suit le tempo détecté sur l'entrée audio, ouverte si besoin) |
 | `launch_slot` | `slot` | lance une case de la grille live sur sa piste, à la prochaine division de la quantification ; à l'arrêt, la lecture démarre et la case part tout de suite |
 | `launch_scene` | `scene` | lance toutes les cases d'une scène ; les pistes sans case dans la scène s'arrêtent |
 | `stop_track` | `track` | la piste ne joue plus rien (ni grille, ni timeline), quantifié |
@@ -51,6 +52,7 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `set_strobe` | `on` | strobe général blanc (4 éclairs par temps) tant que `on` |
 | `set_flash` | `on` | plein feu blanc tant que `on` (hors master lumière) |
 | `set_test_pattern` | `on` | mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface) |
+| `set_audio_input` | `on`, `device` (facultatif) | entrée audio écoutée (numéro dans `audio.devices` ; absent : celle de Windows) |
 | `set_record` | `on` | enregistre la performance live ; à l'arrêt, chaque passage sur une case devient un bloc de la timeline (la plage jouée est écrasée), chaque arrêt efface la plage |
 
 ### Show
@@ -82,6 +84,8 @@ est fermée et rouverte.
 - `show_loaded` : voir plus haut. L'état porte aussi `show_name` et `show_rev` (compteur qui
   change à chaque show chargé : l'interface redemande alors le show).
 - `error` : `{"msg":"error","message":"…"}`.
+- `dmx` (après `watch_dmx`) : `{"msg":"dmx","universes":[{"universe":0,"data":"ff00…"}]}`, les
+  512 octets de chaque univers envoyé, en hexadécimal (après la fusion de l'entrée Art-Net).
 
 ## Grille live
 
@@ -139,6 +143,32 @@ Projecteurs définis dans le show (`fixture_types`, voir `protocol/src/lighting.
 `dmx.fixtures` (couleur, intensité, pan, tilt de chaque projecteur) et `palette` (5 couleurs de
 la vidéo). Option du moteur `--test-card` : mire de contrôle dans le canvas (essais du pixel
 mapping).
+
+## Ouverture (V5)
+
+**Entrée audio** (`set_audio_input`, option `--audio`, `--audio-device N`) : le moteur écoute une
+entrée de Windows (waveIn, 44,1 kHz mono) et l'analyse dans son propre fil : niveau général,
+basses, médiums et aigus (gain automatique), attaques, tempo (autocorrélation des attaques, 70 à
+180 BPM) et phase. L'état porte `audio` : `enabled`, `devices`, `device`, `level`, `bass`, `mid`,
+`high`, `bpm`, `confidence`, `last_error`. Horloge `audio` : le tempo suit le tempo détecté (quand
+la confiance suffit) et les temps de l'horloge sont recalés sur les temps détectés (au-delà de 3 % de temps d'écart). Cue : `fx.audio`
+(`none`, `level`, `bass`, `mid`, `high`) module l'intensité par cette bande.
+
+**Sortie OSC** vers les destinations du show (`"network":{"osc_out":["192.168.1.30:9000"]}`) :
+`/arklight/beat` n (chaque temps), `/arklight/bar` n (chaque mesure), `/arklight/bpm` f (à chaque
+changement et chaque seconde), `/arklight/scene/N` (chaque scène lancée). Un deuxième ARKLIGHT
+qui écoute ces messages lance les mêmes scènes ; un message reçu par OSC n'est jamais renvoyé
+(pas de boucle entre deux logiciels qui s'écoutent). Le tempo reçu par OSC est ignoré quand
+l'horloge suit déjà une source (Link avec des participants, MIDI clock, audio).
+
+**Entrée Art-Net** (`"network":{"artnet_in":[5]}`, option `--artnet-in-ip IP`) : les univers
+listés, envoyés par un autre logiciel lumière, sont fusionnés avec ceux du show (HTP : le plus
+fort l'emporte) avant l'envoi ; les trames du moteur lui-même sont ignorées. Une entrée muette
+depuis plus de 2 s ne compte plus.
+
+L'état porte `network` : `osc_out`, `osc_sent`, `artnet_in`, `artnet_received`, `last_error`.
+Options du moteur : `--port N` (socket de commandes, 47810 par défaut ; plusieurs moteurs sur un
+même ordinateur), `--link-ip IP` (interface d'Ableton Link).
 
 ## Tablette (page web + WebSocket)
 

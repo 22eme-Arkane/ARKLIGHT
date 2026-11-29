@@ -198,6 +198,22 @@ arc-en-ciel / vidéo (pixel mapping) / palette, mouvements des lyres, correction
 - Page Lumière : `ui/slint/lighting.slint`, `ui/src/lighting_view.rs` (patch, plan en direct, cue choisi).
 - Démo : `shows/demo-lumiere.json`. Reste : essai sur de vrais projecteurs ; simulateur 3D.
 
+## V5 — Ouverture : faite (29/11/2026, `scripts/validation-v5.py` 10/10)
+
+Plan : `docs/V5_PLAN.md`. Show à deux logiciels synchronisés (Link, OSC, Art-Net).
+- Entrée audio et analyse (`engine/src/audio.rs` : waveIn, bandes, attaques, tempo, phase) ;
+  horloge AUDIO ; cues réactifs au son (`fx.audio`).
+- Sortie OSC (`/arklight/beat`, `/bar`, `/bpm`, `/scene/N`) et entrée Art-Net fusionnée HTP
+  (`engine/src/network.rs`, `Show::network`) ; `actions::apply_remote` : pas d'écho, tempo OSC
+  ignoré quand une autre source mène l'horloge.
+- Interface : Réglages (entrée audio), page **Sorties** (`ui/slint/outputs.slint`), page
+  **Simulateur 3D** (`ui/slint/simulator.slint`, `ui/src/simulator.rs` : `arklight-render` dans la
+  carte graphique de Slint, projecteurs de la bibliothèque calculés par `arklight-core` à partir
+  des trames DMX du moteur, commande `watch_dmx`).
+- Open source : `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, README bilingue, « Made with Slint ».
+- Démo : `shows/demo-ouverture-a.json` et `-b.json`. Reste : vraie table de mixage, vrai logiciel
+  Link, deux ordinateurs en réseau.
+
 ## Fonctions proposées pour la V2 et pas encore faites
 
 Animations de paramètres, Dashboard, crossfader A/B, decks, réactivité audio (avec la V5 : entrée
@@ -218,6 +234,7 @@ python scripts/validation-v2.py 1800 rapport.txt # validation V2 : set improvis�
 cargo test -p arklight-live-engine -- --ignored link  # Link sur de vraies sockets (boucle locale)
 python scripts/validation-v3.py shows/demo-mapping.json rapport.txt 120  # validation V3 (mapping)
 python scripts/validation-v4.py rapport.txt 30   # validation V4 (pixel mapping, lyres, multi-univers)
+python scripts/validation-v5.py rapport.txt      # validation V5 : deux moteurs liés (Link, OSC, Art-Net), build release
 ```
 
 ## Autres références

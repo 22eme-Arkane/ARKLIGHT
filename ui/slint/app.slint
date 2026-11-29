@@ -245,6 +245,13 @@ component SettingsPage inherits Rectangle {
                 font-size: Theme.small;
             }
         }
+
+        VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: @tr("À PROPOS"); }
+            Text { text: @tr("ARKLIGHT LIVE — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."); color: Theme.text; font-size: Theme.small; }
+            Text { text: @tr("Made with Slint — interface sous licence Slint Royalty-free. Modules lumière et 3D d'ARKLIGHT. Ableton Link : protocole implémenté par ARKLIGHT (« Ableton » et « Link » sont des marques d'Ableton AG)."); color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
+        }
     }
     }
 }

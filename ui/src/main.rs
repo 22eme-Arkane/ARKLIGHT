@@ -8,8 +8,11 @@
 
 mod commands;
 mod engine_link;
+mod ffmpeg;
+mod inspector;
 mod lighting_view;
 mod mapping_view;
+mod media_view;
 mod monitors;
 mod projects;
 mod shortcut_page;
@@ -55,6 +58,11 @@ fn main() -> Result<(), slint::PlatformError> {
         && let Err(e) = show_view::open_at_start(&app, &path)
     {
         app.set_engine_error(e.into());
+    }
+    // essais : clip choisi au départ sur la timeline (« V4:t1 » : piste et clip)
+    if let Some((track, clip)) = std::env::var("ARKLIGHT_LIVE_CLIP").ok().as_deref().and_then(|v| v.split_once(':')) {
+        app.set_selected_track(track.into());
+        app.set_selected_clip(clip.into());
     }
     // essais : case de la grille choisie au départ (« L1:s3 » : piste et scène ; « :s3 » : scène)
     if let Some((track, scene)) = std::env::var("ARKLIGHT_LIVE_SELECT").ok().as_deref().and_then(|v| v.split_once(':')) {
@@ -156,6 +164,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_selection_changed(move |track, clip| {
             if let Some(app) = weak.upgrade() {
                 app.set_selected_is_cue(show_view::is_cue(&track, &clip));
+                show_view::with_current(|show| inspector::inspect(&app, show));
                 let title = show_view::title_of(&track, &clip);
                 app.set_selected_is_title(title.is_some());
                 app.set_selected_title(title.unwrap_or_default().into());
@@ -215,16 +224,29 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     // page Médias
-    {
-        let weak = app.as_weak();
-        let _ = std::thread::Builder::new().name("ffmpeg".into()).spawn(move || {
-            let found = show_view::ffmpeg_available();
-            let _ = weak.upgrade_in_event_loop(move |app| app.set_ffmpeg(found));
-        });
-    }
+    // FFmpeg (« Générer un média optimisé ») : cherché au démarrage, dans un fil
+    media_view::check_ffmpeg(&app);
     on_edit!(on_media_import, |a, l| show_view::media_import(&a, &l));
     on_edit!(on_media_remove, |a, l, p| show_view::media_remove(&a, &l, &p));
-    on_edit!(on_media_optimize, |a, l, p| show_view::media_optimize(&a, &l, &p));
+    on_edit!(on_media_optimize, |a, l, p| media_view::optimize(&a, &l, &p));
+    on_edit!(on_media_add_file, |a, l, p| media_view::add_file(&a, &l, &p));
+    {
+        let weak = app.as_weak();
+        app.on_media_browse(move |p| {
+            if let Some(app) = weak.upgrade() {
+                media_view::browse(&app, &p);
+            }
+        });
+    }
+    {
+        let weak = app.as_weak();
+        app.on_media_install_ffmpeg(move || {
+            if let Some(app) = weak.upgrade() {
+                media_view::install_ffmpeg(&app);
+            }
+        });
+    }
+    app.on_media_drag_text(|d| d.plain_text().unwrap_or_default());
     on_edit!(on_media_add, |a, l, p| if let Err(e) = show_view::media_add(&a, &l, &p) {
         a.set_engine_error(e.into());
     });
@@ -431,7 +453,57 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
+    // panneaux de la page Timeline : chutier, effets, inspecteur, dépôts, clics droits
+    app.on_media_drag_data(|path| inspector::drag_data(&path));
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_bin_menu(move |action, path| {
+            if let Some(app) = weak.upgrade() {
+                inspector::bin_menu(&app, &ctx.link, &action, &path);
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_insp_edit(move |field, value| {
+            if let Some(app) = weak.upgrade() {
+                inspector::edit(&app, &ctx.link, &field, &value);
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_clip_menu(move |track, clip, action| {
+            if let Some(app) = weak.upgrade() {
+                inspector::clip_menu(&app, &ctx, &track, &clip, &action);
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_header_menu(move |track, action| {
+            if let Some(app) = weak.upgrade() {
+                inspector::header_menu(&app, &ctx, &track, &action);
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_drop_data(move |track, data, beat| {
+            if let Some(app) = weak.upgrade() {
+                inspector::drop_media(&app, &ctx.link, &track, &data, beat as f64);
+            }
+        });
+    }
     install_keyboard(&app, &ctx);
+    // page d'ouverture : remplie comme si on l'avait choisie (Projets, Médias)
+    let start = app.get_current_page().to_string();
+    commands::run(&app, &ctx, &format!("page.{start}"));
 
     // entrée audio (page Réglages) : numéro de l'entrée, -1 pour celle par défaut
     {
@@ -501,8 +573,15 @@ fn install_keyboard(app: &AppWindow, ctx: &commands::Ctx) {
     let mut mods = winit::keyboard::ModifiersState::empty();
     app.window().on_winit_window_event(move |_, event| {
         let winit::event::WindowEvent::KeyboardInput { event: key, .. } = event else {
-            if let winit::event::WindowEvent::ModifiersChanged(m) = event {
-                mods = m.state();
+            match event {
+                winit::event::WindowEvent::ModifiersChanged(m) => mods = m.state(),
+                // fichiers glissés depuis l'explorateur
+                winit::event::WindowEvent::DroppedFile(path) => {
+                    if let Some(app) = weak.upgrade() {
+                        inspector::files_dropped(&app, &ctx.link, std::slice::from_ref(path));
+                    }
+                }
+                _ => {}
             }
             return EventResult::Propagate;
         };

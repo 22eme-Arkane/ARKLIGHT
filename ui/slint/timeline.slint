@@ -83,6 +83,14 @@ component TrackRow inherits Rectangle {
     callback clip-resize(string, float);
     /// rognage du début : nouveau début (le contenu garde sa place dans le temps)
     callback clip-trim-start(string, float);
+    /// clic droit sur un clip (action, clip) et sur l'en-tête (action)
+    callback clip-menu(string, string);
+    callback header-menu(string);
+    /// un appui sur la piste (la timeline reprend le clavier aux champs de texte)
+    callback touched;
+    /// média déposé depuis le chutier, au temps donné
+    in property <bool> accepts-media;
+    callback drop-data(data-transfer, float);
     in property <color> kind-color;
     in property <color> clip-text;
     in property <length> row-height: 32px;
@@ -94,7 +102,20 @@ component TrackRow inherits Rectangle {
         Rectangle {
             width: TimelineMetrics.header-width;
             background: root.selected ? Theme.panel-2 : Theme.panel;
-            TouchArea { clicked => { root.select-track(); } }
+            TouchArea { clicked => { root.touched(); root.select-track(); } }
+            ContextMenuArea {
+                Menu {
+                    MenuItem { title: @tr("Renommer la piste…"); activated => { root.header-menu("rename"); } }
+                    MenuItem { title: root.info.muted ? @tr("Réactiver") : @tr("Rendre muette"); activated => { root.toggle("mute"); } }
+                    MenuItem { title: @tr("Solo"); activated => { root.toggle("solo"); } }
+                    MenuItem { title: root.info.locked ? @tr("Déverrouiller") : @tr("Verrouiller"); activated => { root.toggle("lock"); } }
+                    MenuSeparator {}
+                    MenuItem { title: @tr("Ajouter une piste vidéo"); activated => { root.header-menu("add_video_track"); } }
+                    MenuItem { title: @tr("Ajouter une piste lumière"); activated => { root.header-menu("add_light_track"); } }
+                    MenuSeparator {}
+                    MenuItem { title: @tr("Supprimer la piste"); activated => { root.header-menu("delete_track"); } }
+                }
+            }
             HorizontalLayout {
                 padding-left: 10px;
                 padding-right: 8px;
@@ -126,6 +147,17 @@ component TrackRow inherits Rectangle {
             background: Theme.bg;
             clip: true;
             opacity: root.info.muted ? 0.35 : 1;
+            // clic dans le vide du couloir : rien de choisi (comme dans Resolve)
+            TouchArea { clicked => { root.touched(); root.select-track(); } }
+            // dépôt d'un média du chutier : un clip à l'endroit lâché (aimanté au temps)
+            DropArea {
+                enabled: root.accepts-media && !root.info.locked;
+                can-drop(e) => { return e.proposed-action; }
+                dropped(e) => {
+                    root.drop-data(e.data, max(0, root.scroll + e.position.x / 1px / root.px-per-beat));
+                    return e.proposed-action;
+                }
+            }
             for c in root.info.clips: clip-box := Rectangle {
                 // déplacement et rognages en cours (aimantés au temps), en temps
                 property <float> drag-beats: 0;
@@ -162,6 +194,7 @@ component TrackRow inherits Rectangle {
                     pointer-event(e) => {
                         if (e.kind == PointerEventKind.down) {
                             clip-box.press-lane-x = clip-box.x + self.mouse-x;
+                            root.touched();
                             root.select-clip(c.id);
                         }
                         if (e.kind == PointerEventKind.up && clip-box.drag-beats != 0) {
@@ -215,6 +248,19 @@ component TrackRow inherits Rectangle {
                         if (self.pressed && !root.info.locked) {
                             clip-box.grow-beats = max(1 - c.length, round((clip-box.x + self.x + self.mouse-x - clip-box.press-lane-x) / 1px / root.px-per-beat));
                         }
+                    }
+                }
+                ContextMenuArea {
+                    Menu {
+                        MenuItem { title: @tr("Couper"); activated => { root.clip-menu("edit.cut", c.id); } }
+                        MenuItem { title: @tr("Copier"); activated => { root.clip-menu("edit.copy", c.id); } }
+                        MenuItem { title: @tr("Dupliquer"); activated => { root.clip-menu("edit.duplicate", c.id); } }
+                        MenuItem { title: @tr("Scinder à la tête de lecture"); activated => { root.clip-menu("edit.split", c.id); } }
+                        MenuSeparator {}
+                        MenuItem { title: @tr("Fondu d'entrée"); activated => { root.clip-menu("fade_in", c.id); } }
+                        MenuItem { title: @tr("Fondu de sortie"); activated => { root.clip-menu("fade_out", c.id); } }
+                        MenuSeparator {}
+                        MenuItem { title: @tr("Supprimer"); activated => { root.clip-menu("edit.delete", c.id); } }
                     }
                 }
                 Text {
@@ -314,71 +360,85 @@ export component Timeline inherits Rectangle {
         root.px-per-beat = clamp((root.width - TimelineMetrics.header-width) / 1px / max(8, root.fit-beats * 1.04), 1.5, 400);
         root.scroll = 0;
     }
+    /// la vue suit la tête de lecture pendant la lecture (page par page, comme FilmCraft)
+    in-out property <bool> follow: true;
     out property <float> visible-beats: (root.width - TimelineMetrics.header-width) / 1px / root.px-per-beat;
     callback seek(float);
     callback track-toggle(string, string);
     // édition
     in-out property <string> selected-track;
     in-out property <string> selected-clip;
-    /// la sélection est une cue (affiche couleurs et effets)
-    in property <bool> selected-is-cue;
-    /// la sélection est un titre (texte et style modifiables)
-    in property <bool> selected-is-title;
-    in property <string> selected-title;
-    callback add-title(string);
-    callback title-edit(string, string, string, string);
     callback clip-move(string, string, float);
     callback clip-resize(string, string, float);
     callback clip-trim-start(string, string, float);
     callback add-video(string);
+    callback add-title(string);
     callback add-cue(string);
-    callback cue-color(string, string, int);
-    callback cue-effect(string, string, string);
-    callback delete-clip(string, string);
-    callback fade(string, string, bool);
+    callback clip-menu(string, string, string);
+    callback header-menu(string, string);
+    callback drop-data(string, data-transfer, float);
     background: Theme.bg;
 
-    // en lecture, la vue suit la tête de lecture
+    // défilement vertical des pistes (en pixels)
+    property <length> vscroll: 0;
+    property <length> content-height: 3 * 22px + (root.video-tracks.length + root.light-tracks.length) * 32px + root.audio-tracks.length * 44px;
+    property <length> lanes-height: root.height - 32px - 26px - 12px;
+    property <float> total-beats: max(root.fit-beats * 1.15, root.scroll + root.visible-beats * 1.05);
+
+    // pendant la lecture, la vue suit la tête de lecture page par page ; à l'arrêt, on se promène
+    // librement sans déplacer la tête de lecture
     changed playhead => {
-        if (root.playhead > root.scroll + root.visible-beats * 0.92 || root.playhead < root.scroll) {
-            root.scroll = max(0, root.playhead - root.visible-beats * 0.08);
+        if (root.playing && root.follow && (root.playhead > root.scroll + root.visible-beats * 0.97 || root.playhead < root.scroll)) {
+            root.scroll = max(0, root.playhead - root.visible-beats * 0.03);
         }
     }
 
-    // molette : défilement ; Ctrl + molette : zoom autour du pointeur
+    // molette (FilmCraft) : verticale ; Maj + molette : horizontale ; Ctrl + molette : zoom
+    // autour du pointeur
     wheel := TouchArea {
         scroll-event(e) => {
             if (e.modifiers.control) {
                 if (e.delta-y != 0) {
-                    root.px-per-beat = clamp(root.px-per-beat * (e.delta-y > 0 ? 1.2 : 1 / 1.2), 1.5, 240);
+                    let lane-x = max(0px, self.mouse-x - TimelineMetrics.header-width);
+                    let anchor = root.scroll + lane-x / 1px / root.px-per-beat;
+                    root.px-per-beat = clamp(root.px-per-beat * (e.delta-y > 0 ? 1.15 : 1 / 1.15), 1.5, 400);
+                    root.scroll = max(0, anchor - lane-x / 1px / root.px-per-beat);
                 }
+            } else if (e.modifiers.shift || abs(e.delta-x) > abs(e.delta-y) || root.content-height <= root.lanes-height) {
+                let d = abs(e.delta-x) > abs(e.delta-y) ? e.delta-x : e.delta-y;
+                root.scroll = max(0, root.scroll - clamp(d, -40px, 40px) / 1px / root.px-per-beat);
             } else {
-                root.scroll = max(0, root.scroll - (e.delta-x != 0 ? e.delta-x : e.delta-y) / 1px / root.px-per-beat);
+                root.vscroll = clamp(root.vscroll - e.delta-y, 0px, max(0px, root.content-height - root.lanes-height));
             }
             accept
         }
     }
 
     VerticalLayout {
+        // barre d'outils de la timeline
+        Rectangle {
+            height: 32px;
+            background: Theme.panel;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 6px;
+                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Clip vidéo"); height: 24px; clicked => { root.add-video(root.selected-track); } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Titre"); height: 24px; clicked => { root.add-title(root.selected-track); } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Cue lumière"); height: 24px; clicked => { root.add-cue(root.selected-track); } } }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Suivre la lecture"); height: 24px; active: root.follow; clicked => { root.follow = !root.follow; } } }
+                VerticalLayout { alignment: center; ToolButton { text: "−"; height: 24px; accessible-label: @tr("Zoom arrière"); clicked => { root.px-per-beat = max(1.5, root.px-per-beat / 1.25); } } }
+                VerticalLayout { alignment: center; ToolButton { text: "+"; height: 24px; accessible-label: @tr("Zoom avant"); clicked => { root.px-per-beat = min(400, root.px-per-beat * 1.25); } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Ajuster"); height: 24px; clicked => { root.px-per-beat = clamp((root.width - TimelineMetrics.header-width) / 1px / max(8, root.fit-beats * 1.04), 1.5, 400); root.scroll = 0; } } }
+            }
+        }
         HorizontalLayout {
             height: 26px;
             Rectangle {
                 width: TimelineMetrics.header-width;
                 background: Theme.panel;
-                HorizontalLayout {
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    spacing: 4px;
-                    alignment: end;
-                    VerticalLayout {
-                        alignment: center;
-                        ToolButton { text: "−"; height: 20px; clicked => { root.px-per-beat = max(1.5, root.px-per-beat / 1.5); } }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        ToolButton { text: "+"; height: 20px; clicked => { root.px-per-beat = min(240, root.px-per-beat * 1.5); } }
-                    }
-                }
                 Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
                 Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
             }
@@ -390,168 +450,118 @@ export component Timeline inherits Rectangle {
                 seek(b) => { root.seek(b); }
             }
         }
-        TrackGroupHeader { title: @tr("VIDÉO"); kind-color: Theme.video-clip; icon: "video-track"; }
-        for t in root.video-tracks: TrackRow {
-            info: t;
-            selected: root.selected-track == t.code;
-            selected-clip: root.selected-track == t.code ? root.selected-clip : "";
-            select-track => { root.selected-track = t.code; root.selected-clip = ""; }
-            select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
-            clip-move(id, start) => { root.clip-move(t.code, id, start); }
-            clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
-            clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
-            kind-color: Theme.video-clip;
-            clip-text: Theme.video-clip-text;
-            px-per-beat: root.px-per-beat;
-            scroll: root.scroll;
-            toggle(what) => { root.track-toggle(t.code, what); }
-        }
-        TrackGroupHeader { title: @tr("LUMIÈRE"); kind-color: Theme.light-clip; icon: "light-track"; }
-        for t in root.light-tracks: TrackRow {
-            info: t;
-            selected: root.selected-track == t.code;
-            selected-clip: root.selected-track == t.code ? root.selected-clip : "";
-            select-track => { root.selected-track = t.code; root.selected-clip = ""; }
-            select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
-            clip-move(id, start) => { root.clip-move(t.code, id, start); }
-            clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
-            clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
-            kind-color: Theme.light-clip;
-            clip-text: Theme.light-clip-text;
-            px-per-beat: root.px-per-beat;
-            scroll: root.scroll;
-            toggle(what) => { root.track-toggle(t.code, what); }
-        }
-        TrackGroupHeader { title: @tr("AUDIO"); kind-color: Theme.audio-track; icon: "audio-track"; }
-        for t in root.audio-tracks: TrackRow {
-            info: t;
-            selected: root.selected-track == t.code;
-            selected-clip: root.selected-track == t.code ? root.selected-clip : "";
-            select-track => { root.selected-track = t.code; root.selected-clip = ""; }
-            select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
-            clip-move(id, start) => { root.clip-move(t.code, id, start); }
-            clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
-            clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
-            kind-color: Theme.audio-track;
-            clip-text: Theme.text;
-            row-height: 44px;
-            px-per-beat: root.px-per-beat;
-            scroll: root.scroll;
-            toggle(what) => { root.track-toggle(t.code, what); }
-        }
-        Rectangle { vertical-stretch: 1; }
-        // Barre d'édition : ajouter sur la piste choisie, régler ou supprimer la sélection
+        // pistes, qui défilent verticalement
         Rectangle {
-            height: 38px;
-            background: Theme.panel;
-            Rectangle { y: 0; height: 1px; background: Theme.line; }
-            HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                spacing: 6px;
+            vertical-stretch: 1;
+            clip: true;
+            VerticalLayout {
+                y: -root.vscroll;
+                height: max(root.content-height, parent.height);
                 alignment: start;
-                VerticalLayout {
-                    alignment: center;
-                    ToolButton { text: @tr("+ Clip vidéo"); clicked => { root.add-video(root.selected-track); } }
+                TrackGroupHeader { title: @tr("VIDÉO"); kind-color: Theme.video-clip; icon: "video-track"; }
+                for t in root.video-tracks: TrackRow {
+                    info: t;
+                    selected: root.selected-track == t.code;
+                    selected-clip: root.selected-track == t.code ? root.selected-clip : "";
+                    select-track => { root.selected-track = t.code; root.selected-clip = ""; }
+                    select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
+                    clip-move(id, start) => { root.clip-move(t.code, id, start); }
+                    clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
+                    clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
+                    clip-menu(a, id) => { root.clip-menu(t.code, id, a); }
+                    header-menu(a) => { root.header-menu(t.code, a); }
+                    accepts-media: true;
+                    drop-data(d, b) => { root.drop-data(t.code, d, b); }
+                    kind-color: Theme.video-clip;
+                    clip-text: Theme.video-clip-text;
+                    px-per-beat: root.px-per-beat;
+                    scroll: root.scroll;
+                    toggle(what) => { root.track-toggle(t.code, what); }
+                    touched => { sink.focus(); }
                 }
-                VerticalLayout {
-                    alignment: center;
-                    ToolButton { text: @tr("+ Titre"); clicked => { root.add-title(root.selected-track); } }
+                TrackGroupHeader { title: @tr("LUMIÈRE"); kind-color: Theme.light-clip; icon: "light-track"; }
+                for t in root.light-tracks: TrackRow {
+                    info: t;
+                    selected: root.selected-track == t.code;
+                    selected-clip: root.selected-track == t.code ? root.selected-clip : "";
+                    select-track => { root.selected-track = t.code; root.selected-clip = ""; }
+                    select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
+                    clip-move(id, start) => { root.clip-move(t.code, id, start); }
+                    clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
+                    clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
+                    clip-menu(a, id) => { root.clip-menu(t.code, id, a); }
+                    header-menu(a) => { root.header-menu(t.code, a); }
+                    kind-color: Theme.light-clip;
+                    clip-text: Theme.light-clip-text;
+                    px-per-beat: root.px-per-beat;
+                    scroll: root.scroll;
+                    toggle(what) => { root.track-toggle(t.code, what); }
+                    touched => { sink.focus(); }
                 }
-                VerticalLayout {
-                    alignment: center;
-                    ToolButton { text: @tr("+ Cue lumière"); clicked => { root.add-cue(root.selected-track); } }
+                TrackGroupHeader { title: @tr("AUDIO"); kind-color: Theme.audio-track; icon: "audio-track"; }
+                for t in root.audio-tracks: TrackRow {
+                    info: t;
+                    selected: root.selected-track == t.code;
+                    selected-clip: root.selected-track == t.code ? root.selected-clip : "";
+                    select-track => { root.selected-track = t.code; root.selected-clip = ""; }
+                    select-clip(id) => { root.selected-track = t.code; root.selected-clip = id; }
+                    clip-move(id, start) => { root.clip-move(t.code, id, start); }
+                    clip-resize(id, length) => { root.clip-resize(t.code, id, length); }
+                    clip-trim-start(id, start) => { root.clip-trim-start(t.code, id, start); }
+                    clip-menu(a, id) => { root.clip-menu(t.code, id, a); }
+                    header-menu(a) => { root.header-menu(t.code, a); }
+                    kind-color: Theme.audio-track;
+                    clip-text: Theme.text;
+                    row-height: 44px;
+                    px-per-beat: root.px-per-beat;
+                    scroll: root.scroll;
+                    toggle(what) => { root.track-toggle(t.code, what); }
+                    touched => { sink.focus(); }
                 }
-                if root.selected-clip != "" && root.selected-is-title: HorizontalLayout {
-                    spacing: 4px;
-                    padding-left: 14px;
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 200px;
-                            height: 28px;
-                            border-radius: Theme.radius;
-                            border-width: 1px;
-                            border-color: title-input.has-focus ? Theme.accent : Theme.line;
-                            background: Theme.panel-2;
-                            title-input := TextInput {
-                                changed has-focus => { Keys.typing = self.has-focus; }
-                                x: 8px;
-                                width: parent.width - 16px;
-                                text: root.selected-title;
-                                color: Theme.text;
-                                vertical-alignment: center;
-                                single-line: true;
-                                accessible-label: @tr("Texte du titre");
-                                accepted => { root.title-edit(root.selected-track, root.selected-clip, "text", self.text); self.clear-focus(); }
-                            }
+            }
+        }
+        // barre de défilement horizontale (glisser la poignée)
+        Rectangle {
+            height: 12px;
+            background: Theme.panel;
+            Rectangle {
+                x: TimelineMetrics.header-width;
+                width: parent.width - TimelineMetrics.header-width;
+                bar := Rectangle {
+                    x: parent.width * root.scroll / root.total-beats;
+                    width: max(24px, parent.width * root.visible-beats / root.total-beats);
+                    y: 2px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: bar-touch.pressed || bar-touch.has-hover ? Theme.muted : Theme.line-bright;
+                }
+                bar-touch := TouchArea {
+                    property <float> press-scroll;
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down) {
+                            self.press-scroll = root.scroll;
                         }
                     }
-                    for s in [{ key: "0.07", label: @tr("Petit") }, { key: "0.12", label: @tr("Moyen") }, { key: "0.2", label: @tr("Grand") }]: VerticalLayout {
-                        alignment: center;
-                        ToolButton { text: s.label; clicked => { root.title-edit(root.selected-track, root.selected-clip, "size", s.key); } }
-                    }
-                    for p in [{ key: "0.2", label: @tr("Haut") }, { key: "0.5", label: @tr("Centre") }, { key: "0.82", label: @tr("Bas") }]: VerticalLayout {
-                        alignment: center;
-                        ToolButton { text: p.label; clicked => { root.title-edit(root.selected-track, root.selected-clip, "y", p.key); } }
-                    }
-                    // couleurs du texte (données du show, comme celles des cues)
-                    for col[i] in Theme.cue-palette: VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 20px;
-                            height: 20px;
-                            border-radius: 3px;
-                            background: col;
-                            border-width: 1px;
-                            border-color: Theme.line;
-                            TouchArea { clicked => { root.title-edit(root.selected-track, root.selected-clip, "color", i); } }
+                    moved => {
+                        if (self.pressed) {
+                            root.scroll = max(0, self.press-scroll + (self.mouse-x - self.pressed-x) / self.width * root.total-beats);
                         }
                     }
-                }
-                if root.selected-clip != "" && root.selected-is-cue: HorizontalLayout {
-                    spacing: 4px;
-                    padding-left: 14px;
-                    // couleurs de cue (données du show, pas du thème)
-                    for col[i] in Theme.cue-palette: VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 20px;
-                            height: 20px;
-                            border-radius: 3px;
-                            background: col;
-                            border-width: 1px;
-                            border-color: Theme.line;
-                            TouchArea { clicked => { root.cue-color(root.selected-track, root.selected-clip, i); } }
-                        }
-                    }
-                    Rectangle { width: 10px; }
-                    VerticalLayout { alignment: center; ToolButton { text: @tr("Fixe"); clicked => { root.cue-effect(root.selected-track, root.selected-clip, "static"); } } }
-                    VerticalLayout { alignment: center; ToolButton { text: @tr("Flash"); clicked => { root.cue-effect(root.selected-track, root.selected-clip, "beat_flash"); } } }
-                    VerticalLayout { alignment: center; ToolButton { text: @tr("Mesure"); clicked => { root.cue-effect(root.selected-track, root.selected-clip, "pulse"); } } }
-                    VerticalLayout { alignment: center; ToolButton { text: @tr("Strobe"); clicked => { root.cue-effect(root.selected-track, root.selected-clip, "strobe"); } } }
-                }
-                if root.selected-clip != "": HorizontalLayout {
-                    spacing: 4px;
-                    padding-left: 14px;
-                    VerticalLayout { alignment: center; ToolButton { text: @tr("Fondu ↗"); clicked => { root.fade(root.selected-track, root.selected-clip, false); } } }
-                    VerticalLayout { alignment: center; ToolButton { text: @tr("Fondu ↘"); clicked => { root.fade(root.selected-track, root.selected-clip, true); } } }
-                }
-                if root.selected-clip != "": VerticalLayout {
-                    alignment: center;
-                    padding-left: 14px;
-                    ToolButton { text: @tr("Supprimer"); clicked => { root.delete-clip(root.selected-track, root.selected-clip); root.selected-clip = ""; } }
                 }
             }
         }
     }
 
+    // reprend le clavier quand on touche la timeline (un champ de texte le gardait sinon, et
+    // les raccourcis restaient muets)
+    sink := FocusScope { width: 0; height: 0; }
+
     // tête de lecture
-    if root.playhead >= root.scroll: Rectangle {
+    if root.playhead >= root.scroll && root.playhead <= root.scroll + root.visible-beats: Rectangle {
         x: TimelineMetrics.header-width + (root.playhead - root.scroll) * root.px-per-beat * 1px - 1px;
-        y: 0;
+        y: 32px;
         width: 2px;
-        height: root.height;
+        height: root.height - 32px - 12px;
         background: Theme.accent;
     }
 }

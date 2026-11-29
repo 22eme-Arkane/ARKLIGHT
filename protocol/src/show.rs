@@ -421,7 +421,42 @@ pub struct VideoClip {
     /// titrage : le clip montre ce texte au lieu d'un média (`media` vide)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<Title>,
+    /// effets vidéo appliqués au clip, dans l'ordre (4 au plus sont rendus)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<VideoEffect>,
 }
+
+/// Un effet vidéo d'un clip : son genre et son réglage principal (0..1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VideoEffect {
+    /// « invert », « grayscale », « sepia », « hue », « posterize », « pixelate », « mirror_h »,
+    /// « mirror_v », « kaleido », « rgb_shift », « vignette », « strobe », « blur », « zoom »
+    pub kind: String,
+    #[serde(default = "half")]
+    pub amount: f64,
+}
+
+fn half() -> f64 {
+    0.5
+}
+
+/// Les effets vidéo connus : (genre, nom affiché, famille, description).
+pub const VIDEO_EFFECTS: &[(&str, &str, &str, &str)] = &[
+    ("invert", "Négatif", "Couleur", "Inverse les couleurs"),
+    ("grayscale", "Noir et blanc", "Couleur", "Désature l'image"),
+    ("sepia", "Sépia", "Couleur", "Teinte ancienne"),
+    ("hue", "Rotation de teinte", "Couleur", "Fait tourner les couleurs"),
+    ("posterize", "Postérisation", "Couleur", "Réduit le nombre de teintes"),
+    ("vignette", "Vignette", "Couleur", "Assombrit les bords"),
+    ("pixelate", "Pixelisation", "Image", "Gros pixels"),
+    ("blur", "Flou", "Image", "Adoucit l'image"),
+    ("zoom", "Zoom", "Image", "Agrandit le centre"),
+    ("mirror_h", "Miroir horizontal", "Image", "Symétrie gauche / droite"),
+    ("mirror_v", "Miroir vertical", "Image", "Symétrie haut / bas"),
+    ("kaleido", "Kaléidoscope", "Image", "Reflets en étoile"),
+    ("rgb_shift", "Décalage RVB", "Image", "Sépare les couleurs"),
+    ("strobe", "Stroboscope", "Rythme", "Clignote sur le tempo"),
+];
 
 /// Texte d'un clip de titrage, dessiné dans le canvas.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -645,7 +680,7 @@ impl Show {
                     id: "c1".into(),
                     start: 0.0,
                     length: LONG,
-                    content: ClipContent::Video(VideoClip { media: media.into(), media_bpm, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
+                    content: ClipContent::Video(VideoClip { media: media.into(), media_bpm, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
                 });
             }
         }
@@ -827,7 +862,7 @@ mod tests {
             id: "x".into(),
             start: 0.0,
             length: 4.0,
-            content: ClipContent::Video(VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
+            content: ClipContent::Video(VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
         });
         let e = show.validate();
         assert_eq!(e.len(), 2, "{e:?}");

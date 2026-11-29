@@ -8,11 +8,12 @@
 import { Theme, ToolButton, NavItem, Keys } from "theme.slint";
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
-import { MediaPage, MediaRow } from "media.slint";
+import { MediaPage, MediaRow, StorageEntry } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
 import { LightingPage, FixtureRow, CueFxView } from "lighting.slint";
 import { ProjectsPage, ProjectCard } from "projects.slint";
+import { LeftPanel, Inspector, BinItem, EffectItem, InspFixture, InspectorView } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { OutputsPage } from "outputs.slint";
@@ -315,6 +316,19 @@ export component AppWindow inherits Window {
     /// panneaux repliables
     in-out property <bool> left-panel: true;
     in-out property <bool> inspector-open: true;
+    /// chutier et effets (panneau de gauche), inspecteur (à droite)
+    in property <[BinItem]> bin-items;
+    in property <[EffectItem]> effect-items;
+    in-out property <string> left-tab: "media";
+    in-out property <int> bin-selected: -1;
+    in property <InspectorView> inspector-view;
+    in property <[InspFixture]> insp-fixtures;
+    pure callback media-drag-data(string) -> data-transfer;
+    callback bin-menu(string, string);
+    callback insp-edit(string, string);
+    callback clip-menu(string, string, string);
+    callback header-menu(string, string);
+    callback drop-data(string, data-transfer, float);
     /// séquenceur : ligne choisie (Suppr), et son pattern
     in-out property <int> seq-selected-row: -1;
     in-out property <string> seq-selected-pattern-id;
@@ -544,7 +558,15 @@ export component AppWindow inherits Window {
     in property <[MediaRow]> media-rows;
     in-out property <int> selected-media: -1;
     in property <bool> ffmpeg;
+    in property <string> ffmpeg-problem;
     in property <string> optimizing;
+    in property <[StorageEntry]> media-places;
+    in property <string> media-folder;
+    in property <[StorageEntry]> media-entries;
+    callback media-browse(string);
+    callback media-add-file(string);
+    callback media-install-ffmpeg;
+    pure callback media-drag-text(data-transfer) -> string;
     callback media-import;
     callback media-add(string);
     callback media-optimize(string);
@@ -783,11 +805,25 @@ export component AppWindow inherits Window {
                 rows: root.media-rows;
                 selected <=> root.selected-media;
                 ffmpeg: root.ffmpeg;
+                ffmpeg-problem: root.ffmpeg-problem;
                 optimizing: root.optimizing;
+                places: root.media-places;
+                folder: root.media-folder;
+                entries: root.media-entries;
+                drag-data(p) => { return root.media-drag-data(p); }
+                drag-text(d) => { return root.media-drag-text(d); }
                 import => { root.media-import(); }
-                add-to-timeline(p) => { root.media-add(p); }
+                browse(p) => { root.media-browse(p); }
+                add-file(p) => { root.media-add-file(p); }
                 optimize(p) => { root.media-optimize(p); }
-                remove(p) => { root.media-remove(p); }
+                install-ffmpeg => { root.media-install-ffmpeg(); }
+                item-menu(a, p) => {
+                    if (a == "drop") {
+                        root.media-add-file(p);
+                    } else {
+                        root.bin-menu(a, p);
+                    }
+                }
             }
             if root.current-page == "sequencer": SequencerPage {
                 patterns: root.patterns;
@@ -878,36 +914,53 @@ export component AppWindow inherits Window {
                 zoom(s) => { root.sim-zoom(s); }
                 preset(n) => { root.sim-preset(n); }
             }
-            if root.current-page == "timeline": Timeline {
-                video-tracks: root.video-tracks;
-                light-tracks: root.light-tracks;
-                audio-tracks: root.audio-tracks;
-                markers: root.markers;
-                playhead: root.playhead;
-                playing: root.playing;
-                beats-per-bar: root.beats-per-bar;
-                px-per-beat <=> root.tl-zoom;
-                scroll <=> root.tl-scroll;
-                fit-beats: root.tl-fit-beats;
-                fit-request: root.tl-fit-request;
-                seek(b) => { root.seek(b); }
-                track-toggle(id, what) => { root.track-toggle(id, what); }
-                selected-is-cue: root.selected-is-cue;
-                selected-is-title: root.selected-is-title;
-                selected-title: root.selected-title;
-                add-title(t) => { root.add-title(t); }
-                title-edit(t, id, what, v) => { root.title-edit(t, id, what, v); }
-                selected-track <=> root.selected-track;
-                selected-clip <=> root.selected-clip;
-                clip-move(t, id, start) => { root.clip-move(t, id, start); }
-                clip-resize(t, id, length) => { root.clip-resize(t, id, length); }
-                clip-trim-start(t, id, start) => { root.clip-trim-start(t, id, start); }
-                add-video(t) => { root.add-video(t); }
-                add-cue(t) => { root.add-cue(t); }
-                cue-color(t, id, i) => { root.cue-color(t, id, i); }
-                cue-effect(t, id, e) => { root.cue-effect(t, id, e); }
-                delete-clip(t, id) => { root.delete-clip(t, id); }
-                fade(t, id, out) => { root.fade(t, id, out); }
+            if root.current-page == "timeline": HorizontalLayout {
+                if root.left-panel: LeftPanel {
+                    items: root.bin-items;
+                    effects: root.effect-items;
+                    tab <=> root.left-tab;
+                    selected <=> root.bin-selected;
+                    has-clip: root.inspector-view.kind == "video";
+                    drag-data(p) => { return root.media-drag-data(p); }
+                    import => { root.command("file.import"); }
+                    item-menu(a, p) => { root.bin-menu(a, p); }
+                    add-effect(id) => { root.insp-edit("add_effect", id); }
+                    close => { root.command("view.left_panel"); }
+                }
+                Timeline {
+                    horizontal-stretch: 1;
+                    video-tracks: root.video-tracks;
+                    light-tracks: root.light-tracks;
+                    audio-tracks: root.audio-tracks;
+                    markers: root.markers;
+                    playhead: root.playhead;
+                    playing: root.playing;
+                    beats-per-bar: root.beats-per-bar;
+                    px-per-beat <=> root.tl-zoom;
+                    scroll <=> root.tl-scroll;
+                    fit-beats: root.tl-fit-beats;
+                    fit-request: root.tl-fit-request;
+                    seek(b) => { root.seek(b); }
+                    track-toggle(id, what) => { root.track-toggle(id, what); }
+                    selected-track <=> root.selected-track;
+                    selected-clip <=> root.selected-clip;
+                    clip-move(t, id, start) => { root.clip-move(t, id, start); }
+                    clip-resize(t, id, length) => { root.clip-resize(t, id, length); }
+                    clip-trim-start(t, id, start) => { root.clip-trim-start(t, id, start); }
+                    add-video(t) => { root.add-video(t); }
+                    add-title(t) => { root.add-title(t); }
+                    add-cue(t) => { root.add-cue(t); }
+                    clip-menu(t, id, a) => { root.clip-menu(t, id, a); }
+                    header-menu(t, a) => { root.header-menu(t, a); }
+                    drop-data(t, d, b) => { root.drop-data(t, d, b); }
+                }
+                if root.inspector-open: Inspector {
+                    view: root.inspector-view;
+                    fixtures: root.insp-fixtures;
+                    edit(f, v) => { root.insp-edit(f, v); }
+                    close => { root.command("view.inspector"); }
+                }
+                // panneaux repliés : petits onglets pour les rouvrir
             }
         }
         // masters toujours visibles pendant le jeu (pages Timeline et Live)
@@ -1018,7 +1071,7 @@ export component AppWindow inherits Window {
                     horizontal-stretch: 1;
                     alignment: center;
                     NavItem { icon: "nav-projects"; label: @tr("Projets"); active: root.current-page == "projects"; clicked => { root.command("page.projects"); } }
-                    NavItem { icon: "nav-media"; label: @tr("Médias"); active: root.current-page == "media"; clicked => { root.current-page = "media"; } }
+                    NavItem { icon: "nav-media"; label: @tr("Médias"); active: root.current-page == "media"; clicked => { root.command("page.media"); } }
                     NavItem { icon: "nav-timeline"; label: @tr("Timeline"); active: root.current-page == "timeline"; clicked => { root.current-page = "timeline"; } }
                     NavItem { icon: "nav-live"; label: @tr("Live"); active: root.current-page == "live"; clicked => { root.current-page = "live"; } }
                     NavItem { icon: "nav-sequencer"; label: @tr("Séquenceur"); active: root.current-page == "sequencer"; clicked => { root.current-page = "sequencer"; } }

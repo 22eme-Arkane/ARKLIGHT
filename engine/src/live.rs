@@ -403,7 +403,7 @@ mod tests {
     #[test]
     fn clear_range_splits_video_and_keeps_its_place() {
         let mut s = Show::empty("t");
-        let v = arklight_live_protocol::show::VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 2.0, fade_out: 0.0, title: None };
+        let v = arklight_live_protocol::show::VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 2.0, fade_out: 0.0, title: None, effects: Vec::new() };
         s.tracks[3].clips.push(Clip { id: "c1".into(), start: 0.0, length: 32.0, content: ClipContent::Video(v) });
         clear_range(&mut s, 3, 8.0, 16.0);
         let c = &s.tracks[3].clips;

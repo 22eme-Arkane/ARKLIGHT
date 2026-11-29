@@ -1,7 +1,10 @@
-// Page Médias : les médias du show, leur format, et « Générer un média optimisé » (HAP, via
-// FFmpeg), avec le vocabulaire de DaVinci Resolve.
+// Page Médias, sur le modèle de celle de DaVinci Resolve : à gauche le stockage (dossiers de
+// l'ordinateur, double-clic ou glisser pour ajouter une vidéo au show), en haut la fiche du média
+// choisi (format, lecture en direct, « Générer un média optimisé »), en bas le chutier (médias du
+// show ; clic droit pour les actions, Suppr ou Retour arrière pour retirer). Logique :
+// ui/src/media_view.rs.
 
-import { Theme, ToolButton } from "theme.slint";
+import { Theme, ToolButton, Icon } from "theme.slint";
 
 export struct MediaRow {
     path: string,
@@ -14,86 +17,261 @@ export struct MediaRow {
     missing: bool,
 }
 
+/// Une entrée du stockage : dossier ou vidéo.
+export struct StorageEntry {
+    name: string,
+    path: string,
+    folder: bool,
+}
+
 export component MediaPage inherits Rectangle {
     in property <[MediaRow]> rows;
     in-out property <int> selected: -1;
-    /// FFmpeg trouvé sur l'ordinateur
+    /// FFmpeg trouvé sur l'ordinateur (avec l'encodeur HAP), sinon pourquoi
     in property <bool> ffmpeg;
+    in property <string> ffmpeg-problem;
     /// conversion en cours (nom du fichier), vide sinon
     in property <string> optimizing;
+    /// stockage : raccourcis (Projet, Documents, Vidéos…), dossier ouvert, son contenu
+    in property <[StorageEntry]> places;
+    in property <string> folder;
+    in property <[StorageEntry]> entries;
+    pure callback drag-data(string) -> data-transfer;
     callback import;
-    callback add-to-timeline(string);
+    callback browse(string);
+    callback add-file(string);
     callback optimize(string);
-    callback remove(string);
+    callback install-ffmpeg;
+    callback item-menu(string, string);
     background: Theme.bg;
 
     property <bool> has-selection: root.selected >= 0 && root.selected < root.rows.length;
     property <MediaRow> sel: root.rows[root.selected];
 
-    VerticalLayout {
-        padding: 18px;
-        spacing: 12px;
-        alignment: start;
-
-        HorizontalLayout {
-            spacing: 6px;
-            alignment: start;
-            Text { text: @tr("Médias"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-            Rectangle { width: 16px; }
-            VerticalLayout { alignment: center; ToolButton { text: @tr("Importer…"); clicked => { root.import(); } } }
-            if root.has-selection: VerticalLayout {
-                alignment: center;
-                ToolButton { text: @tr("Ajouter à la timeline"); active: true; clicked => { root.add-to-timeline(root.sel.path); } }
+    HorizontalLayout {
+        // ── stockage
+        Rectangle {
+            width: 300px;
+            background: Theme.panel;
+            Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+            VerticalLayout {
+                Rectangle {
+                    height: 30px;
+                    background: Theme.panel-2;
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 4px;
+                        Text { text: @tr("Stockage"); color: Theme.text; font-weight: 700; font-size: Theme.small; vertical-alignment: center; horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; ToolButton { text: @tr("Importer…"); height: 22px; clicked => { root.import(); } } }
+                    }
+                }
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 1px;
+                    for p in root.places: Rectangle {
+                        height: 26px;
+                        border-radius: Theme.radius;
+                        background: root.folder == p.path ? Theme.panel-3 : (place-touch.has-hover ? Theme.panel-2 : transparent);
+                        place-touch := TouchArea { clicked => { root.browse(p.path); } }
+                        Text { x: 8px; text: p.name; color: Theme.text; font-size: Theme.small; vertical-alignment: center; overflow: elide; width: parent.width - 16px; }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 4px;
+                    height: 34px;
+                    VerticalLayout { alignment: center; ToolButton { text: "↑"; height: 22px; accessible-label: @tr("Dossier parent"); clicked => { root.browse(root.folder + "\\.."); } } }
+                    Text { text: root.folder; color: Theme.muted; font-size: Theme.tiny; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                }
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: storage-list.preferred-height;
+                    storage-list := VerticalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        alignment: start;
+                        for e in root.entries: Rectangle {
+                            height: 26px;
+                            border-radius: Theme.radius;
+                            background: entry-touch.has-hover ? Theme.panel-2 : transparent;
+                            DragArea {
+                                enabled: !e.folder;
+                                allow-copy: true;
+                                data: root.drag-data(e.path);
+                                entry-touch := TouchArea {
+                                    double-clicked => {
+                                        if (e.folder) {
+                                            root.browse(e.path);
+                                        } else {
+                                            root.add-file(e.path);
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                spacing: 6px;
+                                VerticalLayout { alignment: center; Icon { width: 16px; height: 16px; name: e.folder ? "nav-media" : "video-clip"; opacity: e.folder ? 0.8 : 1; } }
+                                Text { text: e.name; color: e.folder ? Theme.text : Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            }
+                            if !e.folder: ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: @tr("Ajouter au show"); activated => { root.add-file(e.path); } }
+                                }
+                            }
+                        }
+                        if root.entries.length == 0: Text { text: @tr("Aucune vidéo dans ce dossier."); color: Theme.dim; font-size: Theme.small; }
+                    }
+                }
+                Text {
+                    text: @tr("Double-clic ou glisser vers le chutier pour ajouter une vidéo.");
+                    color: Theme.dim;
+                    font-size: Theme.tiny;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                }
+                Rectangle { height: 8px; }
             }
-            if root.has-selection && !root.sel.hap && !root.sel.missing: VerticalLayout {
-                alignment: center;
-                ToolButton {
-                    text: @tr("Générer un média optimisé");
-                    enabled: root.ffmpeg && root.optimizing == "";
-                    clicked => { root.optimize(root.sel.path); }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            // ── fiche du média choisi
+            Rectangle {
+                height: 230px;
+                background: Theme.panel;
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                if !root.has-selection: Text { text: @tr("Choisis un média dans le chutier."); color: Theme.muted; }
+                if root.has-selection: HorizontalLayout {
+                    padding: 18px;
+                    spacing: 18px;
+                    Rectangle {
+                        width: 320px;
+                        border-radius: 6px;
+                        background: Theme.output-bg;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        Icon { width: 48px; height: 48px; name: "video-clip"; opacity: 0.4; }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Text { text: root.sel.name; color: Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
+                        Text { text: root.sel.missing ? @tr("Fichier introuvable ou illisible") : root.sel.info; color: root.sel.missing ? Theme.accent-2 : Theme.muted; font-family: Theme.mono; font-size: Theme.small; }
+                        Text { text: root.sel.path; color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+                        if !root.sel.missing: Text {
+                            text: root.sel.hap ? @tr("● HAP : se lit en direct") : @tr("● Pas en HAP : à convertir avec « Générer un média optimisé » pour le direct");
+                            color: root.sel.hap ? Theme.green : Theme.accent;
+                            font-size: Theme.small;
+                        }
+                        if !root.sel.missing && !root.sel.hap: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            ToolButton {
+                                text: root.optimizing != "" ? @tr("Génération en cours…") : @tr("Générer un média optimisé");
+                                active: root.ffmpeg;
+                                enabled: root.optimizing == "";
+                                clicked => { root.optimize(root.sel.path); }
+                            }
+                            if !root.ffmpeg: ToolButton { text: @tr("Installer FFmpeg"); clicked => { root.install-ffmpeg(); } }
+                        }
+                        if !root.ffmpeg && !root.sel.hap && !root.sel.missing: Text {
+                            text: @tr("FFmpeg est nécessaire pour convertir en HAP ({}). « Installer FFmpeg » ouvre une console (winget) ; ARKLIGHT LIVE le trouve dès la fin de l'installation.", root.ffmpeg-problem);
+                            color: Theme.muted;
+                            font-size: Theme.tiny;
+                            wrap: word-wrap;
+                        }
+                    }
                 }
             }
-            if root.has-selection: VerticalLayout {
-                alignment: center;
-                ToolButton { text: @tr("Retirer"); clicked => { root.remove(root.sel.path); root.selected = -1; } }
-            }
-        }
-
-        Text {
-            color: Theme.muted;
-            font-size: Theme.small;
-            wrap: word-wrap;
-            text: root.optimizing != "" ? @tr("Génération du média optimisé : {}…", root.optimizing)
-                : root.ffmpeg ? @tr("Les vidéos HAP se lisent en direct. Les autres doivent passer par « Générer un média optimisé » (HAP).")
-                : @tr("Les vidéos HAP se lisent en direct. FFmpeg n'est pas installé : « Générer un média optimisé » sera disponible une fois FFmpeg installé.");
-        }
-
-        if root.rows.length == 0: Text {
-            text: @tr("Aucun média : « Importer… » ajoute des vidéos au show.");
-            color: Theme.muted;
-        }
-
-        for row[i] in root.rows: Rectangle {
-            height: 34px;
-            border-radius: Theme.radius;
-            background: i == root.selected ? Theme.panel-2 : Theme.panel;
-            border-width: 1px;
-            border-color: i == root.selected ? Theme.accent : Theme.line;
-            TouchArea { clicked => { root.selected = i; } }
-            HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                spacing: 12px;
-                Rectangle { width: 4px; background: Theme.video-clip; }
-                Text { text: row.name; color: Theme.text; width: 260px; overflow: elide; vertical-alignment: center; }
-                Text { text: row.missing ? @tr("introuvable") : row.info; color: row.missing ? Theme.accent-2 : Theme.muted; font-family: Theme.mono; font-size: Theme.small; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
-                Text {
-                    text: row.missing ? "" : row.hap ? @tr("HAP · prêt pour le direct") : @tr("à optimiser");
-                    color: row.hap ? Theme.accent : Theme.muted;
-                    font-size: Theme.small;
-                    vertical-alignment: center;
+            // ── chutier
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.bg;
+                DropArea {
+                    can-drop(e) => { return e.proposed-action; }
+                    dropped(e) => { root.item-menu("drop", root.drag-text(e.data)); return e.proposed-action; }
+                }
+                VerticalLayout {
+                    Rectangle {
+                        height: 30px;
+                        background: Theme.panel-2;
+                        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            Text { text: @tr("Chutier · {} média(s)", root.rows.length); color: Theme.text; font-weight: 700; font-size: Theme.small; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: root.optimizing != "" ? @tr("Génération du média optimisé : {}…", root.optimizing) : @tr("Suppr : retirer · clic droit : actions"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
+                            Rectangle { width: 10px; }
+                        }
+                    }
+                    Flickable {
+                        vertical-stretch: 1;
+                        content-height: pool.height;
+                        pool := Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            property <int> columns: max(1, floor((self.width - 16px) / 196px));
+                            height: ceil(root.rows.length / self.columns) * 150px + 24px;
+                            for row[i] in root.rows: Rectangle {
+                                x: 12px + mod(i, pool.columns) * 196px;
+                                y: 12px + floor(i / pool.columns) * 150px;
+                                width: 184px;
+                                height: 138px;
+                                border-radius: 6px;
+                                background: root.selected == i ? Theme.panel-3 : (card-touch.has-hover ? Theme.panel-2 : Theme.panel);
+                                border-width: root.selected == i ? 2px : 1px;
+                                border-color: root.selected == i ? Theme.accent : Theme.line;
+                                DragArea {
+                                    allow-copy: true;
+                                    data: root.drag-data(row.path);
+                                    card-touch := TouchArea { clicked => { root.selected = i; } }
+                                }
+                                VerticalLayout {
+                                    padding: 8px;
+                                    spacing: 4px;
+                                    Rectangle {
+                                        height: 84px;
+                                        border-radius: 4px;
+                                        background: row.missing ? Theme.accent-2.with-alpha(0.2) : Theme.output-bg;
+                                        Icon { width: 28px; height: 28px; name: "video-clip"; opacity: 0.45; }
+                                        Rectangle {
+                                            x: parent.width - self.width - 4px;
+                                            y: 4px;
+                                            width: badge.preferred-width + 10px;
+                                            height: 16px;
+                                            border-radius: 3px;
+                                            background: row.missing ? Theme.accent-2 : (row.hap ? Theme.green : Theme.accent);
+                                            badge := Text { text: row.missing ? @tr("introuvable") : (row.hap ? "HAP" : @tr("à optimiser")); color: Theme.on-accent; font-size: 9px; font-weight: 700; }
+                                        }
+                                    }
+                                    Text { text: row.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                                    Text { text: row.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                                }
+                                ContextMenuArea {
+                                    Menu {
+                                        MenuItem { title: @tr("Générer un média optimisé"); enabled: !row.hap && !row.missing && root.optimizing == ""; activated => { root.optimize(row.path); } }
+                                        MenuItem { title: @tr("Ajouter à la timeline"); enabled: !row.missing; activated => { root.item-menu("add_to_timeline", row.path); } }
+                                        MenuItem { title: @tr("Afficher dans l'explorateur"); activated => { root.item-menu("reveal", row.path); } }
+                                        MenuSeparator {}
+                                        MenuItem { title: @tr("Retirer du show"); activated => { root.item-menu("remove", row.path); } }
+                                    }
+                                }
+                            }
+                            if root.rows.length == 0: Text {
+                                text: @tr("Chutier vide : double-clic sur une vidéo du stockage, « Importer… », ou glisser des fichiers dans la fenêtre.");
+                                color: Theme.muted;
+                                font-size: Theme.small;
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+    // texte d'une donnée glissée (le chemin du média)
+    pure callback drag-text(data-transfer) -> string;
 }

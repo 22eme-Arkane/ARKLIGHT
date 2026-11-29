@@ -667,7 +667,7 @@ mod tests {
             id: "v".into(),
             start: 8.0,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: "absent.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: "absent.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
         });
         let (p, _) = prepare(show, 3, None, None).unwrap();
         let mut live = NOLIVE;
@@ -686,7 +686,7 @@ mod tests {
             id: "v".into(),
             start: 8.0,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
         });
         let (p, _) = prepare(show, 3, None, None).unwrap();
         p.video_edges(4.0, 20.0, &live, &mut out);
@@ -707,7 +707,7 @@ mod tests {
             id: format!("v{start}"),
             start,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity, fade_in: 0.0, fade_out: 0.0, title: None }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
         };
         show.tracks[3].clips.push(clip(0.0, 1.0)); // V1
         show.tracks[1].clips.push(clip(4.0, 0.5)); // V3

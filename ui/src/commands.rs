@@ -180,6 +180,9 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             if name == "projects" {
                 crate::projects::refresh(app, ctx);
             }
+            if name == "media" {
+                crate::media_view::refresh(app);
+            }
             app.set_current_page(name.into());
         }
         _ => return false,

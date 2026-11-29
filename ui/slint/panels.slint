@@ -1,0 +1,453 @@
+// Panneaux repliables, façon DaVinci Resolve : à gauche le chutier (médias du show, à glisser
+// sur la timeline ou dans la grille live) et la bibliothèque d'effets ; à droite l'inspecteur du
+// clip choisi (clip vidéo, titre, cue lumière). Logique : ui/src/inspector.rs.
+
+import { Theme, ToolButton, TextField, Keys, Icon } from "theme.slint";
+
+export struct BinItem {
+    name: string,
+    path: string,
+    /// « Hap Q · 1920×1080 · 30 i/s · 8 temps »
+    info: string,
+    missing: bool,
+}
+
+export struct EffectItem {
+    id: string,
+    name: string,
+    group: string,
+    description: string,
+}
+
+export struct InspFixture {
+    id: string,
+    name: string,
+    /// « univ. 0 · adr. 1 · Astera AX9 · DIM RGB »
+    info: string,
+    on: bool,
+}
+
+export struct InspectorView {
+    /// « none », « video », « title », « light », « pattern »
+    kind: string,
+    track: string,
+    clip: string,
+    name: string,
+    /// position et durée lisibles (« mesure 3.1 · 8 temps »)
+    place: string,
+    opacity: float,
+    fade-in: float,
+    fade-out: float,
+    media: string,
+    // titre
+    text: string,
+    size: float,
+    pos-x: float,
+    pos-y: float,
+    font: string,
+    color: color,
+    // cue lumière
+    effect: string,
+    intensity: float,
+    all-fixtures: bool,
+    audio: string,
+    /// effets vidéo du clip (noms), dans l'ordre
+    effects: [string],
+}
+
+/// Curseur horizontal 0..1 : la valeur suit la souris, l'édition part au relâché.
+export component HSlider inherits Rectangle {
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in property <string> label;
+    in property <string> unit;
+    in property <int> decimals: 0;
+    in property <float> display-scale: 100;
+    callback committed(float);
+    property <float> shown: touch.pressed ? self.dragged : root.value;
+    property <float> dragged;
+    height: 34px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    VerticalLayout {
+        spacing: 3px;
+        HorizontalLayout {
+            Text { text: root.label; color: Theme.muted; font-size: Theme.small; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: round(root.shown * root.display-scale * pow(10, root.decimals)) / pow(10, root.decimals) + root.unit; color: Theme.text; font-family: Theme.mono; font-size: Theme.small; }
+        }
+        track := Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.panel-3;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp((root.shown - root.minimum) / (root.maximum - root.minimum), 0, 1);
+                border-radius: 4px;
+                background: Theme.accent;
+            }
+            touch := TouchArea {
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        root.dragged = root.minimum + clamp(self.mouse-x / self.width, 0, 1) * (root.maximum - root.minimum);
+                    }
+                    if (e.kind == PointerEventKind.up) {
+                        root.committed(root.dragged);
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        root.dragged = root.minimum + clamp(self.mouse-x / self.width, 0, 1) * (root.maximum - root.minimum);
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Section inherits Text {
+    color: Theme.muted;
+    font-size: Theme.tiny;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+/// En-tête d'un panneau : titre et bouton pour le replier.
+component PanelHeader inherits Rectangle {
+    in property <string> title;
+    callback close;
+    height: 30px;
+    background: Theme.panel-2;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 4px;
+        Text { text: root.title; color: Theme.text; font-weight: 700; font-size: Theme.small; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; accessible-label: @tr("Replier le panneau"); clicked => { root.close(); } } }
+    }
+}
+
+/// Panneau de gauche : onglets Médias (chutier) et Effets.
+export component LeftPanel inherits Rectangle {
+    in property <[BinItem]> items;
+    in property <[EffectItem]> effects;
+    in-out property <string> tab: "media";
+    in-out property <int> selected: -1;
+    in property <bool> has-clip;
+    pure callback drag-data(string) -> data-transfer;
+    callback import;
+    callback item-menu(string, string);
+    callback add-effect(string);
+    callback close;
+    width: 280px;
+    background: Theme.panel;
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+    VerticalLayout {
+        Rectangle {
+            height: 30px;
+            background: Theme.panel-2;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                spacing: 2px;
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Médias"); height: 24px; active: root.tab == "media"; clicked => { root.tab = "media"; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Effets"); height: 24px; active: root.tab == "effects"; clicked => { root.tab = "effects"; } } }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; accessible-label: @tr("Replier le panneau"); clicked => { root.close(); } } }
+            }
+        }
+        if root.tab == "media": VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            HorizontalLayout {
+                Text { text: @tr("Glisser sur la timeline ou la grille live"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                ToolButton { text: @tr("Importer…"); height: 24px; clicked => { root.import(); } }
+            }
+            Flickable {
+                vertical-stretch: 1;
+                content-height: bin-list.preferred-height;
+                bin-list := VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    for m[i] in root.items: Rectangle {
+                        height: 46px;
+                        border-radius: Theme.radius;
+                        background: root.selected == i ? Theme.panel-3 : (row-touch.has-hover ? Theme.panel-2 : transparent);
+                        border-width: root.selected == i ? 1px : 0px;
+                        border-color: Theme.accent;
+                        DragArea {
+                            allow-copy: true;
+                            data: root.drag-data(m.path);
+                            row-touch := TouchArea {
+                                clicked => { root.selected = i; }
+                                double-clicked => { root.item-menu("add_to_timeline", m.path); }
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 44px;
+                                    height: 28px;
+                                    border-radius: 3px;
+                                    background: m.missing ? Theme.accent-2.with-alpha(0.25) : Theme.video-clip;
+                                    Icon { width: 18px; height: 18px; name: "video-clip"; }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: m.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                                Text { text: m.missing ? @tr("introuvable") : m.info; color: m.missing ? Theme.accent-2 : Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                            }
+                        }
+                        ContextMenuArea {
+                            Menu {
+                                MenuItem { title: @tr("Ajouter à la timeline"); activated => { root.item-menu("add_to_timeline", m.path); } }
+                                MenuItem { title: @tr("Afficher dans l'explorateur"); activated => { root.item-menu("reveal", m.path); } }
+                                MenuSeparator {}
+                                MenuItem { title: @tr("Retirer du show"); activated => { root.item-menu("remove", m.path); } }
+                            }
+                        }
+                    }
+                    if root.items.length == 0: Text {
+                        text: @tr("Aucun média : « Importer… » ou glisse des fichiers .mov dans la fenêtre.");
+                        color: Theme.muted;
+                        font-size: Theme.small;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        if root.tab == "effects": VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            Text {
+                text: root.has-clip ? @tr("Double-clic : ajouter au clip vidéo choisi") : @tr("Choisis un clip vidéo sur la timeline, puis double-clique sur un effet.");
+                color: Theme.dim;
+                font-size: Theme.tiny;
+                wrap: word-wrap;
+            }
+            Flickable {
+                vertical-stretch: 1;
+                content-height: fx-list.preferred-height;
+                fx-list := VerticalLayout {
+                    spacing: 2px;
+                    alignment: start;
+                    for e[i] in root.effects: VerticalLayout {
+                        if i == 0 || root.effects[i - 1].group != e.group: Text {
+                            text: e.group;
+                            color: Theme.muted;
+                            font-size: Theme.tiny;
+                            font-weight: 700;
+                            letter-spacing: 1px;
+                            height: 26px;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle {
+                            height: 40px;
+                            border-radius: Theme.radius;
+                            background: fx-touch.has-hover ? Theme.panel-2 : transparent;
+                            fx-touch := TouchArea { double-clicked => { root.add-effect(e.id); } }
+                            VerticalLayout {
+                                padding-left: 8px;
+                                alignment: center;
+                                Text { text: e.name; color: Theme.text; font-size: Theme.small; }
+                                Text { text: e.description; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                            }
+                            ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: @tr("Ajouter au clip choisi"); enabled: root.has-clip; activated => { root.add-effect(e.id); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Inspecteur (à droite) du clip choisi sur la timeline.
+export component Inspector inherits Rectangle {
+    in property <InspectorView> view;
+    in property <[InspFixture]> fixtures;
+    callback edit(string, string);
+    callback close;
+    width: 320px;
+    background: Theme.panel;
+    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    // clic dans le vide de l'inspecteur : le champ de texte rend le clavier (et applique le texte)
+    TouchArea { clicked => { sink.focus(); } }
+    sink := FocusScope { width: 0; height: 0; }
+    VerticalLayout {
+        PanelHeader { title: @tr("Inspecteur"); close => { root.close(); } }
+        if root.view.kind == "none": VerticalLayout {
+            padding: 16px;
+            Text { text: @tr("Choisis un clip, un titre ou une cue sur la timeline."); color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
+        }
+        if root.view.kind != "none": Flickable {
+            vertical-stretch: 1;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+                alignment: start;
+                // nom et place sur la timeline
+                VerticalLayout {
+                    spacing: 2px;
+                    Text { text: root.view.name; color: Theme.text; font-weight: 700; overflow: elide; }
+                    Text { text: root.view.place; color: Theme.muted; font-size: Theme.small; }
+                }
+
+                // ── titre
+                if root.view.kind == "title": VerticalLayout {
+                    spacing: 8px;
+                    Section { text: @tr("TEXTE"); }
+                    Rectangle {
+                        height: 78px;
+                        border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: title-text.has-focus ? Theme.teal : Theme.line-bright;
+                        background: Theme.panel-2;
+                        title-text := TextInput {
+                            x: 8px;
+                            y: 6px;
+                            width: parent.width - 16px;
+                            height: parent.height - 12px;
+                            text: root.view.text;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                            single-line: false;
+                            changed has-focus => {
+                                Keys.typing = self.has-focus;
+                                if (!self.has-focus && self.text != root.view.text) {
+                                    root.edit("text", self.text);
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: @tr("Entrée : nouvelle ligne."); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; horizontal-stretch: 1; }
+                        ToolButton { text: @tr("Appliquer"); height: 24px; active: title-text.text != root.view.text; clicked => { root.edit("text", title-text.text); sink.focus(); } }
+                    }
+                    HSlider { label: @tr("Taille"); value: root.view.size; minimum: 0.02; maximum: 0.4; unit: " %"; committed(v) => { root.edit("size", v); } }
+                    HSlider { label: @tr("Position horizontale"); value: root.view.pos-x; unit: " %"; committed(v) => { root.edit("x", v); } }
+                    HSlider { label: @tr("Position verticale"); value: root.view.pos-y; unit: " %"; committed(v) => { root.edit("y", v); } }
+                    Section { text: @tr("POLICE"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for f in [{ key: "", label: "Segoe UI" }, { key: "arialbd.ttf", label: "Arial" }, { key: "impact.ttf", label: "Impact" }]: ToolButton { text: f.label; height: 24px; active: root.view.font == f.key; clicked => { root.edit("font", f.key); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for f in [{ key: "georgiab.ttf", label: "Georgia" }, { key: "consolab.ttf", label: "Consolas" }, { key: "bahnschrift.ttf", label: "Bahnschrift" }]: ToolButton { text: f.label; height: 24px; active: root.view.font == f.key; clicked => { root.edit("font", f.key); } }
+                    }
+                }
+
+                // ── couleur (titre, cue)
+                if root.view.kind == "title" || root.view.kind == "light": VerticalLayout {
+                    spacing: 6px;
+                    Section { text: @tr("COULEUR"); }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        for col[i] in Theme.cue-palette: Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 4px;
+                            background: col;
+                            border-width: root.view.color == col ? 2px : 1px;
+                            border-color: root.view.color == col ? Theme.accent : Theme.line;
+                            TouchArea { clicked => { root.edit("color", i); } }
+                        }
+                    }
+                }
+
+                // ── cue lumière
+                if root.view.kind == "light": VerticalLayout {
+                    spacing: 8px;
+                    Section { text: @tr("EFFET"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for e in [{ key: "static", label: @tr("Fixe") }, { key: "beat_flash", label: @tr("Flash") }, { key: "pulse", label: @tr("Mesure") }, { key: "strobe", label: @tr("Strobe") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
+                    }
+                    HSlider { label: @tr("Intensité"); value: root.view.intensity; unit: " %"; committed(v) => { root.edit("intensity", v); } }
+                    Section { text: @tr("RÉACTIVITÉ AU SON"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for a in [{ key: "none", label: @tr("Aucune") }, { key: "level", label: @tr("Niveau") }, { key: "bass", label: @tr("Basses") }, { key: "kick", label: @tr("Frappes") }]: ToolButton { text: a.label; height: 24px; active: root.view.audio == a.key; clicked => { root.edit("audio", a.key); } }
+                    }
+                    HorizontalLayout {
+                        Section { text: @tr("PROJECTEURS VISÉS"); vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        ToolButton { text: @tr("Tous"); height: 22px; active: root.view.all-fixtures; clicked => { root.edit("all_fixtures", ""); } }
+                    }
+                    for f in root.fixtures: Rectangle {
+                        height: 40px;
+                        border-radius: Theme.radius;
+                        background: f.on ? Theme.light-clip.with-alpha(0.25) : Theme.panel-2;
+                        border-width: 1px;
+                        border-color: f.on ? Theme.light-clip : Theme.line;
+                        TouchArea { clicked => { root.edit("fixture", f.id); } }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 14px;
+                                    height: 14px;
+                                    border-radius: 3px;
+                                    border-width: 1px;
+                                    border-color: Theme.line-bright;
+                                    background: f.on ? Theme.teal : transparent;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: f.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                                Text { text: f.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                            }
+                        }
+                    }
+                    ToolButton { text: @tr("Patch, adresses DMX : page Lumière"); height: 26px; clicked => { root.edit("open_light_page", ""); } }
+                }
+
+                // ── clip vidéo
+                if root.view.kind == "video": VerticalLayout {
+                    spacing: 8px;
+                    Section { text: @tr("MÉDIA"); }
+                    Text { text: root.view.media; color: Theme.text; font-size: Theme.small; wrap: word-wrap; }
+                    HSlider { label: @tr("Opacité"); value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
+                    Section { text: @tr("EFFETS VIDÉO"); }
+                    for e[i] in root.view.effects: HorizontalLayout {
+                        height: 28px;
+                        spacing: 6px;
+                        Text { text: e; color: Theme.text; font-size: Theme.small; vertical-alignment: center; horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; accessible-label: @tr("Retirer l'effet"); clicked => { root.edit("remove_effect", i); } } }
+                    }
+                    if root.view.effects.length == 0: Text { text: @tr("Aucun : panneau Effets, double-clic sur un effet."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+                }
+
+                // ── fondus (clip, titre, cue)
+                if root.view.kind == "video" || root.view.kind == "title" || root.view.kind == "light": VerticalLayout {
+                    spacing: 8px;
+                    Section { text: @tr("FONDUS"); }
+                    HSlider { label: @tr("Entrée (temps)"); value: root.view.fade-in; maximum: 16; display-scale: 1; decimals: 1; committed(v) => { root.edit("fade_in", v); } }
+                    HSlider { label: @tr("Sortie (temps)"); value: root.view.fade-out; maximum: 16; display-scale: 1; decimals: 1; committed(v) => { root.edit("fade_out", v); } }
+                }
+            }
+        }
+    }
+}

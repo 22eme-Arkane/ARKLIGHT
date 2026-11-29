@@ -1,0 +1,377 @@
+//! Panneaux de la page Timeline (façon DaVinci Resolve) : chutier et effets à gauche,
+//! inspecteur du clip choisi à droite ; dépôt d'un média sur une piste ; clics droits sur les
+//! clips et les en-têtes de pistes.
+
+use crate::commands::{self, Ctx};
+use crate::engine_link::EngineLink;
+use crate::show_view;
+use crate::{AppWindow, BinItem, EffectItem, InspFixture, InspectorView};
+use arklight_live_protocol::show::{Clip, ClipContent, CueEffect, Show, TrackKind, VIDEO_EFFECTS, VideoClip, VideoEffect};
+use slint::{Color, ModelRc, SharedString, VecModel};
+use std::path::Path;
+use std::rc::Rc;
+
+fn rgb(c: [f64; 3]) -> Color {
+    let v = |x: f64| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Color::from_rgb_u8(v(c[0]), v(c[1]), v(c[2]))
+}
+
+fn file_name(p: &str) -> String {
+    Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string())
+}
+
+/// « mesure 3.1 · 8 temps » (début et durée d'un clip).
+fn place(show: &Show, c: &Clip) -> String {
+    let bar = show.beats_per_bar.max(1) as f64;
+    let start = c.start.max(0.0);
+    let m = (start / bar).floor() as i64 + 1;
+    let b = (start % bar).floor() as i64 + 1;
+    if c.length >= 1.0e6 {
+        format!("mesure {m}.{b} · sans fin")
+    } else if c.length % bar == 0.0 {
+        format!("mesure {m}.{b} · {} mesure(s)", (c.length / bar) as i64)
+    } else {
+        format!("mesure {m}.{b} · {} temps", c.length)
+    }
+}
+
+/// Chutier, effets et inspecteur, d'après le show et la sélection.
+pub fn refresh(app: &AppWindow, show: &Show) {
+    // chutier : les médias du show (vidéos, pas les titres)
+    let items: Vec<BinItem> = show
+        .media
+        .iter()
+        .map(|path| {
+            let info = arklight_live_media::probe(Path::new(path)).ok();
+            BinItem {
+                name: file_name(path).into(),
+                path: path.as_str().into(),
+                info: info.as_ref().map(|i| format!("{} · {}×{} · {:.1} s", i.codec, i.width, i.height, i.duration)).unwrap_or_default().into(),
+                missing: info.is_none(),
+            }
+        })
+        .collect();
+    app.set_bin_items(ModelRc::from(Rc::new(VecModel::from(items))));
+    let effects: Vec<EffectItem> = VIDEO_EFFECTS.iter().map(|(id, name, group, desc)| EffectItem { id: (*id).into(), name: (*name).into(), group: (*group).into(), description: (*desc).into() }).collect();
+    app.set_effect_items(ModelRc::from(Rc::new(VecModel::from(effects))));
+    inspect(app, show);
+}
+
+/// Inspecteur du clip choisi.
+pub fn inspect(app: &AppWindow, show: &Show) {
+    let (track, id) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+    let clip = show.track(&track).and_then(|t| t.clips.iter().find(|c| c.id == id));
+    let mut v = InspectorView { kind: "none".into(), track: track.as_str().into(), clip: id.as_str().into(), ..Default::default() };
+    let mut fixtures: Vec<InspFixture> = Vec::new();
+    if let Some(c) = clip {
+        v.place = place(show, c).into();
+        match &c.content {
+            ClipContent::Video(vc) => {
+                v.opacity = vc.opacity as f32;
+                v.fade_in = vc.fade_in as f32;
+                v.fade_out = vc.fade_out as f32;
+                let names: Vec<SharedString> = vc.effects.iter().map(|e| VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into()).collect();
+                v.effects = ModelRc::from(Rc::new(VecModel::from(names)));
+                match &vc.title {
+                    Some(t) => {
+                        v.kind = "title".into();
+                        v.name = format!("Titre · {}", t.text.replace('\n', " ")).into();
+                        v.text = t.text.as_str().into();
+                        v.size = t.size as f32;
+                        v.pos_x = t.position[0] as f32;
+                        v.pos_y = t.position[1] as f32;
+                        v.font = t.font.as_str().into();
+                        v.color = rgb(t.color);
+                    }
+                    None => {
+                        v.kind = "video".into();
+                        v.name = file_name(&vc.media).into();
+                        v.media = vc.media.as_str().into();
+                    }
+                }
+            }
+            ClipContent::Light(q) => {
+                v.kind = "light".into();
+                v.name = q.name.as_str().into();
+                v.color = rgb(q.color);
+                v.intensity = q.intensity as f32;
+                v.fade_in = q.fade_in as f32;
+                v.fade_out = q.fade_out as f32;
+                v.effect = match q.effect {
+                    CueEffect::Static => "static",
+                    CueEffect::BeatFlash => "beat_flash",
+                    CueEffect::Pulse { .. } => "pulse",
+                    CueEffect::Strobe { .. } => "strobe",
+                    CueEffect::Chase { .. } => "chase",
+                    CueEffect::Wave { .. } => "wave",
+                    CueEffect::Random { .. } => "random",
+                }
+                .into();
+                v.audio = serde_json::to_value(q.fx.audio).ok().and_then(|x| x.as_str().map(str::to_string)).unwrap_or_else(|| "none".into()).into();
+                v.all_fixtures = q.fixtures.is_empty();
+                let lib = arklight_core::library();
+                fixtures = show
+                    .fixtures
+                    .iter()
+                    .map(|f| {
+                        let kind = match f.fixture.strip_prefix("show:") {
+                            Some(id) => show.fixture_types.iter().find(|t| t.id == id).map(|t| t.name.clone()).unwrap_or_else(|| id.to_string()),
+                            None => lib.fixture(&f.fixture).map(|t| format!("{} {}", t.brand, t.name).trim().to_string()).unwrap_or_else(|| f.fixture.clone()),
+                        };
+                        InspFixture {
+                            id: f.id.as_str().into(),
+                            name: f.name.as_str().into(),
+                            info: format!("univ. {} · adr. {} · {kind}", f.universe.unwrap_or(show.dmx.universe), f.address).into(),
+                            on: q.fixtures.is_empty() || q.fixtures.contains(&f.id),
+                        }
+                    })
+                    .collect();
+            }
+            ClipContent::Pattern(r) => {
+                v.kind = "pattern".into();
+                v.name = show.patterns.iter().find(|p| p.id == r.pattern).map(|p| p.name.clone()).unwrap_or_default().into();
+            }
+            ClipContent::Audio(a) => {
+                v.kind = "pattern".into();
+                v.name = file_name(&a.media).into();
+            }
+        }
+    }
+    app.set_inspector_view(v);
+    app.set_insp_fixtures(ModelRc::from(Rc::new(VecModel::from(fixtures))));
+}
+
+/// Couleurs proposées (même ordre que `Theme.cue-palette`).
+const PALETTE: [[f64; 3]; 9] = [
+    [1.0, 1.0, 1.0],
+    [1.0, 0.165, 0.165],
+    [1.0, 0.541, 0.0],
+    [1.0, 0.831, 0.0],
+    [0.165, 1.0, 0.353],
+    [0.0, 0.831, 1.0],
+    [0.165, 0.302, 1.0],
+    [0.706, 0.235, 1.0],
+    [1.0, 0.235, 0.706],
+];
+
+/// Réglage changé dans l'inspecteur (clip choisi).
+pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
+    if field == "open_light_page" {
+        app.set_current_page("light".into());
+        return;
+    }
+    let (track, id) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+    let num = value.parse::<f64>().ok().filter(|v| v.is_finite());
+    let bar = app.get_beats_per_bar().max(1) as f64;
+    show_view::edit_pub(app, link, |show| {
+        let fixture_ids: Vec<String> = show.fixtures.iter().map(|f| f.id.clone()).collect();
+        let Some(c) = show.track_mut(&track).and_then(|t| t.clips.iter_mut().find(|c| c.id == id)) else { return };
+        match &mut c.content {
+            ClipContent::Video(vc) => match (field, num) {
+                ("opacity", Some(x)) => vc.opacity = x.clamp(0.0, 1.0),
+                ("fade_in", Some(x)) => vc.fade_in = (x * 2.0).round() / 2.0,
+                ("fade_out", Some(x)) => vc.fade_out = (x * 2.0).round() / 2.0,
+                ("add_effect", _) => {
+                    if VIDEO_EFFECTS.iter().any(|e| e.0 == value) {
+                        vc.effects.push(VideoEffect { kind: value.to_string(), amount: 0.5 });
+                    }
+                }
+                ("remove_effect", Some(i)) => {
+                    let i = i as usize;
+                    if i < vc.effects.len() {
+                        vc.effects.remove(i);
+                    }
+                }
+                _ => {
+                    if let Some(t) = vc.title.as_mut() {
+                        match (field, num) {
+                            ("text", _) => t.text = value.to_string(),
+                            ("size", Some(x)) => t.size = x.clamp(0.01, 1.0),
+                            ("x", Some(x)) => t.position[0] = x.clamp(0.0, 1.0),
+                            ("y", Some(x)) => t.position[1] = x.clamp(0.0, 1.0),
+                            ("font", _) => t.font = value.to_string(),
+                            ("color", Some(i)) => {
+                                if let Some(c) = PALETTE.get(i as usize) {
+                                    t.color = *c;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            },
+            ClipContent::Light(q) => match (field, num) {
+                ("intensity", Some(x)) => q.intensity = x.clamp(0.0, 1.0),
+                ("fade_in", Some(x)) => q.fade_in = (x * 2.0).round() / 2.0,
+                ("fade_out", Some(x)) => q.fade_out = (x * 2.0).round() / 2.0,
+                ("color", Some(i)) => {
+                    if let Some(c) = PALETTE.get(i as usize) {
+                        q.color = *c;
+                    }
+                }
+                ("effect", _) => {
+                    q.effect = match value {
+                        "beat_flash" => CueEffect::BeatFlash,
+                        "pulse" => CueEffect::Pulse { every: bar },
+                        "strobe" => CueEffect::Strobe { per_beat: 4.0 },
+                        "chase" => CueEffect::Chase { per_beat: 1.0 },
+                        "wave" => CueEffect::Wave { beats: bar },
+                        "random" => CueEffect::Random { per_beat: 2.0 },
+                        _ => CueEffect::Static,
+                    }
+                }
+                ("audio", _) => {
+                    if let Ok(band) = serde_json::from_value(serde_json::Value::String(value.to_string())) {
+                        q.fx.audio = band;
+                    }
+                }
+                ("all_fixtures", _) => q.fixtures.clear(),
+                ("fixture", _) => {
+                    // « tous » (liste vide) : on part de tous, puis on bascule celui-là
+                    let mut set: Vec<String> = if q.fixtures.is_empty() { fixture_ids.clone() } else { q.fixtures.clone() };
+                    if let Some(i) = set.iter().position(|f| f == value) {
+                        set.remove(i);
+                    } else {
+                        set.push(value.to_string());
+                    }
+                    // tous cochés : de nouveau « tous » ; aucun : on garde celui-là
+                    q.fixtures = if set.len() == fixture_ids.len() {
+                        Vec::new()
+                    } else if set.is_empty() {
+                        vec![value.to_string()]
+                    } else {
+                        fixture_ids.iter().filter(|f| set.contains(f)).cloned().collect()
+                    };
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    });
+}
+
+/// Données glissées depuis le chutier : le chemin du média.
+pub fn drag_data(path: &str) -> slint::DataTransfer {
+    slint::DataTransfer::from(SharedString::from(path))
+}
+
+/// Média déposé sur une piste vidéo, à `beat` (calé sur le temps).
+pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint::DataTransfer, beat: f64) {
+    let path = match data.plain_text() {
+        Ok(p) => p.to_string(),
+        Err(_) => match data.file_paths() {
+            Ok(mut files) => match files.next() {
+                Some(f) => f.to_string_lossy().into_owned(),
+                None => return,
+            },
+            Err(_) => return,
+        },
+    };
+    place_media(app, link, track, &path, beat);
+}
+
+/// Pose un média sur une piste vidéo (ajouté aux médias du show s'il n'y est pas).
+pub fn place_media(app: &AppWindow, link: &EngineLink, track: &str, path: &str, beat: f64) {
+    let at = beat.max(0.0).round();
+    let bpm_beats = arklight_live_media::probe(Path::new(path)).ok().map(|i| (i.duration * 2.0).round().max(1.0));
+    show_view::edit_pub(app, link, |show| {
+        if !show.media.iter().any(|m| m == path) {
+            show.media.push(path.to_string());
+        }
+        let Some(t) = show.track(track).filter(|t| t.kind == TrackKind::Video && !t.lock) else { return };
+        let _ = t;
+        let id = show.fresh_id("c");
+        let bar = show.beats_per_bar.max(1) as f64;
+        // durée : celle du média à 120 BPM (temps entiers), au moins une mesure
+        let length = bpm_beats.unwrap_or(4.0 * bar).max(bar);
+        if let Some(t) = show.track_mut(track) {
+            t.clips.push(Clip {
+                id,
+                start: at,
+                length,
+                content: ClipContent::Video(VideoClip { media: path.to_string(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+            });
+        }
+    });
+}
+
+/// Fichiers glissés depuis l'explorateur dans la fenêtre : ajoutés aux médias du show, et posés
+/// à la tête de lecture sur la piste vidéo choisie (page Timeline).
+pub fn files_dropped(app: &AppWindow, link: &EngineLink, paths: &[std::path::PathBuf]) {
+    for p in paths {
+        let ok = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mov"));
+        if !ok {
+            app.set_engine_error(format!("{} : seuls les clips HAP (.mov) sont lus", p.display()).into());
+            continue;
+        }
+        let path = p.to_string_lossy().into_owned();
+        if app.get_current_page() == "timeline" {
+            let track = show_view::current()
+                .and_then(|s| s.track(&app.get_selected_track()).filter(|t| t.kind == TrackKind::Video).map(|t| t.id.clone()).or_else(|| s.tracks.iter().rev().find(|t| t.kind == TrackKind::Video).map(|t| t.id.clone())));
+            if let Some(track) = track {
+                place_media(app, link, &track, &path, app.get_playhead() as f64);
+                continue;
+            }
+        }
+        show_view::edit_pub(app, link, |show| {
+            if !show.media.contains(&path) {
+                show.media.push(path.clone());
+            }
+        });
+    }
+}
+
+/// Clic droit dans le chutier.
+pub fn bin_menu(app: &AppWindow, link: &EngineLink, action: &str, path: &str) {
+    match action {
+        "add_to_timeline" => {
+            if let Err(e) = show_view::media_add(app, link, path) {
+                app.set_engine_error(e.into());
+            }
+        }
+        "reveal" => {
+            let _ = std::process::Command::new("explorer").arg(format!("/select,{path}")).spawn();
+        }
+        "remove" => show_view::media_remove(app, link, path),
+        _ => {}
+    }
+}
+
+/// Clic droit sur un clip : il devient le clip choisi, puis la commande s'applique.
+pub fn clip_menu(app: &AppWindow, ctx: &Ctx, track: &str, clip: &str, action: &str) {
+    app.set_selected_track(track.into());
+    app.set_selected_clip(clip.into());
+    match action {
+        "fade_in" => show_view::cycle_fade(app, &ctx.link, track, clip, false),
+        "fade_out" => show_view::cycle_fade(app, &ctx.link, track, clip, true),
+        other => {
+            commands::run(app, ctx, other);
+        }
+    }
+}
+
+/// Clic droit sur l'en-tête d'une piste.
+pub fn header_menu(app: &AppWindow, ctx: &Ctx, track: &str, action: &str) {
+    match action {
+        "rename" => {
+            let name = show_view::current().and_then(|s| s.track(track).map(|t| t.name.clone())).unwrap_or_default();
+            crate::ask_name(app, "track", track, &SharedString::from("Renommer la piste"), &name);
+        }
+        "add_video_track" => show_view::add_track(app, &ctx.link, TrackKind::Video),
+        "add_light_track" => show_view::add_track(app, &ctx.link, TrackKind::Light),
+        "delete_track" => {
+            let has_clips = show_view::current().and_then(|s| s.track(track).map(|t| !t.clips.is_empty())).unwrap_or(false);
+            let ok = !has_clips
+                || rfd::MessageDialog::new()
+                    .set_title("ARKLIGHT LIVE")
+                    .set_description("Cette piste contient des clips. La supprimer quand même ? (Annuler : Ctrl+Z)")
+                    .set_buttons(rfd::MessageButtons::YesNo)
+                    .show()
+                    == rfd::MessageDialogResult::Yes;
+            if ok {
+                show_view::delete_track(app, &ctx.link, track);
+            }
+        }
+        _ => {}
+    }
+}

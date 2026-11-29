@@ -157,6 +157,7 @@ fn refresh(app: &AppWindow, show: &Show) {
     crate::mapping_view::refresh(app, show);
     crate::lighting_view::refresh(app, show);
     crate::simulator::show_changed(show);
+    crate::inspector::refresh(app, show);
     app.set_sim_fixtures(show.fixtures.len() as i32);
     let strings = |v: Vec<String>| ModelRc::from(Rc::new(VecModel::from(v.into_iter().map(SharedString::from).collect::<Vec<_>>())));
     app.set_net_osc_out(strings(show.network.osc_out.clone()));
@@ -435,7 +436,7 @@ pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
-                content: ClipContent::Video(VideoClip { media: file.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
+                content: ClipContent::Video(VideoClip { media: file.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
             });
         }
     });
@@ -672,7 +673,7 @@ pub fn add_title(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 2.0 * bar,
-                content: ClipContent::Video(VideoClip { media: String::new(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.5, fade_out: 0.5, title: Some(title) }),
+                content: ClipContent::Video(VideoClip { media: String::new(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.5, fade_out: 0.5, title: Some(title), effects: Vec::new() }),
             });
         }
     });
@@ -883,60 +884,11 @@ pub fn media_add(app: &AppWindow, link: &EngineLink, path: &str) -> Result<(), S
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
-                content: ClipContent::Video(VideoClip { media: path, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
+                content: ClipContent::Video(VideoClip { media: path, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
             });
         }
     });
     Ok(())
-}
-
-/// FFmpeg est-il installé (dans le PATH) ?
-pub fn ffmpeg_available() -> bool {
-    let mut cmd = std::process::Command::new("ffmpeg");
-    cmd.arg("-version").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    cmd.status().is_ok_and(|s| s.success())
-}
-
-/// « Générer un média optimisé » : conversion en HAP Q par FFmpeg, à côté de l'original (gardé),
-/// dans un fil à part ; le média optimisé rejoint les médias du show.
-pub fn media_optimize(app: &AppWindow, link: &EngineLink, path: &str) {
-    let src = std::path::PathBuf::from(path);
-    let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "media".into());
-    let out = src.with_file_name(format!("{stem}_HAP.mov"));
-    app.set_optimizing(file_name(path).into());
-    let weak = app.as_weak();
-    let link = link.clone();
-    let _ = std::thread::Builder::new().name("média optimisé".into()).spawn(move || {
-        let mut cmd = std::process::Command::new("ffmpeg");
-        cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"]).arg(&src).args(["-an", "-c:v", "hap", "-format", "hap_q", "-chunks", "4"]).arg(&out);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
-        }
-        let result = match cmd.output() {
-            Ok(o) if o.status.success() => Ok(out.to_string_lossy().into_owned()),
-            Ok(o) => Err(String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("FFmpeg a échoué").to_string()),
-            Err(e) => Err(format!("FFmpeg : {e}")),
-        };
-        let _ = weak.upgrade_in_event_loop(move |app| {
-            app.set_optimizing("".into());
-            match result {
-                Ok(out) => edit(&app, &link, |show| {
-                    PROBED.with(|c| c.borrow_mut().remove(&out));
-                    if !show.media.contains(&out) {
-                        show.media.push(out);
-                    }
-                }),
-                Err(e) => app.set_engine_error(format!("média optimisé : {e}").into()),
-            }
-        });
-    });
 }
 
 // ── Grille live ─────────────────────────────────────────────────────────
@@ -1203,7 +1155,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
                     None => return Ok(()),
                 },
             };
-            ClipContent::Video(VideoClip { media, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None })
+            ClipContent::Video(VideoClip { media, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() })
         }
         _ => return Ok(()),
     };
@@ -1215,6 +1167,32 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         }
     });
     Ok(())
+}
+
+/// Nouvelle piste : vidéo en haut des pistes vidéo (comme dans Resolve), lumière après la dernière.
+pub fn add_track(app: &AppWindow, link: &EngineLink, kind: TrackKind) {
+    edit(app, link, |show| {
+        let (prefix, label) = match kind {
+            TrackKind::Video => ("V", "Vidéo"),
+            TrackKind::Light => ("L", "Lumière"),
+            TrackKind::Audio => ("A", "Audio"),
+        };
+        let n = (1..).find(|n| !show.tracks.iter().any(|t| t.id == format!("{prefix}{n}"))).unwrap_or(1);
+        let track = arklight_live_protocol::show::Track { id: format!("{prefix}{n}"), kind, name: format!("{label} {n}"), mute: false, solo: false, lock: false, deck: None, clips: Vec::new() };
+        let at = match kind {
+            TrackKind::Video => show.tracks.iter().position(|t| t.kind == TrackKind::Video).unwrap_or(0),
+            _ => show.tracks.iter().rposition(|t| t.kind == kind).map(|i| i + 1).unwrap_or(show.tracks.len()),
+        };
+        show.tracks.insert(at, track);
+    });
+}
+
+/// Supprime une piste, ses clips et ses cases de la grille live.
+pub fn delete_track(app: &AppWindow, link: &EngineLink, id: &str) {
+    edit(app, link, |show| {
+        show.tracks.retain(|t| t.id != id);
+        show.live.retain(|s| s.track != id);
+    });
 }
 
 /// Renommer (fenêtre de saisie) : piste, ligne du séquenceur, scène, pattern.

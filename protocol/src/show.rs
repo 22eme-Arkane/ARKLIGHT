@@ -345,6 +345,9 @@ pub struct PatternRow {
     pub mode: StepMode,
     /// valeur de chaque pas : 0 = éteint, sinon vélocité (0..1) ; autant de valeurs que de pas
     pub steps: Vec<f64>,
+    /// ligne vidéo : ce média s'allume sur les pas (pattern posé sur une piste vidéo)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -396,7 +399,7 @@ impl Pattern {
 
 impl PatternRow {
     pub fn new(name: &str, steps: usize) -> PatternRow {
-        PatternRow { name: name.into(), fixtures: Vec::new(), color: white(), mode: StepMode::Trigger, steps: vec![0.0; steps] }
+        PatternRow { name: name.into(), fixtures: Vec::new(), color: white(), mode: StepMode::Trigger, steps: vec![0.0; steps], media: None }
     }
 }
 
@@ -751,7 +754,8 @@ impl Show {
         let fits = |kind: TrackKind, content: &ClipContent| {
             matches!(
                 (kind, content),
-                (TrackKind::Video, ClipContent::Video(_))
+                // un pattern se pose aussi sur une piste vidéo : ses lignes vidéo s'y allument
+                (TrackKind::Video, ClipContent::Video(_) | ClipContent::Pattern(_))
                     | (TrackKind::Light, ClipContent::Light(_) | ClipContent::Pattern(_))
                     | (TrackKind::Audio, ClipContent::Audio(_))
             )

@@ -50,6 +50,7 @@ struct VideoLayer {
     /// deck du crossfader
     deck: Option<arklight_live_protocol::show::Deck>,
     clips: Vec<PlacedVideo>,
+    patterns: Vec<PlacedVideoPattern>,
 }
 
 /// Une case de la grille live, prête à jouer.
@@ -69,6 +70,17 @@ struct PlacedVideo {
     fade_in: f64,
     fade_out: f64,
     clip: Arc<Clip>,
+}
+
+/// Pattern posé sur une piste vidéo : ses lignes vidéo s'allument sur leurs pas.
+struct PlacedVideoPattern {
+    start: f64,
+    end: f64,
+    /// longueur du pattern (en temps) et nombre de pas
+    length: f64,
+    steps: u32,
+    /// (clip, valeurs des pas, maintenu)
+    rows: Vec<(Arc<Clip>, Vec<f64>, bool)>,
 }
 
 struct PlacedPattern {
@@ -204,15 +216,36 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         match track.kind {
             TrackKind::Video => {
                 let mut clips = Vec::new();
+                let mut vpatterns = Vec::new();
                 if audible {
                     for c in &track.clips {
-                        let ClipContent::Video(v) = &c.content else { continue };
-                        if let Some(clip) = open(v, &track.id, &mut warnings) {
-                            clips.push(PlacedVideo { start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
+                        match &c.content {
+                            ClipContent::Video(v) => {
+                                if let Some(clip) = open(v, &track.id, &mut warnings) {
+                                    clips.push(PlacedVideo { start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
+                                }
+                            }
+                            // pattern à lignes vidéo : chaque ligne allume son média sur ses pas
+                            ClipContent::Pattern(r) => {
+                                let Some(p) = show.patterns.iter().find(|p| p.id == r.pattern) else { continue };
+                                let mut rows = Vec::new();
+                                for row in &p.rows {
+                                    let Some(media) = &row.media else { continue };
+                                    let v = arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() };
+                                    if let Some(clip) = open(&v, &track.id, &mut warnings) {
+                                        rows.push((clip, row.steps.clone(), row.mode == arklight_live_protocol::show::StepMode::Gate));
+                                    }
+                                }
+                                if !rows.is_empty() {
+                                    let length = p.length_beats(show.beats_per_bar.max(1)).max(0.25);
+                                    vpatterns.push(PlacedVideoPattern { start: c.start, end: c.end(), length, steps: p.steps.max(1), rows });
+                                }
+                            }
+                            _ => {}
                         }
                     }
                 }
-                video.push(VideoLayer { track: ti, audible, deck: track.deck, clips });
+                video.push(VideoLayer { track: ti, audible, deck: track.deck, clips, patterns: vpatterns });
             }
             TrackKind::Light if audible => {
                 light_tracks.push(ti);
@@ -327,10 +360,15 @@ impl PreparedShow {
                 continue;
             }
             let frame = match live.mode(self.rev, layer.track, beat) {
-                TrackMode::Timeline => layer.clips.iter().find(|p| beat >= p.start && beat < p.end).map(|p| {
-                    let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
-                    (p.clip.clone(), beat - p.start + p.offset, opacity)
-                }),
+                TrackMode::Timeline => layer
+                    .clips
+                    .iter()
+                    .find(|p| beat >= p.start && beat < p.end)
+                    .map(|p| {
+                        let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
+                        (p.clip.clone(), beat - p.start + p.offset, opacity)
+                    })
+                    .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat))),
                 TrackMode::Slot { slot: s, start } => match self.slots.get(s as usize) {
                     Some(PreparedSlot::Video { offset, opacity, fade_in, clip }) => Some((clip.clone(), (beat - start).max(0.0) + offset, clamp(*opacity) * launch_fade(beat, start, *fade_in))),
                     _ => None,
@@ -361,6 +399,17 @@ impl PreparedShow {
             for p in &layer.clips {
                 add(p.start);
                 add(p.end);
+            }
+            // bords des pas des patterns vidéo (une image peut ne durer qu'un pas)
+            for p in &layer.patterns {
+                let step = p.length / p.steps as f64;
+                if step > 0.0 && to > p.start && from < p.end {
+                    let first = ((from.max(p.start) - p.start) / step).floor() as i64;
+                    let last = ((to.min(p.end) - p.start) / step).ceil() as i64;
+                    for k in first..=last.min(first + 64) {
+                        add(p.start + k as f64 * step);
+                    }
+                }
             }
             if live.rev == self.rev {
                 if let Some(t) = live.tracks.get(layer.track) {
@@ -459,6 +508,23 @@ struct LightCtx<'a> {
 /// Un cue sur ses projecteurs : intensité HTP ; couleur et position des lyres LTP. L'effet est
 /// décalé d'un projecteur à l'autre selon `fx.spread` (vagues, chenillards).
 #[allow(clippy::too_many_arguments)]
+/// Image d'un pattern vidéo à `beat` : la dernière ligne allumée sur ce pas gagne ; en mode
+/// « déclencher », un éclat qui décroît pendant le pas, en mode « maintenir », plein.
+fn video_pattern_frame(p: &PlacedVideoPattern, beat: f64) -> Option<(Arc<Clip>, f64, f64)> {
+    let pos = (beat - p.start).rem_euclid(p.length);
+    let step_len = p.length / p.steps as f64;
+    let step = ((pos / step_len).floor() as usize).min(p.steps as usize - 1);
+    let within = (pos - step as f64 * step_len) / step_len;
+    p.rows.iter().rev().find_map(|(clip, steps, gate)| {
+        let v = steps.get(step).copied().unwrap_or(0.0);
+        if v <= 0.0 {
+            return None;
+        }
+        let opacity = if *gate { v } else { v * (1.0 - within).powi(2) };
+        (opacity > 0.01).then(|| (clip.clone(), beat - p.start, opacity.clamp(0.0, 1.0)))
+    })
+}
+
 fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64, ctx: &LightCtx, out: &mut [FixtureLook], pixels: &mut [[f64; 3]]) {
     let n = targets.len().max(1);
     let spread = if cue.fx.spread.is_finite() { cue.fx.spread.clamp(-4.0, 4.0) } else { 0.0 };
@@ -756,6 +822,56 @@ mod tests {
         assert_eq!(out[0].level, 0.0);
         prep.light_at(12.5, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
+    }
+
+    #[test]
+    fn video_pattern_strobes_the_clip() {
+        use arklight_live_protocol::show::{Pattern, PatternRef, PatternRow};
+        let dir = std::env::temp_dir().join(format!("arklight-live-vpat-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("s.mov");
+        crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
+        let mut show = Show::empty("t");
+        // 16 pas sur une mesure de 4 temps : un pas = un quart de temps
+        let mut p = Pattern::new("p1", "Vidéo", 16, 1);
+        p.rows.clear();
+        let mut row = PatternRow::new("Clip", 16);
+        row.media = Some(path.to_string_lossy().into_owned());
+        row.steps[0] = 1.0; // pas 1, déclencher : éclat qui décroît
+        row.mode = StepMode::Trigger;
+        p.rows.push(row);
+        let mut held = PatternRow::new("Maintenu", 16);
+        held.media = Some(path.to_string_lossy().into_owned());
+        held.mode = StepMode::Gate;
+        held.steps[4] = 0.8; // pas 5, maintenu
+        p.rows.push(held);
+        show.patterns.push(p);
+        show.tracks[3].clips.push(ShowClip { id: "b".into(), start: 0.0, length: 8.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
+        let (prep, w) = prepare(show, 1, None, None).unwrap();
+        assert!(w.is_empty(), "{w:?}");
+        let mut out = Vec::new();
+        // début du pas 1 : plein ; fin du pas 1 : presque éteint
+        prep.layers_at(0.01, &NOLIVE, &mut out);
+        assert!(out.len() == 1 && out[0].opacity > 0.9, "{:?}", out.iter().map(|l| l.opacity).collect::<Vec<_>>());
+        prep.layers_at(0.23, &NOLIVE, &mut out);
+        assert!(out.is_empty() || out[0].opacity < 0.1);
+        // pas 2 éteint
+        prep.layers_at(0.3, &NOLIVE, &mut out);
+        assert!(out.is_empty());
+        // pas 5 maintenu, à 0,8 pendant tout le pas, et au tour suivant
+        prep.layers_at(1.2, &NOLIVE, &mut out);
+        assert_eq!(out.len(), 1);
+        assert!((out[0].opacity - 0.8).abs() < 1e-9);
+        prep.layers_at(5.2, &NOLIVE, &mut out);
+        assert!((out[0].opacity - 0.8).abs() < 1e-9);
+        // hors du bloc
+        prep.layers_at(8.5, &NOLIVE, &mut out);
+        assert!(out.is_empty());
+        // les bords des pas comptent pour le lecteur
+        let mut edges = Vec::new();
+        prep.video_edges(0.9, 1.6, &NOLIVE, &mut edges);
+        assert!(edges.iter().any(|e| (e - 1.0).abs() < 1e-9) && edges.iter().any(|e| (e - 1.25).abs() < 1e-9), "{edges:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

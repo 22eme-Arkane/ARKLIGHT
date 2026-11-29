@@ -722,6 +722,8 @@ fn patterns_model(show: &Show) -> ModelRc<PatternView> {
                 .iter()
                 .map(|r| PatternRowView {
                     name: r.name.as_str().into(),
+                    video: r.media.is_some(),
+                    media: r.media.as_deref().map(file_name).unwrap_or_default().into(),
                     color: color(r.color),
                     gate: r.mode == StepMode::Gate,
                     steps: ModelRc::from(Rc::new(VecModel::from(r.steps.iter().map(|v| *v as f32).collect::<Vec<_>>()))),
@@ -805,11 +807,32 @@ pub fn seq_delete_row(app: &AppWindow, link: &EngineLink, id: &str, row: usize) 
 /// pour 4 tours.
 pub fn seq_place(app: &AppWindow, link: &EngineLink, id: &str) -> Result<(), String> {
     let wanted = app.get_selected_track().to_string();
+    // lignes vidéo et lignes lumière : un bloc sur une piste vidéo et / ou un sur une piste lumière
+    let (video_rows, light_rows) = CURRENT.with(|c| {
+        c.borrow().as_ref().and_then(|s| s.patterns.iter().find(|p| p.id == id).map(|p| (p.rows.iter().any(|r| r.media.is_some()), p.rows.iter().any(|r| r.media.is_none())))).unwrap_or((false, true))
+    });
+    if video_rows {
+        let Some(vtrack) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, &wanted, TrackKind::Video))) else {
+            return Err("aucune piste vidéo".into());
+        };
+        place_block(app, link, id, &vtrack);
+        if !light_rows {
+            return Ok(());
+        }
+    }
     let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, &wanted, TrackKind::Light))) else {
         return Err("aucune piste lumière".into());
     };
+    place_block(app, link, id, &target);
+    Ok(())
+}
+
+/// Pose un bloc de pattern (4 tours) à la tête de lecture sur une piste.
+fn place_block(app: &AppWindow, link: &EngineLink, id: &str, target: &str) {
+    let target = target.to_string();
     if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
-        return Err(format!("piste {target} verrouillée"));
+        app.set_engine_error(format!("piste {target} verrouillée").into());
+        return;
     }
     let playhead = app.get_playhead() as f64;
     edit(app, link, |show| {
@@ -821,7 +844,71 @@ pub fn seq_place(app: &AppWindow, link: &EngineLink, id: &str) -> Result<(), Str
             t.clips.push(Clip { id: clip_id, start: (playhead / bar).floor() * bar, length, content: ClipContent::Pattern(PatternRef { pattern: id.to_string() }) });
         }
     });
-    Ok(())
+}
+
+/// Ligne vidéo : le média choisi dans le chutier, sinon le premier du show, sinon un fichier.
+pub fn seq_add_video_row(app: &AppWindow, link: &EngineLink, id: &str) {
+    let chosen = CURRENT.with(|c| {
+        let c = c.borrow();
+        let s = c.as_ref()?;
+        usize::try_from(app.get_bin_selected()).ok().and_then(|i| s.media.get(i).cloned()).or_else(|| s.media.first().cloned())
+    });
+    let media = match chosen {
+        Some(m) => m,
+        None => match rfd::FileDialog::new().add_filter("HAP (.mov)", &["mov"]).set_title("Média de la ligne vidéo").pick_file() {
+            Some(f) => f.to_string_lossy().into_owned(),
+            None => return,
+        },
+    };
+    edit(app, link, |show| {
+        if !show.media.contains(&media) {
+            show.media.push(media.clone());
+        }
+        if let Some(p) = show.patterns.iter_mut().find(|p| p.id == id) {
+            let mut row = PatternRow::new(&format!("Vidéo {}", p.rows.iter().filter(|r| r.media.is_some()).count() + 1), p.steps as usize);
+            row.media = Some(media.clone());
+            p.rows.push(row);
+        }
+    });
+}
+
+/// Clic droit sur une ligne du séquenceur.
+pub fn seq_row_menu(app: &AppWindow, link: &EngineLink, id: &str, row: usize, action: &str) {
+    match action {
+        "rename" => {
+            let name = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.iter().find(|p| p.id == id).and_then(|p| p.rows.get(row).map(|r| r.name.clone())))).unwrap_or_default();
+            crate::ask_name(app, "seq_row", &format!("{id}:{row}"), &SharedString::from("Renommer la ligne"), &name);
+        }
+        "next_media" => edit(app, link, |show| {
+            let media = show.media.clone();
+            if let Some(r) = show.patterns.iter_mut().find(|p| p.id == id).and_then(|p| p.rows.get_mut(row))
+                && let Some(current) = &r.media
+                && !media.is_empty()
+            {
+                let i = media.iter().position(|m| m == current).map(|i| (i + 1) % media.len()).unwrap_or(0);
+                r.media = Some(media[i].clone());
+            }
+        }),
+        "fill" | "clear" => edit_pattern(app, link, id, |p| {
+            if let Some(r) = p.rows.get_mut(row) {
+                r.steps.iter_mut().for_each(|v| *v = if action == "fill" { 1.0 } else { 0.0 });
+            }
+        }),
+        _ => {}
+    }
+}
+
+/// Média glissé sur une ligne : elle devient (ou reste) une ligne vidéo de ce média.
+pub fn seq_row_drop(app: &AppWindow, link: &EngineLink, id: &str, row: usize, path: &str) {
+    let path = path.to_string();
+    edit(app, link, |show| {
+        if !show.media.contains(&path) {
+            show.media.push(path.clone());
+        }
+        if let Some(r) = show.patterns.iter_mut().find(|p| p.id == id).and_then(|p| p.rows.get_mut(row)) {
+            r.media = Some(path.clone());
+        }
+    });
 }
 
 // ── Médias ──────────────────────────────────────────────────────────────

@@ -330,6 +330,9 @@ export component AppWindow inherits Window {
     callback header-menu(string, string);
     callback drop-data(string, data-transfer, float);
     callback live-drop(string, string, data-transfer);
+    callback seq-row-menu(string, int, string);
+    callback seq-add-video-row(string);
+    callback seq-row-drop(string, int, data-transfer);
     /// séquenceur : ligne choisie (Suppr), et son pattern
     in-out property <int> seq-selected-row: -1;
     in-out property <string> seq-selected-pattern-id;
@@ -847,6 +850,7 @@ export component AppWindow inherits Window {
             if root.current-page == "sequencer": SequencerPage {
                 patterns: root.patterns;
                 selected <=> root.selected-pattern;
+                changed selected => { root.seq-selected-row = -1; }
                 playhead: root.playhead;
                 beats-per-bar: root.beats-per-bar;
                 add-pattern => { root.seq-add-pattern(); }
@@ -858,6 +862,10 @@ export component AppWindow inherits Window {
                 row-mode(id, r) => { root.seq-row-mode(id, r); }
                 delete-row(id, r) => { root.seq-delete-row(id, r); }
                 place(id) => { root.seq-place(id); }
+                selected-row <=> root.seq-selected-row;
+                row-menu(id, r, a) => { root.seq-selected-pattern-id = id; root.seq-row-menu(id, r, a); }
+                add-video-row(id) => { root.seq-add-video-row(id); }
+                row-drop(id, r, d) => { root.seq-row-drop(id, r, d); }
             }
             if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light" && root.current-page != "simulator" && root.current-page != "outputs" && root.current-page != "projects" && root.current-page != "shortcuts": Text {
                 text: @tr("Page à venir");

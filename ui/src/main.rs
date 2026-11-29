@@ -532,6 +532,13 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
+    on_edit!(on_seq_row_menu, |a, l, id, r, action| show_view::seq_row_menu(&a, &l, &id, r.max(0) as usize, &action));
+    on_edit!(on_seq_add_video_row, |a, l, id| show_view::seq_add_video_row(&a, &l, &id));
+    on_edit!(on_seq_row_drop, |a, l, id, r, data| {
+        if let Ok(path) = data.plain_text() {
+            show_view::seq_row_drop(&a, &l, &id, r.max(0) as usize, &path);
+        }
+    });
     install_keyboard(&app, &ctx);
     // page d'ouverture : remplie comme si on l'avait choisie (Projets, Médias)
     let start = app.get_current_page().to_string();

@@ -227,7 +227,7 @@ fn delete(app: &AppWindow, link: &EngineLink, page: &str) -> bool {
         }
         "sequencer" => {
             let row = app.get_seq_selected_row();
-            let id = app.get_seq_selected_pattern_id().to_string();
+            let id = show_view::current().and_then(|s| usize::try_from(app.get_selected_pattern()).ok().and_then(|i| s.patterns.get(i).map(|p| p.id.clone()))).unwrap_or_default();
             if row < 0 || id.is_empty() {
                 return false;
             }

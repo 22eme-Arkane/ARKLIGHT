@@ -6,6 +6,9 @@ import { Theme, ToolButton } from "theme.slint";
 
 export struct PatternRowView {
     name: string,
+    /// ligne vidéo : son média (nom du fichier), vide pour une ligne lumière
+    video: bool,
+    media: string,
     /// couleur de la ligne (donnée du show)
     color: color,
     gate: bool,
@@ -41,6 +44,11 @@ export component SequencerPage inherits Rectangle {
     callback row-mode(string, int);
     callback delete-row(string, int);
     callback place(string);
+    /// ligne choisie (Suppr), clic droit sur une ligne, ligne vidéo, média glissé sur une ligne
+    in-out property <int> selected-row: -1;
+    callback row-menu(string, int, string);
+    callback add-video-row(string);
+    callback row-drop(string, int, data-transfer);
     background: Theme.bg;
 
     property <bool> has-pattern: root.selected >= 0 && root.selected < root.patterns.length;
@@ -91,7 +99,11 @@ export component SequencerPage inherits Rectangle {
             Rectangle { width: 14px; }
             VerticalLayout {
                 alignment: center;
-                ToolButton { text: @tr("+ Ligne"); clicked => { root.add-row(root.p.id); } }
+                ToolButton { text: @tr("+ Ligne lumière"); clicked => { root.add-row(root.p.id); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                ToolButton { text: @tr("+ Ligne vidéo"); clicked => { root.add-video-row(root.p.id); } }
             }
             VerticalLayout {
                 alignment: center;
@@ -123,13 +135,44 @@ export component SequencerPage inherits Rectangle {
             for row[r] in root.p.rows: HorizontalLayout {
                 height: 30px;
                 spacing: 0px;
-                // en-tête de ligne : nom, couleur, mode, suppression
+                // en-tête de ligne : nom (double-clic : renommer), couleur, mode, suppression
                 Rectangle {
                     width: 230px;
+                    border-radius: Theme.radius;
+                    background: root.selected-row == r ? Theme.panel-3 : (row-drop.has-drag ? Theme.panel-2 : transparent);
+                    border-width: root.selected-row == r ? 1px : 0px;
+                    border-color: Theme.accent;
+                    row-drop := DropArea {
+                        can-drop(e) => { return e.proposed-action; }
+                        dropped(e) => { root.row-drop(root.p.id, r, e.data); return e.proposed-action; }
+                    }
+                    TouchArea {
+                        clicked => { root.selected-row = r; }
+                        double-clicked => { root.row-menu(root.p.id, r, "rename"); }
+                    }
+                    ContextMenuArea {
+                        Menu {
+                            MenuItem { title: @tr("Renommer…"); activated => { root.row-menu(root.p.id, r, "rename"); } }
+                            MenuItem { title: @tr("Couleur suivante"); activated => { root.row-color(root.p.id, r); } }
+                            MenuItem { title: row.gate ? @tr("Mode déclencher (T)") : @tr("Mode maintenir (G)"); activated => { root.row-mode(root.p.id, r); } }
+                            MenuItem { title: @tr("Changer de média"); enabled: row.video; activated => { root.row-menu(root.p.id, r, "next_media"); } }
+                            MenuItem { title: @tr("Tout allumer"); activated => { root.row-menu(root.p.id, r, "fill"); } }
+                            MenuItem { title: @tr("Tout éteindre"); activated => { root.row-menu(root.p.id, r, "clear"); } }
+                            MenuSeparator {}
+                            MenuItem { title: @tr("Supprimer la ligne"); activated => { root.delete-row(root.p.id, r); } }
+                        }
+                    }
                     HorizontalLayout {
                         spacing: 6px;
+                        padding-left: 6px;
                         padding-right: 10px;
-                        Text { text: row.name; color: Theme.text; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                        if row.video: VerticalLayout { alignment: center; Rectangle { width: 6px; height: 18px; border-radius: 2px; background: Theme.video-clip; } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: row.name; color: Theme.text; overflow: elide; }
+                            if row.video: Text { text: row.media == "" ? @tr("glisser un média ici") : row.media; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                        }
                         VerticalLayout {
                             alignment: center;
                             Rectangle {
@@ -158,7 +201,7 @@ export component SequencerPage inherits Rectangle {
                     for v[i] in row.steps: Rectangle {
                         horizontal-stretch: 1;
                         border-radius: 3px;
-                        background: v > 0 ? row.color.with-alpha(0.35 + 0.65 * v) : (Math.mod(floor(i / 4), 2) == 0 ? Theme.panel-2 : Theme.panel);
+                        background: v > 0 ? (row.video ? Theme.video-clip : row.color).with-alpha(0.35 + 0.65 * v) : (Math.mod(floor(i / 4), 2) == 0 ? Theme.panel-2 : Theme.panel);
                         border-width: i == root.current ? 2px : 1px;
                         border-color: i == root.current ? Theme.accent : Theme.line;
                         TouchArea { clicked => { root.toggle-step(root.p.id, r, i); } }
@@ -168,7 +211,7 @@ export component SequencerPage inherits Rectangle {
         }
 
         if root.has-pattern: Text {
-            text: @tr("Clique sur une case pour l'allumer. « T » : flash qui décroît pendant le pas ; « G » : plein pendant tout le pas. Posé dans la timeline, le pattern se répète sur toute la longueur du bloc.");
+            text: @tr("Clique sur une case pour l'allumer. « T » : flash qui décroît pendant le pas ; « G » : plein pendant tout le pas. Une ligne vidéo allume son média sur ses pas (stroboscope vidéo). Posé dans la timeline, le pattern se répète sur toute la longueur du bloc. Double-clic sur un nom : le renommer.");
             color: Theme.muted;
             font-size: Theme.small;
             wrap: word-wrap;

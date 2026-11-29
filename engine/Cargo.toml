@@ -25,6 +25,9 @@ pollster.workspace = true
 snap.workspace = true
 # Ableton Link : écoute du port multicast partagé avec les autres logiciels Link (SO_REUSEADDR)
 socket2 = "0.6"
+# mapping : sommets envoyés tels quels à la carte graphique ; images de contrôle du mapping
+bytemuck = { version = "1", features = ["derive"] }
+png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 # priorités des fils (DMX en priorité haute) : même crate qu'ARKLIGHT

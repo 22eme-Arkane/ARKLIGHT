@@ -5,6 +5,7 @@
 //! graphique l'image prête. Image pas prête à temps : la dernière reste à l'écran.
 
 pub mod hap;
+pub mod mapping;
 pub use arklight_live_media::mov;
 pub mod output;
 pub mod testclip;

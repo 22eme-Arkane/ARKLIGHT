@@ -47,6 +47,8 @@ pub struct Shared {
     /// show en cours : les boucles temps réel en prennent une copie (Arc) à chaque tour
     show: Mutex<Arc<PreparedShow>>,
     quit: AtomicBool,
+    /// mire de calage du mapping
+    pub test_pattern: AtomicBool,
 }
 
 impl Shared {
@@ -62,6 +64,7 @@ impl Shared {
             live: Mutex::new(LiveRuntime::default()),
             show: Mutex::new(Arc::new(PreparedShow::empty())),
             quit: AtomicBool::new(false),
+            test_pattern: AtomicBool::new(false),
         }
     }
 

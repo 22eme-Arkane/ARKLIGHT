@@ -33,6 +33,8 @@ pub struct PreparedShow {
     pub universe: u16,
     /// clips ouverts (partagés d'un show au suivant quand le média ne change pas)
     pub clips: Vec<Arc<Clip>>,
+    /// mapping de projection prêt à dessiner (maillages, masques)
+    pub mapping: Arc<crate::video::mapping::PreparedMapping>,
 }
 
 struct VideoLayer {
@@ -241,6 +243,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         patterns,
         light_tracks,
         slots,
+        mapping: Arc::new(crate::video::mapping::PreparedMapping::new(&show.mapping)),
         beats_per_bar: show.beats_per_bar.max(1),
         dmx_target: show.dmx.target.clone(),
         universe: show.dmx.universe,
@@ -269,6 +272,7 @@ impl PreparedShow {
             patterns: Vec::new(),
             light_tracks: Vec::new(),
             slots: Vec::new(),
+            mapping: Arc::new(crate::video::mapping::PreparedMapping::new(&arklight_live_protocol::mapping::Mapping::default())),
             patches: Vec::new(),
             clips: Vec::new(),
         }

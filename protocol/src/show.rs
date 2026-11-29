@@ -44,6 +44,9 @@ pub struct Show {
     /// quantification des lancements de la grille live
     #[serde(default)]
     pub quantize: Quantize,
+    /// mapping de projection : canvas, sorties, surfaces, masques
+    #[serde(default)]
+    pub mapping: crate::mapping::Mapping,
 }
 
 /// Une ligne de la grille live : la lancer lance toutes ses cases d'un coup.
@@ -506,6 +509,7 @@ impl Show {
             scenes: Vec::new(),
             live: Vec::new(),
             quantize: Quantize::default(),
+            mapping: crate::mapping::Mapping::default(),
         }
     }
 
@@ -655,6 +659,7 @@ impl Show {
                 errors.push(format!("pattern « {} » : une ligne n'a pas {} pas", p.name, p.steps));
             }
         }
+        errors.extend(self.mapping.validate());
         for f in &self.fixtures {
             if f.address == 0 || f.address > 512 {
                 errors.push(format!("projecteur « {} » : adresse {} invalide", f.id, f.address));

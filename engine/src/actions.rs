@@ -128,6 +128,7 @@ fn live_action(shared: &Shared, action: &Action) -> bool {
         Action::SetStrobe { on } => lock(&shared.live).snap.masters.strobe = *on,
         Action::SetFlash { on } => lock(&shared.live).snap.masters.flash = *on,
         Action::SetRecord { on } => record(shared, *on),
+        Action::SetTestPattern { on } => shared.test_pattern.store(*on, std::sync::atomic::Ordering::Relaxed),
         _ => return false,
     }
     true

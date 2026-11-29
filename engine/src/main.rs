@@ -56,6 +56,8 @@ Utilisation : arklight-live-engine [options]
   --list-fixtures       liste les projecteurs de la bibliothèque et leurs modes
   --duration SECONDES   s'arrête au bout de ce temps et affiche le bilan (test d'endurance)
   --make-test-clip FICHIER  fabrique un clip HAP de test (640×360, 8 temps à 120 BPM)
+  --mapping-test DOSSIER    contrôle du mapping du show (--show) sans vidéoprojecteur : la mire
+                        de contrôle passe par chaque sortie, rendue dans DOSSIER/<sortie>.png
 ";
 
 struct Config {
@@ -129,6 +131,26 @@ fn parse_args() -> Result<Mode, String> {
                 for ty in &arklight_core::library().fixtures {
                     let modes: Vec<String> = ty.dmx.modes.iter().map(|m| format!("{} ({}, {} c.)", m.id, m.name, m.footprint())).collect();
                     println!("{:<28} {} {}\n    modes : {}", ty.id, ty.brand, ty.name, modes.join(" · "));
+                }
+                return Ok(Mode::Exit);
+            }
+            "--mapping-test" => {
+                let dir = PathBuf::from(args.next().ok_or("--mapping-test attend un dossier")?);
+                let show = match &cfg.show {
+                    Some(path) => {
+                        let text = std::fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display()))?;
+                        serde_json::from_str::<Show>(&text).map_err(|e| format!("show illisible : {e}"))?
+                    }
+                    None => return Err("--mapping-test : donner le show avec --show avant".into()),
+                };
+                let errors = show.mapping.validate();
+                if !errors.is_empty() {
+                    return Err(errors.join(" ; "));
+                }
+                let mapping = video::mapping::PreparedMapping::new(&show.mapping);
+                let files = video::output::render_test(&mapping, &dir, 960, 540)?;
+                for f in files {
+                    println!("{}", f.display());
                 }
                 return Ok(Mode::Exit);
             }

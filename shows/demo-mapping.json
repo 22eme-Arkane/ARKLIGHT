@@ -1,0 +1,789 @@
+{
+  "format": 1,
+  "name": "Démo — mapping",
+  "bpm": 124.0,
+  "beats_per_bar": 4,
+  "tracks": [
+    {
+      "id": "V4",
+      "kind": "video",
+      "name": "Vidéo 4",
+      "clips": []
+    },
+    {
+      "id": "V3",
+      "kind": "video",
+      "name": "Vidéo 3",
+      "clips": []
+    },
+    {
+      "id": "V2",
+      "kind": "video",
+      "name": "Vidéo 2",
+      "clips": []
+    },
+    {
+      "id": "V1",
+      "kind": "video",
+      "name": "Fonds",
+      "clips": [
+        {
+          "id": "c1",
+          "start": 0,
+          "length": 32,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120,
+            "fade_in": 8
+          }
+        },
+        {
+          "id": "c2",
+          "start": 64,
+          "length": 64,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120
+          }
+        },
+        {
+          "id": "c3",
+          "start": 128,
+          "length": 32,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120,
+            "offset": 4,
+            "fade_out": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "kind": "light",
+      "name": "PAR face",
+      "clips": [
+        {
+          "id": "q1",
+          "start": 0,
+          "length": 32,
+          "content": {
+            "type": "light",
+            "name": "Intro bleue",
+            "color": [
+              0.165,
+              0.302,
+              1.0
+            ],
+            "intensity": 0.6,
+            "effect": {
+              "type": "static"
+            },
+            "fade_in": 8
+          }
+        },
+        {
+          "id": "q2",
+          "start": 32,
+          "length": 32,
+          "content": {
+            "type": "light",
+            "name": "Montée",
+            "color": [
+              0.706,
+              0.235,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "pulse",
+              "every": 4
+            }
+          }
+        },
+        {
+          "id": "q3",
+          "start": 64,
+          "length": 64,
+          "content": {
+            "type": "light",
+            "name": "Drop",
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "beat_flash"
+            }
+          }
+        },
+        {
+          "id": "q4",
+          "start": 128,
+          "length": 32,
+          "content": {
+            "type": "light",
+            "name": "Outro ambre",
+            "color": [
+              1.0,
+              0.541,
+              0.0
+            ],
+            "intensity": 0.5,
+            "effect": {
+              "type": "static"
+            },
+            "fade_out": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "kind": "light",
+      "name": "Strobes",
+      "clips": [
+        {
+          "id": "q5",
+          "start": 60,
+          "length": 4,
+          "content": {
+            "type": "light",
+            "name": "Strobe avant le drop",
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "strobe",
+              "per_beat": 4
+            }
+          }
+        },
+        {
+          "id": "b1",
+          "start": 64,
+          "length": 60,
+          "content": {
+            "type": "pattern",
+            "pattern": "p1"
+          }
+        },
+        {
+          "id": "q6",
+          "start": 124,
+          "length": 4,
+          "content": {
+            "type": "light",
+            "name": "Strobe fin du drop",
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "strobe",
+              "per_beat": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "A1",
+      "kind": "audio",
+      "name": "Audio de référence",
+      "clips": []
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "par1",
+      "name": "PAR face",
+      "fixture": "astera.ax9",
+      "mode": "4",
+      "address": 1
+    }
+  ],
+  "markers": [
+    {
+      "beat": 0,
+      "name": "Intro"
+    },
+    {
+      "beat": 32,
+      "name": "Montée"
+    },
+    {
+      "beat": 64,
+      "name": "Drop"
+    },
+    {
+      "beat": 128,
+      "name": "Outro"
+    }
+  ],
+  "dmx": {
+    "target": "255.255.255.255",
+    "universe": 0
+  },
+  "patterns": [
+    {
+      "id": "p1",
+      "name": "Drop 16 pas",
+      "steps": 16,
+      "bars": 1,
+      "rows": [
+        {
+          "name": "Flash 5 et 13",
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "mode": "trigger",
+          "steps": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "Rouge 1 et 9",
+          "color": [
+            1.0,
+            0.165,
+            0.165
+          ],
+          "mode": "gate",
+          "steps": [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ],
+  "media": [
+    "../media/test.mov"
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "name": "Intro"
+    },
+    {
+      "id": "s2",
+      "name": "Montée"
+    },
+    {
+      "id": "s3",
+      "name": "Drop"
+    },
+    {
+      "id": "s4",
+      "name": "Break"
+    },
+    {
+      "id": "s5",
+      "name": "Outro"
+    }
+  ],
+  "live": [
+    {
+      "id": "g1",
+      "track": "V1",
+      "scene": "s1",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "fade_in": 4
+      }
+    },
+    {
+      "id": "g2",
+      "track": "L1",
+      "scene": "s1",
+      "content": {
+        "type": "light",
+        "name": "Bleu nuit",
+        "color": [
+          0.165,
+          0.302,
+          1.0
+        ],
+        "intensity": 0.6,
+        "fade_in": 4
+      }
+    },
+    {
+      "id": "g3",
+      "track": "L1",
+      "scene": "s2",
+      "content": {
+        "type": "light",
+        "name": "Violet pulse",
+        "color": [
+          0.706,
+          0.235,
+          1.0
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "pulse",
+          "every": 4
+        }
+      }
+    },
+    {
+      "id": "g4",
+      "track": "L2",
+      "scene": "s2",
+      "content": {
+        "type": "light",
+        "name": "Strobe",
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "strobe",
+          "per_beat": 2
+        }
+      }
+    },
+    {
+      "id": "g5",
+      "track": "V1",
+      "scene": "s3",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 4
+      }
+    },
+    {
+      "id": "g6",
+      "track": "V2",
+      "scene": "s3",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "opacity": 0.5
+      }
+    },
+    {
+      "id": "g7",
+      "track": "L1",
+      "scene": "s3",
+      "content": {
+        "type": "light",
+        "name": "Flash blanc",
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "beat_flash"
+        }
+      }
+    },
+    {
+      "id": "g8",
+      "track": "L2",
+      "scene": "s3",
+      "content": {
+        "type": "pattern",
+        "pattern": "p1"
+      }
+    },
+    {
+      "id": "g9",
+      "track": "L1",
+      "scene": "s4",
+      "content": {
+        "type": "light",
+        "name": "Cyan",
+        "color": [
+          0.0,
+          0.831,
+          1.0
+        ],
+        "intensity": 0.4,
+        "fade_in": 0
+      }
+    },
+    {
+      "id": "g10",
+      "track": "V1",
+      "scene": "s5",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "fade_in": 2
+      }
+    },
+    {
+      "id": "g11",
+      "track": "L1",
+      "scene": "s5",
+      "content": {
+        "type": "light",
+        "name": "Ambre",
+        "color": [
+          1.0,
+          0.541,
+          0.0
+        ],
+        "intensity": 0.5,
+        "fade_in": 0
+      }
+    }
+  ],
+  "quantize": "bar",
+  "mapping": {
+    "canvas": [
+      1920,
+      1080
+    ],
+    "outputs": [
+      {
+        "id": "projecteur",
+        "name": "Vidéoprojecteur",
+        "screen": {
+          "type": "auto"
+        },
+        "surfaces": [
+          {
+            "id": "face-g",
+            "name": "Face gauche",
+            "source": [
+              0.0,
+              0.0,
+              0.5,
+              1.0
+            ],
+            "warp": {
+              "type": "corners",
+              "points": [
+                [
+                  0.1,
+                  0.2
+                ],
+                [
+                  0.45,
+                  0.3
+                ],
+                [
+                  0.45,
+                  0.85
+                ],
+                [
+                  0.1,
+                  0.7
+                ]
+              ]
+            }
+          },
+          {
+            "id": "face-d",
+            "name": "Face droite",
+            "source": [
+              0.5,
+              0.0,
+              0.5,
+              1.0
+            ],
+            "warp": {
+              "type": "corners",
+              "points": [
+                [
+                  0.45,
+                  0.3
+                ],
+                [
+                  0.85,
+                  0.18
+                ],
+                [
+                  0.85,
+                  0.72
+                ],
+                [
+                  0.45,
+                  0.85
+                ]
+              ]
+            }
+          },
+          {
+            "id": "courbe",
+            "name": "Bandeau courbe",
+            "source": [
+              0.0,
+              0.0,
+              1.0,
+              0.25
+            ],
+            "warp": {
+              "type": "grid",
+              "cols": 4,
+              "rows": 2,
+              "points": [
+                [
+                  0.1,
+                  0.02
+                ],
+                [
+                  0.37,
+                  0.08
+                ],
+                [
+                  0.63,
+                  0.08
+                ],
+                [
+                  0.9,
+                  0.02
+                ],
+                [
+                  0.1,
+                  0.14
+                ],
+                [
+                  0.37,
+                  0.18
+                ],
+                [
+                  0.63,
+                  0.18
+                ],
+                [
+                  0.9,
+                  0.14
+                ]
+              ]
+            },
+            "opacity": 0.9
+          }
+        ],
+        "masks": [
+          {
+            "id": "dj",
+            "name": "DJ",
+            "points": [
+              [
+                0.42,
+                1.0
+              ],
+              [
+                0.42,
+                0.8
+              ],
+              [
+                0.47,
+                0.75
+              ],
+              [
+                0.53,
+                0.75
+              ],
+              [
+                0.58,
+                0.8
+              ],
+              [
+                0.58,
+                1.0
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mur",
+        "name": "Mur de télés",
+        "screen": {
+          "type": "screen",
+          "index": 3
+        },
+        "surfaces": [
+          {
+            "id": "tv1",
+            "name": "Télé 1",
+            "source": [
+              0.0,
+              0.0,
+              0.5,
+              0.5
+            ],
+            "warp": {
+              "type": "corners",
+              "points": [
+                [
+                  0.01,
+                  0.01
+                ],
+                [
+                  0.49,
+                  0.01
+                ],
+                [
+                  0.49,
+                  0.49
+                ],
+                [
+                  0.01,
+                  0.49
+                ]
+              ]
+            }
+          },
+          {
+            "id": "tv2",
+            "name": "Télé 2",
+            "source": [
+              0.5,
+              0.0,
+              0.5,
+              0.5
+            ],
+            "warp": {
+              "type": "corners",
+              "points": [
+                [
+                  0.51,
+                  0.01
+                ],
+                [
+                  0.99,
+                  0.01
+                ],
+                [
+                  0.99,
+                  0.49
+                ],
+                [
+                  0.51,
+                  0.49
+                ]
+              ]
+            }
+          },
+          {
+            "id": "tv3",
+            "name": "Télé 3",
+            "source": [
+              0.0,
+              0.5,
+              0.5,
+              0.5
+            ],
+            "warp": {
+              "type": "corners",
+              "points": [
+                [
+                  0.01,
+                  0.51
+                ],
+                [
+                  0.49,
+                  0.51
+                ],
+                [
+                  0.49,
+                  0.99
+                ],
+                [
+                  0.01,
+                  0.99
+                ]
+              ]
+            }
+          },
+          {
+            "id": "tv4",
+            "name": "Télé 4",
+            "source": [
+              0.5,
+              0.5,
+              0.5,
+              0.5
+            ],
+            "warp": {
+              "type": "corners",
+              "points": [
+                [
+                  0.51,
+                  0.51
+                ],
+                [
+                  0.99,
+                  0.51
+                ],
+                [
+                  0.99,
+                  0.99
+                ],
+                [
+                  0.51,
+                  0.99
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

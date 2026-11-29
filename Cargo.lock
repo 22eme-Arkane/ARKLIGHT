@@ -280,6 +280,8 @@ dependencies = [
  "arklight-live-protocol",
  "arklight-midi",
  "arklight-net",
+ "bytemuck",
+ "png",
  "pollster",
  "serde_json",
  "snap",

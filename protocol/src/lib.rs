@@ -7,6 +7,7 @@
 //! Toute commande qui agit sur le show passe par une [`Action`] : la souris, le clavier, et plus
 //! tard le MIDI, l'OSC ou la tablette produisent les mêmes actions.
 
+pub mod mapping;
 pub mod show;
 
 use serde::{Deserialize, Serialize};
@@ -71,6 +72,8 @@ pub enum Action {
 
     /// enregistre la performance live dans la timeline (à l'arrêt de l'enregistrement)
     SetRecord { on: bool },
+    /// mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface)
+    SetTestPattern { on: bool },
 }
 
 /// Masters réglables.
@@ -291,6 +294,9 @@ pub struct VideoState {
     /// couches vidéo visibles en ce moment (0 : aucun clip à cet endroit de la timeline)
     #[serde(default)]
     pub layers: u32,
+    /// mire de calage affichée sur les sorties
+    #[serde(default)]
+    pub test_pattern: bool,
     /// sortie réduite ou masquée : plus rien n'est affiché (et nombre de fois où c'est arrivé)
     #[serde(default)]
     pub hidden: bool,

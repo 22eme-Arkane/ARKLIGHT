@@ -148,7 +148,7 @@ Plan et tranches : `docs/V1_PLAN.md`. Fait :
 - ✅ Fondus d'entrée et de sortie des clips vidéo et des cues (`fade_in` / `fade_out`, en temps).
 - Validation : `scripts/validation-v1.py` (joue le morceau de démo en entier et vérifie le DMX envoyé).
 
-## V2 — Live : faite (28/11/2026), validation en cours (`scripts/validation-v2.py`)
+## V2 — Live : validée (29/11/2026, `scripts/validation-v2.py` 11/11, voir `essais/BILAN.md`)
 
 Plan et tranches : `docs/V2_PLAN.md`. Fait :
 - ✅ Grille live (vue Session façon Ableton) : `Show::scenes`, `Show::live` (cases), `Show::quantize`
@@ -165,6 +165,10 @@ Plan et tranches : `docs/V2_PLAN.md`. Fait :
   d'Ableton est GPLv2) ; vérifiée entre deux participants ARKLIGHT, **pas encore avec un vrai
   logiciel Link** (à essayer avec Ableton Live ou Rekordbox).
 - Protocole version 3 (`docs/PROTOCOLE.md`). Essai : `.\scripts\essai-v2.ps1`.
+- ✅ Validation : set improvisé de 30 min, 242 lancements sur la division, vidéo et DMX sans retard.
+  Le lecteur vidéo prépare aussi les images juste avant et après chaque bascule de case et bord de
+  clip (`PreparedShow::video_edges`) : une image très courte avant une bascule passait sinon entre
+  deux pas de la prévision.
 - Avant un vrai show : endurance de 8 h, essai sur un vrai node Art-Net, un vrai contrôleur MIDI,
   une vraie tablette en Wi-Fi et un vrai logiciel Link.
 

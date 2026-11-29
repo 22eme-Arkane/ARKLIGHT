@@ -30,4 +30,4 @@ Chaque tranche est jouable avant de passer à la suivante.
 | ✅ 3 | Enregistrement d'une performance live dans la timeline (écrase la plage jouée, puis s'édite) | un set joué se retrouve en blocs dans la timeline |
 | ✅ 4 | Interface tablette (page web servie par le moteur, WebSocket) et OSC en entrée (TouchOSC, Open Stage Control) | on lance les scènes depuis une tablette |
 | ✅ 5 | Ableton Link : le tempo et la phase suivent la session Link (Rekordbox, Traktor, Ableton) ; implémentation native du protocole (pas de GPL), vérifiée entre deux participants ARKLIGHT, pas encore avec un vrai logiciel Link | le tempo suit un DJ sur Link |
-| 6 | Validation : set improvisé de 30 min (`scripts/validation-v2.py`) | critère V2 |
+| ✅ 6 | Validation : set improvisé de 30 min (`scripts/validation-v2.py`, 11/11 le 29/11/2026, `essais/BILAN.md`) | critère V2 |

@@ -1,4 +1,4 @@
-# Bilan des essais — 28/11/2026
+# Bilan des essais — 28 et 29/11/2026
 
 ## V0 — Socle : validée
 
@@ -18,9 +18,37 @@ Critère : un morceau entier joué depuis la timeline.
 DMX sans retard, vidéo sans retard, Art-Net sans trou). Rapport : `validation-v1-2026-11-28.txt`.
 Interface vérifiée à l'écran (timeline, séquenceur, médias, réglages).
 
+## V2 — Live : validée
+
+Critère : un set improvisé de 30 min. `scripts/validation-v2.py` improvise comme un opérateur
+(tirage reproductible) sur la grille de démo (5 scènes) : lancements de scènes (dont la moitié par
+OSC) et de cases, arrêts, retours à la timeline, changements de quantification et de tempo (dont
+tap tempo), masters, strobe et flash maintenus, noir, deux passages enregistrés dans la timeline ;
+une tablette (page web) reste connectée. Il vérifie le DMX réellement envoyé et l'état du moteur.
+
+| Passage | Résultat |
+|---|---|
+| a (`validation-v2-2026-11-28-a.txt`) | 8/10 : 2 images vidéo pas prêtes sur 412 299 ; « trou Art-Net » de 152 ms vu par le script. Le moteur n'avait aucune trame en retard : le retard venait de la réception dans le script. Contrôle remplacé par les trames perdues (numéros de séquence). |
+| b (`…-b.txt`) | 9/10 : aucune trame Art-Net perdue ; 5 images vidéo pas prêtes, toutes juste avant une mesure où une case vidéo changeait. Première correction : le lecteur garde les images juste derrière la tête de lecture. |
+| c (`…-c.txt`, interrompu à 17 min par la fin de session) et diagnostic | 2 images encore. Diagnostic détaillé : la case jouée avait été lancée sans quantification, la bascule tombait à la mesure suivante, et la dernière image avant la bascule ne durait que quelques millisecondes : la prévision du lecteur, par pas de 1/60 s, passait par-dessus. **Corrigé** : chaque piste garde ce qu'elle jouait juste avant une bascule appliquée (`live.rs`), et le lecteur prépare les images juste avant et juste après chaque bascule et chaque bord de clip (`show.rs`, `video_edges`). |
+| 29-a, 29-b | Vidéo parfaite (433 048 puis 423 440 images, 0 en retard). 1 puis 2 lancements sur 243 vus « en retard » : le script datait les trames et les états à leur réception (jusqu'à 197 ms de retard). Script corrigé : il attend que le moteur ait pris chaque lancement en compte, et date trames et états à l'heure d'envoi (cadence DMX fixe, horloge du moteur). |
+| **29 final** (`validation-v2-2026-11-29.txt`) | **Validé 11/11** : 242 lancements reçus, tous sur la division (134 par OSC), état lumière juste à chaque fois, au plus 31 ms (une trame DMX) après la division ; 103 essais de masters, strobe, flash et noir conformes ; 2 passages enregistrés (12 et 20 blocs) ; horloge sans recul (43 175 états) ; DMX 79 701 trames à 44 Hz, 0 en retard (max 3,9 ms), 0 erreur ; vidéo 416 980 images à 240 i/s, 0 en retard ; 0 trame Art-Net perdue ; mémoire 482 → 503 Mo (+20 Mo sur la seconde moitié, qui contient un enregistrement : à surveiller pendant l'endurance de 8 h). |
+
+Défauts du moteur trouvés et corrigés par ces essais : image d'une case manquante après un
+lancement immédiat (préchargement des premières images), show et état live lus séparément (une
+image pouvait montrer la timeline), arrêt de piste ou retour à la timeline qui démarraient la
+lecture, image manquante juste avant une bascule (ci-dessus).
+
+Autres essais de la V2 : tablette (lancement de scène depuis le navigateur), OSC (scènes, cases,
+masters, flash maintenu), enregistrement vers la timeline (10 blocs posés aux bons temps), Ableton
+Link entre deux participants ARKLIGHT (en mémoire et sur de vraies sockets).
+
 ## Limites connues
 
 - « Générer un média optimisé » (FFmpeg) jamais essayé : FFmpeg absent de ce PC.
 - MIDI clock et MIDI learn testés avec des messages simulés, pas avec un vrai appareil.
 - Art-Net essayé en local (127.0.0.1), pas encore sur un vrai node ni un vrai projecteur.
 - Endurance de 8 h exigée avant un vrai show : pas encore faite.
+- Ableton Link : implémentation native jamais essayée avec un vrai logiciel Link (Ableton Live,
+  Rekordbox…) ; à faire avant de compter dessus.
+- Tablette et OSC essayés sur cet ordinateur seulement (127.0.0.1), pas encore en Wi-Fi.

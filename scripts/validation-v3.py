@@ -174,7 +174,7 @@ for o in mapping.get("outputs", []):
 # ── 2. essai en direct ──
 subprocess.run(["taskkill", "/IM", "arklight-live-engine.exe", "/F"], capture_output=True)  # moteur oublié par un essai précédent
 log(f"\nEssai en direct : {DURATION:.0f} s, toutes les sorties en fenêtres")
-engine = subprocess.Popen([ENGINE, "--show", SHOW, "--output", "window", "--artnet", "127.0.0.1", "--no-web", "--no-osc", "--play"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+engine = subprocess.Popen([ENGINE, "--show", SHOW, "--output", "window", "--artnet", "127.0.0.1", "--no-web", "--no-osc", "--play"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 sock = None
 for _ in range(100):
     try:

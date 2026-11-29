@@ -50,7 +50,7 @@ def card_color(col, row):
     return (int(r * v * 255), int(g * v * 255), int(b * v * 255))
 
 
-def run_engine(extra, seconds):
+def run_engine(extra, seconds, commands=()):
     """Lance le moteur, écoute l'Art-Net et l'état ; renvoie (trames par univers, dernier état)."""
     subprocess.run(["taskkill", "/IM", "arklight-live-engine.exe", "/F"], capture_output=True)
     time.sleep(0.5)
@@ -73,7 +73,7 @@ def run_engine(extra, seconds):
     th = threading.Thread(target=artnet, daemon=True)
     th.start()
     engine = subprocess.Popen([ENGINE, "--show", SHOW, "--output", "window", "--artnet", "127.0.0.1", "--no-web", "--no-osc", "--play"] + extra,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     sock = None
     for _ in range(100):
         try:
@@ -84,6 +84,8 @@ def run_engine(extra, seconds):
     last = {}
     if sock:
         sock.sendall(b'{"cmd":"hello","client":"validation-v4","version":"0","protocol":3}\n')
+        for c in commands:
+            sock.sendall((json.dumps(c) + "\n").encode())
         buf = b""
         end = time.time() + seconds
         sock.settimeout(0.2)
@@ -169,7 +171,9 @@ check("État des projecteurs pour le plan", len(d_state.get("fixtures", [])) == 
 
 # ── 2. vraie vidéo ──
 log(f"\n2. Vraie vidéo ({PART:.0f} s)")
-frames, st = run_engine([], PART)
+# case vidéo de la grille sur V1 : le clip joue en continu (la timeline a des passages sans vidéo) ;
+# les pistes lumière restent sur la timeline (cue de pixel mapping)
+frames, st = run_engine([], PART, [{"cmd": "action", "action": {"type": "set_quantize", "quantize": "none"}}, {"cmd": "action", "action": {"type": "launch_slot", "slot": "g1"}}])
 u1 = [d for t, d in frames.get(1, [])]
 if u1:
     m0 = fx["mat1"]["address"]

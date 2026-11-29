@@ -12,10 +12,10 @@ OK    DMX sans retard (mire) — 44.0 Hz, univers [0, 1]
 OK    État des projecteurs pour le plan — 8 projecteurs dans l'état
 
 2. Vraie vidéo (30 s)
-OK    Matrice : les pixels suivent les images du clip — 22 états différents de la matrice
-ÉCHEC Matrice allumée par la vidéo — 605/1342 trames
-ÉCHEC Palette extraite de la vidéo — #000000 · #000000 · #000000 · #000000 · #000000
+OK    Matrice : les pixels suivent les images du clip — 39 états différents de la matrice
+OK    Matrice allumée par la vidéo — 1262/1340 trames
+OK    Palette extraite de la vidéo — #590a0c · #53024e · #514a01 · #1e0e4a · #fddbc0
 OK    DMX régulier — 44.0 Hz, 0 en retard
-OK    Vidéo sans image en retard — 237 i/s, 0 en retard
+OK    Vidéo sans image en retard — 219 i/s, 0 en retard
 
-RÉSULTAT : À EXAMINER (12/14)
+RÉSULTAT : VALIDÉ (14/14)

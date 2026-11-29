@@ -21,6 +21,8 @@ use std::time::Duration;
 const LOOKAHEAD: usize = 12;
 /// Pas de la prévision : une image de sortie à 60 i/s.
 const LOOKAHEAD_STEP: f64 = 1.0 / 60.0;
+/// Images gardées derrière l'instant présent (2 pas, environ 33 ms).
+const KEEP_BEHIND: i64 = 2;
 
 /// Image décompressée, prête pour la carte graphique.
 pub struct Frame {
@@ -93,16 +95,44 @@ pub fn reader(shared: &Shared) {
     let mut wanted: Vec<(usize, u32)> = Vec::with_capacity(LOOKAHEAD * crate::show::MAX_LAYERS);
     let mut layers = Vec::with_capacity(crate::show::MAX_LAYERS);
     let mut firsts = Vec::new();
+    let mut edges = Vec::new();
+    let mut samples: Vec<f64> = Vec::with_capacity(LOOKAHEAD + KEEP_BEHIND as usize + 16);
     // toutes les pistes sur la timeline : un retour à la timeline immédiat trouve son image prête
     let timeline_only = crate::live::LiveSnapshot::default();
+    let mut last_turn = std::time::Instant::now();
+    let mut slow_logged = 0u32;
     while !shared.quitting() {
+        // diagnostic : un tour du lecteur anormalement long (fil bloqué, lecture lente)
+        let turn = last_turn.elapsed();
+        last_turn = std::time::Instant::now();
+        if turn > Duration::from_millis(20) && slow_logged < 30 {
+            slow_logged += 1;
+            println!("[lecteur] tour de {:.1} ms au temps {:.3}", turn.as_secs_f64() * 1000.0, shared.transport().beats);
+        }
         let (show, live) = shared.show_and_live();
         // images des prochains instants : (clip, image)
         let t = shared.transport();
         wanted.clear();
-        for k in 0..LOOKAHEAD {
-            let ahead = if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 };
-            show.layers_at(t.beats + ahead, &live, &mut layers);
+        // instants à préparer, du plus urgent au plus lointain : par pas de 1/60 s à partir d'un
+        // peu avant maintenant (la sortie peut avoir lu l'horloge quelques ms plus tôt que ce fil),
+        // plus juste avant et juste après chaque changement de contenu (bascule de case, bord de
+        // clip) : la dernière image avant une bascule peut ne durer qu'une fraction de
+        // milliseconde et passer entre deux pas (essai V2 : 8 images manquantes, toutes là)
+        samples.clear();
+        if t.playing {
+            let step = LOOKAHEAD_STEP * t.bpm / 60.0;
+            samples.extend((-KEEP_BEHIND..LOOKAHEAD as i64).map(|k| t.beats + k as f64 * step));
+            show.video_edges(t.beats - KEEP_BEHIND as f64 * step, t.beats + LOOKAHEAD as f64 * step, &live, &mut edges);
+            for &e in &edges {
+                samples.push(e - 1e-6);
+                samples.push(e + 1e-6);
+            }
+            samples.sort_by(f64::total_cmp);
+        } else {
+            samples.push(t.beats);
+        }
+        for &beat in &samples {
+            show.layers_at(beat.max(0.0), &live, &mut layers);
             for l in &layers {
                 let key = (Arc::as_ptr(&l.clip) as usize, l.clip.frame_at(l.local));
                 if !wanted.contains(&key) {

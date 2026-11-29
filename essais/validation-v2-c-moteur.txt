@@ -1,0 +1,34 @@
+ARKLIGHT LIVE — moteur 0.0.1
+[show] « Démo — un morceau » : 1 projecteur(s) → Art-Net 127.0.0.1 univers 0
+[dmx] Astera AX9 PowerPAR · DIM RGB · adr. 1
+[vidéo] C:\_22eme ARKANE\PROJETS\ARKLIGHT LIVE\shows\../media/test.mov : Hap 640×360 · 30.00 i/s · 120 images · boucle de 8 temps
+[tablette] http://127.0.0.1:47811
+Moteur prêt — commandes sur 127.0.0.1:47810
+[osc] écoute sur 127.0.0.1:8000
+[midi] entrées : aucune
+[tablette] connectée 127.0.0.1:56223
+[vidéo] carte graphique : NVIDIA GeForce RTX 4070 Laptop GPU (Vulkan)
+[commandes] client connecté 127.0.0.1:56225
+[commandes] validation-v2 0 (protocole 3)
+[bilan 1 min] 027.2.4 124.0 BPM · DMX 44.0 Hz, 2645 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 228.1 i/s, 12622 images, 0 pas prêtes
+[bilan 2 min] 058.2.3 124.0 BPM · DMX 44.0 Hz, 5281 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 229.0 i/s, 26233 images, 0 pas prêtes
+[bilan 3 min] 089.2.4 124.0 BPM · DMX 44.0 Hz, 7926 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 229.0 i/s, 40042 images, 0 pas prêtes
+[bilan 4 min] 120.2.3 124.0 BPM · DMX 44.0 Hz, 10562 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 222.6 i/s, 53772 images, 0 pas prêtes
+[bilan 5 min] 151.2.4 124.0 BPM · DMX 44.0 Hz, 13206 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 225.0 i/s, 67471 images, 0 pas prêtes
+[bilan 6 min] 183.1.4 132.0 BPM · DMX 44.0 Hz, 15842 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 234.1 i/s, 81196 images, 0 pas prêtes
+[bilan 7 min] 216.2.1 132.0 BPM · DMX 44.0 Hz, 18487 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 221.6 i/s, 94958 images, 0 pas prêtes
+[bilan 8 min] 249.2.1 132.0 BPM · DMX 44.0 Hz, 21122 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 227.1 i/s, 108518 images, 0 pas prêtes
+[live] enregistrement à partir du temps 1013.28
+[live] enregistrement 1013.28 → 1092.00 : 12 bloc(s) posé(s) dans la timeline
+[bilan 9 min] 282.2.1 132.0 BPM · DMX 44.0 Hz, 23767 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 233.1 i/s, 122262 images, 0 pas prêtes
+[bilan 10 min] 313.4.4 124.0 BPM · DMX 44.0 Hz, 26403 trames, 0 en retard (max 1.4 ms), 0 erreurs · vidéo 230.0 i/s, 135921 images, 0 pas prêtes
+[bilan 11 min] 345.1.1 124.0 BPM · DMX 44.0 Hz, 29048 trames, 0 en retard (max 10.1 ms), 0 erreurs · vidéo 227.0 i/s, 149367 images, 0 pas prêtes
+[bilan 12 min] 377.4.4 132.0 BPM · DMX 44.0 Hz, 31684 trames, 0 en retard (max 10.1 ms), 0 erreurs · vidéo 231.0 i/s, 163075 images, 0 pas prêtes
+[vidéo] image pas prête : test.mov image 37 (couche 0, position 18.470 dans le clip) au temps 1535.970, 14 image(s) en cache, déjà montrée : true
+[bilan 13 min] 409.4.3 125.9 BPM · DMX 44.0 Hz, 34329 trames, 0 en retard (max 10.1 ms), 0 erreurs · vidéo 234.8 i/s, 176781 images, 1 pas prêtes
+[bilan 14 min] 441.3.4 135.0 BPM · DMX 44.0 Hz, 36964 trames, 0 en retard (max 10.1 ms), 0 erreurs · vidéo 232.1 i/s, 190345 images, 1 pas prêtes
+[bilan 15 min] 473.1.2 117.9 BPM · DMX 44.0 Hz, 39609 trames, 0 en retard (max 10.1 ms), 0 erreurs · vidéo 228.7 i/s, 204111 images, 1 pas prêtes
+[vidéo] image pas prête : test.mov image 41 (couche 0, position 10.736 dans le clip) au temps 1963.983, 4 image(s) en cache, déjà montrée : true
+[bilan 16 min] 502.4.1 124.0 BPM · DMX 44.0 Hz, 42246 trames, 0 en retard (max 10.1 ms), 0 erreurs · vidéo 222.5 i/s, 217741 images, 2 pas prêtes
+[bilan 17 min] 532.1.4 117.9 BPM · DMX 44.0 Hz, 44883 trames, 0 en retard (max 10.1 ms), 0 erreurs · vidéo 223.1 i/s, 231422 images, 2 pas prêtes
+[tablette] partie 127.0.0.1:56223 (fin)

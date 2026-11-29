@@ -66,11 +66,13 @@ struct Stats {
     window_start: Instant,
     window_frames: u32,
     last_presented: Instant,
+    /// images pas prêtes déjà détaillées dans le journal
+    late_logged: u32,
 }
 
 impl Stats {
     fn new() -> Self {
-        Self { window_start: Instant::now(), window_frames: 0, last_presented: Instant::now() }
+        Self { window_start: Instant::now(), window_frames: 0, last_presented: Instant::now(), late_logged: 0 }
     }
 }
 
@@ -199,7 +201,16 @@ impl App {
                         }
                     }
                     // image pas prête : la couche garde sa dernière image
-                    None => late = true,
+                    None => {
+                        late = true;
+                        // diagnostic (les 20 premières fois) : quelle image, où, dans quel état
+                        if self.stats.late_logged < 20 {
+                            self.stats.late_logged += 1;
+                            let cached = lock(&f.clip.cache).len();
+                            let name = f.clip.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                            println!("[vidéo] image pas prête : {name} image {} (couche {}, position {:.3} dans le clip) au temps {beats:.3}, {cached} image(s) en cache, déjà montrée : {}", key.1, f.slot, f.local, shown.is_some());
+                        }
+                    }
                 }
             }
             if let Some(l) = gpu.layers.get_mut(f.slot) {

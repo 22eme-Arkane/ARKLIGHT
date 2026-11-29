@@ -46,6 +46,7 @@ def log(msg):
 
 # ── DMX reçu ──
 frames = []  # (heure, gradateur, r, g, b)
+sequences = []  # numéro de séquence Art-Net de chaque trame (1 à 255) : trames perdues
 stop = False
 
 
@@ -61,6 +62,7 @@ def artnet():
             continue
         if d[:8] == b"Art-Net\0" and d[8:10] == b"\x00\x50" and len(d) >= 22:
             frames.append((time.perf_counter(), d[18], d[19], d[20], d[21]))
+            sequences.append(d[12])
 
 
 threading.Thread(target=artnet, daemon=True).start()
@@ -210,7 +212,10 @@ EXPECT = {
 # fenêtre vérifiée après le lancement (en temps) : le pas 1 du pattern dure 1/4 de temps
 WINDOW = {"s3": 0.2}
 
-launches = []  # (scène, temps de départ, quantification, par OSC)
+launches = []  # (scène, temps de départ, quantification, par OSC, même scène qu'avant)
+lost_launches = []  # lancements jamais vus par le moteur
+# case de L1 de chaque scène (repère du lancement dans l'état)
+L1_SLOT = {"s1": "g2", "s2": "g3", "s3": "g7", "s4": "g9", "s5": "g11"}
 holds = []  # (quoi, début, fin) en heure
 master_checks = []  # (début, fin, niveau attendu, couleur attendue)
 recordings = []  # (début, fin) en temps
@@ -271,17 +276,31 @@ while time.perf_counter() < end_at:
         scene = rng.choice(SCENES)
         by_osc = rng.random() < 0.5
         before = time.perf_counter()
+        sent_beat = last()[1]
         if by_osc:
             osc(f"/arklight/scene/{SCENES.index(scene) + 1}", 1.0)
             osc(f"/arklight/scene/{SCENES.index(scene) + 1}", 0.0)
         else:
             act(type="launch_scene", scene=scene)
-        st = fresh_state(before)
-        l1 = next((t for t in st[2]["live"]["tracks"] if t["track"] == "L1"), None)
-        if l1 is None:
+        # attendre que le moteur ait pris le lancement en compte (l'OSC arrive par un autre
+        # chemin que l'état : sans cela, on risque de lire l'état d'avant le lancement)
+        at = None
+        deadline = time.perf_counter() + 1.5
+        while at is None and time.perf_counter() < deadline:
+            st = fresh_state(before)
+            before = st[0]
+            l1 = next((t for t in st[2]["live"]["tracks"] if t["track"] == "L1"), None)
+            if l1 is None:
+                continue
+            slot = L1_SLOT[scene]
+            if l1["next"] and l1["next"].get("slot") == slot:
+                at = l1["next_at"]
+            elif l1["playing"].get("slot") == slot and l1.get("since", -1) >= sent_beat - 1e-6:
+                # lancement immédiat (quantification « aucune ») : instant réel de départ
+                at = l1["since"]
+        if at is None:
+            lost_launches.append((scene, sent_beat, by_osc))
             continue
-        # lancement immédiat (quantification « aucune ») : instant réel de départ de la case
-        at = l1["next_at"] if l1["next"] else l1.get("since", st[1])
         launches.append((scene, at, quantize, by_osc, scene == current))
         current = scene
         count("scène (OSC)" if by_osc else "scène")
@@ -416,6 +435,7 @@ for scene, at, q, by_osc, same in launches:
         worst = max(worst, delay)
         if delay > 0.040 and not same:
             late += 1
+check("Tous les lancements reçus par le moteur", not lost_launches, f"{len(launches)} reçus, {len(lost_launches)} perdu(s) {lost_launches[:3]}")
 check("Lancements sur la division de la quantification", on_grid == len(launches), f"{on_grid}/{len(launches)} (dont {sum(1 for l in launches if l[3])} par OSC)")
 check("État lumière juste après chaque lancement", right_look == checked and checked > 0, f"{right_look}/{checked} conformes" + (f" ; {bad[:3]}" if bad else ""))
 check("Bascule au plus une trame DMX après la division", late == 0, f"pire écart {worst * 1000:.0f} ms, {late} lancement(s) en retard")
@@ -454,8 +474,11 @@ check("Horloge qui ne recule jamais", backwards == 0, f"{len(all_states)} états
 d, v = final.get("dmx", {}), final.get("video", {})
 check("DMX régulier", d.get("late_ticks", 99) <= 2 and d.get("send_errors", 1) == 0, f"{d.get('rate', 0):.1f} Hz, {d.get('packets')} trames, {d.get('late_ticks')} en retard (max {d.get('max_late_ms', 0):.1f} ms), {d.get('send_errors')} erreur(s)")
 check("Vidéo sans image en retard", bool(v.get("running")) and v.get("late_frames", 1) == 0 and not v.get("hidden"), f"{v.get('fps', 0):.0f} i/s, {v.get('frames')} images, {v.get('late_frames')} en retard")
+# trames perdues : numéro de séquence qui saute (l'heure d'arrivée dépend aussi du script,
+# retardé par Windows ou Python ; la régularité d'envoi est vérifiée côté moteur, « DMX régulier »)
+lost = sum(((b - a - 1) % 255) for a, b in zip(sequences, sequences[1:]) if b != (a % 255) + 1)
 gaps = [b[0] - a[0] for a, b in zip(frames, frames[1:])]
-check("Pas de trou dans l'Art-Net", bool(gaps) and max(gaps) < 0.06, f"plus long écart {max(gaps) * 1000:.0f} ms" if gaps else "aucune trame")
+check("Aucune trame Art-Net perdue", bool(sequences) and lost == 0, f"{len(sequences)} trames reçues, {lost} perdue(s) ; plus long écart à la réception {max(gaps) * 1000:.0f} ms" if gaps else "aucune trame")
 if len(mem) >= 4:
     half = [m for t, m in mem if t >= mem[len(mem) // 2][0]]
     growth = max(half) - min(half)

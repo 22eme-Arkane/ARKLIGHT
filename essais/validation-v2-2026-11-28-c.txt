@@ -1,0 +1,6 @@
+[  0.01 min] Set improvisé de 30 min depuis la grille live (tirage reproductible)
+[  5.08 min] 158.2 124.0 BPM · 36 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 227 i/s, 0 en retard
+[  8.01 min] enregistrement à partir du temps 1013.3
+[  8.61 min] enregistrement arrêté au temps 1091.4
+[ 10.08 min] 320.4 124.0 BPM · 80 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 226 i/s, 0 en retard
+[ 15.01 min] 477.2 117.9 BPM · 113 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 233 i/s, 1 en retard

@@ -1,0 +1,23 @@
+[  0.01 min] Set improvisé de 30 min depuis la grille live (tirage reproductible)
+[  5.05 min] 157.2 124.0 BPM · 36 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 221 i/s, 2 en retard
+[  8.01 min] enregistrement à partir du temps 1013.3
+[  8.60 min] enregistrement arrêté au temps 1091.5
+[ 10.08 min] 320.4 124.0 BPM · 80 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 235 i/s, 2 en retard
+[ 15.01 min] 477.2 117.9 BPM · 113 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 230 i/s, 3 en retard
+[ 20.03 min] 630.4 135.0 BPM · 160 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 221 i/s, 3 en retard
+[ 20.03 min] enregistrement à partir du temps 2519.1
+[ 20.51 min] enregistrement arrêté au temps 2584.2
+[ 25.03 min] 792.4 121.9 BPM · 213 scènes lancées · DMX 44.0 Hz, 0 en retard · vidéo 227 i/s, 4 en retard
+[ 30.11 min] OK    Lancements sur la division de la quantification — 242/242 (dont 134 par OSC)
+[ 30.11 min] OK    État lumière juste après chaque lancement — 242/242 conformes
+[ 30.11 min] OK    Bascule au plus une trame DMX après la division — pire écart 23 ms, 0 lancement(s) en retard
+[ 30.12 min] OK    Masters, strobe, flash et noir sur le DMX — 103 essais
+[ 30.12 min] OK    Passages enregistrés dans la timeline — 2 passage(s), blocs posés : [12, 20]
+[ 30.12 min] OK    Horloge qui ne recule jamais — 43078 états, 0 recul(s)
+[ 30.12 min] OK    DMX régulier — 44.0 Hz, 79839 trames, 0 en retard (max 1.5 ms), 0 erreur(s)
+[ 30.12 min] ÉCHEC Vidéo sans image en retard — 222 i/s, 412883 images, 5 en retard
+[ 30.12 min] OK    Aucune trame Art-Net perdue — 79390 trames reçues, 0 perdue(s) ; plus long écart à la réception 142 ms
+[ 30.12 min] OK    Mémoire stable (seconde moitié) — 478 → 478 Mo, variation 0 Mo sur la seconde moitié
+[ 30.12 min] Actions jouées : arrêt de piste 18, case 55, flash 9, masters 34, noir 48, quantification 16, retour à la timeline 21, scène 108, scène (OSC) 134, strobe 12, tap tempo 7, tempo 16
+[ 30.12 min] 
+RÉSULTAT : À EXAMINER (9/10)

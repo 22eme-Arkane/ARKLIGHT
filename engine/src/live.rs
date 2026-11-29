@@ -11,6 +11,10 @@
 use arklight_live_protocol::show::{Clip, ClipContent, Show, TrackKind, fade_factor};
 use arklight_live_protocol::{LiveTrack, Masters, TrackPlay};
 
+/// Juste avant une bascule appliquée (en temps), on voit encore ce qui jouait : au-delà (retour
+/// en arrière dans la timeline, par exemple), la piste joue ce qu'elle joue maintenant.
+const PREV_WINDOW: f64 = 0.5;
+
 /// Pistes suivies par la grille (les suivantes restent sur la timeline).
 pub const MAX_TRACKS: usize = 16;
 
@@ -30,13 +34,19 @@ pub struct TrackLive {
     pub mode: TrackMode,
     /// bascule en attente : nouveau mode et instant (en temps)
     pub next: Option<(TrackMode, f64)>,
+    /// dernière bascule appliquée : mode d'avant et instant. La sortie vidéo et le lecteur
+    /// regardent parfois un instant juste avant la bascule (quelques ms) : ils doivent y
+    /// trouver ce qui jouait alors, même si la bascule vient d'être appliquée.
+    pub prev: Option<(TrackMode, f64)>,
 }
 
 impl TrackLive {
-    /// Mode à l'instant `beat` (la bascule en attente compte dès son instant).
+    /// Mode à l'instant `beat` (la bascule en attente compte dès son instant ; avant la dernière
+    /// bascule appliquée, c'est le mode d'avant).
     pub fn at(&self, beat: f64) -> TrackMode {
-        match self.next {
-            Some((mode, at)) if beat >= at => mode,
+        match (self.next, self.prev) {
+            (Some((mode, at)), _) if beat >= at => mode,
+            (_, Some((before, at))) if beat < at && beat >= at - PREV_WINDOW => before,
             _ => self.mode,
         }
     }
@@ -90,6 +100,7 @@ impl LiveRuntime {
         for (i, t) in self.snap.tracks.iter_mut().enumerate() {
             if let Some((mode, at)) = t.next {
                 if now >= at {
+                    t.prev = Some((t.mode, at));
                     t.mode = mode;
                     t.next = None;
                     if let Some(r) = &mut self.recording {
@@ -136,7 +147,7 @@ impl LiveRuntime {
             let mut tracks = [TrackLive::default(); MAX_TRACKS];
             for (i, t) in self.snap.tracks.iter().enumerate() {
                 if let Some(n) = track_of(i).filter(|n| *n < MAX_TRACKS) {
-                    tracks[n] = TrackLive { mode: mode_of(t.mode), next: t.next.map(|(m, at)| (mode_of(m), at)) };
+                    tracks[n] = TrackLive { mode: mode_of(t.mode), next: t.next.map(|(m, at)| (mode_of(m), at)), prev: t.prev.map(|(m, at)| (mode_of(m), at)) };
                 }
             }
             self.snap.tracks = tracks;
@@ -336,6 +347,9 @@ mod tests {
         live.commit(8.5);
         assert!(live.snap.tracks[4].next.is_none());
         assert_eq!(live.snap.tracks[4].mode, TrackMode::Slot { slot: 0, start: 8.0 });
+        // juste avant la bascule (sortie vidéo un peu en retard sur l'horloge) : l'ancien mode
+        assert_eq!(live.snap.mode(1, 4, 7.98), TrackMode::Timeline, "la bascule appliquée garde ce qui jouait avant");
+        assert_eq!(live.snap.mode(1, 4, 2.0), TrackMode::Slot { slot: 0, start: 8.0 }, "retour en arrière : ce qui joue maintenant");
     }
 
     #[test]

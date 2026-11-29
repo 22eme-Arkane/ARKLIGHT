@@ -26,8 +26,8 @@ seule constante, `ui/src/settings.rs`). Le plan d'intégration et le renommage r
 Workspace Rust unique, deux programmes séparés :
 
 - `engine/` (`arklight-live-engine`) — joue le show : horloge maître, rendu vidéo (wgpu), mapping,
-  sorties vidéo, DMX (Art-Net/sACN), entrées MIDI/OSC/tablette. Continue à jouer même si
-  l'interface est fermée ou plantée.
+  sorties vidéo, DMX (Art-Net/sACN), entrées MIDI/OSC/tablette, Ableton Link. Continue à jouer
+  même si l'interface est fermée ou plantée. Sert aussi la page tablette (`engine/web/`).
 - `ui/` (`arklight-live`, Slint) — édite et pilote le show. Ne fait jamais de temps réel critique.
   Fichiers `.slint` dans `ui/slint/`, traductions dans `ui/translations/`.
 - `protocol/` (`arklight-live-protocol`) — messages échangés et format du show, partagés par les deux programmes.
@@ -148,22 +148,45 @@ Plan et tranches : `docs/V1_PLAN.md`. Fait :
 - ✅ Fondus d'entrée et de sortie des clips vidéo et des cues (`fade_in` / `fade_out`, en temps).
 - Validation : `scripts/validation-v1.py` (joue le morceau de démo en entier et vérifie le DMX envoyé).
 
-## Version suivante : V2 — Live
+## V2 — Live : faite (28/11/2026), validation en cours (`scripts/validation-v2.py`)
 
-Cahier des charges : grille live, scènes, quantification ; enregistrement live vers timeline ;
-Ableton Link ; interface tablette. Validation : un set improvisé de 30 min.
-Avant un vrai show : endurance de 8 h, essai sur un vrai node Art-Net et un vrai contrôleur MIDI.
+Plan et tranches : `docs/V2_PLAN.md`. Fait :
+- ✅ Grille live (vue Session façon Ableton) : `Show::scenes`, `Show::live` (cases), `Show::quantize`
+  (`protocol/src/show.rs`). Chaque piste suit la timeline, une case ou rien (`engine/src/live.rs`) ;
+  lancements quantifiés (aucune, temps, mesure, 4 mesures) qui basculent vidéo et DMX au même temps ;
+  scène = toutes ses cases (les pistes sans case s'arrêtent) ; « Retour à la timeline ».
+- ✅ Masters toujours visibles (pages Timeline et Live) : vidéo, lumière, strobe et flash maintenus, noir.
+- ✅ Page Live (`ui/slint/live.slint`) : grille, scènes, cases en attente qui clignotent, inspecteur
+  (créer, couleur, effet, fondu, média, pattern, supprimer). Grille de démo dans `shows/demo-morceau.json`.
+- ✅ Enregistrement live → timeline (`set_record`) : chaque passage devient un bloc, la plage est écrasée.
+- ✅ Tablette : page web + WebSocket servis par le moteur (`engine/src/web.rs`, `engine/web/tablette.html`,
+  port 47811, actions seulement) ; OSC en entrée (`engine/src/osc.rs`, port 8000, adresses `/arklight/…`).
+- ✅ Ableton Link (`engine/src/link.rs`) : **implémentation native du protocole** (la bibliothèque
+  d'Ableton est GPLv2) ; vérifiée entre deux participants ARKLIGHT, **pas encore avec un vrai
+  logiciel Link** (à essayer avec Ableton Live ou Rekordbox).
+- Protocole version 3 (`docs/PROTOCOLE.md`). Essai : `.\scripts\essai-v2.ps1`.
+- Avant un vrai show : endurance de 8 h, essai sur un vrai node Art-Net, un vrai contrôleur MIDI,
+  une vraie tablette en Wi-Fi et un vrai logiciel Link.
+
+## Version suivante : V3 — Mapping
+
+Cahier des charges : surfaces, déformation coins et grille, masques, multi-sorties, mur de télés.
+Validation : projection mappée sur un volume. Fonctions proposées pour la V2 et pas encore faites :
+animations de paramètres, Dashboard, crossfader A/B, decks, réactivité audio.
 
 ## Commandes
 
 ```
-cargo run -p arklight-live-engine -- --help    # moteur (options : clip, sortie, Art-Net, projecteur…)
+cargo run -p arklight-live-engine -- --help    # moteur (options : clip, sortie, Art-Net, tablette, OSC, Link…)
 cargo run -p arklight-live-ui                   # interface (lance le moteur s'il ne tourne pas)
 cargo test --workspace
 .\scripts\essai-v0.ps1                         # essai V0 : clip de test + PAR + interface
 .\scripts\essai-v1.ps1                         # essai V1 : morceau de démo + interface
+.\scripts\essai-v2.ps1                         # essai V2 : grille live + interface (page Live), -Link pour Ableton Link
 python scripts/surveillance.py 3600 journal.txt # surveillance d'un test d'endurance (moteur lancé avec --artnet 127.0.0.1)
 python scripts/validation-v1.py rapport.txt     # validation V1 (moteur lancé avec --show shows/demo-morceau.json --artnet 127.0.0.1)
+python scripts/validation-v2.py 1800 rapport.txt # validation V2 : set improvisé de 30 min (moteur : --show shows/demo-morceau.json --artnet 127.0.0.1 --output window --web 127.0.0.1:47811 --osc 127.0.0.1:8000)
+cargo test -p arklight-live-engine -- --ignored link  # Link sur de vraies sockets (boucle locale)
 ```
 
 ## Autres références

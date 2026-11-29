@@ -311,6 +311,32 @@ impl PreparedShow {
         }
     }
 
+    /// Instants où le contenu vidéo change dans ]`from`, `to`] : début et fin des clips de la
+    /// timeline, bascules de la grille (à venir et juste passées). Juste avant une bascule, la
+    /// dernière image peut ne durer qu'une fraction de milliseconde : le lecteur la prépare
+    /// exprès, sa prévision par pas de 1/60 s pouvant passer par-dessus (essai V2).
+    pub fn video_edges(&self, from: f64, to: f64, live: &LiveSnapshot, out: &mut Vec<f64>) {
+        out.clear();
+        let mut add = |e: f64| {
+            if e > from && e <= to && !out.contains(&e) {
+                out.push(e);
+            }
+        };
+        for layer in self.video.iter().filter(|l| l.audible) {
+            for p in &layer.clips {
+                add(p.start);
+                add(p.end);
+            }
+            if live.rev == self.rev {
+                if let Some(t) = live.tracks.get(layer.track) {
+                    for (_, at) in t.next.iter().chain(t.prev.iter()) {
+                        add(*at);
+                    }
+                }
+            }
+        }
+    }
+
     /// Premières images des cases vidéo de la grille (clip, position) : préparées à l'avance pour
     /// qu'un lancement immédiat (quantification « aucune ») ne montre jamais une image en retard.
     pub fn slot_first_frames(&self, out: &mut Vec<(Arc<Clip>, f64)>) {
@@ -424,7 +450,7 @@ mod tests {
 
     const NOLIVE: LiveSnapshot = LiveSnapshot {
         rev: 0,
-        tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None }; crate::live::MAX_TRACKS],
+        tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None, prev: None }; crate::live::MAX_TRACKS],
         masters: arklight_live_protocol::Masters { video: 1.0, light: 1.0, strobe: false, flash: false },
     };
 
@@ -500,6 +526,41 @@ mod tests {
         // drop : le pattern de L2 rougit le PAR sur le pas 1 (gate), par-dessus le flash blanc de L1
         p.light_at(64.0 + 0.1, &NOLIVE, &mut out);
         assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.165, 0.165] });
+    }
+
+    #[test]
+    fn video_edges_include_pending_switches() {
+        let mut show = Show::empty("t");
+        show.tracks[3].clips.push(ShowClip {
+            id: "v".into(),
+            start: 8.0,
+            length: 8.0,
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: "absent.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+        });
+        let (p, _) = prepare(show, 3, None, None).unwrap();
+        let mut live = NOLIVE;
+        live.rev = 3;
+        live.tracks[3].next = Some((TrackMode::Stopped, 12.0));
+        let mut out = Vec::new();
+        p.video_edges(4.0, 20.0, &live, &mut out);
+        assert_eq!(out, vec![12.0], "média illisible : seule la bascule à venir compte");
+        // avec un média lisible, les bords du clip comptent aussi
+        let dir = std::env::temp_dir().join(format!("arklight-live-edges-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("e.mov");
+        crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
+        let mut show = Show::empty("t");
+        show.tracks[3].clips.push(ShowClip {
+            id: "v".into(),
+            start: 8.0,
+            length: 8.0,
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+        });
+        let (p, _) = prepare(show, 3, None, None).unwrap();
+        p.video_edges(4.0, 20.0, &live, &mut out);
+        out.sort_by(f64::total_cmp);
+        assert_eq!(out, vec![8.0, 12.0, 16.0]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

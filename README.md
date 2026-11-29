@@ -23,7 +23,7 @@ Workspace Rust, deux programmes qui communiquent en local :
 
 | Dossier   | Programme              | Rôle |
 |-----------|------------------------|------|
-| `engine/` | `arklight-live-engine` | Moteur : horloge, rendu vidéo, mapping, sortie DMX, entrées MIDI/OSC |
+| `engine/` | `arklight-live-engine` | Moteur : horloge, rendu vidéo, mapping, sortie DMX, entrées MIDI/OSC, Ableton Link, page tablette |
 | `ui/`     | `arklight-live`        | Interface Slint : timeline, séquenceur, grille live, éditeurs, simulateur |
 | `protocol/` | `arklight-live-protocol` | Messages entre l'interface et le moteur (`docs/PROTOCOLE.md`) |
 
@@ -42,6 +42,7 @@ cargo test --workspace
 
 Essai de la V0 (clip HAP de test + PAR Art-Net + interface) : `.\scripts\essai-v0.ps1`.
 Essai de la V1 (morceau de démo joué depuis la timeline) : `.\scripts\essai-v1.ps1`.
+Essai de la V2 (grille live, tablette, OSC, Ableton Link) : `.\scripts\essai-v2.ps1`.
 
 ## Feuille de route
 

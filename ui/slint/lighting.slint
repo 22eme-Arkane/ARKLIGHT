@@ -32,6 +32,8 @@ export struct CueFxView {
     spread: string,
     color-from: string,
     movement: string,
+    /// réactivité audio : « none », « level », « bass », « mid », « high »
+    audio: string,
     color: color,
 }
 
@@ -289,6 +291,12 @@ export component LightingPage inherits Rectangle {
                         spacing: 3px;
                         for m in [{ key: "none", label: @tr("Aucun") }, { key: "circle", label: @tr("Cercle") }, { key: "eight", label: @tr("Huit") }, { key: "sweep", label: @tr("Balayage") }]:
                             ToolButton { text: m.label; active: root.cue.movement == m.key; clicked => { root.light-edit("movement", m.key); } }
+                    }
+                    Label { text: @tr("Réactivité au son (entrée audio, page Réglages)"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for a in [{ key: "none", label: @tr("Aucune") }, { key: "level", label: @tr("Niveau") }, { key: "bass", label: @tr("Basses") }, { key: "mid", label: @tr("Médiums") }, { key: "high", label: @tr("Aigus") }]:
+                            ToolButton { text: a.label; active: root.cue.audio == a.key; clicked => { root.light-edit("audio", a.key); } }
                     }
                 }
             }

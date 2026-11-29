@@ -106,6 +106,54 @@ fn refresh(app: &AppWindow, show: &Show) {
     refresh_live(app, show);
     crate::mapping_view::refresh(app, show);
     crate::lighting_view::refresh(app, show);
+    crate::simulator::show_changed(show);
+    app.set_sim_fixtures(show.fixtures.len() as i32);
+    let strings = |v: Vec<String>| ModelRc::from(Rc::new(VecModel::from(v.into_iter().map(SharedString::from).collect::<Vec<_>>())));
+    app.set_net_osc_out(strings(show.network.osc_out.clone()));
+    app.set_net_artnet_in(strings(show.network.artnet_in.iter().map(|u| u.to_string()).collect()));
+    app.set_video_outputs(strings(show.mapping.outputs.iter().map(|o| o.name.clone()).collect()));
+}
+
+/// Page Sorties : destinations OSC et univers Art-Net reçus (rangés dans le show).
+pub fn net_edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) -> Result<(), String> {
+    let arg = arg.trim();
+    match what {
+        "add_osc" => {
+            let target: std::net::SocketAddr = arg.parse().map_err(|_| format!("« {arg} » : adresse:port attendu (192.168.1.30:9000)"))?;
+            edit(app, link, |s| {
+                if !s.network.osc_out.contains(&target.to_string()) {
+                    s.network.osc_out.push(target.to_string());
+                }
+            });
+        }
+        "remove_osc" => {
+            let i: usize = arg.parse().map_err(|_| "ligne inconnue".to_string())?;
+            edit(app, link, |s| {
+                if i < s.network.osc_out.len() {
+                    s.network.osc_out.remove(i);
+                }
+            });
+        }
+        "add_artnet" => {
+            let u: u16 = arg.parse().ok().filter(|u| *u < 32768).ok_or_else(|| format!("« {arg} » : numéro d'univers attendu (0 à 32767)"))?;
+            edit(app, link, |s| {
+                if !s.network.artnet_in.contains(&u) {
+                    s.network.artnet_in.push(u);
+                    s.network.artnet_in.sort_unstable();
+                }
+            });
+        }
+        "remove_artnet" => {
+            let i: usize = arg.parse().map_err(|_| "ligne inconnue".to_string())?;
+            edit(app, link, |s| {
+                if i < s.network.artnet_in.len() {
+                    s.network.artnet_in.remove(i);
+                }
+            });
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// Modifie le show affiché, l'affiche et l'envoie au moteur (pour les autres pages).

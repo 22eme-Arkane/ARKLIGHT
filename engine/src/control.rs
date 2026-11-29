@@ -56,6 +56,7 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     let mut discarding = false;
     let mut buf = [0u8; 4096];
     let mut next_state = Instant::now();
+    let mut watch_dmx = false;
     loop {
         if shared.quitting() {
             return Ok(());
@@ -67,7 +68,7 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
                     if b == b'\n' {
                         if !discarding {
                             let line = String::from_utf8_lossy(&pending).into_owned();
-                            handle_line(line.trim(), &mut stream, shared)?;
+                            handle_line(line.trim(), &mut stream, shared, &mut watch_dmx)?;
                         }
                         pending.clear();
                         discarding = false;
@@ -87,12 +88,15 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         let now = Instant::now();
         if now >= next_state {
             send(&mut stream, &Message::State(shared.state()))?;
+            if watch_dmx {
+                send(&mut stream, &Message::Dmx { universes: shared.dmx_frames() })?;
+            }
             next_state = now + STATE_PERIOD;
         }
     }
 }
 
-fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared) -> std::io::Result<()> {
+fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &mut bool) -> std::io::Result<()> {
     if line.is_empty() {
         return Ok(());
     }
@@ -137,6 +141,7 @@ fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared) -> std::io::
                 Err(errors) => send(stream, &Message::ShowLoaded { ok: false, errors })?,
             }
         }
+        Command::WatchDmx { on } => *watch_dmx = on,
         Command::Quit { force } => {
             if shared.transport().playing && !force {
                 send(stream, &Message::Error { message: "lecture en cours : arrêt du moteur refusé".into() })?;

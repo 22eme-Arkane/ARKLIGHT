@@ -328,6 +328,7 @@ pub fn run(shared: &Arc<Shared>) {
 
         // univers d'un autre logiciel (entrée Art-Net) : fusion HTP
         shared.merge_artnet_in(&mut universes);
+        shared.store_dmx_frames(&universes);
         let mut errors = 0u64;
         let mut last_error = None;
         for (u, data) in &universes {

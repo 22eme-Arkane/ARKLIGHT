@@ -4,6 +4,7 @@
 //! répond pas, et recopie son état dans la fenêtre. L'interface ne bloque jamais sur le moteur.
 
 use crate::AppWindow;
+use slint::Model;
 use arklight_live_protocol::{Action, Command, EngineState, MAX_LINE, Message, PORT, PROTOCOL_VERSION, encode};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -99,6 +100,8 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
         return e.to_string();
     }
     let mut show_rev: Option<u64> = None;
+    // trames DMX demandées pour le simulateur 3D (page affichée)
+    let mut watching = false;
     set_link(app, Link::Connected, String::new());
 
     let mut pending: Vec<u8> = Vec::with_capacity(8192);
@@ -117,6 +120,13 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return "interface fermée".into(),
+            }
+        }
+        let want = crate::simulator::WATCH.load(std::sync::atomic::Ordering::Relaxed);
+        if want != watching {
+            watching = want;
+            if let Err(e) = send(&mut stream, &Command::WatchDmx { on: want }) {
+                return e.to_string();
             }
         }
         // messages du moteur
@@ -156,6 +166,11 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
                         }
                         Ok(Message::Hello { .. }) => {}
                         Ok(Message::Error { message }) => warning = message,
+                        Ok(Message::Dmx { universes }) => {
+                            if let Ok(mut f) = crate::simulator::FRAMES.lock() {
+                                *f = universes;
+                            }
+                        }
                         Err(_) => {}
                     }
                     pending.clear();
@@ -203,6 +218,28 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_midi_clock(s.clock_source == arklight_live_protocol::ClockSource::MidiClock);
     app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);
     app.set_link_peers(s.link.peers as i32);
+    app.set_audio_clock(s.clock_source == arklight_live_protocol::ClockSource::Audio);
+    app.set_audio_on(s.audio.enabled);
+    let devices: Vec<slint::SharedString> = s.audio.devices.iter().map(|d| d.as_str().into()).collect();
+    if app.get_audio_devices().row_count() != devices.len() || devices.iter().enumerate().any(|(i, d)| app.get_audio_devices().row_data(i).as_ref() != Some(d)) {
+        app.set_audio_devices(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(devices))));
+    }
+    app.set_audio_device(s.audio.device.clone().into());
+    app.set_audio_level(s.audio.level as f32);
+    app.set_audio_bass(s.audio.bass as f32);
+    app.set_audio_mid(s.audio.mid as f32);
+    app.set_audio_high(s.audio.high as f32);
+    app.set_audio_bpm(if s.audio.bpm > 0.0 { format!("{:.1}", s.audio.bpm).into() } else { "".into() });
+    app.set_audio_error(s.audio.last_error.clone().into());
+    // page Sorties
+    app.set_video_late(s.video.late_frames.to_string().into());
+    app.set_dmx_universes(s.dmx.universes.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(", ").into());
+    app.set_dmx_late(s.dmx.late_ticks.to_string().into());
+    app.set_dmx_errors(s.dmx.send_errors.to_string().into());
+    app.set_net_osc_sent(s.network.osc_sent.to_string().into());
+    app.set_net_artnet_received(s.network.artnet_received.to_string().into());
+    app.set_net_error(s.network.last_error.clone().into());
+    crate::simulator::engine_state(&s.dmx.fixtures);
     app.set_map_test_pattern(s.video.test_pattern);
     crate::lighting_view::engine_state(app, &s.dmx.fixtures, &s.palette);
     app.set_remote_urls(s.remote.web_urls.join("  ·  ").into());

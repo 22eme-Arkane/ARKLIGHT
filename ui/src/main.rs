@@ -11,6 +11,7 @@ mod lighting_view;
 mod mapping_view;
 mod settings;
 mod show_view;
+mod simulator;
 mod updates;
 
 use arklight_live_protocol::{Action, ClockSource};
@@ -21,6 +22,12 @@ use std::rc::Rc;
 slint::include_modules!();
 
 fn main() -> Result<(), slint::PlatformError> {
+    // rendu par wgpu : le simulateur 3D partage la carte graphique de l'interface (limites
+    // normales de wgpu, carte la plus puissante sur les portables à deux cartes)
+    let mut wgpu_settings = slint::wgpu_30::WGPUSettings::default();
+    wgpu_settings.device_required_limits = slint::wgpu_30::wgpu::Limits::default();
+    wgpu_settings.power_preference = slint::wgpu_30::wgpu::PowerPreference::HighPerformance;
+    slint::BackendSelector::new().require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(wgpu_settings)).select()?;
     let app = AppWindow::new()?;
     let settings = Rc::new(RefCell::new(Settings::load()));
 
@@ -89,9 +96,11 @@ fn main() -> Result<(), slint::PlatformError> {
                 "blackout" => Action::SetBlackout { on: !weak.upgrade().is_some_and(|a| a.get_blackout()) },
                 // INT → MIDI → LINK → INT
                 "clock_source" => Action::SetClockSource {
-                    source: match weak.upgrade().map(|a| (a.get_midi_clock(), a.get_link_clock())) {
-                        Some((true, _)) => ClockSource::Link,
-                        Some((_, true)) => ClockSource::Internal,
+                    // INT → MIDI → LINK → AUDIO → INT
+                    source: match weak.upgrade().map(|a| (a.get_midi_clock(), a.get_link_clock(), a.get_audio_clock())) {
+                        Some((true, _, _)) => ClockSource::Link,
+                        Some((_, true, _)) => ClockSource::Audio,
+                        Some((_, _, true)) => ClockSource::Internal,
                         _ => ClockSource::MidiClock,
                     },
                 },
@@ -291,6 +300,33 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_save_show(move || {
             if let (Err(e), Some(app)) = (show_view::save(), weak.upgrade()) {
                 app.set_engine_error(e.into());
+            }
+        });
+    }
+
+    // entrée audio (page Réglages) : numéro de l'entrée, -1 pour celle par défaut
+    {
+        let link = link.clone();
+        app.on_audio_input(move |on, device| link.action(Action::SetAudioInput { on, device: u32::try_from(device).ok() }));
+    }
+    // page Sorties
+    on_edit!(on_net_edit, |a, l, what, arg| if let Err(e) = show_view::net_edit(&a, &l, &what, &arg) {
+        a.set_engine_error(e.into());
+    });
+    // page Simulateur : rendu 3D dans la carte graphique de Slint, lumière recalculée 30 fois par seconde
+    if let Err(e) = simulator::install(&app) {
+        eprintln!("simulateur 3D indisponible : {e:?}");
+    }
+    app.on_sim_orbit(|dx, dy| simulator::orbit(dx, dy));
+    app.on_sim_pan(|dx, dy, h| simulator::pan(dx, dy, h));
+    app.on_sim_zoom(|s| simulator::zoom(s));
+    app.on_sim_preset(|n| simulator::preset(&n));
+    let sim_timer = slint::Timer::default();
+    {
+        let weak = app.as_weak();
+        sim_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(33), move || {
+            if let Some(app) = weak.upgrade() {
+                simulator::tick(&app);
             }
         });
     }

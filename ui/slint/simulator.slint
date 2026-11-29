@@ -1,0 +1,80 @@
+// Page Simulateur : la scène en 3D (moteur de rendu d'ARKLIGHT), projecteurs pilotés par les
+// trames DMX réellement envoyées par le moteur. Glisser : tourner autour ; clic droit ou
+// Maj + glisser : déplacer ; molette : zoom. Rendu côté Rust (ui/src/simulator.rs).
+
+import { Theme, ToolButton } from "theme.slint";
+
+export component SimulatorPage inherits Rectangle {
+    in property <image> view;
+    in property <string> gpu;
+    in property <int> fixtures;
+    out property <length> view-width: area.width;
+    out property <length> view-height: area.height;
+    callback orbit(float, float);
+    callback pan(float, float, float);
+    callback zoom(float);
+    callback preset(string);
+    background: Theme.bg;
+
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 6px;
+            height: 44px;
+            Text { text: @tr("Simulateur 3D"); color: Theme.text; font-weight: 700; vertical-alignment: center; }
+            Rectangle { width: 12px; }
+            ToolButton { text: @tr("Perspective"); clicked => { root.preset("persp"); } }
+            ToolButton { text: @tr("Face"); clicked => { root.preset("front"); } }
+            ToolButton { text: @tr("Dessus"); clicked => { root.preset("top"); } }
+            ToolButton { text: @tr("Côté"); clicked => { root.preset("side"); } }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                vertical-alignment: center;
+                color: Theme.muted;
+                font-size: Theme.small;
+                text: @tr("{} projecteurs · DMX envoyé par le moteur · {}", root.fixtures, root.gpu);
+            }
+        }
+        area := Rectangle {
+            background: Theme.output-bg;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.view;
+                image-fit: fill;
+            }
+            touch := TouchArea {
+                property <length> last-x;
+                property <length> last-y;
+                property <bool> panning;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down {
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                        self.panning = e.button == PointerEventButton.right || e.modifiers.shift;
+                    }
+                }
+                moved => {
+                    if self.pressed {
+                        if self.panning {
+                            root.pan((self.mouse-x - self.last-x) / 1px, (self.mouse-y - self.last-y) / 1px, self.height / 1px);
+                        } else {
+                            root.orbit((self.mouse-x - self.last-x) / 1px, (self.mouse-y - self.last-y) / 1px);
+                        }
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                    }
+                }
+                scroll-event(e) => {
+                    root.zoom(e.delta-y / 60px);
+                    accept
+                }
+            }
+            if root.fixtures == 0: Text {
+                text: @tr("Aucun projecteur patché : ajoute-les dans la page Lumière.");
+                color: Theme.muted;
+            }
+        }
+    }
+}

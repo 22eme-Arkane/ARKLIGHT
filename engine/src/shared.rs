@@ -63,6 +63,8 @@ pub struct Shared {
     pub osc_events: Mutex<Vec<String>>,
     /// univers Art-Net reçus d'un autre logiciel : (univers, données, heure)
     artnet_in: Mutex<Vec<(u16, [u8; 512], std::time::Instant)>>,
+    /// dernières trames DMX envoyées (simulateur 3D de l'interface)
+    dmx_frames: Mutex<Vec<(u16, [u8; 512])>>,
     /// port d'envoi de notre Art-Net (nos trames reçues en retour sont ignorées)
     artnet_out_port: AtomicU16,
 }
@@ -89,6 +91,7 @@ impl Shared {
             network: Mutex::new(NetworkState::default()),
             osc_events: Mutex::new(Vec::new()),
             artnet_in: Mutex::new(Vec::new()),
+            dmx_frames: Mutex::new(Vec::new()),
             artnet_out_port: AtomicU16::new(0),
         }
     }
@@ -135,6 +138,34 @@ impl Shared {
             }
             None => v.push((universe, data, now)),
         }
+    }
+
+    /// Garde une copie des trames envoyées (sans attendre : si un client lit en ce moment,
+    /// cette image est sautée). Pas d'allocation tant que le nombre d'univers ne change pas.
+    pub fn store_dmx_frames(&self, universes: &[(u16, [u8; 512])]) {
+        let Ok(mut v) = self.dmx_frames.try_lock() else { return };
+        if v.len() != universes.len() {
+            v.clear();
+            v.extend_from_slice(universes);
+        } else {
+            v.copy_from_slice(universes);
+        }
+    }
+
+    /// Trames DMX envoyées, pour le protocole (univers, octets en hexadécimal).
+    pub fn dmx_frames(&self) -> Vec<arklight_live_protocol::DmxFrame> {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        lock(&self.dmx_frames)
+            .iter()
+            .map(|(u, data)| {
+                let mut s = String::with_capacity(1024);
+                for b in data {
+                    s.push(HEX[(b >> 4) as usize] as char);
+                    s.push(HEX[(b & 15) as usize] as char);
+                }
+                arklight_live_protocol::DmxFrame { universe: *u, data: s }
+            })
+            .collect()
     }
 
     /// Fusionne (HTP) les univers reçus depuis moins de 2 s dans `universes`.

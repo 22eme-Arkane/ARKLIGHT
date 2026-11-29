@@ -55,6 +55,13 @@ fn apply_with(shared: &Shared, action: &Action, echo: bool) {
     if live_action(shared, action, echo) {
         return;
     }
+    // horloge sur l'audio : l'entrée audio est ouverte si elle ne l'était pas
+    if let Action::SetClockSource { source: ClockSource::Audio } = action {
+        let mut a = lock(&shared.audio_control);
+        if !a.0 {
+            a.0 = true;
+        }
+    }
     let mut t = lock(&shared.transport);
     match action {
         Action::Play => t.clock.start(),

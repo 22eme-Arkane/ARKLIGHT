@@ -3,7 +3,7 @@
 use crate::engine_link::EngineLink;
 use crate::show_view;
 use crate::{AppWindow, CueFxView, FixtureRow};
-use arklight_live_protocol::lighting::{ColorFrom, FixtureDef, Movement, harmonies};
+use arklight_live_protocol::lighting::{AudioBand, ColorFrom, FixtureDef, Movement, harmonies};
 use arklight_live_protocol::show::{ClipContent, CueEffect, FixturePatch, LightCue, Show};
 use arklight_live_protocol::FixtureView;
 use slint::{Color, ModelRc, VecModel};
@@ -169,6 +169,13 @@ fn refresh_cue(app: &AppWindow, show: &Show) {
         Movement::Sweep { .. } => "sweep",
     };
     let spread = format!("{}", q.fx.spread);
+    let audio = match q.fx.audio {
+        AudioBand::None => "none",
+        AudioBand::Level => "level",
+        AudioBand::Bass => "bass",
+        AudioBand::Mid => "mid",
+        AudioBand::High => "high",
+    };
     app.set_light_cue(CueFxView {
         exists: true,
         name: q.name.as_str().into(),
@@ -176,6 +183,7 @@ fn refresh_cue(app: &AppWindow, show: &Show) {
         spread: spread.into(),
         color_from: color_from.into(),
         movement: movement.into(),
+        audio: audio.into(),
         color: rgb(q.color, 1.0),
     });
     let h: Vec<Color> = harmonies(q.color).into_iter().map(|(_, c)| rgb(c, 1.0)).collect();
@@ -338,6 +346,15 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 "eight" => Movement::Eight { center: [0.5, 0.4], size: 0.25, beats },
                 "sweep" => Movement::Sweep { center: [0.5, 0.35], size: 0.3, beats },
                 _ => Movement::None,
+            };
+        }),
+        "audio" => edit_cue(app, link, |q, _| {
+            q.fx.audio = match arg {
+                "level" => AudioBand::Level,
+                "bass" => AudioBand::Bass,
+                "mid" => AudioBand::Mid,
+                "high" => AudioBand::High,
+                _ => AudioBand::None,
             };
         }),
         _ => {}

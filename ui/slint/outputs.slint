@@ -1,0 +1,156 @@
+// Page Sorties : tout ce qui sort du moteur et tout ce qu'il reçoit d'autres logiciels —
+// sorties vidéo, DMX (Art-Net), sortie OSC (temps, mesures, tempo, scènes), entrée Art-Net
+// fusionnée, Ableton Link, tablette. Les destinations sont rangées dans le show (`network`).
+
+import { Theme, ToolButton } from "theme.slint";
+
+component SectionTitle inherits Text {
+    color: Theme.muted;
+    font-size: Theme.tiny;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+component Info inherits Text {
+    color: Theme.text;
+    font-size: Theme.small;
+    wrap: word-wrap;
+}
+
+/// Saisie d'une valeur, validée par Entrée ou par le bouton « Ajouter ».
+component AddField inherits HorizontalLayout {
+    in property <string> placeholder;
+    callback add(string);
+    spacing: 6px;
+    alignment: start;
+    Rectangle {
+        width: 220px;
+        height: 28px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.accent : Theme.line;
+        background: Theme.panel-2;
+        input := TextInput {
+            x: 8px;
+            width: parent.width - 16px;
+            color: Theme.text;
+            font-family: Theme.mono;
+            vertical-alignment: center;
+            accepted => { root.add(self.text); self.text = ""; }
+        }
+        if input.text == "": Text {
+            x: 8px;
+            text: root.placeholder;
+            color: Theme.muted;
+            font-family: Theme.mono;
+            vertical-alignment: center;
+        }
+    }
+    ToolButton { text: @tr("Ajouter"); clicked => { root.add(input.text); input.text = ""; } }
+}
+
+export component OutputsPage inherits Rectangle {
+    // vidéo
+    in property <bool> video-running;
+    in property <string> video-output;
+    in property <string> video-fps;
+    in property <string> video-late;
+    in property <[string]> video-outputs;
+    // DMX
+    in property <string> dmx-target;
+    in property <string> dmx-universes;
+    in property <string> dmx-rate;
+    in property <string> dmx-late;
+    in property <string> dmx-errors;
+    // liaisons
+    in property <[string]> osc-out;
+    in property <string> osc-sent;
+    in property <[string]> artnet-in;
+    in property <string> artnet-received;
+    in property <string> network-error;
+    in property <int> link-peers;
+    in property <bool> link-clock;
+    in property <string> remote-urls;
+    in property <string> remote-osc;
+    callback add-osc(string);
+    callback remove-osc(int);
+    callback add-artnet(string);
+    callback remove-artnet(int);
+    background: Theme.bg;
+
+    Flickable {
+        content-height: max(self.height, content.preferred-height);
+        content := VerticalLayout {
+            padding: 32px;
+            spacing: 22px;
+            alignment: start;
+            Text { text: @tr("Sorties"); color: Theme.text; font-size: 20px; font-weight: 700; }
+
+            VerticalLayout {
+                spacing: 6px;
+                SectionTitle { text: @tr("VIDÉO"); }
+                Info {
+                    text: root.video-running ? @tr("{} · {} i/s · {} images en retard", root.video-output, root.video-fps, root.video-late) : @tr("Sortie vidéo arrêtée.");
+                    color: root.video-running ? Theme.text : Theme.muted;
+                }
+                for o in root.video-outputs: Info { text: "· " + o; color: Theme.muted; }
+                Info { text: @tr("Écrans, surfaces et masques : page Mapping."); color: Theme.muted; }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                SectionTitle { text: @tr("LUMIÈRE (ART-NET)"); }
+                Info { text: @tr("Vers {} · univers {} · {} trames/s", root.dmx-target, root.dmx-universes, root.dmx-rate); }
+                Info { text: @tr("Trames en retard : {} · erreurs d'envoi : {}", root.dmx-late, root.dmx-errors); color: Theme.muted; }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                SectionTitle { text: @tr("SORTIE OSC (AUTRES LOGICIELS)"); }
+                Info {
+                    text: @tr("Envoyés à chaque temps : /arklight/beat, /arklight/bar, /arklight/bpm, et /arklight/scene/N à chaque scène lancée. Un deuxième ARKLIGHT qui reçoit ces messages lance les mêmes scènes.");
+                    color: Theme.muted;
+                }
+                for target[i] in root.osc-out: HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    height: 28px;
+                    Text { text: target; color: Theme.text; font-family: Theme.mono; vertical-alignment: center; min-width: 220px; }
+                    ToolButton { text: @tr("Retirer"); clicked => { root.remove-osc(i); } }
+                }
+                AddField { placeholder: "192.168.1.30:9000"; add(t) => { root.add-osc(t); } }
+                Info { text: @tr("Messages envoyés : {}", root.osc-sent); color: Theme.muted; }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                SectionTitle { text: @tr("ENTRÉE ART-NET (FUSIONNÉE)"); }
+                Info {
+                    text: @tr("Univers envoyés par un autre logiciel lumière, fusionnés avec ceux d'ARKLIGHT (le plus fort l'emporte) puis renvoyés aux projecteurs.");
+                    color: Theme.muted;
+                }
+                for u[i] in root.artnet-in: HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    height: 28px;
+                    Text { text: @tr("Univers {}", u); color: Theme.text; vertical-alignment: center; min-width: 220px; }
+                    ToolButton { text: @tr("Retirer"); clicked => { root.remove-artnet(i); } }
+                }
+                AddField { placeholder: "1"; add(t) => { root.add-artnet(t); } }
+                Info { text: @tr("Trames reçues : {}", root.artnet-received); color: Theme.muted; }
+            }
+
+            if root.network-error != "": Text { text: root.network-error; color: Theme.accent-2; font-size: Theme.small; wrap: word-wrap; }
+
+            VerticalLayout {
+                spacing: 6px;
+                SectionTitle { text: @tr("ABLETON LINK, TABLETTE, OSC REÇU"); }
+                Info {
+                    text: root.link-clock ? @tr("Link : {} participant(s) dans la session.", root.link-peers) : @tr("Link inactif (bouton d'horloge : LINK).");
+                }
+                Info { text: root.remote-urls == "" ? @tr("Interface tablette désactivée.") : @tr("Tablette : {}", root.remote-urls); color: Theme.muted; }
+                Info { text: root.remote-osc == "" ? @tr("OSC reçu : désactivé.") : @tr("OSC reçu : {}", root.remote-osc); color: Theme.muted; }
+            }
+        }
+    }
+}

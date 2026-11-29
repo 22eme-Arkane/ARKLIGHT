@@ -652,3 +652,120 @@ msgstr "Figure eight"
 
 msgid "Balayage"
 msgstr "Sweep"
+
+msgid "ENTRÉE AUDIO"
+msgstr "AUDIO INPUT"
+
+msgid "Écoute une entrée de l'ordinateur (micro, carte son, sortie de la table de mixage) : niveau, basses, médiums, aigus et tempo détecté, pour les cues réactives au son et l'horloge AUDIO."
+msgstr "Listens to a computer input (microphone, sound card, mixing desk output): level, bass, mids, highs and detected tempo, for sound-reactive cues and the AUDIO clock."
+
+msgid "Désactivée"
+msgstr "Off"
+
+msgid "Entrée par défaut"
+msgstr "Default input"
+
+msgid "Niveau"
+msgstr "Level"
+
+msgid "Basses"
+msgstr "Bass"
+
+msgid "Médiums"
+msgstr "Mids"
+
+msgid "Aigus"
+msgstr "Highs"
+
+msgid "Tempo : écoute en cours…"
+msgstr "Tempo: listening…"
+
+msgid "Tempo détecté : {} BPM — suivi par l'horloge"
+msgstr "Detected tempo: {} BPM — followed by the clock"
+
+msgid "Tempo détecté : {} BPM — bouton d'horloge sur AUDIO pour le suivre"
+msgstr "Detected tempo: {} BPM — set the clock button to AUDIO to follow it"
+
+msgid "Réactivité au son (entrée audio, page Réglages)"
+msgstr "Sound reactivity (audio input, Settings page)"
+
+msgid "Ajouter"
+msgstr "Add"
+
+msgid "{} · {} i/s · {} images en retard"
+msgstr "{} · {} fps · {} late frames"
+
+msgid "Sortie vidéo arrêtée."
+msgstr "Video output stopped."
+
+msgid "Écrans, surfaces et masques : page Mapping."
+msgstr "Screens, surfaces and masks: Mapping page."
+
+msgid "LUMIÈRE (ART-NET)"
+msgstr "LIGHTING (ART-NET)"
+
+msgid "Vers {} · univers {} · {} trames/s"
+msgstr "To {} · universes {} · {} frames/s"
+
+msgid "Trames en retard : {} · erreurs d'envoi : {}"
+msgstr "Late frames: {} · send errors: {}"
+
+msgid "SORTIE OSC (AUTRES LOGICIELS)"
+msgstr "OSC OUTPUT (OTHER SOFTWARE)"
+
+msgid "Envoyés à chaque temps : /arklight/beat, /arklight/bar, /arklight/bpm, et /arklight/scene/N à chaque scène lancée. Un deuxième ARKLIGHT qui reçoit ces messages lance les mêmes scènes."
+msgstr "Sent on every beat: /arklight/beat, /arklight/bar, /arklight/bpm, and /arklight/scene/N whenever a scene is launched. A second ARKLIGHT receiving these messages launches the same scenes."
+
+msgid "Messages envoyés : {}"
+msgstr "Messages sent: {}"
+
+msgid "ENTRÉE ART-NET (FUSIONNÉE)"
+msgstr "ART-NET INPUT (MERGED)"
+
+msgid "Univers envoyés par un autre logiciel lumière, fusionnés avec ceux d'ARKLIGHT (le plus fort l'emporte) puis renvoyés aux projecteurs."
+msgstr "Universes sent by another lighting software, merged with ARKLIGHT's (highest takes precedence) and sent on to the fixtures."
+
+msgid "Univers {}"
+msgstr "Universe {}"
+
+msgid "Trames reçues : {}"
+msgstr "Frames received: {}"
+
+msgid "ABLETON LINK, TABLETTE, OSC REÇU"
+msgstr "ABLETON LINK, TABLET, OSC INPUT"
+
+msgid "Link : {} participant(s) dans la session."
+msgstr "Link: {} peer(s) in the session."
+
+msgid "Link inactif (bouton d'horloge : LINK)."
+msgstr "Link inactive (clock button: LINK)."
+
+msgid "Tablette : {}"
+msgstr "Tablet: {}"
+
+msgid "OSC reçu : désactivé."
+msgstr "OSC input: off."
+
+msgid "OSC reçu : {}"
+msgstr "OSC input: {}"
+
+msgid "Simulateur 3D"
+msgstr "3D simulator"
+
+msgid "Perspective"
+msgstr "Perspective"
+
+msgid "Face"
+msgstr "Front"
+
+msgid "Dessus"
+msgstr "Top"
+
+msgid "Côté"
+msgstr "Side"
+
+msgid "{} projecteurs · DMX envoyé par le moteur · {}"
+msgstr "{} fixtures · DMX sent by the engine · {}"
+
+msgid "Aucun projecteur patché : ajoute-les dans la page Lumière."
+msgstr "No fixture patched: add them in the Lighting page."

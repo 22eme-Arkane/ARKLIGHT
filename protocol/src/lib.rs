@@ -123,6 +123,8 @@ pub enum Command {
     MidiLearn { action: Option<show::ControlAction> },
     /// oublie la correspondance MIDI de cette action
     MidiForget { action: show::ControlAction },
+    /// trames DMX envoyées (simulateur 3D) : message `dmx` ~30 fois par seconde tant que `on`
+    WatchDmx { on: bool },
     /// arrête le moteur (refusé pendant la lecture, sauf `force`)
     Quit {
         #[serde(default)]
@@ -142,6 +144,30 @@ pub enum Message {
     ShowLoaded { ok: bool, errors: Vec<String> },
     /// commande refusée ou illisible ; le moteur continue
     Error { message: String },
+    /// trames DMX envoyées (après `watch_dmx`)
+    Dmx { universes: Vec<DmxFrame> },
+}
+
+/// Une trame DMX : univers et 512 octets en hexadécimal (1024 caractères).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DmxFrame {
+    pub universe: u16,
+    pub data: String,
+}
+
+impl DmxFrame {
+    /// Les 512 octets (canaux manquants ou illisibles : 0).
+    pub fn bytes(&self) -> [u8; 512] {
+        let mut out = [0u8; 512];
+        let b = self.data.as_bytes();
+        for (i, o) in out.iter_mut().enumerate() {
+            let hex = |c: u8| (c as char).to_digit(16).unwrap_or(0) as u8;
+            if let (Some(&h), Some(&l)) = (b.get(2 * i), b.get(2 * i + 1)) {
+                *o = hex(h) << 4 | hex(l);
+            }
+        }
+        out
+    }
 }
 
 /// État du moteur, envoyé en continu à chaque client.

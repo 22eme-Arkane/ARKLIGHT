@@ -12,6 +12,8 @@ import { MediaPage, MediaRow } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
 import { LightingPage, FixtureRow, CueFxView } from "lighting.slint";
+import { SimulatorPage } from "simulator.slint";
+import { OutputsPage } from "outputs.slint";
 export { Theme }
 
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
@@ -27,6 +29,26 @@ component SectionTitle inherits Text {
     font-size: Theme.tiny;
     font-weight: 700;
     letter-spacing: 1px;
+}
+
+component Meter inherits HorizontalLayout {
+    in property <string> label;
+    in property <float> value;
+    spacing: 8px;
+    height: 16px;
+    alignment: start;
+    Text { text: root.label; width: 70px; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+    Rectangle {
+        width: 220px;
+        border-radius: 3px;
+        background: Theme.panel-2;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(root.value, 0, 1);
+            border-radius: 3px;
+            background: Theme.accent;
+        }
+    }
 }
 
 /// Page Réglages : langue, apparence, mises à jour.
@@ -49,6 +71,17 @@ component SettingsPage inherits Rectangle {
     in property <int> remote-clients;
     in property <string> remote-osc;
     in property <string> remote-error;
+    in property <bool> audio-on;
+    in property <[string]> audio-devices;
+    in property <string> audio-device;
+    in property <float> audio-level;
+    in property <float> audio-bass;
+    in property <float> audio-mid;
+    in property <float> audio-high;
+    in property <string> audio-bpm;
+    in property <string> audio-error;
+    in property <bool> audio-clock;
+    callback audio-input(bool, int);
     background: Theme.bg;
 
     // défilement quand la page dépasse la hauteur de la fenêtre
@@ -125,6 +158,40 @@ component SettingsPage inherits Rectangle {
                     ToolButton { text: @tr("Oublier"); clicked => { root.midi-forget(row.key); } }
                 }
             }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: @tr("ENTRÉE AUDIO"); }
+            Text {
+                text: @tr("Écoute une entrée de l'ordinateur (micro, carte son, sortie de la table de mixage) : niveau, basses, médiums, aigus et tempo détecté, pour les cues réactives au son et l'horloge AUDIO.");
+                color: Theme.muted;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                ToolButton { text: @tr("Désactivée"); active: !root.audio-on; clicked => { root.audio-input(false, -1); } }
+                ToolButton { text: @tr("Entrée par défaut"); active: root.audio-on && root.audio-device == ""; clicked => { root.audio-input(true, -1); } }
+            }
+            for d[i] in root.audio-devices: HorizontalLayout {
+                alignment: start;
+                ToolButton { text: d; active: root.audio-on && root.audio-device == d; clicked => { root.audio-input(true, i); } }
+            }
+            if root.audio-on: VerticalLayout {
+                spacing: 4px;
+                Meter { label: @tr("Niveau"); value: root.audio-level; }
+                Meter { label: @tr("Basses"); value: root.audio-bass; }
+                Meter { label: @tr("Médiums"); value: root.audio-mid; }
+                Meter { label: @tr("Aigus"); value: root.audio-high; }
+                Text {
+                    text: root.audio-bpm == "" ? @tr("Tempo : écoute en cours…") : root.audio-clock ? @tr("Tempo détecté : {} BPM — suivi par l'horloge", root.audio-bpm) : @tr("Tempo détecté : {} BPM — bouton d'horloge sur AUDIO pour le suivre", root.audio-bpm);
+                    color: Theme.text;
+                    font-size: Theme.small;
+                }
+            }
+            if root.audio-error != "": Text { text: root.audio-error; color: Theme.accent-2; font-size: Theme.small; wrap: word-wrap; }
         }
 
         VerticalLayout {
@@ -206,6 +273,40 @@ export component AppWindow inherits Window {
     /// tempo suivi sur Ableton Link, et participants vus
     in property <bool> link-clock;
     in property <int> link-peers;
+    /// tempo suivi sur l'entrée audio, et état de l'analyse
+    in property <bool> audio-clock;
+    in property <bool> audio-on;
+    in property <[string]> audio-devices;
+    in property <string> audio-device;
+    in property <float> audio-level;
+    in property <float> audio-bass;
+    in property <float> audio-mid;
+    in property <float> audio-high;
+    in property <string> audio-bpm;
+    in property <string> audio-error;
+    callback audio-input(bool, int);
+    /// page Sorties
+    in property <string> video-late;
+    in property <[string]> video-outputs;
+    in property <string> dmx-universes;
+    in property <string> dmx-late;
+    in property <string> dmx-errors;
+    in property <[string]> net-osc-out;
+    in property <string> net-osc-sent;
+    in property <[string]> net-artnet-in;
+    in property <string> net-artnet-received;
+    in property <string> net-error;
+    callback net-edit(string, string);
+    /// page Simulateur (image rendue côté Rust, taille de la vue)
+    in property <image> sim-view;
+    in property <string> sim-gpu;
+    in property <int> sim-fixtures;
+    out property <length> sim-width: sim-page.view-width;
+    out property <length> sim-height: sim-page.view-height;
+    callback sim-orbit(float, float);
+    callback sim-pan(float, float, float);
+    callback sim-zoom(float);
+    callback sim-preset(string);
     /// commandes à distance (tablette, OSC)
     in property <string> remote-urls;
     in property <int> remote-clients;
@@ -428,8 +529,8 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     alignment: center;
                     ToolButton {
-                        text: root.link-clock ? (root.link-peers > 0 ? "LINK " + root.link-peers : "LINK ○") : root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
-                        active: root.midi-clock || root.link-clock;
+                        text: root.audio-clock ? (root.audio-bpm != "" ? "AUDIO ●" : "AUDIO ○") : root.link-clock ? (root.link-peers > 0 ? "LINK " + root.link-peers : "LINK ○") : root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
+                        active: root.midi-clock || root.link-clock || root.audio-clock;
                         enabled: root.engine-connected;
                         accessible-label: @tr("Source du tempo");
                         clicked => { root.action("clock_source"); }
@@ -530,7 +631,7 @@ export component AppWindow inherits Window {
                 delete-row(id, r) => { root.seq-delete-row(id, r); }
                 place(id) => { root.seq-place(id); }
             }
-            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light": Text {
+            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light" && root.current-page != "simulator" && root.current-page != "outputs": Text {
                 text: @tr("Page à venir");
                 color: Theme.muted;
             }
@@ -553,6 +654,52 @@ export component AppWindow inherits Window {
                 remote-clients: root.remote-clients;
                 remote-osc: root.remote-osc;
                 remote-error: root.remote-error;
+                audio-on: root.audio-on;
+                audio-devices: root.audio-devices;
+                audio-device: root.audio-device;
+                audio-level: root.audio-level;
+                audio-bass: root.audio-bass;
+                audio-mid: root.audio-mid;
+                audio-high: root.audio-high;
+                audio-bpm: root.audio-bpm;
+                audio-error: root.audio-error;
+                audio-clock: root.audio-clock;
+                audio-input(on, d) => { root.audio-input(on, d); }
+            }
+            if root.current-page == "outputs": OutputsPage {
+                video-running: root.video-running;
+                video-output: root.video-output;
+                video-fps: root.video-fps;
+                video-late: root.video-late;
+                video-outputs: root.video-outputs;
+                dmx-target: root.dmx-target;
+                dmx-universes: root.dmx-universes;
+                dmx-rate: root.dmx-rate;
+                dmx-late: root.dmx-late;
+                dmx-errors: root.dmx-errors;
+                osc-out: root.net-osc-out;
+                osc-sent: root.net-osc-sent;
+                artnet-in: root.net-artnet-in;
+                artnet-received: root.net-artnet-received;
+                network-error: root.net-error;
+                link-peers: root.link-peers;
+                link-clock: root.link-clock;
+                remote-urls: root.remote-urls;
+                remote-osc: root.remote-osc;
+                add-osc(t) => { root.net-edit("add_osc", t); }
+                remove-osc(i) => { root.net-edit("remove_osc", i); }
+                add-artnet(t) => { root.net-edit("add_artnet", t); }
+                remove-artnet(i) => { root.net-edit("remove_artnet", i); }
+            }
+            sim-page := SimulatorPage {
+                visible: root.current-page == "simulator";
+                view: root.sim-view;
+                gpu: root.sim-gpu;
+                fixtures: root.sim-fixtures;
+                orbit(dx, dy) => { root.sim-orbit(dx, dy); }
+                pan(dx, dy, h) => { root.sim-pan(dx, dy, h); }
+                zoom(s) => { root.sim-zoom(s); }
+                preset(n) => { root.sim-preset(n); }
             }
             if root.current-page == "timeline": Timeline {
                 video-tracks: root.video-tracks;

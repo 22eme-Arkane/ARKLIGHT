@@ -97,8 +97,10 @@ partagée (ex. `arkane-common`) utilisée par les deux logiciels, plutôt que de
   Ne jamais coder une couleur en dur : toujours passer par `Theme`.
 - Maquettes : https://claude.ai/artifact/Wdh3m5qWyzCGTpSG1b4p6k (artboards « 01 · Resolve » et « 05 · Apparence claire »).
 - **Navigation en bas** avec icônes et libellés, façon barre de pages Resolve, comme dans PANDORA
-  (pas d'onglets en haut). Icônes de la barre redessinées d'après la planche PANDORA
-  (`ui/slint/icons/nav-*.svg`), les autres reprises d'ARKLIGHT (`ui/slint/icons/`).
+  (pas d'onglets en haut). **Icônes : celles de la planche PANDORA**, détourées (pas redessinées) :
+  `scripts/detourer-icones.py` → `ui/slint/icons/pandora/<nom>.png` (apparence sombre) et
+  `<nom>-clair.png` (apparence claire) ; composant `Icon` de `theme.slint`. Les icônes absentes de
+  la planche restent celles d'ARKLIGHT (`ui/slint/icons/*.svg`).
 - **Timeline** : en-têtes de pistes à gauche, séparés en familles VIDÉO / LUMIÈRE / AUDIO,
   avec muet (M), solo (S) et verrou par piste, comme dans DaVinci Resolve.
 - Panneaux modulables (déplacer, redimensionner, réduire, masquer, espaces de travail sauvegardés)
@@ -139,7 +141,7 @@ Plan et tranches : `docs/V1_PLAN.md`. Fait :
 - ✅ Interface : timeline (`ui/slint/timeline.slint`) : règle en mesures avec marqueurs, tête de
   lecture, zoom (Ctrl + molette), clic pour se placer ; ajouter, glisser, rogner, supprimer clips et
   cues, couleur et effet des cues ; muet / solo / verrou ; ouvrir / enregistrer (`ui/src/show_view.rs`).
-- ✅ Icônes de navigation d'après les planches PANDORA (`docs/design/pandora/`, `ui/slint/icons/nav-*.svg`) ;
+- ✅ Icônes détourées de la planche PANDORA (`docs/design/pandora/`, `ui/slint/icons/pandora/`) ;
   logo : celui d'ARKLIGHT (choix de Matthieu).
 - Morceau de démo : `shows/demo-morceau.json` ; essai : `.\scripts\essai-v1.ps1`.
 - ✅ Page Médias (`ui/slint/media.slint`) : médias du show, infos lues par la crate `media-probe/`

@@ -2,7 +2,7 @@
 // VIDÉO / LUMIÈRE / AUDIO, muet, solo, verrou), règle en mesures, clips posés en temps,
 // tête de lecture. Molette : défilement ; Ctrl + molette : zoom ; clic sur la règle : se placer.
 
-import { Theme, ToolButton, TrackToggle } from "theme.slint";
+import { Theme, ToolButton, TrackToggle, Icon } from "theme.slint";
 
 /// Un clip ou une cue posé sur une piste (positions en temps).
 export struct ClipView {
@@ -44,7 +44,9 @@ export global TimelineMetrics {
 component TrackGroupHeader inherits Rectangle {
     in property <string> title;
     in property <color> kind-color;
-    height: 20px;
+    /// icône de la famille (planche PANDORA)
+    in property <string> icon;
+    height: 22px;
     background: Theme.panel-2;
     HorizontalLayout {
         Rectangle {
@@ -57,6 +59,10 @@ component TrackGroupHeader inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     Rectangle { width: 4px; height: 12px; border-radius: 2px; background: root.kind-color; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Icon { width: 16px; height: 16px; name: root.icon; }
                 }
                 Text { text: root.title; color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; }
             }
@@ -339,7 +345,7 @@ export component Timeline inherits Rectangle {
                 seek(b) => { root.seek(b); }
             }
         }
-        TrackGroupHeader { title: @tr("VIDÉO"); kind-color: Theme.video-clip; }
+        TrackGroupHeader { title: @tr("VIDÉO"); kind-color: Theme.video-clip; icon: "video-track"; }
         for t in root.video-tracks: TrackRow {
             info: t;
             selected: root.selected-track == t.code;
@@ -354,7 +360,7 @@ export component Timeline inherits Rectangle {
             scroll: root.scroll;
             toggle(what) => { root.track-toggle(t.code, what); }
         }
-        TrackGroupHeader { title: @tr("LUMIÈRE"); kind-color: Theme.light-clip; }
+        TrackGroupHeader { title: @tr("LUMIÈRE"); kind-color: Theme.light-clip; icon: "light-track"; }
         for t in root.light-tracks: TrackRow {
             info: t;
             selected: root.selected-track == t.code;
@@ -369,7 +375,7 @@ export component Timeline inherits Rectangle {
             scroll: root.scroll;
             toggle(what) => { root.track-toggle(t.code, what); }
         }
-        TrackGroupHeader { title: @tr("AUDIO"); kind-color: Theme.audio-track; }
+        TrackGroupHeader { title: @tr("AUDIO"); kind-color: Theme.audio-track; icon: "audio-track"; }
         for t in root.audio-tracks: TrackRow {
             info: t;
             selected: root.selected-track == t.code;

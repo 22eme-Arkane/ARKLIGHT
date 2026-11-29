@@ -38,28 +38,52 @@ export global Theme {
     out property <string> mono: "JetBrains Mono";
 }
 
-/// Icône (traits fins d'ARKLIGHT), à la couleur voulue.
+/// Icône. Celles de la planche PANDORA (docs/design/pandora/planche_icones.png, détourées par
+/// scripts/detourer-icones.py) gardent leurs couleurs, en version claire ou sombre selon
+/// l'apparence ; les autres (traits fins d'ARKLIGHT) prennent la couleur voulue.
 export component Icon inherits Image {
     in property <string> name;
     in property <color> tint: Theme.text;
+    /// icône atténuée (page non choisie de la barre de navigation…)
+    in property <bool> faded;
+    /// icône de la planche PANDORA
+    out property <bool> art: root.name == "audio-track" || root.name == "blackout" || root.name == "bpm" || root.name == "dmx-network" || root.name == "engine" || root.name == "fullscreen" || root.name == "light-cue" || root.name == "light-track" || root.name == "lock" || root.name == "mute" || root.name == "nav-appearance" || root.name == "nav-lighting" || root.name == "nav-live" || root.name == "nav-mapping" || root.name == "nav-media" || root.name == "nav-outputs" || root.name == "nav-sequencer" || root.name == "nav-settings" || root.name == "nav-simulator" || root.name == "nav-timeline" || root.name == "optimized-media" || root.name == "pause" || root.name == "play" || root.name == "proxy-media" || root.name == "solo" || root.name == "stop" || root.name == "tap" || root.name == "undo" || root.name == "video-clip" || root.name == "video-track";
     width: 22px;
     height: 22px;
-    colorize: root.tint;
+    colorize: root.art ? transparent : root.tint;
+    opacity: root.art && root.faded ? 0.62 : 1;
     image-fit: contain;
-    // icônes de la barre de navigation : redessinées d'après la planche PANDORA (docs/design/pandora)
-    source: root.name == "play" ? @image-url("icons/play.svg")
-        : root.name == "pause" ? @image-url("icons/pause.svg")
-        : root.name == "stop" ? @image-url("icons/stop.svg")
-        : root.name == "nav-media" ? @image-url("icons/nav-media.svg")
-        : root.name == "nav-timeline" ? @image-url("icons/nav-timeline.svg")
-        : root.name == "nav-live" ? @image-url("icons/nav-live.svg")
-        : root.name == "nav-sequencer" ? @image-url("icons/nav-sequencer.svg")
-        : root.name == "nav-lighting" ? @image-url("icons/nav-lighting.svg")
-        : root.name == "nav-mapping" ? @image-url("icons/nav-mapping.svg")
-        : root.name == "nav-simulator" ? @image-url("icons/nav-simulator.svg")
-        : root.name == "nav-outputs" ? @image-url("icons/nav-outputs.svg")
-        : root.name == "nav-settings" ? @image-url("icons/nav-settings.svg")
-        : root.name == "nav-appearance" ? @image-url("icons/nav-appearance.svg")
+    source: root.name == "" ? @image-url("icons/dots.svg")
+        : root.name == "audio-track" ? (Theme.light ? @image-url("icons/pandora/audio-track-clair.png") : @image-url("icons/pandora/audio-track.png"))
+        : root.name == "blackout" ? (Theme.light ? @image-url("icons/pandora/blackout-clair.png") : @image-url("icons/pandora/blackout.png"))
+        : root.name == "bpm" ? (Theme.light ? @image-url("icons/pandora/bpm-clair.png") : @image-url("icons/pandora/bpm.png"))
+        : root.name == "dmx-network" ? (Theme.light ? @image-url("icons/pandora/dmx-network-clair.png") : @image-url("icons/pandora/dmx-network.png"))
+        : root.name == "engine" ? (Theme.light ? @image-url("icons/pandora/engine-clair.png") : @image-url("icons/pandora/engine.png"))
+        : root.name == "fullscreen" ? (Theme.light ? @image-url("icons/pandora/fullscreen-clair.png") : @image-url("icons/pandora/fullscreen.png"))
+        : root.name == "light-cue" ? (Theme.light ? @image-url("icons/pandora/light-cue-clair.png") : @image-url("icons/pandora/light-cue.png"))
+        : root.name == "light-track" ? (Theme.light ? @image-url("icons/pandora/light-track-clair.png") : @image-url("icons/pandora/light-track.png"))
+        : root.name == "lock" ? (Theme.light ? @image-url("icons/pandora/lock-clair.png") : @image-url("icons/pandora/lock.png"))
+        : root.name == "mute" ? (Theme.light ? @image-url("icons/pandora/mute-clair.png") : @image-url("icons/pandora/mute.png"))
+        : root.name == "nav-appearance" ? (Theme.light ? @image-url("icons/pandora/nav-appearance-clair.png") : @image-url("icons/pandora/nav-appearance.png"))
+        : root.name == "nav-lighting" ? (Theme.light ? @image-url("icons/pandora/nav-lighting-clair.png") : @image-url("icons/pandora/nav-lighting.png"))
+        : root.name == "nav-live" ? (Theme.light ? @image-url("icons/pandora/nav-live-clair.png") : @image-url("icons/pandora/nav-live.png"))
+        : root.name == "nav-mapping" ? (Theme.light ? @image-url("icons/pandora/nav-mapping-clair.png") : @image-url("icons/pandora/nav-mapping.png"))
+        : root.name == "nav-media" ? (Theme.light ? @image-url("icons/pandora/nav-media-clair.png") : @image-url("icons/pandora/nav-media.png"))
+        : root.name == "nav-outputs" ? (Theme.light ? @image-url("icons/pandora/nav-outputs-clair.png") : @image-url("icons/pandora/nav-outputs.png"))
+        : root.name == "nav-sequencer" ? (Theme.light ? @image-url("icons/pandora/nav-sequencer-clair.png") : @image-url("icons/pandora/nav-sequencer.png"))
+        : root.name == "nav-settings" ? (Theme.light ? @image-url("icons/pandora/nav-settings-clair.png") : @image-url("icons/pandora/nav-settings.png"))
+        : root.name == "nav-simulator" ? (Theme.light ? @image-url("icons/pandora/nav-simulator-clair.png") : @image-url("icons/pandora/nav-simulator.png"))
+        : root.name == "nav-timeline" ? (Theme.light ? @image-url("icons/pandora/nav-timeline-clair.png") : @image-url("icons/pandora/nav-timeline.png"))
+        : root.name == "optimized-media" ? (Theme.light ? @image-url("icons/pandora/optimized-media-clair.png") : @image-url("icons/pandora/optimized-media.png"))
+        : root.name == "pause" ? (Theme.light ? @image-url("icons/pandora/pause-clair.png") : @image-url("icons/pandora/pause.png"))
+        : root.name == "play" ? (Theme.light ? @image-url("icons/pandora/play-clair.png") : @image-url("icons/pandora/play.png"))
+        : root.name == "proxy-media" ? (Theme.light ? @image-url("icons/pandora/proxy-media-clair.png") : @image-url("icons/pandora/proxy-media.png"))
+        : root.name == "solo" ? (Theme.light ? @image-url("icons/pandora/solo-clair.png") : @image-url("icons/pandora/solo.png"))
+        : root.name == "stop" ? (Theme.light ? @image-url("icons/pandora/stop-clair.png") : @image-url("icons/pandora/stop.png"))
+        : root.name == "tap" ? (Theme.light ? @image-url("icons/pandora/tap-clair.png") : @image-url("icons/pandora/tap.png"))
+        : root.name == "undo" ? (Theme.light ? @image-url("icons/pandora/undo-clair.png") : @image-url("icons/pandora/undo.png"))
+        : root.name == "video-clip" ? (Theme.light ? @image-url("icons/pandora/video-clip-clair.png") : @image-url("icons/pandora/video-clip.png"))
+        : root.name == "video-track" ? (Theme.light ? @image-url("icons/pandora/video-track-clair.png") : @image-url("icons/pandora/video-track.png"))
         : root.name == "folder" ? @image-url("icons/folder.svg")
         : root.name == "layers" ? @image-url("icons/layers.svg")
         : root.name == "grid" ? @image-url("icons/grid.svg")
@@ -67,9 +91,7 @@ export component Icon inherits Image {
         : root.name == "ambient" ? @image-url("icons/ambient.svg")
         : root.name == "polygon" ? @image-url("icons/polygon.svg")
         : root.name == "cube" ? @image-url("icons/cube.svg")
-        : root.name == "fullscreen" ? @image-url("icons/fullscreen.svg")
         : root.name == "exposure" ? @image-url("icons/exposure.svg")
-        : root.name == "lock" ? @image-url("icons/lock.svg")
         : @image-url("icons/dots.svg");
 }
 
@@ -98,8 +120,8 @@ export component ToolButton inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 Icon {
-                    width: 14px;
-                    height: 14px;
+                    width: self.art ? 18px : 14px;
+                    height: self.art ? 18px : 14px;
                     name: root.icon;
                     tint: root.active ? Theme.accent : Theme.text;
                 }
@@ -136,7 +158,10 @@ export component NavItem inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             Icon {
+                width: 30px;
+                height: 30px;
                 name: root.icon;
+                faded: !root.active && !touch.has-hover;
                 tint: root.active ? Theme.accent : (touch.has-hover ? Theme.text : Theme.muted);
             }
         }

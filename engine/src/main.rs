@@ -9,6 +9,7 @@
 mod actions;
 mod audio;
 mod autopilot;
+mod monitors;
 mod clock;
 mod control;
 mod dmx;
@@ -367,6 +368,18 @@ fn main() {
     {
         let s = shared.clone();
         spawn_resilient("pilote", shared.clone(), move || autopilot::run(&s));
+    }
+    // moniteurs de l'interface (images de la sortie et de l'aperçu), sur la boucle locale
+    match TcpListener::bind(("127.0.0.1", cfg.port.wrapping_add(3))) {
+        Ok(l) => {
+            let s = shared.clone();
+            spawn_resilient("moniteurs", shared.clone(), move || {
+                if let Ok(l) = l.try_clone() {
+                    monitors::serve(l, s.clone());
+                }
+            });
+        }
+        Err(e) => eprintln!("[moniteurs] port {} indisponible : {e}", cfg.port.wrapping_add(3)),
     }
     {
         let s = shared.clone();

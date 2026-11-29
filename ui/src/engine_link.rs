@@ -84,7 +84,7 @@ fn run(app: slint::Weak<AppWindow>, rx: Receiver<Command>) {
 
 /// Port du moteur : 47810, ou `ARKLIGHT_LIVE_PORT` (essais à côté d'une version en service,
 /// sans jamais toucher à son moteur).
-fn port() -> u16 {
+pub fn port() -> u16 {
     std::env::var("ARKLIGHT_LIVE_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(PORT)
 }
 
@@ -116,6 +116,8 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
     }
     let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
     let hello = Command::Hello { client: "arklight-live".into(), version: env!("CARGO_PKG_VERSION").into(), protocol: PROTOCOL_VERSION };
+    // nouveau moteur (ou relancé) : l'aperçu des moniteurs est à redemander
+    crate::monitors::forget_preview();
     // show ouvert au lancement : envoyé avant de demander le show en cours
     let pending = PENDING.lock().ok().and_then(|mut p| p.take());
     let sent = send(&mut stream, &hello).and_then(|_| match &pending {

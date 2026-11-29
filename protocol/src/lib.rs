@@ -135,6 +135,11 @@ pub enum Command {
     MidiForget { action: show::ControlAction },
     /// trames DMX envoyées (simulateur 3D) : message `dmx` ~30 fois par seconde tant que `on`
     WatchDmx { on: bool },
+    /// média montré par le moniteur « Aperçu » (chemin ; absent : aucun), sans toucher à la sortie
+    SetPreview {
+        #[serde(default)]
+        media: Option<String>,
+    },
     /// arrête le moteur (refusé pendant la lecture, sauf `force`)
     Quit {
         #[serde(default)]

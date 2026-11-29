@@ -162,6 +162,7 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         }
         "view.left_panel" => app.set_left_panel(!app.get_left_panel()),
         "view.inspector" => app.set_inspector_open(!app.get_inspector_open()),
+        "view.monitors" => app.set_monitors_open(!app.get_monitors_open()),
         // ── Pages
         p if p.starts_with("page.") => {
             let name = match &p[5..] {

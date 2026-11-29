@@ -70,6 +70,7 @@ pub const ACTIONS: &[ActionDef] = &[
     a("view.zoom_fit", "Affichage", "Ajuster le zoom au show", &["shift+z"]),
     a("view.left_panel", "Affichage", "Panneau Médias / Effets", &["ctrl+1"]),
     a("view.inspector", "Affichage", "Inspecteur", &["ctrl+2"]),
+    a("view.monitors", "Affichage", "Moniteurs (aperçu, sortie)", &["ctrl+3"]),
     a("page.projects", "Pages", "Projets", &["shift+1"]),
     a("page.media", "Pages", "Médias", &["shift+2"]),
     a("page.timeline", "Pages", "Timeline", &["shift+3"]),

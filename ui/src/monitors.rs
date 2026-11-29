@@ -1,31 +1,146 @@
-//! Moniteurs (aperçu et sortie) et vignettes des projets. Les images de la sortie arrivent du
-//! moteur ; en attendant la première, rien n'est écrit.
+//! Moniteurs (façon Resolume) : « Aperçu » (le média choisi, sans toucher à la sortie), « Sortie »
+//! (ce que voit le public) et « Simulateur 3D », au choix pour chaque moniteur, comme le sélecteur
+//! de visionneuse de DaVinci Resolve. Les images arrivent du moteur sur un port local à part
+//! (port des commandes + 3), seulement pendant qu'un moniteur est affiché.
+//!
+//! La dernière image de la sortie sert aussi de vignette aux projets (à l'enregistrement).
 
-use std::cell::RefCell;
+use crate::AppWindow;
+use arklight_live_protocol::Command;
+use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use std::io::Read;
+use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-thread_local! {
-    /// dernière image de la sortie (RVBA, largeur, hauteur)
-    static PROGRAM: RefCell<Option<(Vec<u8>, u32, u32)>> = const { RefCell::new(None) };
+/// Vrai quand un moniteur est affiché : le fil des images reste connecté au moteur.
+pub static WATCH: AtomicBool = AtomicBool::new(false);
+
+/// Dernière image de la sortie (RVBA, largeur, hauteur), pour les vignettes.
+static PROGRAM: Mutex<Option<(Arc<Vec<u8>>, u32, u32)>> = Mutex::new(None);
+
+/// Média en aperçu demandé au moteur (évite de le renvoyer à chaque fois) ; `None` : à redemander.
+static PREVIEW: Mutex<Option<Option<String>>> = Mutex::new(None);
+
+/// Lance le fil des images (une fois, au démarrage).
+pub fn start(app: &AppWindow, port: u16) {
+    let weak = app.as_weak();
+    let _ = std::thread::Builder::new().name("moniteurs".into()).spawn(move || {
+        let addr = SocketAddr::from(([127, 0, 0, 1], port.wrapping_add(3)));
+        loop {
+            if !WATCH.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            }
+            if let Ok(stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(300)) {
+                let _ = receive(stream, &weak);
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    });
 }
 
-/// Garde la dernière image de la sortie (vignettes des projets).
-#[allow(dead_code)]
-pub fn set_program_frame(rgba: Vec<u8>, w: u32, h: u32) {
-    PROGRAM.with(|p| *p.borrow_mut() = Some((rgba, w, h)));
+fn receive(mut stream: TcpStream, weak: &slint::Weak<AppWindow>) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let mut header = [0u8; 24];
+    loop {
+        // plus de moniteur affiché : on se déconnecte (le moteur ne relit plus rien)
+        if !WATCH.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        stream.read_exact(&mut header)?;
+        if &header[..4] != b"ALMF" {
+            return Ok(());
+        }
+        let u = |i: usize| u32::from_le_bytes([header[i], header[i + 1], header[i + 2], header[i + 3]]);
+        let (source, w, h) = (u(4), u(8), u(12));
+        if w == 0 || h == 0 || w > 4096 || h > 4096 {
+            return Ok(());
+        }
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        stream.read_exact(&mut rgba)?;
+        let rgba = Arc::new(rgba);
+        if source == 0
+            && let Ok(mut p) = PROGRAM.lock()
+        {
+            *p = Some((rgba.clone(), w, h));
+        }
+        let _ = weak.upgrade_in_event_loop(move |app| {
+            let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);
+            let image = Image::from_rgba8(buffer);
+            if source == 0 {
+                app.set_monitor_program(image);
+            } else {
+                app.set_monitor_preview(image);
+                app.set_monitor_has_preview(true);
+            }
+        });
+    }
+}
+
+/// Média à montrer en aperçu, d'après la page et la sélection : clip choisi sur la timeline, case
+/// de la grille live, média du chutier ou de la page Médias. Envoyé au moteur s'il change.
+pub fn sync_preview(app: &AppWindow, link: &crate::engine_link::EngineLink) {
+    let wanted = wanted_preview(app);
+    let changed = match PREVIEW.lock() {
+        Ok(mut p) if p.as_ref() != Some(&wanted) => {
+            *p = Some(wanted.clone());
+            true
+        }
+        _ => false,
+    };
+    if changed {
+        if wanted.is_none() {
+            app.set_monitor_has_preview(false);
+        }
+        link.send(Command::SetPreview { media: wanted });
+    }
+}
+
+/// Oublie l'aperçu envoyé (nouvelle connexion au moteur : il faut le redemander).
+pub fn forget_preview() {
+    if let Ok(mut p) = PREVIEW.lock() {
+        *p = None;
+    }
+}
+
+fn wanted_preview(app: &AppWindow) -> Option<String> {
+    use arklight_live_protocol::show::ClipContent;
+    let show = crate::show_view::current()?;
+    let media_of = |c: &ClipContent| match c {
+        ClipContent::Video(v) if v.title.is_none() && !v.media.is_empty() => Some(v.media.clone()),
+        _ => None,
+    };
+    match app.get_current_page().as_str() {
+        "timeline" => {
+            let clip = show.track(&app.get_selected_track()).and_then(|t| t.clips.iter().find(|c| c.id == app.get_selected_clip().as_str()));
+            clip.and_then(|c| media_of(&c.content)).or_else(|| usize::try_from(app.get_bin_selected()).ok().and_then(|i| show.media.get(i).cloned()))
+        }
+        "live" => {
+            let sel = app.get_live_selected();
+            let slot = show.live.iter().find(|s| s.id == sel.slot.as_str());
+            slot.and_then(|s| media_of(&s.content)).or_else(|| usize::try_from(app.get_bin_selected()).ok().and_then(|i| show.media.get(i).cloned()))
+        }
+        "media" => usize::try_from(app.get_selected_media()).ok().and_then(|i| show.media.get(i).cloned()),
+        "sequencer" => {
+            let p = usize::try_from(app.get_selected_pattern()).ok().and_then(|i| show.patterns.get(i))?;
+            let row = usize::try_from(app.get_seq_selected_row()).ok().and_then(|r| p.rows.get(r));
+            row.and_then(|r| r.media.clone()).or_else(|| p.rows.iter().find_map(|r| r.media.clone()))
+        }
+        _ => None,
+    }
 }
 
 /// Écrit la vignette d'un projet (image de la sortie, en PNG), s'il y en a une.
 pub fn save_thumbnail(path: &Path) {
-    PROGRAM.with(|p| {
-        let p = p.borrow();
-        let Some((rgba, w, h)) = p.as_ref() else { return };
-        let Ok(file) = std::fs::File::create(path) else { return };
-        let mut enc = png::Encoder::new(std::io::BufWriter::new(file), *w, *h);
-        enc.set_color(png::ColorType::Rgba);
-        enc.set_depth(png::BitDepth::Eight);
-        if let Ok(mut writer) = enc.write_header() {
-            let _ = writer.write_image_data(rgba);
-        }
-    });
+    let Some((rgba, w, h)) = PROGRAM.lock().ok().and_then(|p| p.clone()) else { return };
+    let Ok(file) = std::fs::File::create(path) else { return };
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    if let Ok(mut writer) = enc.write_header() {
+        let _ = writer.write_image_data(&rgba);
+    }
 }

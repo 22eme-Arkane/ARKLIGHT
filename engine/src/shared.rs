@@ -60,6 +60,11 @@ pub struct Shared {
     /// liaison avec d'autres logiciels
     pub network: Mutex<NetworkState>,
     pub autopilot: Mutex<arklight_live_protocol::AutopilotState>,
+    /// moniteurs de l'interface : clients connectés, dernières images (sortie, aperçu)
+    pub monitor_watchers: std::sync::atomic::AtomicUsize,
+    pub monitor_frames: Mutex<[crate::monitors::MonitorFrame; 2]>,
+    /// média en aperçu (moniteur « Aperçu ») : ouvert par le fil des commandes
+    pub preview: Mutex<Option<Arc<crate::video::Clip>>>,
     /// filtre anti-bruit et anti-foule de l'analyse audio
     pub audio_filter: std::sync::atomic::AtomicBool,
     /// messages OSC à envoyer (scènes lancées…)
@@ -93,6 +98,9 @@ impl Shared {
             audio_levels: [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)],
             network: Mutex::new(NetworkState::default()),
             autopilot: Mutex::new(Default::default()),
+            monitor_watchers: std::sync::atomic::AtomicUsize::new(0),
+            monitor_frames: Mutex::new(Default::default()),
+            preview: Mutex::new(None),
             audio_filter: std::sync::atomic::AtomicBool::new(true),
             osc_events: Mutex::new(Vec::new()),
             artnet_in: Mutex::new(Vec::new()),

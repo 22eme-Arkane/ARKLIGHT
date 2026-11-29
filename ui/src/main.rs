@@ -59,6 +59,11 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         app.set_engine_error(e.into());
     }
+    // essais : sources des moniteurs au départ (« sim,program »)
+    if let Some((l, r)) = std::env::var("ARKLIGHT_LIVE_MONITORS").ok().as_deref().and_then(|v| v.split_once(',')) {
+        app.set_monitor_left(l.into());
+        app.set_monitor_right(r.into());
+    }
     // essais : clip choisi au départ sur la timeline (« V4:t1 » : piste et clip)
     if let Some((track, clip)) = std::env::var("ARKLIGHT_LIVE_CLIP").ok().as_deref().and_then(|v| v.split_once(':')) {
         app.set_selected_track(track.into());
@@ -571,12 +576,22 @@ fn main() -> Result<(), slint::PlatformError> {
     app.on_sim_pan(|dx, dy, h| simulator::pan(dx, dy, h));
     app.on_sim_zoom(|s| simulator::zoom(s));
     app.on_sim_preset(|n| simulator::preset(&n));
+    // moniteurs : images du moteur pendant qu'ils sont affichés ; aperçu suivant la sélection
+    monitors::start(&app, engine_link::port());
     let sim_timer = slint::Timer::default();
     {
         let weak = app.as_weak();
+        let link = link.clone();
+        let mut n = 0u32;
         sim_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(33), move || {
             if let Some(app) = weak.upgrade() {
                 simulator::tick(&app);
+                let shown = app.get_monitors_open() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer");
+                monitors::WATCH.store(shown, std::sync::atomic::Ordering::Relaxed);
+                n = n.wrapping_add(1);
+                if n % 3 == 0 && (shown || app.get_current_page() == "media") {
+                    monitors::sync_preview(&app, &link);
+                }
             }
         });
     }

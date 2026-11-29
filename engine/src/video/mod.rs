@@ -173,14 +173,27 @@ pub fn reader(shared: &Shared) {
                 }
             }
         }
+        // média en aperçu (moniteur de l'interface) : ses images suivent l'horloge
+        let preview = if shared.monitor_watchers.load(std::sync::atomic::Ordering::Relaxed) > 0 { lock(&shared.preview).clone() } else { None };
+        if let Some(p) = &preview {
+            for k in 0..4 {
+                let ahead = if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 };
+                let key = (Arc::as_ptr(p) as usize, p.frame_at(t.beats + ahead));
+                if !wanted.contains(&key) {
+                    wanted.push(key);
+                }
+            }
+            let id = Arc::as_ptr(p) as usize;
+            lock(&p.cache).retain(|i, _| wanted.contains(&(id, *i)));
+        }
         for clip in show.clips.iter().filter(|c| !c.still) {
             let id = Arc::as_ptr(clip) as usize;
             lock(&clip.cache).retain(|i, _| wanted.contains(&(id, *i)));
         }
-        files.retain(|path, _| show.clips.iter().any(|c| &c.path == path));
+        files.retain(|path, _| show.clips.iter().any(|c| &c.path == path) || preview.as_ref().is_some_and(|p| &p.path == path));
 
         let missing = wanted.iter().find_map(|&(id, i)| {
-            let clip = show.clips.iter().find(|c| Arc::as_ptr(c) as usize == id && !c.still)?;
+            let clip = show.clips.iter().chain(preview.iter()).find(|c| Arc::as_ptr(c) as usize == id && !c.still)?;
             (!lock(&clip.cache).contains_key(&i)).then(|| (clip.clone(), i))
         });
         let Some((clip, index)) = missing else {

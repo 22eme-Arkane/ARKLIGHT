@@ -185,9 +185,14 @@ pub fn engine_state(views: &[FixtureView]) {
     });
 }
 
+/// Un moniteur affiché montre le simulateur (pages avec moniteurs).
+fn in_monitor(app: &AppWindow) -> bool {
+    app.get_monitors_open() && app.get_sim_monitor() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer")
+}
+
 /// 30 fois par seconde : lumière recalculée (si la page est affichée).
 pub fn tick(app: &AppWindow) {
-    let visible = app.get_current_page() == "simulator";
+    let visible = app.get_current_page() == "simulator" || in_monitor(app);
     WATCH.store(visible, Ordering::Relaxed);
     if !visible {
         return;
@@ -318,11 +323,13 @@ pub fn install(app: &AppWindow) -> Result<(), slint::SetRenderingNotifierError> 
             }
             slint::RenderingState::BeforeRendering => {
                 let (Some(r), Some(app)) = (renderer.as_mut(), weak.upgrade()) else { return };
-                if app.get_current_page() != "simulator" {
+                let on_page = app.get_current_page() == "simulator";
+                if !on_page && !in_monitor(&app) {
                     return;
                 }
                 let scale = app.window().scale_factor();
-                let size = ((app.get_sim_width() * scale).round().max(1.0) as u32, (app.get_sim_height() * scale).round().max(1.0) as u32);
+                let (w, h) = if on_page { (app.get_sim_width(), app.get_sim_height()) } else { (app.get_sim_monitor_width(), app.get_sim_monitor_height()) };
+                let size = ((w * scale).round().max(1.0) as u32, (h * scale).round().max(1.0) as u32);
                 let texture = SIM.with_borrow_mut(|sim| {
                     if !sim.dirty && sim.size == size {
                         return None;

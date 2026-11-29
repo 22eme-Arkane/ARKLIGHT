@@ -68,6 +68,8 @@ struct Gpu {
     no_mask: wgpu::Texture,
     /// canvas réduit pour la lumière (pixel mapping, palette), relu sans bloquer
     thumb: Thumb,
+    /// moniteurs de l'interface : sortie réduite et média en aperçu, relus sans bloquer
+    monitors: Monitors,
     /// mire de contrôle posée dans le canvas (essais du pixel mapping)
     card_shown: bool,
     bc_supported: bool,
@@ -84,6 +86,26 @@ struct Thumb {
     /// relecture en cours, et prête
     in_flight: bool,
     ready: Arc<std::sync::atomic::AtomicBool>,
+    last: Instant,
+}
+
+/// Une image relue par la carte graphique sans attendre (moniteurs).
+struct Readback {
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    buffer: wgpu::Buffer,
+    size: [u32; 2],
+    in_flight: bool,
+    ready: Arc<std::sync::atomic::AtomicBool>,
+    seq: u64,
+}
+
+/// Moniteurs : réduction du canvas (sortie) et rendu du média en aperçu, à la même taille.
+struct Monitors {
+    pipeline: wgpu::RenderPipeline,
+    bind_group: wgpu::BindGroup,
+    program: Readback,
+    preview: Readback,
     last: Instant,
 }
 
@@ -352,6 +374,26 @@ impl App {
                 l.opacity = f.opacity as f32;
             }
         }
+        // moniteurs de l'interface : le média en aperçu est monté avant la composition (ses
+        // réglages sont écrits avec ceux des autres couches)
+        let watching = self.shared.monitor_watchers.load(Ordering::Relaxed) > 0;
+        let preview = if watching { lock(&self.shared.preview).clone() } else { None };
+        if let Some(clip) = &preview {
+            let key = (Arc::as_ptr(clip) as usize, clip.frame_at(beats));
+            let shown = gpu.layers.get(MAX_LAYERS).and_then(|l| l.shown);
+            if shown != Some(key)
+                && let Some(frame) = clip.ready(key.1)
+            {
+                gpu.upload(MAX_LAYERS, &frame.data, frame.format, clip.track.width, clip.track.height);
+                if let Some(l) = gpu.layers.get_mut(MAX_LAYERS) {
+                    l.shown = Some(key);
+                }
+            }
+            if let Some(l) = gpu.layers.get_mut(MAX_LAYERS) {
+                l.visible = l.shown.is_some();
+                l.opacity = 1.0;
+            }
+        }
         let test = self.shared.test_pattern.load(Ordering::Relaxed);
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("image") });
         let mut mp = [0u8; 16];
@@ -375,6 +417,7 @@ impl App {
         }
         // canvas réduit pour la lumière, ~30 fois par seconde
         let start_thumb = gpu.thumb.encode(&mut encoder);
+        let start_monitors = watching && gpu.encode_monitors(&mut encoder, preview.is_some());
         // chaque sortie : ses surfaces sur son écran
         let mut frames = Vec::with_capacity(self.outputs.len());
         let mut presented = Presented::Yes;
@@ -403,6 +446,25 @@ impl App {
         }
         if start_thumb {
             gpu.thumb.request();
+        }
+        if start_monitors {
+            gpu.monitors.program.request();
+            if preview.is_some() {
+                gpu.monitors.preview.request();
+            }
+        }
+        for (i, rb) in [&mut gpu.monitors.program, &mut gpu.monitors.preview].into_iter().enumerate() {
+            if let Some(rgba) = rb.collect(&gpu.device) {
+                rb.seq += 1;
+                lock(&self.shared.monitor_frames)[i] = crate::monitors::MonitorFrame { width: rb.size[0], height: rb.size[1], seq: rb.seq, rgba: Arc::new(rgba) };
+            }
+        }
+        if preview.is_none() && watching {
+            // plus d'aperçu : l'image précédente ne doit pas rester
+            let mut frames = lock(&self.shared.monitor_frames);
+            if !frames[1].rgba.is_empty() {
+                frames[1] = crate::monitors::MonitorFrame { seq: frames[1].seq + 1, ..Default::default() };
+            }
         }
         if let Some(colors) = gpu.thumb.collect(&gpu.device) {
             let palette = self.shared.video_colors().palette;
@@ -590,7 +652,8 @@ impl Gpu {
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(1), rows_per_image: Some(1) },
             wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
         );
-        let layers = (0..MAX_LAYERS)
+        // une couche de plus : celle du média en aperçu (moniteur), jamais composée dans le canvas
+        let layers = (0..=MAX_LAYERS)
             .map(|_| {
                 let params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("couche"), size: PARAMS_SIZE, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
                 let bind_group = layer_bind_group(&device, &layer_layout, &black, &sampler, &params);
@@ -600,6 +663,7 @@ impl Gpu {
         let map_params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("mapping"), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let canvas = Canvas::new(&device, canvas);
         let thumb = Thumb::new(&device, &canvas, &sampler, tex_entry(0), sampler_entry(1));
+        let monitors = Monitors::new(&device, &canvas, &sampler, tex_entry(0), sampler_entry(1));
         Ok(Gpu {
             instance,
             adapter,
@@ -617,6 +681,7 @@ impl Gpu {
             map_params,
             no_mask,
             thumb,
+            monitors,
             card_shown: false,
             bc_supported,
             name: format!("{} ({:?})", info.name, info.backend),
@@ -796,10 +861,38 @@ impl Gpu {
         });
         pass.set_pipeline(&self.layer_pipeline);
         // de la plus basse à la plus haute, mélangées par leur opacité
-        for layer in self.layers.iter().filter(|l| l.visible && l.texture.is_some()) {
+        for layer in self.layers.iter().take(MAX_LAYERS).filter(|l| l.visible && l.texture.is_some()) {
             pass.set_bind_group(0, &layer.bind_group, &[]);
             pass.draw(0..6, 0..1);
         }
+    }
+
+    /// Moniteurs : sortie réduite et média en aperçu, copiés pour relecture (si la relecture
+    /// précédente est finie et date de plus de 40 ms). Renvoie vrai si une relecture est à demander.
+    fn encode_monitors(&mut self, encoder: &mut wgpu::CommandEncoder, preview: bool) -> bool {
+        if self.monitors.program.in_flight || self.monitors.preview.in_flight || self.monitors.last.elapsed() < Duration::from_millis(40) {
+            return false;
+        }
+        {
+            let mut p = monitor_pass(encoder, &self.monitors.program.view);
+            p.set_pipeline(&self.monitors.pipeline);
+            p.set_bind_group(0, &self.monitors.bind_group, &[]);
+            p.draw(0..3, 0..1);
+        }
+        self.monitors.program.copy(encoder);
+        if preview {
+            {
+                let mut p = monitor_pass(encoder, &self.monitors.preview.view);
+                if let Some(layer) = self.layers.get(MAX_LAYERS).filter(|l| l.visible && l.texture.is_some()) {
+                    p.set_pipeline(&self.layer_pipeline);
+                    p.set_bind_group(0, &layer.bind_group, &[]);
+                    p.draw(0..6, 0..1);
+                }
+            }
+            self.monitors.preview.copy(encoder);
+        }
+        self.monitors.last = Instant::now();
+        true
     }
 
     /// Étage 2 : les surfaces d'une sortie, sur fond noir.
@@ -831,6 +924,104 @@ fn thumb_bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, canva
         layout,
         entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(canvas) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) }],
     })
+}
+
+/// Passe de rendu d'un moniteur, sur fond noir.
+fn monitor_pass<'a>(encoder: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView) -> wgpu::RenderPass<'a> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("moniteur"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
+impl Readback {
+    fn new(device: &wgpu::Device, size: [u32; 2], label: &str) -> Readback {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: CANVAS_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        // 512 points × 4 octets = 2048 octets par ligne : déjà aligné sur 256
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: (size[0] * 4 * size[1]) as u64, usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
+        Readback { texture, view, buffer, size, in_flight: false, ready: Arc::new(std::sync::atomic::AtomicBool::new(false)), seq: 0 }
+    }
+
+    fn copy(&self, encoder: &mut wgpu::CommandEncoder) {
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &self.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo { buffer: &self.buffer, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(self.size[0] * 4), rows_per_image: Some(self.size[1]) } },
+            wgpu::Extent3d { width: self.size[0], height: self.size[1], depth_or_array_layers: 1 },
+        );
+    }
+
+    fn request(&mut self) {
+        let ready = self.ready.clone();
+        self.buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            if r.is_ok() {
+                ready.store(true, std::sync::atomic::Ordering::Release);
+            }
+        });
+        self.in_flight = true;
+    }
+
+    /// Image relue, si elle est prête (sans attendre la carte graphique).
+    fn collect(&mut self, device: &wgpu::Device) -> Option<Vec<u8>> {
+        if !self.in_flight {
+            return None;
+        }
+        let _ = device.poll(wgpu::PollType::Poll);
+        if !self.ready.swap(false, std::sync::atomic::Ordering::Acquire) {
+            return None;
+        }
+        let data = self.buffer.slice(..).get_mapped_range().ok().map(|d| d.to_vec());
+        self.buffer.unmap();
+        self.in_flight = false;
+        data
+    }
+}
+
+impl Monitors {
+    fn new(device: &wgpu::Device, canvas: &Canvas, sampler: &wgpu::Sampler, tex: wgpu::BindGroupLayoutEntry, samp: wgpu::BindGroupLayoutEntry) -> Monitors {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("moniteur"), source: wgpu::ShaderSource::Wgsl(include_str!("monitor.wgsl").into()) });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("moniteur"), entries: &[tex, samp] });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("moniteur"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("moniteur"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs_main"), compilation_options: Default::default(), buffers: &[] },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState { format: CANVAS_FORMAT, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let bind_group = thumb_bind_group(device, &layout, &canvas.view, sampler);
+        // même proportions que le canvas, 512 points de large, hauteur paire
+        let w = crate::monitors::WIDTH;
+        let h = ((w as f64 * canvas.size[1] as f64 / canvas.size[0].max(1) as f64 / 2.0).round() as u32 * 2).clamp(16, 1024);
+        Monitors { pipeline, bind_group, program: Readback::new(device, [w, h], "moniteur sortie"), preview: Readback::new(device, [w, h], "moniteur aperçu"), last: Instant::now() }
+    }
 }
 
 impl Thumb {

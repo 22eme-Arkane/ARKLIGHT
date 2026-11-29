@@ -13,7 +13,7 @@ import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip }
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
 import { LightingPage, FixtureRow, CueFxView } from "lighting.slint";
 import { ProjectsPage, ProjectCard } from "projects.slint";
-import { LeftPanel, Inspector, BinItem, EffectItem, InspFixture, InspectorView } from "panels.slint";
+import { LeftPanel, Inspector, BinItem, EffectItem, InspFixture, InspectorView, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { OutputsPage } from "outputs.slint";
@@ -316,6 +316,19 @@ export component AppWindow inherits Window {
     /// panneaux repliables
     in-out property <bool> left-panel: true;
     in-out property <bool> inspector-open: true;
+    /// moniteurs (au-dessus de la timeline, de la grille live et du séquenceur) : affichés, hauteur,
+    /// source de chacun (« preview », « program », « sim »), images reçues du moteur ; le
+    /// simulateur 3D se rend aussi pour un moniteur (à sa taille)
+    in-out property <bool> monitors-open: true;
+    in-out property <length> monitors-height: 280px;
+    in-out property <string> monitor-left: "preview";
+    in-out property <string> monitor-right: "program";
+    in property <image> monitor-program;
+    in property <image> monitor-preview;
+    in-out property <bool> monitor-has-preview;
+    in-out property <bool> sim-monitor;
+    in-out property <length> sim-monitor-width: 400px;
+    in-out property <length> sim-monitor-height: 225px;
     /// chutier et effets (panneau de gauche), inspecteur (à droite)
     in property <[BinItem]> bin-items;
     in property <[EffectItem]> effect-items;
@@ -408,6 +421,7 @@ export component AppWindow inherits Window {
             MenuSeparator {}
             MenuItem { title: @tr("Panneau Médias / Effets"); checkable: true; checked: root.left-panel; activated => { root.command("view.left_panel"); } }
             MenuItem { title: @tr("Inspecteur"); checkable: true; checked: root.inspector-open; activated => { root.command("view.inspector"); } }
+            MenuItem { title: @tr("Moniteurs (aperçu, sortie)"); checkable: true; checked: root.monitors-open; activated => { root.command("view.monitors"); } }
             MenuSeparator {}
             MenuItem { title: Theme.light ? @tr("Apparence sombre") : @tr("Apparence claire"); activated => { Theme.light = !Theme.light; root.appearance-changed(Theme.light); } }
         }
@@ -764,8 +778,23 @@ export component AppWindow inherits Window {
                     item-menu(a, p) => { root.bin-menu(a, p); }
                     close => { root.command("view.left_panel"); }
                 }
+            VerticalLayout {
+            horizontal-stretch: 1;
+            if root.monitors-open: MonitorRow {
+                height: root.monitors-height;
+                left-source <=> root.monitor-left;
+                right-source <=> root.monitor-right;
+                program: root.monitor-program;
+                preview: root.monitor-preview;
+                has-preview: root.monitor-has-preview;
+                sim: root.sim-view;
+                init => { root.sim-monitor = self.shows-sim; root.sim-monitor-width = self.sim-width; root.sim-monitor-height = self.sim-height; }
+                changed shows-sim => { root.sim-monitor = self.shows-sim; }
+                changed sim-width => { root.sim-monitor-width = self.sim-width; }
+                changed sim-height => { root.sim-monitor-height = self.sim-height; }
+            }
             LivePage {
-                horizontal-stretch: 1;
+                vertical-stretch: 1;
                 // largeur de la fenêtre moins le chutier et les masters (la grille en dépend)
                 available-width: root.width - (root.left-panel ? 280px : 0px) - 118px;
                 left-open <=> root.left-panel;
@@ -786,6 +815,7 @@ export component AppWindow inherits Window {
                 live-action(what, arg) => { root.live-action(what, arg); }
                 live-edit(what, id, arg) => { root.live-edit(what, id, arg); }
                 new-slot(t, s, k) => { root.live-new-slot(t, s, k); }
+            }
             }
             }
             if root.current-page == "light": LightingPage {
@@ -847,7 +877,22 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            if root.current-page == "sequencer": SequencerPage {
+            if root.current-page == "sequencer": VerticalLayout {
+            if root.monitors-open: MonitorRow {
+                height: root.monitors-height;
+                left-source <=> root.monitor-left;
+                right-source <=> root.monitor-right;
+                program: root.monitor-program;
+                preview: root.monitor-preview;
+                has-preview: root.monitor-has-preview;
+                sim: root.sim-view;
+                init => { root.sim-monitor = self.shows-sim; root.sim-monitor-width = self.sim-width; root.sim-monitor-height = self.sim-height; }
+                changed shows-sim => { root.sim-monitor = self.shows-sim; }
+                changed sim-width => { root.sim-monitor-width = self.sim-width; }
+                changed sim-height => { root.sim-monitor-height = self.sim-height; }
+            }
+            SequencerPage {
+                vertical-stretch: 1;
                 patterns: root.patterns;
                 selected <=> root.selected-pattern;
                 changed selected => { root.seq-selected-row = -1; }
@@ -866,6 +911,7 @@ export component AppWindow inherits Window {
                 row-menu(id, r, a) => { root.seq-selected-pattern-id = id; root.seq-row-menu(id, r, a); }
                 add-video-row(id) => { root.seq-add-video-row(id); }
                 row-drop(id, r, d) => { root.seq-row-drop(id, r, d); }
+            }
             }
             if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light" && root.current-page != "simulator" && root.current-page != "outputs" && root.current-page != "projects" && root.current-page != "shortcuts": Text {
                 text: @tr("Page à venir");
@@ -954,8 +1000,23 @@ export component AppWindow inherits Window {
                     add-effect(id) => { root.insp-edit("add_effect", id); }
                     close => { root.command("view.left_panel"); }
                 }
+                VerticalLayout {
+                horizontal-stretch: 1;
+                if root.monitors-open: MonitorRow {
+                    height: root.monitors-height;
+                    left-source <=> root.monitor-left;
+                    right-source <=> root.monitor-right;
+                    program: root.monitor-program;
+                    preview: root.monitor-preview;
+                    has-preview: root.monitor-has-preview;
+                    sim: root.sim-view;
+                    init => { root.sim-monitor = self.shows-sim; root.sim-monitor-width = self.sim-width; root.sim-monitor-height = self.sim-height; }
+                    changed shows-sim => { root.sim-monitor = self.shows-sim; }
+                    changed sim-width => { root.sim-monitor-width = self.sim-width; }
+                    changed sim-height => { root.sim-monitor-height = self.sim-height; }
+                }
                 Timeline {
-                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
                     video-tracks: root.video-tracks;
                     light-tracks: root.light-tracks;
                     audio-tracks: root.audio-tracks;
@@ -980,6 +1041,7 @@ export component AppWindow inherits Window {
                     clip-menu(t, id, a) => { root.clip-menu(t, id, a); }
                     header-menu(t, a) => { root.header-menu(t, a); }
                     drop-data(t, d, b) => { root.drop-data(t, d, b); }
+                }
                 }
                 if root.inspector-open: Inspector {
                     view: root.inspector-view;

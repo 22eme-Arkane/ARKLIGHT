@@ -451,3 +451,73 @@ export component Inspector inherits Rectangle {
         }
     }
 }
+
+/// Un moniteur : sa source au choix (Aperçu, Sortie, Simulateur 3D) et son image.
+export component MonitorView inherits Rectangle {
+    in-out property <string> source: "program";
+    in property <image> program;
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <image> sim;
+    out property <length> view-width: area.width;
+    out property <length> view-height: area.height;
+    background: Theme.panel;
+    border-radius: Theme.radius;
+    VerticalLayout {
+        padding: 4px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 3px;
+            height: 24px;
+            for s in [{ key: "preview", label: @tr("Aperçu") }, { key: "program", label: @tr("Sortie") }, { key: "sim", label: @tr("Simulateur 3D") }]: ToolButton {
+                text: s.label;
+                height: 22px;
+                active: root.source == s.key;
+                clicked => { root.source = s.key; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if root.source == "program": Text { text: @tr("● sortie"); color: Theme.accent-2; font-size: Theme.tiny; vertical-alignment: center; }
+        }
+        area := Rectangle {
+            background: Theme.output-bg;
+            border-radius: 3px;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                image-fit: contain;
+                source: root.source == "program" ? root.program : root.source == "preview" ? root.preview : root.sim;
+            }
+            if root.source == "preview" && !root.has-preview: Text {
+                text: @tr("Choisis un clip, une case ou un média pour le voir ici sans toucher à la sortie.");
+                color: Theme.muted;
+                font-size: Theme.small;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                width: parent.width - 40px;
+            }
+        }
+    }
+}
+
+/// Deux moniteurs côte à côte (Resolume : aperçu à gauche, sortie à droite).
+export component MonitorRow inherits Rectangle {
+    in-out property <string> left-source: "preview";
+    in-out property <string> right-source: "program";
+    in property <image> program;
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <image> sim;
+    /// un moniteur montre le simulateur, et sa taille (le rendu 3D s'y adapte)
+    out property <bool> shows-sim: root.left-source == "sim" || root.right-source == "sim";
+    out property <length> sim-width: root.left-source == "sim" ? left.view-width : right.view-width;
+    out property <length> sim-height: root.left-source == "sim" ? left.view-height : right.view-height;
+    background: Theme.bg;
+    HorizontalLayout {
+        padding: 6px;
+        spacing: 6px;
+        left := MonitorView { source <=> root.left-source; program: root.program; preview: root.preview; has-preview: root.has-preview; sim: root.sim; }
+        right := MonitorView { source <=> root.right-source; program: root.program; preview: root.preview; has-preview: root.has-preview; sim: root.sim; }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+}

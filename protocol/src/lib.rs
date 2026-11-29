@@ -7,6 +7,7 @@
 //! Toute commande qui agit sur le show passe par une [`Action`] : la souris, le clavier, et plus
 //! tard le MIDI, l'OSC ou la tablette produisent les mêmes actions.
 
+pub mod lighting;
 pub mod mapping;
 pub mod show;
 
@@ -163,6 +164,9 @@ pub struct EngineState {
     pub link: LinkState,
     #[serde(default)]
     pub remote: RemoteState,
+    /// palette extraite de la vidéo (5 couleurs dominantes du canvas)
+    #[serde(default)]
+    pub palette: Vec<[f64; 3]>,
 }
 
 /// Commandes à distance : interface tablette (page web) et OSC.
@@ -273,6 +277,23 @@ pub struct DmxState {
     /// valeur du gradateur du PAR (0..1), pour l'affichage
     pub level: f64,
     pub last_error: String,
+    /// univers Art-Net envoyés
+    #[serde(default)]
+    pub universes: Vec<u16>,
+    /// état de chaque projecteur (plan de la page Lumière), dans l'ordre du patch
+    #[serde(default)]
+    pub fixtures: Vec<FixtureView>,
+}
+
+/// Ce que montre un projecteur en ce moment.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FixtureView {
+    pub id: String,
+    pub level: f64,
+    pub color: [f64; 3],
+    /// pan et tilt des lyres (0..1)
+    pub pan: f64,
+    pub tilt: f64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

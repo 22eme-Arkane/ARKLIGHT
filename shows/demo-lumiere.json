@@ -1,0 +1,669 @@
+{
+  "format": 1,
+  "name": "Démo — lumière avancée",
+  "bpm": 124.0,
+  "beats_per_bar": 4,
+  "tracks": [
+    {
+      "id": "V4",
+      "kind": "video",
+      "name": "Vidéo 4",
+      "clips": []
+    },
+    {
+      "id": "V3",
+      "kind": "video",
+      "name": "Vidéo 3",
+      "clips": []
+    },
+    {
+      "id": "V2",
+      "kind": "video",
+      "name": "Vidéo 2",
+      "clips": []
+    },
+    {
+      "id": "V1",
+      "kind": "video",
+      "name": "Fonds",
+      "clips": [
+        {
+          "id": "c1",
+          "start": 0,
+          "length": 32,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120,
+            "fade_in": 8
+          }
+        },
+        {
+          "id": "c2",
+          "start": 64,
+          "length": 64,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120
+          }
+        },
+        {
+          "id": "c3",
+          "start": 128,
+          "length": 32,
+          "content": {
+            "type": "video",
+            "media": "../media/test.mov",
+            "media_bpm": 120,
+            "offset": 4,
+            "fade_out": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "kind": "light",
+      "name": "PAR face",
+      "clips": [
+        {
+          "id": "qv",
+          "start": 0,
+          "length": 160,
+          "content": {
+            "type": "light",
+            "name": "Vidéo → matrice et tubes",
+            "fixtures": [
+              "mat1",
+              "tube1",
+              "tube2",
+              "par1"
+            ],
+            "color": [
+              1,
+              1,
+              1
+            ],
+            "intensity": 1.0,
+            "fx": {
+              "color_from": {
+                "type": "video"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "kind": "light",
+      "name": "Strobes",
+      "clips": [
+        {
+          "id": "ql",
+          "start": 0,
+          "length": 160,
+          "content": {
+            "type": "light",
+            "name": "Lyres en cercle",
+            "fixtures": [
+              "lyre1",
+              "lyre2",
+              "lyre3",
+              "lyre4"
+            ],
+            "color": [
+              1,
+              1,
+              1
+            ],
+            "intensity": 1.0,
+            "effect": {
+              "type": "chase",
+              "per_beat": 2
+            },
+            "fx": {
+              "spread": 1.0,
+              "color_from": {
+                "type": "rainbow",
+                "beats": 8
+              },
+              "movement": {
+                "type": "circle",
+                "center": [
+                  0.5,
+                  0.4
+                ],
+                "size": 0.2,
+                "beats": 8
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "A1",
+      "kind": "audio",
+      "name": "Audio de référence",
+      "clips": []
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "par1",
+      "name": "PAR face",
+      "fixture": "astera.ax9",
+      "mode": "4",
+      "address": 1,
+      "universe": 0,
+      "position": [
+        0.5,
+        0.95
+      ]
+    },
+    {
+      "id": "lyre1",
+      "name": "Lyre 1",
+      "fixture": "show:spot",
+      "mode": "",
+      "address": 10,
+      "universe": 0,
+      "position": [
+        0.2,
+        0.15
+      ]
+    },
+    {
+      "id": "lyre2",
+      "name": "Lyre 2",
+      "fixture": "show:spot",
+      "mode": "",
+      "address": 30,
+      "universe": 0,
+      "position": [
+        0.4,
+        0.15
+      ]
+    },
+    {
+      "id": "lyre3",
+      "name": "Lyre 3",
+      "fixture": "show:spot",
+      "mode": "",
+      "address": 50,
+      "universe": 0,
+      "position": [
+        0.6000000000000001,
+        0.15
+      ]
+    },
+    {
+      "id": "lyre4",
+      "name": "Lyre 4",
+      "fixture": "show:spot",
+      "mode": "",
+      "address": 70,
+      "universe": 0,
+      "position": [
+        0.8,
+        0.15
+      ]
+    },
+    {
+      "id": "mat1",
+      "name": "Matrice",
+      "fixture": "show:matrice",
+      "mode": "",
+      "address": 1,
+      "universe": 1,
+      "position": [
+        0.5,
+        0.55
+      ],
+      "canvas_area": [
+        0.0,
+        0.0,
+        0.5,
+        0.4444444444444444
+      ]
+    },
+    {
+      "id": "tube1",
+      "name": "Tube 1",
+      "fixture": "astera.titan",
+      "mode": "42",
+      "address": 101,
+      "universe": 1,
+      "position": [
+        0.3,
+        0.8
+      ],
+      "canvas_area": [
+        0.0,
+        0.5555555555555556,
+        1.0,
+        0.1111111111111111
+      ]
+    },
+    {
+      "id": "tube2",
+      "name": "Tube 2",
+      "fixture": "astera.titan",
+      "mode": "42",
+      "address": 151,
+      "universe": 1,
+      "position": [
+        0.7,
+        0.8
+      ],
+      "canvas_area": [
+        0.0,
+        0.6666666666666666,
+        1.0,
+        0.1111111111111111
+      ]
+    }
+  ],
+  "markers": [
+    {
+      "beat": 0,
+      "name": "Intro"
+    },
+    {
+      "beat": 32,
+      "name": "Montée"
+    },
+    {
+      "beat": 64,
+      "name": "Drop"
+    },
+    {
+      "beat": 128,
+      "name": "Outro"
+    }
+  ],
+  "dmx": {
+    "target": "255.255.255.255",
+    "universe": 0
+  },
+  "patterns": [
+    {
+      "id": "p1",
+      "name": "Drop 16 pas",
+      "steps": 16,
+      "bars": 1,
+      "rows": [
+        {
+          "name": "Flash 5 et 13",
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "mode": "trigger",
+          "steps": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "Rouge 1 et 9",
+          "color": [
+            1.0,
+            0.165,
+            0.165
+          ],
+          "mode": "gate",
+          "steps": [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ],
+  "media": [
+    "../media/test.mov"
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "name": "Intro"
+    },
+    {
+      "id": "s2",
+      "name": "Montée"
+    },
+    {
+      "id": "s3",
+      "name": "Drop"
+    },
+    {
+      "id": "s4",
+      "name": "Break"
+    },
+    {
+      "id": "s5",
+      "name": "Outro"
+    }
+  ],
+  "live": [
+    {
+      "id": "g1",
+      "track": "V1",
+      "scene": "s1",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "fade_in": 4
+      }
+    },
+    {
+      "id": "g2",
+      "track": "L1",
+      "scene": "s1",
+      "content": {
+        "type": "light",
+        "name": "Bleu nuit",
+        "color": [
+          0.165,
+          0.302,
+          1.0
+        ],
+        "intensity": 0.6,
+        "fade_in": 4
+      }
+    },
+    {
+      "id": "g3",
+      "track": "L1",
+      "scene": "s2",
+      "content": {
+        "type": "light",
+        "name": "Violet pulse",
+        "color": [
+          0.706,
+          0.235,
+          1.0
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "pulse",
+          "every": 4
+        }
+      }
+    },
+    {
+      "id": "g5",
+      "track": "V1",
+      "scene": "s3",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 4
+      }
+    },
+    {
+      "id": "g6",
+      "track": "V2",
+      "scene": "s3",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "opacity": 0.5
+      }
+    },
+    {
+      "id": "g7",
+      "track": "L1",
+      "scene": "s3",
+      "content": {
+        "type": "light",
+        "name": "Flash blanc",
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "intensity": 1.0,
+        "fade_in": 0,
+        "effect": {
+          "type": "beat_flash"
+        }
+      }
+    },
+    {
+      "id": "g9",
+      "track": "L1",
+      "scene": "s4",
+      "content": {
+        "type": "light",
+        "name": "Cyan",
+        "color": [
+          0.0,
+          0.831,
+          1.0
+        ],
+        "intensity": 0.4,
+        "fade_in": 0
+      }
+    },
+    {
+      "id": "g10",
+      "track": "V1",
+      "scene": "s5",
+      "content": {
+        "type": "video",
+        "media": "../media/test.mov",
+        "media_bpm": 120,
+        "offset": 0,
+        "fade_in": 2
+      }
+    },
+    {
+      "id": "g11",
+      "track": "L1",
+      "scene": "s5",
+      "content": {
+        "type": "light",
+        "name": "Ambre",
+        "color": [
+          1.0,
+          0.541,
+          0.0
+        ],
+        "intensity": 0.5,
+        "fade_in": 0
+      }
+    },
+    {
+      "id": "gw",
+      "track": "L2",
+      "scene": "s3",
+      "content": {
+        "type": "light",
+        "name": "Vague lyres",
+        "fixtures": [
+          "lyre1",
+          "lyre2",
+          "lyre3",
+          "lyre4"
+        ],
+        "color": [
+          0.2,
+          0.4,
+          1
+        ],
+        "effect": {
+          "type": "wave",
+          "beats": 4
+        },
+        "fx": {
+          "spread": 1.0,
+          "movement": {
+            "type": "eight",
+            "center": [
+              0.5,
+              0.5
+            ],
+            "size": 0.25,
+            "beats": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "gr",
+      "track": "L2",
+      "scene": "s2",
+      "content": {
+        "type": "light",
+        "name": "Aléatoire",
+        "fixtures": [
+          "lyre1",
+          "lyre2",
+          "lyre3",
+          "lyre4"
+        ],
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "effect": {
+          "type": "random",
+          "per_beat": 4
+        },
+        "fx": {
+          "color_from": {
+            "type": "palette",
+            "index": 0
+          },
+          "movement": {
+            "type": "sweep",
+            "center": [
+              0.5,
+              0.3
+            ],
+            "size": 0.3,
+            "beats": 4
+          },
+          "spread": 0.5
+        }
+      }
+    }
+  ],
+  "quantize": "bar",
+  "fixture_types": [
+    {
+      "id": "spot",
+      "name": "Lyre spot RVBW",
+      "channels": [
+        {
+          "kind": "pan",
+          "value": 128
+        },
+        {
+          "kind": "pan_fine",
+          "value": 0
+        },
+        {
+          "kind": "tilt",
+          "value": 128
+        },
+        {
+          "kind": "tilt_fine",
+          "value": 0
+        },
+        {
+          "kind": "speed",
+          "value": 0
+        },
+        {
+          "kind": "dimmer",
+          "value": 0
+        },
+        {
+          "kind": "strobe",
+          "value": 0
+        },
+        {
+          "kind": "red",
+          "value": 0
+        },
+        {
+          "kind": "green",
+          "value": 0
+        },
+        {
+          "kind": "blue",
+          "value": 0
+        },
+        {
+          "kind": "white",
+          "value": 0
+        }
+      ],
+      "pan_degrees": 540,
+      "tilt_degrees": 270
+    },
+    {
+      "id": "matrice",
+      "name": "Matrice LED 8×4",
+      "channels": [
+        {
+          "kind": "dimmer"
+        }
+      ],
+      "pixel_channels": [
+        {
+          "kind": "red"
+        },
+        {
+          "kind": "green"
+        },
+        {
+          "kind": "blue"
+        }
+      ],
+      "cols": 8,
+      "rows": 4
+    }
+  ]
+}

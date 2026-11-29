@@ -248,7 +248,7 @@ mod tests {
     fn show() -> Show {
         let mut s = Show::empty("t");
         s.scenes = vec![Scene { id: "s1".into(), name: "A".into() }, Scene { id: "s2".into(), name: "B".into() }];
-        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0 });
+        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default() });
         s.live = vec![LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s2".into(), content: cue }];
         s
     }

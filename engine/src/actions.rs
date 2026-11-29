@@ -235,7 +235,7 @@ mod tests {
 
     fn live_show() -> Show {
         use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, LiveSlot, Scene};
-        let cue = |name: &str, color: [f64; 3]| ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0 });
+        let cue = |name: &str, color: [f64; 3]| ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default() });
         let mut show = Show::empty("live");
         show.scenes = vec![Scene { id: "s1".into(), name: "A".into() }, Scene { id: "s2".into(), name: "B".into() }];
         show.live = vec![
@@ -255,9 +255,10 @@ mod tests {
         let show = s.prepared();
         let live = s.live();
         let mut out = Vec::new();
-        show.light_at(7.9, &live, &mut out);
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        show.light_at(7.9, &live, &crate::video::colors::VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0, "avant la mesure : rien");
-        show.light_at(8.0, &live, &mut out);
+        show.light_at(8.0, &live, &crate::video::colors::VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].color, [1.0, 0.0, 0.0], "à la mesure : la scène A");
         // L2 n'a pas de case dans la scène : arrêtée ; les pistes vidéo aussi
         let state = s.state();
@@ -276,24 +277,25 @@ mod tests {
         assert!(s.transport().playing, "lancer une case démarre la lecture");
         let beat = s.transport().beats;
         let mut out = Vec::new();
-        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
         assert_eq!(out[0].color, [0.0, 0.0, 1.0]);
         apply(&s, &Action::SetMaster { master: Master::Light, value: 0.25 });
-        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.25);
         apply(&s, &Action::SetFlash { on: true });
-        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
-        assert_eq!(out[0], crate::show::FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0] }, "flash : plein blanc, hors master");
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
+        assert_eq!(out[0], crate::show::FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0], ..crate::show::FixtureLook::OFF }, "flash : plein blanc, hors master");
         apply(&s, &Action::SetFlash { on: false });
         apply(&s, &Action::ReturnToTimeline { track: None });
-        s.prepared().light_at(beat + 0.01, &s.live(), &mut out);
+        s.prepared().light_at(beat + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0, "timeline vide");
         // une modification du show ne perd pas ce qui joue
         apply(&s, &Action::LaunchSlot { slot: "g1".into() });
         s.edit_show(|show| show.name = "renommé".into()).unwrap();
         let now = s.transport().beats + 0.01;
-        s.prepared().light_at(now, &s.live(), &mut out);
+        s.prepared().light_at(now, &s.live(), &crate::video::colors::VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].color, [1.0, 0.0, 0.0], "la case g1 joue toujours après la modification");
     }
 

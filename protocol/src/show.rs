@@ -21,6 +21,9 @@ pub struct Show {
     /// projecteurs patchés
     #[serde(default)]
     pub fixtures: Vec<FixturePatch>,
+    /// projecteurs définis dans le show (lyres, matrices…), patchés comme `show:<id>`
+    #[serde(default)]
+    pub fixture_types: Vec<crate::lighting::FixtureDef>,
     /// marqueurs de structure (intro, couplet, refrain, drop, break)
     #[serde(default)]
     pub markers: Vec<Marker>,
@@ -420,6 +423,9 @@ pub struct LightCue {
     pub fade_in: f64,
     #[serde(default)]
     pub fade_out: f64,
+    /// réglages avancés : décalage entre projecteurs, couleur de la vidéo, mouvement des lyres
+    #[serde(default)]
+    pub fx: crate::lighting::CueFx,
 }
 
 fn white() -> [f64; 3] {
@@ -438,6 +444,12 @@ pub enum CueEffect {
     Pulse { every: f64 },
     /// stroboscope : `per_beat` éclairs par temps
     Strobe { per_beat: f64 },
+    /// chenillard : un projecteur après l'autre, `per_beat` pas par temps
+    Chase { per_beat: f64 },
+    /// vague : intensité qui monte et descend en `beats` temps
+    Wave { beats: f64 },
+    /// aléatoire : chaque projecteur s'allume au hasard, `per_beat` tirages par temps
+    Random { per_beat: f64 },
 }
 
 /// Audio de référence (forme d'onde) : affichage seulement en V1.
@@ -456,6 +468,38 @@ pub struct FixturePatch {
     pub mode: String,
     /// adresse DMX (1..512)
     pub address: u16,
+    /// univers Art-Net (absent : celui du show)
+    #[serde(default)]
+    pub universe: Option<u16>,
+    /// position sur le plan de scène (0..1, vu de face) : plan, effets
+    #[serde(default)]
+    pub position: Option<[f64; 2]>,
+    /// zone du canvas lue par le pixel mapping (x, y, largeur, hauteur) ; absente : tout le canvas
+    #[serde(default)]
+    pub canvas_area: Option<[f64; 4]>,
+    /// correction de couleur du projecteur (gains rouge, vert, bleu)
+    #[serde(default = "unit_gains")]
+    pub calibration: [f64; 3],
+}
+
+fn unit_gains() -> [f64; 3] {
+    [1.0, 1.0, 1.0]
+}
+
+impl Default for FixturePatch {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            fixture: String::new(),
+            mode: String::new(),
+            address: 1,
+            universe: None,
+            position: None,
+            canvas_area: None,
+            calibration: unit_gains(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -500,7 +544,8 @@ impl Show {
                 track("L2", TrackKind::Light, "Lumière 2"),
                 track("A1", TrackKind::Audio, "Audio de référence"),
             ],
-            fixtures: vec![FixturePatch { id: "par1".into(), name: "PAR face".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 1 }],
+            fixtures: vec![FixturePatch { id: "par1".into(), name: "PAR face".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 1, ..Default::default() }],
+            fixture_types: Vec::new(),
             markers: Vec::new(),
             patterns: Vec::new(),
             midi_map: Vec::new(),
@@ -551,7 +596,7 @@ impl Show {
                 id: "q1".into(),
                 start: 0.0,
                 length: LONG,
-                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0 }),
+                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default() }),
             });
         }
         show
@@ -661,6 +706,15 @@ impl Show {
         }
         errors.extend(self.mapping.validate());
         for f in &self.fixtures {
+            if let Some(id) = f.fixture.strip_prefix("show:") {
+                match self.fixture_types.iter().find(|t| t.id == id) {
+                    None => errors.push(format!("projecteur « {} » : type « {id} » absent du show", f.name)),
+                    Some(t) if f.address as usize + t.footprint() > 513 => {
+                        errors.push(format!("projecteur « {} » : adresse {} trop haute ({} canaux)", f.name, f.address, t.footprint()))
+                    }
+                    Some(_) => {}
+                }
+            }
             if f.address == 0 || f.address > 512 {
                 errors.push(format!("projecteur « {} » : adresse {} invalide", f.id, f.address));
             }
@@ -777,7 +831,7 @@ mod tests {
     fn live_grid_validation() {
         let mut show = Show::empty("t");
         show.scenes.push(Scene { id: "s1".into(), name: "Intro".into() });
-        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0 });
+        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default() });
         show.live.push(LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue.clone() });
         assert!(show.validate().is_empty(), "{:?}", show.validate());
         assert_eq!(show.fresh_id("g"), "g2");

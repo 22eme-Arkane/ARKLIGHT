@@ -66,8 +66,25 @@ struct Gpu {
     map_params: wgpu::Buffer,
     /// masque « tout visible » des sorties sans masque
     no_mask: wgpu::Texture,
+    /// canvas réduit pour la lumière (pixel mapping, palette), relu sans bloquer
+    thumb: Thumb,
+    /// mire de contrôle posée dans le canvas (essais du pixel mapping)
+    card_shown: bool,
     bc_supported: bool,
     name: String,
+}
+
+struct Thumb {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    bind_group: wgpu::BindGroup,
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    buffer: wgpu::Buffer,
+    /// relecture en cours, et prête
+    in_flight: bool,
+    ready: Arc<std::sync::atomic::AtomicBool>,
+    last: Instant,
 }
 
 struct Canvas {
@@ -286,6 +303,8 @@ impl App {
         if let Some(gpu) = &mut self.gpu {
             if gpu.canvas.size != mapping.canvas {
                 gpu.canvas = Canvas::new(&gpu.device, mapping.canvas);
+                gpu.thumb.bind_group = thumb_bind_group(&gpu.device, &gpu.thumb.layout, &gpu.canvas.view, &gpu.sampler);
+                gpu.card_shown = false;
                 for (w, (o, _)) in self.outputs.iter_mut().zip(&wanted) {
                     w.target = gpu.make_target(o);
                 }
@@ -335,7 +354,27 @@ impl App {
         }
         let test = self.shared.test_pattern.load(Ordering::Relaxed);
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("image") });
-        gpu.compose(&mut encoder, test);
+        let mut mp = [0u8; 16];
+        mp[..4].copy_from_slice(&(if test { 1.0f32 } else { 0.0 }).to_le_bytes());
+        gpu.queue.write_buffer(&gpu.map_params, 0, &mp);
+        if self.shared.test_card.load(Ordering::Relaxed) {
+            // mire de contrôle à la place des clips (posée une fois)
+            if !gpu.card_shown {
+                let card = test_card(gpu.canvas.size);
+                gpu.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo { texture: &gpu.canvas.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                    &card,
+                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(gpu.canvas.size[0] * 4), rows_per_image: Some(gpu.canvas.size[1]) },
+                    wgpu::Extent3d { width: gpu.canvas.size[0], height: gpu.canvas.size[1], depth_or_array_layers: 1 },
+                );
+                gpu.card_shown = true;
+            }
+        } else {
+            gpu.card_shown = false;
+            gpu.compose(&mut encoder);
+        }
+        // canvas réduit pour la lumière, ~30 fois par seconde
+        let start_thumb = gpu.thumb.encode(&mut encoder);
         // chaque sortie : ses surfaces sur son écran
         let mut frames = Vec::with_capacity(self.outputs.len());
         let mut presented = Presented::Yes;
@@ -361,6 +400,13 @@ impl App {
         gpu.queue.submit([encoder.finish()]);
         for f in frames {
             gpu.queue.present(f);
+        }
+        if start_thumb {
+            gpu.thumb.request();
+        }
+        if let Some(colors) = gpu.thumb.collect(&gpu.device) {
+            let palette = self.shared.video_colors().palette;
+            self.shared.set_video_colors(super::colors::VideoColors { palette, ..colors });
         }
         if presented == Presented::Skipped {
             std::thread::sleep(Duration::from_millis(16));
@@ -553,6 +599,7 @@ impl Gpu {
             .collect();
         let map_params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("mapping"), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let canvas = Canvas::new(&device, canvas);
+        let thumb = Thumb::new(&device, &canvas, &sampler, tex_entry(0), sampler_entry(1));
         Ok(Gpu {
             instance,
             adapter,
@@ -569,6 +616,8 @@ impl Gpu {
             canvas,
             map_params,
             no_mask,
+            thumb,
+            card_shown: false,
             bc_supported,
             name: format!("{} ({:?})", info.name, info.backend),
         })
@@ -699,7 +748,7 @@ impl Gpu {
     }
 
     /// Étage 1 : couches dans le canvas (proportions gardées, bandes noires).
-    fn compose(&mut self, encoder: &mut wgpu::CommandEncoder, test_pattern: bool) {
+    fn compose(&mut self, encoder: &mut wgpu::CommandEncoder) {
         let out_aspect = self.canvas.size[0] as f32 / self.canvas.size[1].max(1) as f32;
         for layer in &self.layers {
             let (scale, uv_scale, ycocg, has, use_alpha) = match &layer.texture {
@@ -718,9 +767,6 @@ impl Gpu {
             }
             self.queue.write_buffer(&layer.params, 0, &p);
         }
-        let mut mp = [0u8; 16];
-        mp[..4].copy_from_slice(&(if test_pattern { 1.0f32 } else { 0.0 }).to_le_bytes());
-        self.queue.write_buffer(&self.map_params, 0, &mp);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("canvas"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -762,6 +808,120 @@ impl Gpu {
         pass.set_bind_group(0, &target.bind_group, &[]);
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.draw(0..target.count, 0..1);
+    }
+}
+
+fn thumb_bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, canvas: &wgpu::TextureView, sampler: &wgpu::Sampler) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("réduction"),
+        layout,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(canvas) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) }],
+    })
+}
+
+impl Thumb {
+    fn new(device: &wgpu::Device, canvas: &Canvas, sampler: &wgpu::Sampler, tex: wgpu::BindGroupLayoutEntry, samp: wgpu::BindGroupLayoutEntry) -> Thumb {
+        use super::colors::{THUMB_HEIGHT, THUMB_WIDTH};
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("réduction"), source: wgpu::ShaderSource::Wgsl(include_str!("thumb.wgsl").into()) });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("réduction"), entries: &[tex, samp] });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("réduction"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("réduction"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs_main"), compilation_options: Default::default(), buffers: &[] },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState { format: CANVAS_FORMAT, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("canvas réduit"),
+            size: wgpu::Extent3d { width: THUMB_WIDTH, height: THUMB_HEIGHT, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: CANVAS_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        // 128 points × 4 octets = 512 octets par ligne : déjà aligné sur 256
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some("canvas réduit"), size: (THUMB_WIDTH * 4 * THUMB_HEIGHT) as u64, usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
+        let bind_group = thumb_bind_group(device, &layout, &canvas.view, sampler);
+        Thumb { pipeline, layout, bind_group, texture, view, buffer, in_flight: false, ready: Arc::new(std::sync::atomic::AtomicBool::new(false)), last: Instant::now() }
+    }
+
+    /// Réduit le canvas et le copie pour relecture (si aucune relecture n'est en cours et que
+    /// la dernière date de plus de 33 ms). Renvoie vrai si une relecture est à demander.
+    fn encode(&mut self, encoder: &mut wgpu::CommandEncoder) -> bool {
+        use super::colors::{THUMB_HEIGHT, THUMB_WIDTH};
+        if self.in_flight || self.last.elapsed() < Duration::from_millis(33) {
+            return false;
+        }
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("réduction"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &self.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo { buffer: &self.buffer, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(THUMB_WIDTH * 4), rows_per_image: Some(THUMB_HEIGHT) } },
+            wgpu::Extent3d { width: THUMB_WIDTH, height: THUMB_HEIGHT, depth_or_array_layers: 1 },
+        );
+        self.last = Instant::now();
+        true
+    }
+
+    /// Demande la relecture (après l'envoi des commandes).
+    fn request(&mut self) {
+        let ready = self.ready.clone();
+        self.buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            if r.is_ok() {
+                ready.store(true, std::sync::atomic::Ordering::Release);
+            }
+        });
+        self.in_flight = true;
+    }
+
+    /// Image réduite relue, si elle est prête (sans attendre la carte graphique).
+    fn collect(&mut self, device: &wgpu::Device) -> Option<super::colors::VideoColors> {
+        use super::colors::{THUMB_HEIGHT, THUMB_WIDTH};
+        if !self.in_flight {
+            return None;
+        }
+        let _ = device.poll(wgpu::PollType::Poll);
+        if !self.ready.swap(false, std::sync::atomic::Ordering::Acquire) {
+            return None;
+        }
+        let mut rgb = Vec::with_capacity((THUMB_WIDTH * THUMB_HEIGHT * 3) as usize);
+        if let Ok(data) = self.buffer.slice(..).get_mapped_range() {
+            for px in data.chunks_exact(4) {
+                rgb.extend_from_slice(&px[..3]);
+            }
+        }
+        self.buffer.unmap();
+        self.in_flight = false;
+        (rgb.len() == (THUMB_WIDTH * THUMB_HEIGHT * 3) as usize).then(|| super::colors::VideoColors { width: THUMB_WIDTH, height: THUMB_HEIGHT, rgb, palette: [[0.0; 3]; 5] })
     }
 }
 

@@ -7,6 +7,8 @@
 use crate::dmx::Patch;
 use crate::live::{LiveSnapshot, TrackMode, launch_fade};
 use crate::video::Clip;
+use crate::video::colors::VideoColors;
+use arklight_live_protocol::lighting::{ColorFrom, hue_rgb};
 use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, Pattern, Show, StepMode, TrackKind, fade_factor};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -29,6 +31,9 @@ pub struct PreparedShow {
     slots: Vec<PreparedSlot>,
     beats_per_bar: u32,
     pub patches: Vec<Patch>,
+    /// premier pixel de chaque projecteur dans le tableau des pixels
+    pixel_offsets: Vec<usize>,
+    pixel_total: usize,
     pub dmx_target: String,
     pub universe: u16,
     /// clips ouverts (partagés d'un show au suivant quand le média ne change pas)
@@ -98,10 +103,16 @@ pub struct LayerFrame {
 pub struct FixtureLook {
     pub level: f64,
     pub color: [f64; 3],
+    /// position des lyres (0..1 sur leur course), valable si `moving`
+    pub pan: f64,
+    pub tilt: f64,
+    pub moving: bool,
+    /// pixels déjà colorés un par un (pixel mapping) ; sinon ils prennent `color`
+    pub mapped: bool,
 }
 
 impl FixtureLook {
-    pub const OFF: FixtureLook = FixtureLook { level: 0.0, color: [1.0, 1.0, 1.0] };
+    pub const OFF: FixtureLook = FixtureLook { level: 0.0, color: [1.0, 1.0, 1.0], pan: 0.5, tilt: 0.5, moving: false, mapped: false };
 }
 
 /// Résoudre un chemin de média : absolu, ou relatif au dossier du show.
@@ -126,8 +137,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
     let mut patches = Vec::new();
     let mut patch_index: HashMap<String, usize> = HashMap::new();
     for f in &show.fixtures {
-        let cfg = crate::dmx::DmxConfig { target: show.dmx.target.clone(), universe: show.dmx.universe, fixture: f.fixture.clone(), mode: f.mode.clone(), address: f.address };
-        match Patch::new(&cfg) {
+        match Patch::from_show(f, &show, show.dmx.universe) {
             Ok(p) => {
                 patch_index.insert(f.id.clone(), patches.len());
                 patches.push(p);
@@ -237,8 +247,16 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
     // LTP : le cue qui commence le plus tard l'emporte pour la couleur
     cues.sort_by(|a, b| a.start.total_cmp(&b.start));
 
+    let mut pixel_offsets = Vec::with_capacity(patches.len());
+    let mut pixel_total = 0;
+    for p in &patches {
+        pixel_offsets.push(pixel_total);
+        pixel_total += p.pixels;
+    }
     let prepared = PreparedShow {
         rev,
+        pixel_offsets,
+        pixel_total,
         base: base.map(Path::to_path_buf),
         patterns,
         light_tracks,
@@ -274,6 +292,8 @@ impl PreparedShow {
             slots: Vec::new(),
             mapping: Arc::new(crate::video::mapping::PreparedMapping::new(&arklight_live_protocol::mapping::Mapping::default())),
             patches: Vec::new(),
+            pixel_offsets: Vec::new(),
+            pixel_total: 0,
             clips: Vec::new(),
         }
     }
@@ -352,19 +372,25 @@ impl PreparedShow {
         }
     }
 
-    /// Valeur de chaque projecteur à cet instant (HTP pour l'intensité, LTP pour la couleur),
-    /// selon ce que suit chaque piste (timeline, grille live), puis les masters lumière, strobe
-    /// et flash. Le noir général est appliqué par la boucle DMX.
-    pub fn light_at(&self, beat: f64, live: &LiveSnapshot, out: &mut Vec<FixtureLook>) {
+    /// Valeur de chaque projecteur à cet instant (HTP pour l'intensité, LTP pour la couleur et
+    /// la position des lyres), selon ce que suit chaque piste (timeline, grille live), puis les
+    /// masters lumière, strobe et flash ; `pixels` : la couleur de chaque pixel des projecteurs
+    /// à pixels (voir `pixels_of`). `video` : couleurs de la vidéo (pixel mapping, palette). Le
+    /// noir général est appliqué par la boucle DMX. Aucune allocation une fois les tableaux à
+    /// leur taille.
+    pub fn light_at(&self, beat: f64, live: &LiveSnapshot, video: &VideoColors, out: &mut Vec<FixtureLook>, pixels: &mut Vec<[f64; 3]>) {
         out.clear();
         out.resize(self.patches.len(), FixtureLook::OFF);
+        pixels.clear();
+        pixels.resize(self.pixel_total, [1.0, 1.0, 1.0]);
+        let ctx = LightCtx { patches: &self.patches, offsets: &self.pixel_offsets, video };
         let on_timeline = |track: usize| live.mode(self.rev, track, beat) == TrackMode::Timeline;
         for p in &self.cues {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
             let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out);
-            apply_cue(&p.cue, &p.targets, beat, p.start, fade, out);
+            apply_cue(&p.cue, &p.targets, beat, p.start, fade, &ctx, out, pixels);
         }
         for p in &self.patterns {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
@@ -376,7 +402,7 @@ impl PreparedShow {
         for &track in &self.light_tracks {
             let TrackMode::Slot { slot, start } = live.mode(self.rev, track, beat) else { continue };
             match self.slots.get(slot as usize) {
-                Some(PreparedSlot::Cue { cue, targets }) => apply_cue(cue, targets, beat, start, launch_fade(beat, start, cue.fade_in), out),
+                Some(PreparedSlot::Cue { cue, targets }) => apply_cue(cue, targets, beat, start, launch_fade(beat, start, cue.fade_in), &ctx, out, pixels),
                 Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, out),
                 _ => {}
             }
@@ -387,22 +413,79 @@ impl PreparedShow {
         let strobe = if m.strobe { envelope(CueEffect::Strobe { per_beat: 4.0 }, beat, 0.0) } else { 0.0 };
         for look in out.iter_mut() {
             look.level *= master;
-            if m.flash {
-                *look = FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0] };
-            } else if m.strobe {
-                *look = FixtureLook { level: strobe, color: [1.0, 1.0, 1.0] };
+            if m.flash || m.strobe {
+                look.level = if m.flash { 1.0 } else { strobe };
+                look.color = [1.0, 1.0, 1.0];
+                look.mapped = false;
+            }
+        }
+        // pixels non colorés un par un : la couleur du projecteur
+        for (i, look) in out.iter().enumerate() {
+            if !look.mapped {
+                let (o, n) = (self.pixel_offsets.get(i).copied().unwrap_or(0), self.patches.get(i).map(|p| p.pixels).unwrap_or(0));
+                if let Some(px) = pixels.get_mut(o..o + n) {
+                    px.fill(look.color);
+                }
             }
         }
     }
+
+    /// Pixels du projecteur `i` dans le tableau rempli par `light_at`.
+    pub fn pixels_of<'a>(&self, i: usize, pixels: &'a [[f64; 3]]) -> &'a [[f64; 3]] {
+        let (o, n) = (self.pixel_offsets.get(i).copied().unwrap_or(0), self.patches.get(i).map(|p| p.pixels).unwrap_or(0));
+        pixels.get(o..o + n).unwrap_or(&[])
+    }
 }
 
-/// Un cue sur ses projecteurs : intensité HTP, couleur LTP.
-fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64, out: &mut [FixtureLook]) {
-    let level = (cue.intensity.clamp(0.0, 1.0) * envelope(cue.effect, beat, start) * fade).clamp(0.0, 1.0);
-    for &i in targets {
-        if let Some(look) = out.get_mut(i) {
-            look.level = look.level.max(level);
-            look.color = cue.color;
+/// Ce que le calcul de la lumière lit à côté des cues.
+struct LightCtx<'a> {
+    patches: &'a [Patch],
+    offsets: &'a [usize],
+    video: &'a VideoColors,
+}
+
+/// Un cue sur ses projecteurs : intensité HTP ; couleur et position des lyres LTP. L'effet est
+/// décalé d'un projecteur à l'autre selon `fx.spread` (vagues, chenillards).
+#[allow(clippy::too_many_arguments)]
+fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64, ctx: &LightCtx, out: &mut [FixtureLook], pixels: &mut [[f64; 3]]) {
+    let n = targets.len().max(1);
+    let spread = if cue.fx.spread.is_finite() { cue.fx.spread.clamp(-4.0, 4.0) } else { 0.0 };
+    for (k, &i) in targets.iter().enumerate() {
+        let phase = spread * k as f64 / n as f64;
+        let env = envelope_at(cue.effect, beat, start, phase, k, n);
+        let level = (cue.intensity.clamp(0.0, 1.0) * env * fade).clamp(0.0, 1.0);
+        let Some(look) = out.get_mut(i) else { continue };
+        look.level = look.level.max(level);
+        look.mapped = false;
+        match cue.fx.color_from {
+            ColorFrom::Fixed => look.color = cue.color,
+            ColorFrom::Rainbow { beats } => {
+                let b = if beats.is_finite() && beats > 0.0 { beats } else { 4.0 };
+                look.color = hue_rgb((beat - start) / b + phase);
+            }
+            ColorFrom::Palette { index } => look.color = ctx.video.palette[(index as usize).min(4)],
+            ColorFrom::Video => {
+                let Some(patch) = ctx.patches.get(i) else { continue };
+                look.color = ctx.video.average(patch.area);
+                if patch.pixels > 0 {
+                    let o = ctx.offsets.get(i).copied().unwrap_or(0);
+                    let (cols, rows) = (patch.cols.max(1) as usize, patch.rows.max(1) as usize);
+                    let [ax, ay, aw, ah] = patch.area;
+                    for p in 0..patch.pixels {
+                        let (c, r) = (p % cols, (p / cols).min(rows - 1));
+                        let cell = [ax + aw * c as f64 / cols as f64, ay + ah * r as f64 / rows as f64, aw / cols as f64, ah / rows as f64];
+                        if let Some(px) = pixels.get_mut(o + p) {
+                            *px = ctx.video.average(cell);
+                        }
+                    }
+                    look.mapped = true;
+                }
+            }
+        }
+        if let Some(pt) = cue.fx.movement.at(beat, phase) {
+            look.pan = pt[0];
+            look.tilt = pt[1];
+            look.moving = true;
         }
     }
 }
@@ -432,17 +515,38 @@ fn apply_pattern(pattern: &Pattern, targets: &[Vec<usize>], local: f64, beats_pe
 
 /// Enveloppe d'intensité d'un effet (0..1).
 pub fn envelope(effect: CueEffect, beat: f64, start: f64) -> f64 {
+    envelope_at(effect, beat, start, 0.0, 0, 1)
+}
+
+/// Enveloppe du projecteur `k` sur `n`, décalée de `phase` (fraction du cycle de l'effet).
+pub fn envelope_at(effect: CueEffect, beat: f64, start: f64, phase: f64, k: usize, n: usize) -> f64 {
+    let pos = |v: f64, default: f64| if v.is_finite() && v > 0.0 { v } else { default };
     match effect {
         CueEffect::Static => 1.0,
-        CueEffect::BeatFlash => crate::dmx::beat_flash(beat),
+        CueEffect::BeatFlash => crate::dmx::beat_flash(beat - phase),
         CueEffect::Pulse { every } => {
-            let every = if every.is_finite() && every > 0.0 { every } else { 1.0 };
-            let since = (beat - start).rem_euclid(every);
+            let every = pos(every, 1.0);
+            let since = (beat - start - phase * every).rem_euclid(every);
             (-since * 6.0).exp()
         }
         CueEffect::Strobe { per_beat } => {
-            let per_beat = if per_beat.is_finite() && per_beat > 0.0 { per_beat.min(16.0) } else { 4.0 };
-            if (beat * per_beat).rem_euclid(1.0) < 0.3 { 1.0 } else { 0.0 }
+            let per_beat = pos(per_beat, 4.0).min(16.0);
+            if (beat * per_beat - phase).rem_euclid(1.0) < 0.3 { 1.0 } else { 0.0 }
+        }
+        CueEffect::Chase { per_beat } => {
+            // un projecteur après l'autre, dans l'ordre de la liste visée
+            let step = ((beat - start) * pos(per_beat, 4.0).min(32.0)).floor() as i64;
+            if step.rem_euclid(n.max(1) as i64) as usize == k { 1.0 } else { 0.0 }
+        }
+        CueEffect::Wave { beats } => 0.5 + 0.5 * (std::f64::consts::TAU * ((beat - start) / pos(beats, 4.0) - phase)).cos(),
+        CueEffect::Random { per_beat } => {
+            let step = (beat * pos(per_beat, 2.0).min(32.0)).floor() as i64;
+            // tirage reproductible (même temps, même projecteur : même résultat)
+            let mut h = (step as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (k as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+            h ^= h >> 31;
+            h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            h ^= h >> 29;
+            if h & 1 == 1 { 1.0 } else { 0.0 }
         }
     }
 }
@@ -463,27 +567,28 @@ mod tests {
             id: format!("q{start}"),
             start,
             length,
-            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0 }),
+            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default() }),
         }
     }
 
     #[test]
     fn htp_and_ltp() {
         let mut show = Show::empty("t");
-        show.fixtures.push(FixturePatch { id: "par2".into(), name: "PAR 2".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 10 });
+        show.fixtures.push(FixturePatch { id: "par2".into(), name: "PAR 2".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 10, ..Default::default() });
         show.tracks[4].clips.push(cue(0.0, 8.0, [1.0, 0.0, 0.0], 0.5, CueEffect::Static, &[]));
         show.tracks[5].clips.push(cue(4.0, 8.0, [0.0, 0.0, 1.0], 0.3, CueEffect::Static, &["par2"]));
         let (p, warnings) = prepare(show, 1, None, None).unwrap();
         assert!(warnings.is_empty(), "{warnings:?}");
         let mut out = Vec::new();
-        p.light_at(2.0, &NOLIVE, &mut out);
-        assert_eq!(out[0], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0] });
-        assert_eq!(out[1], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0] });
-        p.light_at(5.0, &NOLIVE, &mut out);
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        p.light_at(2.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        assert_eq!(out[0], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0], ..FixtureLook::OFF });
+        assert_eq!(out[1], FixtureLook { level: 0.5, color: [1.0, 0.0, 0.0], ..FixtureLook::OFF });
+        p.light_at(5.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         // par2 : intensité la plus haute (0,5), couleur du dernier cue (bleu)
-        assert_eq!(out[1], FixtureLook { level: 0.5, color: [0.0, 0.0, 1.0] });
+        assert_eq!(out[1], FixtureLook { level: 0.5, color: [0.0, 0.0, 1.0], ..FixtureLook::OFF });
         assert_eq!(out[0].color, [1.0, 0.0, 0.0]);
-        p.light_at(10.0, &NOLIVE, &mut out);
+        p.light_at(10.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
         assert_eq!(out[1].level, 0.3);
     }
@@ -495,7 +600,8 @@ mod tests {
         show.tracks[4].mute = true;
         let (p, _) = prepare(show.clone(), 1, None, None).unwrap();
         let mut out = Vec::new();
-        p.light_at(1.0, &NOLIVE, &mut out);
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        p.light_at(1.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
         show.bpm = f64::NAN;
         assert!(prepare(show, 2, None, None).is_err());
@@ -517,19 +623,20 @@ mod tests {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows");
         let (p, _warnings) = prepare(show, 1, Some(&base), None).unwrap();
         let mut out = Vec::new();
+        let mut px: Vec<[f64; 3]> = Vec::new();
         // intro : bleu fixe à 60 %, entré en fondu sur 2 mesures
-        p.light_at(10.0, &NOLIVE, &mut out);
-        assert_eq!(out[0], FixtureLook { level: 0.6, color: [0.165, 0.302, 1.0] });
-        p.light_at(4.0, &NOLIVE, &mut out);
+        p.light_at(10.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        assert_eq!(out[0], FixtureLook { level: 0.6, color: [0.165, 0.302, 1.0], ..FixtureLook::OFF });
+        p.light_at(4.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert!((out[0].level - 0.3).abs() < 1e-9, "{:?}", out[0]);
         // strobe avant le drop (L2) par-dessus la montée : HTP
-        p.light_at(60.05, &NOLIVE, &mut out);
+        p.light_at(60.05, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
         // pas de vidéo entre 32 et 64
         assert!(p.video_at(40.0).is_none());
         // drop : le pattern de L2 rougit le PAR sur le pas 1 (gate), par-dessus le flash blanc de L1
-        p.light_at(64.0 + 0.1, &NOLIVE, &mut out);
-        assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.165, 0.165] });
+        p.light_at(64.0 + 0.1, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.165, 0.165], ..FixtureLook::OFF });
     }
 
     #[test]
@@ -611,21 +718,22 @@ mod tests {
         show.tracks[4].clips.push(ShowClip { id: "b".into(), start: 4.0, length: 8.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
         let (prep, _) = prepare(show, 1, None, None).unwrap();
         let mut out = Vec::new();
+        let mut px: Vec<[f64; 3]> = Vec::new();
         // pas 1 (gate rouge), au début du bloc et au 2e tour
-        prep.light_at(4.1, &NOLIVE, &mut out);
-        assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0] });
-        prep.light_at(8.1, &NOLIVE, &mut out);
+        prep.light_at(4.1, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0], ..FixtureLook::OFF });
+        prep.light_at(8.1, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
         // pas 5 : flash blanc au début du pas
-        prep.light_at(5.0, &NOLIVE, &mut out);
-        assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0] });
+        prep.light_at(5.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
+        assert_eq!(out[0], FixtureLook { level: 1.0, color: [1.0, 1.0, 1.0], ..FixtureLook::OFF });
         // pas 13 à mi-vélocité, en fin de pas : le flash a décru
-        prep.light_at(7.0 + 0.2, &NOLIVE, &mut out);
+        prep.light_at(7.0 + 0.2, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert!(out[0].level > 0.0 && out[0].level < 0.5, "{:?}", out[0]);
         // pas éteint, et hors du bloc
-        prep.light_at(4.6, &NOLIVE, &mut out);
+        prep.light_at(4.6, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
-        prep.light_at(12.5, &NOLIVE, &mut out);
+        prep.light_at(12.5, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0);
     }
 
@@ -640,11 +748,12 @@ mod tests {
         show.tracks[4].clips.push(c);
         let (p, _) = prepare(show, 1, None, None).unwrap();
         let mut out = Vec::new();
-        p.light_at(1.0, &NOLIVE, &mut out);
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        p.light_at(1.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.25);
-        p.light_at(6.0, &NOLIVE, &mut out);
+        p.light_at(6.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
-        p.light_at(12.0, &NOLIVE, &mut out);
+        p.light_at(12.0, &NOLIVE, &VideoColors::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.5);
     }
 

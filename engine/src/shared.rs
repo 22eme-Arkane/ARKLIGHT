@@ -49,6 +49,10 @@ pub struct Shared {
     quit: AtomicBool,
     /// mire de calage du mapping
     pub test_pattern: AtomicBool,
+    /// mire de contrôle dans le canvas à la place des clips (essais du pixel mapping)
+    pub test_card: AtomicBool,
+    /// couleurs de la vidéo (image réduite du canvas, palette) pour la lumière
+    video_colors: Mutex<Arc<crate::video::colors::VideoColors>>,
 }
 
 impl Shared {
@@ -65,6 +69,8 @@ impl Shared {
             show: Mutex::new(Arc::new(PreparedShow::empty())),
             quit: AtomicBool::new(false),
             test_pattern: AtomicBool::new(false),
+            test_card: AtomicBool::new(false),
+            video_colors: Mutex::new(Arc::new(crate::video::colors::VideoColors::default())),
         }
     }
 
@@ -86,6 +92,15 @@ impl Shared {
         let live = lock(&self.live);
         let show = lock(&self.show).clone();
         (show, live.snap)
+    }
+
+    /// Couleurs de la vidéo (copie du pointeur).
+    pub fn video_colors(&self) -> Arc<crate::video::colors::VideoColors> {
+        lock(&self.video_colors).clone()
+    }
+
+    pub fn set_video_colors(&self, colors: crate::video::colors::VideoColors) {
+        *lock(&self.video_colors) = Arc::new(colors);
     }
 
     /// Show en cours (copie du pointeur : le verrou n'est tenu qu'un instant).
@@ -157,6 +172,7 @@ impl Shared {
             live,
             link: lock(&self.link).clone(),
             remote: lock(&self.remote).clone(),
+            palette: self.video_colors().palette.to_vec(),
             clock_source: source,
             midi: lock(&self.midi).clone(),
             playing: t.playing,

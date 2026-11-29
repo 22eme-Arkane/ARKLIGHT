@@ -4,6 +4,7 @@
 //! (selon l'horloge maître), le **rendu** (fil principal) ne fait qu'envoyer à la carte
 //! graphique l'image prête. Image pas prête à temps : la dernière reste à l'écran.
 
+pub mod colors;
 pub mod hap;
 pub mod mapping;
 pub use arklight_live_media::mov;

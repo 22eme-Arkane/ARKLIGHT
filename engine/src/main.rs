@@ -56,6 +56,7 @@ Utilisation : arklight-live-engine [options]
   --list-fixtures       liste les projecteurs de la bibliothèque et leurs modes
   --duration SECONDES   s'arrête au bout de ce temps et affiche le bilan (test d'endurance)
   --make-test-clip FICHIER  fabrique un clip HAP de test (640×360, 8 temps à 120 BPM)
+  --test-card           mire de contrôle dans le canvas à la place des clips (pixel mapping)
   --mapping-test DOSSIER    contrôle du mapping du show (--show) sans vidéoprojecteur : la mire
                         de contrôle passe par chaque sortie, rendue dans DOSSIER/<sortie>.png
 ";
@@ -74,6 +75,7 @@ struct Config {
     link: bool,
     dmx: dmx::DmxConfig,
     duration: Option<f64>,
+    test_card: bool,
     web: Option<std::net::SocketAddr>,
     osc: Option<std::net::SocketAddr>,
 }
@@ -84,7 +86,7 @@ enum Mode {
 }
 
 fn parse_args() -> Result<Mode, String> {
-    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, link: false, screen: Some(Screen::Auto), bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
+    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, link: false, screen: Some(Screen::Auto), bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, test_card: false, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
     let mut args = std::env::args().skip(1);
     let num = |name: &str, v: Option<String>| -> Result<f64, String> {
         v.as_deref().and_then(|s| s.parse::<f64>().ok()).filter(|n| n.is_finite()).ok_or_else(|| format!("{name} attend un nombre"))
@@ -113,6 +115,7 @@ fn parse_args() -> Result<Mode, String> {
             "--link" => cfg.link = true,
             "--web" => cfg.web = Some(args.next().ok_or("--web attend ADRESSE:PORT")?.parse().map_err(|_| "--web attend ADRESSE:PORT (0.0.0.0:47811)")?),
             "--no-web" => cfg.web = None,
+            "--test-card" => cfg.test_card = true,
             "--osc" => cfg.osc = Some(args.next().ok_or("--osc attend ADRESSE:PORT")?.parse().map_err(|_| "--osc attend ADRESSE:PORT (0.0.0.0:8000)")?),
             "--no-osc" => cfg.osc = None,
             "--artnet" => {
@@ -227,7 +230,7 @@ fn main() {
             let media = cfg.clip.as_ref().map(|p| p.to_string_lossy().into_owned());
             let mut show = Show::demo(media.as_deref(), cfg.clip_bpm);
             show.bpm = cfg.bpm;
-            show.fixtures = vec![FixturePatch { id: "par1".into(), name: "PAR".into(), fixture: cfg.dmx.fixture.clone(), mode: cfg.dmx.mode.clone(), address: cfg.dmx.address }];
+            show.fixtures = vec![FixturePatch { id: "par1".into(), name: "PAR".into(), fixture: cfg.dmx.fixture.clone(), mode: cfg.dmx.mode.clone(), address: cfg.dmx.address, ..Default::default() }];
             (show, None)
         }
     };
@@ -312,6 +315,23 @@ fn main() {
     {
         let s = shared.clone();
         spawn_resilient("link", shared.clone(), move || link::run(&s));
+    }
+    // palette de la vidéo : couleurs dominantes du canvas réduit, deux fois par seconde
+    {
+        let s = shared.clone();
+        spawn_resilient("palette", shared.clone(), move || {
+            while !s.quitting() {
+                std::thread::sleep(Duration::from_millis(500));
+                let c = s.video_colors();
+                if c.width > 0 {
+                    let palette = c.compute_palette();
+                    s.set_video_colors(video::colors::VideoColors { palette, ..(*c).clone() });
+                }
+            }
+        });
+    }
+    if cfg.test_card {
+        shared.test_card.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     if cfg.link {
         actions::apply(&shared, &arklight_live_protocol::Action::SetClockSource { source: arklight_live_protocol::ClockSource::Link });

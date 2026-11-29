@@ -1,14 +1,18 @@
-//! Sortie DMX : Art-Net sur un univers, ~44 trames par seconde, dans son propre fil.
+//! Sortie DMX : Art-Net sur un ou plusieurs univers, ~44 trames par seconde, dans son propre fil.
 //!
-//! V0 : un PAR (pris dans la bibliothèque de projecteurs d'ARKLIGHT) flashe sur chaque temps.
-//! Tout est préparé avant la boucle : elle ne fait que calculer quelques octets et les envoyer.
-//! En pause, la lumière reste figée sur son dernier état ; une erreur réseau n'arrête rien
-//! (la trame suivante repart normalement).
+//! Projecteurs de la bibliothèque d'ARKLIGHT (y compris les tubes et panneaux à pixels) ou
+//! définis dans le show (lyres, matrices). Tout est préparé avant la boucle : elle ne fait que
+//! calculer quelques octets par projecteur et les envoyer. En pause, la lumière reste figée sur
+//! son dernier état ; une erreur réseau n'arrête rien (la trame suivante repart normalement).
 
+use crate::show::FixtureLook;
 use crate::shared::{Shared, lock};
 use arklight_core::engine::console::{default_faders, encode_slot};
 use arklight_core::engine::dmx::{Func, Slot};
 use arklight_core::library::{DmxMode, FixtureType};
+use arklight_live_protocol::lighting::{ChannelKind, FixtureDef};
+use arklight_live_protocol::show::{FixturePatch, Show};
+use arklight_live_protocol::FixtureView;
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -36,80 +40,171 @@ impl Default for DmxConfig {
 
 /// Un projecteur patché : canaux préparés une fois pour toutes.
 pub struct Patch {
+    pub id: String,
     pub label: String,
+    pub universe: u16,
     /// premier octet dans l'univers (adresse - 1)
     start: usize,
-    slots: &'static [Slot],
-    /// valeurs « plein feu » de chaque canal
-    base: Vec<u16>,
-    /// canaux de gradateur ; sans gradateur, les émetteurs (rouge, vert…) servent d'intensité
-    dimmers: Vec<usize>,
-    emitters: Vec<usize>,
+    kind: Kind,
+    /// pixels (0 : projecteur d'une seule couleur), disposés en `cols` × `rows`
+    pub pixels: usize,
+    pub cols: u32,
+    pub rows: u32,
+    /// zone du canvas lue par le pixel mapping
+    pub area: [f64; 4],
+    /// position sur le plan (0..1)
+    pub position: [f64; 2],
+    /// correction de couleur (gains R, V, B)
+    calibration: [f64; 3],
+    /// lyre (canaux pan / tilt)
+    pub moving: bool,
+}
+
+enum Kind {
+    Library {
+        slots: &'static [Slot],
+        /// valeurs « plein feu » de chaque canal
+        base: Vec<u16>,
+        /// canaux de gradateur ; sans gradateur, les émetteurs portent aussi l'intensité
+        dimmers: Vec<usize>,
+        emitters: Vec<usize>,
+    },
+    Custom(FixtureDef),
 }
 
 impl Patch {
-    /// Prépare le patch ; message d'erreur lisible si le projecteur ou le mode n'existe pas.
+    /// Projecteur seul (mode `--fixture` du moteur, essais).
     pub fn new(cfg: &DmxConfig) -> Result<Patch, String> {
+        let f = FixturePatch { id: "par1".into(), name: "PAR".into(), fixture: cfg.fixture.clone(), mode: cfg.mode.clone(), address: cfg.address, ..Default::default() };
+        Patch::from_show(&f, &Show::empty(""), cfg.universe)
+    }
+
+    /// Prépare le patch d'un projecteur du show ; message lisible si le projecteur ou le mode
+    /// n'existe pas, ou s'il dépasse de l'univers.
+    pub fn from_show(f: &FixturePatch, show: &Show, default_universe: u16) -> Result<Patch, String> {
+        let address = f.address.max(1) as usize;
+        let universe = f.universe.unwrap_or(default_universe);
+        let area = f.canvas_area.filter(|a| a.iter().all(|v| v.is_finite()) && a[2] > 0.0 && a[3] > 0.0).unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        let position = f.position.unwrap_or([0.5, 0.5]);
+        let calibration = f.calibration.map(|g| if g.is_finite() { g.clamp(0.0, 2.0) } else { 1.0 });
+        let common = |label: String, kind: Kind, pixels: usize, cols: u32, rows: u32, moving: bool| Patch {
+            id: f.id.clone(),
+            label,
+            universe,
+            start: address - 1,
+            kind,
+            pixels,
+            cols,
+            rows,
+            area,
+            position,
+            calibration,
+            moving,
+        };
+        if let Some(id) = f.fixture.strip_prefix("show:") {
+            let def = show.fixture_types.iter().find(|t| t.id == id).ok_or_else(|| format!("type « {id} » absent du show"))?.clone();
+            let footprint = def.footprint();
+            if address - 1 + footprint > 512 {
+                return Err(format!("adresse {address} trop haute : le projecteur occupe {footprint} canaux"));
+            }
+            let (pixels, cols, rows) = (def.pixel_count(), def.cols.max(1), def.rows.max(1));
+            let moving = def.has(ChannelKind::Pan) || def.has(ChannelKind::Tilt);
+            let label = format!("{} · {} · univ. {universe} adr. {address}", f.name, def.name);
+            return Ok(common(label, Kind::Custom(def), pixels, cols, rows, moving));
+        }
         let lib = arklight_core::library();
-        let ty: &'static FixtureType = lib.fixture(&cfg.fixture).ok_or_else(|| format!("projecteur « {} » absent de la bibliothèque", cfg.fixture))?;
-        let mode: &'static DmxMode = ty.mode(Some(&cfg.mode)).ok_or_else(|| format!("mode « {} » absent pour {}", cfg.mode, ty.id))?;
+        let ty: &'static FixtureType = lib.fixture(&f.fixture).ok_or_else(|| format!("projecteur « {} » absent de la bibliothèque", f.fixture))?;
+        let mode: &'static DmxMode = ty.mode(Some(&f.mode)).ok_or_else(|| format!("mode « {} » absent pour {}", f.mode, ty.id))?;
         let slots = mode.compiled().slots.as_slice();
         let footprint = mode.footprint();
-        let address = cfg.address.max(1) as usize;
         if address - 1 + footprint > 512 {
             return Err(format!("adresse {address} trop haute : le projecteur occupe {footprint} canaux"));
         }
         let dimmers: Vec<usize> = slots.iter().enumerate().filter(|(_, s)| s.func() == Func::Dimmer).map(|(i, _)| i).collect();
         let emitters: Vec<usize> = slots.iter().enumerate().filter(|(_, s)| s.func().is_emitter()).map(|(i, _)| i).collect();
+        // pixels : canaux attachés à un pixel précis
+        let pixels = slots.iter().filter(|s| s.px >= 0).map(|s| s.px as usize + 1).max().unwrap_or(0);
         let mode_name = if mode.name.is_empty() { mode.id.clone() } else { mode.name.clone() };
-        Ok(Patch {
-            label: format!("{} {} · {} · adr. {}", ty.brand, ty.name, mode_name, address).trim().to_string(),
-            start: address - 1,
-            slots,
-            base: default_faders(mode),
-            dimmers,
-            emitters,
-        })
+        let label = format!("{} {} · {} · univ. {universe} adr. {}", ty.brand, ty.name, mode_name, address).trim().to_string();
+        Ok(common(label, Kind::Library { slots, base: default_faders(mode), dimmers, emitters }, pixels, pixels.max(1) as u32, 1, false))
     }
 
-    /// Écrit le projecteur dans l'univers à l'intensité `level` (0..1), en blanc.
+    /// Écrit le projecteur seul, en blanc (essais).
     #[cfg(test)]
     pub fn write(&self, level: f64, universe: &mut [u8; 512]) {
-        self.write_look(level, [1.0, 1.0, 1.0], universe);
+        self.write_look(&FixtureLook { level, ..FixtureLook::OFF }, &[], universe);
     }
 
-    /// Écrit le projecteur dans l'univers : intensité `level` et couleur RVB `color` (0..1).
-    /// Gradateur présent : il porte l'intensité, les émetteurs la couleur. Sinon les émetteurs
-    /// portent les deux. Le blanc suit la part blanche de la couleur ; les autres émetteurs
-    /// (ambre, UV…) restent à leur valeur de départ, dosée de la même façon.
-    pub fn write_look(&self, level: f64, color: [f64; 3], universe: &mut [u8; 512]) {
+    /// Écrit le projecteur dans son univers : intensité, couleur (et couleur de chaque pixel,
+    /// `pixels` : une couleur par pixel, ou vide), pan et tilt des lyres.
+    pub fn write_look(&self, look: &FixtureLook, pixels: &[[f64; 3]], universe: &mut [u8; 512]) {
         let clean = |v: f64| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
-        let level = clean(level);
-        let [r, g, b] = color.map(clean);
-        let white = r.min(g).min(b);
-        let scale = if self.dimmers.is_empty() { level } else { 1.0 };
-        for (i, slot) in self.slots.iter().enumerate() {
-            let base = self.base.get(i).copied().unwrap_or(0);
-            let v = if self.dimmers.contains(&i) {
-                encode_slot(slot, level)
-            } else if self.emitters.contains(&i) {
-                match slot.func() {
-                    Func::Red => encode_slot(slot, r * scale),
-                    Func::Green => encode_slot(slot, g * scale),
-                    Func::Blue => encode_slot(slot, b * scale),
-                    _ => (base as f64 * white * scale).round() as u16,
-                }
-            } else {
-                base
-            };
-            let at = self.start + slot.offset;
-            if slot.bytes() == 2 {
+        let cal = |c: [f64; 3]| [clean(c[0] * self.calibration[0]), clean(c[1] * self.calibration[1]), clean(c[2] * self.calibration[2])];
+        let level = clean(look.level);
+        let color = cal(look.color);
+        let pixel = |px: i32| if px >= 0 { pixels.get(px as usize).map(|c| cal(*c)).unwrap_or(color) } else { color };
+        let mut put = |offset: usize, value: u16, bytes: u8| {
+            let at = self.start + offset;
+            if bytes == 2 {
                 if at + 1 < 512 {
-                    universe[at] = (v >> 8) as u8;
-                    universe[at + 1] = (v & 0xff) as u8;
+                    universe[at] = (value >> 8) as u8;
+                    universe[at + 1] = (value & 0xff) as u8;
                 }
             } else if at < 512 {
-                universe[at] = v.min(255) as u8;
+                universe[at] = value.min(255) as u8;
+            }
+        };
+        match &self.kind {
+            Kind::Library { slots, base, dimmers, emitters } => {
+                let scale = if dimmers.is_empty() { level } else { 1.0 };
+                for (i, slot) in slots.iter().enumerate() {
+                    let b = base.get(i).copied().unwrap_or(0);
+                    let [r, g, bl] = pixel(slot.px);
+                    let white = r.min(g).min(bl);
+                    let v = if dimmers.contains(&i) {
+                        encode_slot(slot, level)
+                    } else if emitters.contains(&i) {
+                        match slot.func() {
+                            Func::Red => encode_slot(slot, r * scale),
+                            Func::Green => encode_slot(slot, g * scale),
+                            Func::Blue => encode_slot(slot, bl * scale),
+                            _ => (b as f64 * white * scale).round() as u16,
+                        }
+                    } else {
+                        b
+                    };
+                    put(slot.offset, v, slot.bytes());
+                }
+            }
+            Kind::Custom(def) => {
+                let has_dimmer = def.has(ChannelKind::Dimmer);
+                let scale = if has_dimmer { 1.0 } else { level };
+                let (pan, tilt) = (clean(look.pan), clean(look.tilt));
+                let byte = |v: f64| (clean(v) * 255.0).round() as u16;
+                let coarse = |v: f64| ((clean(v) * 65535.0).round() as u32 >> 8) as u16;
+                let fine = |v: f64| ((clean(v) * 65535.0).round() as u32 & 0xff) as u16;
+                let value = |kind: ChannelKind, rest: u8, c: [f64; 3]| match kind {
+                    ChannelKind::Dimmer => byte(level),
+                    ChannelKind::Red => byte(c[0] * scale),
+                    ChannelKind::Green => byte(c[1] * scale),
+                    ChannelKind::Blue => byte(c[2] * scale),
+                    ChannelKind::White => byte(c[0].min(c[1]).min(c[2]) * scale),
+                    ChannelKind::Pan if look.moving => coarse(pan),
+                    ChannelKind::PanFine if look.moving => fine(pan),
+                    ChannelKind::Tilt if look.moving => coarse(tilt),
+                    ChannelKind::TiltFine if look.moving => fine(tilt),
+                    _ => rest as u16,
+                };
+                for (i, ch) in def.channels.iter().enumerate() {
+                    put(i, value(ch.kind, ch.value, color), 1);
+                }
+                let per = def.pixel_channels.len();
+                for p in 0..self.pixels {
+                    let c = pixel(p as i32);
+                    for (k, ch) in def.pixel_channels.iter().enumerate() {
+                        put(def.channels.len() + p * per + k, value(ch.kind, ch.value, c), 1);
+                    }
+                }
             }
         }
     }
@@ -121,24 +216,24 @@ pub fn beat_flash(beats: f64) -> f64 {
     (-phase * 6.0).exp()
 }
 
-/// Boucle DMX : joue les cues du show en cours ; rend la main quand le moteur s'arrête.
+/// Boucle DMX : joue la lumière du show en cours ; rend la main quand le moteur s'arrête.
 pub fn run(shared: &Arc<Shared>) {
     crate::priority::raise_thread(crate::priority::Level::Highest);
     let period = Duration::from_secs_f64(1.0 / RATE_HZ);
     let mut socket: Option<UdpSocket> = None;
     let mut target: Option<SocketAddr> = None;
-    let mut universe_id: u16 = 0;
-    let mut universe = [0u8; 512];
-    let mut looks = Vec::new();
+    // univers envoyés (préparés à chaque nouveau show) : (numéro, données)
+    let mut universes: Vec<(u16, [u8; 512])> = vec![(0, [0u8; 512])];
     let mut sequence: u8 = 0;
-    let mut last_beat: Option<i64> = None;
     let mut rev_seen = u64::MAX;
-    let mut next = Instant::now();
-    let mut rate_window = (Instant::now(), 0u32);
+    let mut looks: Vec<FixtureLook> = Vec::with_capacity(64);
+    let mut pixels: Vec<[f64; 3]> = Vec::with_capacity(1024);
+    let mut last_beat: Option<i64> = None;
     let mut last_socket_try: Option<Instant> = None;
-
+    let mut rate_window = (Instant::now(), 0u32);
+    let mut next = Instant::now();
+    let mut packet = Vec::with_capacity(530);
     while !shared.quitting() {
-        // attente de la prochaine trame (horloge à échéances fixes : pas de dérive)
         let now = Instant::now();
         if next > now {
             std::thread::sleep(next - now);
@@ -155,9 +250,13 @@ pub fn run(shared: &Arc<Shared>) {
 
         let (show, live) = shared.show_and_live();
         if show.rev != rev_seen {
-            // nouveau show : destination et étiquette (préparées à côté, ici on ne fait que lire)
+            // nouveau show : destination, univers, étiquette (préparés à côté, ici on lit)
             rev_seen = show.rev;
-            universe_id = show.universe;
+            let mut used: Vec<u16> = show.patches.iter().map(|p| p.universe).collect();
+            used.push(show.universe);
+            used.sort_unstable();
+            used.dedup();
+            universes = used.into_iter().map(|u| (u, [0u8; 512])).collect();
             let mut st = lock(&shared.dmx);
             match format!("{}:{}", show.dmx_target, arklight_net::artnet::PORT).parse::<SocketAddr>() {
                 Ok(a) => {
@@ -169,7 +268,8 @@ pub fn run(shared: &Arc<Shared>) {
                     st.last_error = format!("adresse Art-Net « {} » invalide : {e}", show.dmx_target);
                 }
             }
-            st.universe = universe_id;
+            st.universe = show.universe;
+            st.universes = universes.iter().map(|(u, _)| *u).collect();
             st.fixture = match show.patches.len() {
                 0 => String::new(),
                 1 => show.patches[0].label.clone(),
@@ -188,9 +288,11 @@ pub fn run(shared: &Arc<Shared>) {
 
         let t = shared.transport();
         let mut level = 0.0;
+        for (_, data) in &mut universes {
+            data.fill(0);
+        }
         if !t.playing && t.beats == 0.0 {
             // arrêt complet : noir
-            universe.fill(0);
             last_beat = None;
         } else {
             // En lecture, la première trame d'un nouveau temps est calculée au début exact du
@@ -204,31 +306,70 @@ pub fn run(shared: &Arc<Shared>) {
                 }
                 last_beat = Some(b);
             }
-            show.light_at(beat, &live, &mut looks);
-            universe.fill(0);
-            for (patch, look) in show.patches.iter().zip(&looks) {
-                let l = if t.blackout { 0.0 } else { look.level };
-                level = f64::max(level, l);
-                patch.write_look(l, look.color, &mut universe);
+            let video = shared.video_colors();
+            show.light_at(beat, &live, &video, &mut looks, &mut pixels);
+            for (i, (patch, look)) in show.patches.iter().zip(&looks).enumerate() {
+                let mut l = *look;
+                if t.blackout {
+                    l.level = 0.0;
+                }
+                level = f64::max(level, l.level);
+                let px = show.pixels_of(i, &pixels);
+                if let Some((_, data)) = universes.iter_mut().find(|(u, _)| *u == patch.universe) {
+                    patch.write_look(&l, px, data);
+                }
             }
         }
 
-        sequence = if sequence == 255 { 1 } else { sequence + 1 };
-        let packet = arklight_net::artnet::build_dmx(universe_id, sequence, &universe);
-        let sent = match (&socket, target) {
-            (Some(s), Some(to)) => s.send_to(&packet, to).map(|_| ()).map_err(|e| e.to_string()),
-            (None, _) => Err("socket fermée".into()),
-            (_, None) => Err("pas de destination Art-Net".into()),
-        };
+        let mut errors = 0u64;
+        let mut last_error = None;
+        for (u, data) in &universes {
+            sequence = if sequence == 255 { 1 } else { sequence + 1 };
+            packet.clear();
+            packet.extend_from_slice(&arklight_net::artnet::build_dmx(*u, sequence, data));
+            let sent = match (&socket, target) {
+                (Some(s), Some(to)) => s.send_to(&packet, to).map(|_| ()).map_err(|e| e.to_string()),
+                (None, _) => Err("socket fermée".into()),
+                (_, None) => Err("pas de destination Art-Net".into()),
+            };
+            if let Err(e) = sent {
+                errors += 1;
+                last_error = Some(e);
+            }
+        }
 
         rate_window.1 += 1;
         let mut st = lock(&shared.dmx);
         st.level = level;
-        match sent {
-            Ok(()) => st.packets += 1,
-            Err(e) => {
-                st.send_errors += 1;
+        if errors == 0 {
+            st.packets += 1;
+        } else {
+            st.send_errors += errors;
+            if let Some(e) = last_error {
                 st.last_error = e;
+            }
+        }
+        // état de chaque projecteur pour le plan de la page Lumière (sans réallouer)
+        st.fixtures.truncate(show.patches.len());
+        for (i, (patch, look)) in show.patches.iter().zip(&looks).enumerate() {
+            let v = FixtureView {
+                id: String::new(),
+                level: if t.blackout { 0.0 } else { look.level },
+                color: look.color,
+                pan: look.pan,
+                tilt: look.tilt,
+            };
+            match st.fixtures.get_mut(i) {
+                Some(f) => {
+                    if f.id != patch.id {
+                        f.id.clone_from(&patch.id);
+                    }
+                    f.level = v.level;
+                    f.color = v.color;
+                    f.pan = v.pan;
+                    f.tilt = v.tilt;
+                }
+                None => st.fixtures.push(FixtureView { id: patch.id.clone(), ..v }),
             }
         }
         if late_tick {
@@ -256,6 +397,7 @@ fn open_socket() -> std::io::Result<UdpSocket> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arklight_live_protocol::lighting::FixtureDef;
 
     #[test]
     fn flash_envelope() {
@@ -279,7 +421,7 @@ mod tests {
     fn color_goes_to_emitters() {
         let patch = Patch::new(&DmxConfig::default()).unwrap();
         let mut u = [0u8; 512];
-        patch.write_look(0.5, [1.0, 0.0, 0.25], &mut u);
+        patch.write_look(&FixtureLook { level: 0.5, color: [1.0, 0.0, 0.25], ..FixtureLook::OFF }, &[], &mut u);
         assert_eq!(&u[..4], &[128, 255, 0, 64]);
     }
 
@@ -297,5 +439,50 @@ mod tests {
     fn bad_patch_is_an_error() {
         assert!(Patch::new(&DmxConfig { fixture: "inexistant".into(), ..Default::default() }).is_err());
         assert!(Patch::new(&DmxConfig { address: 511, ..Default::default() }).is_err());
+    }
+
+    #[test]
+    fn library_pixel_tube() {
+        // Astera Titan en mode 16 pixels RVB : 3 canaux par pixel
+        let lib = arklight_core::library();
+        let ty = lib.fixture("astera.titan").unwrap();
+        let mode = ty.dmx.modes.iter().find(|m| m.pixels.as_ref().and_then(|v| v.as_f64()) == Some(16.0) && m.footprint() == 48).map(|m| m.id.clone());
+        let Some(mode) = mode else { return };
+        let f = FixturePatch { id: "t".into(), name: "Tube".into(), fixture: "astera.titan".into(), mode, address: 1, ..Default::default() };
+        let p = Patch::from_show(&f, &Show::empty(""), 0).unwrap();
+        assert_eq!(p.pixels, 16);
+        let mut px = vec![[0.0; 3]; 16];
+        px[0] = [1.0, 0.0, 0.0];
+        px[15] = [0.0, 0.0, 1.0];
+        let mut u = [0u8; 512];
+        p.write_look(&FixtureLook { level: 1.0, ..FixtureLook::OFF }, &px, &mut u);
+        assert_eq!(&u[0..3], &[255, 0, 0]);
+        assert_eq!(&u[45..48], &[0, 0, 255]);
+    }
+
+    #[test]
+    fn custom_matrix_and_moving_head() {
+        let mut show = Show::empty("t");
+        show.fixture_types.push(FixtureDef::matrix("m", "Matrice", 4, 2));
+        show.fixture_types.push(FixtureDef::moving_head("l", "Lyre"));
+        let m = FixturePatch { id: "m1".into(), name: "M".into(), fixture: "show:m".into(), address: 1, universe: Some(2), calibration: [1.0, 0.5, 1.0], ..Default::default() };
+        let p = Patch::from_show(&m, &show, 0).unwrap();
+        assert_eq!((p.pixels, p.universe), (8, 2));
+        let mut px = vec![[0.0; 3]; 8];
+        px[7] = [0.0, 1.0, 1.0];
+        let mut u = [0u8; 512];
+        p.write_look(&FixtureLook { level: 1.0, ..FixtureLook::OFF }, &px, &mut u);
+        assert_eq!(u[0], 255, "gradateur");
+        assert_eq!(&u[1 + 7 * 3..1 + 8 * 3], &[0, 128, 255], "dernier pixel, vert corrigé à 50 %");
+        let l = FixturePatch { id: "l1".into(), name: "L".into(), fixture: "show:l".into(), address: 100, ..Default::default() };
+        let p = Patch::from_show(&l, &show, 0).unwrap();
+        assert!(p.moving);
+        let mut u = [0u8; 512];
+        p.write_look(&FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0], pan: 0.5, tilt: 0.25, moving: true, mapped: false }, &[], &mut u);
+        assert_eq!(&u[99..103], &[128, 0, 64, 0], "pan 0,5 et tilt 0,25 en 16 bits");
+        assert_eq!(u[104], 255, "gradateur");
+        assert_eq!(&u[106..110], &[255, 0, 0, 0], "rouge, pas de blanc");
+        let far = FixturePatch { address: 505, ..l };
+        assert!(Patch::from_show(&far, &show, 0).is_err());
     }
 }

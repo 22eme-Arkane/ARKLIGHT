@@ -50,6 +50,7 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `set_master` | `master`, `value` | `video` (opacité générale) ou `light` (intensité générale), 0 à 1 |
 | `set_strobe` | `on` | strobe général blanc (4 éclairs par temps) tant que `on` |
 | `set_flash` | `on` | plein feu blanc tant que `on` (hors master lumière) |
+| `set_test_pattern` | `on` | mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface) |
 | `set_record` | `on` | enregistre la performance live ; à l'arrêt, chaque passage sur une case devient un bloc de la timeline (la plage jouée est écrasée), chaque arrêt efface la plage |
 
 ### Show
@@ -101,6 +102,25 @@ L'état porte `live` :
 
 Les masters, l'état des pistes et l'enregistrement ne sont pas rangés dans le show : ils
 reviennent à zéro au redémarrage du moteur.
+
+## Mapping
+
+Le show porte `mapping` (`protocol/src/mapping.rs`, voir `docs/V3_PLAN.md`) :
+
+```json
+"mapping":{"canvas":[1920,1080],"outputs":[
+  {"id":"projecteur","name":"Vidéoprojecteur","screen":{"type":"auto"},
+   "surfaces":[{"id":"face-g","name":"Face gauche","source":[0,0,0.5,1],
+                "warp":{"type":"corners","points":[[0.1,0.2],[0.45,0.3],[0.45,0.85],[0.1,0.7]]},
+                "opacity":1,"blend":[0,0,0.1,0],"enabled":true}],
+   "masks":[{"id":"dj","name":"DJ","points":[[0.42,1],[0.42,0.8],[0.58,0.8],[0.58,1]],"invert":false}]}]}
+```
+
+`screen` : `auto` (2e écran, sinon fenêtre), `window`, ou `{"type":"screen","index":2}`. `warp` :
+`corners` (4 coins : haut gauche, haut droit, bas droit, bas gauche) ou
+`{"type":"grid","cols":3,"rows":3,"points":[…]}`. Un mapping sans sortie montre tout le canvas
+sur la sortie choisie au lancement du moteur (`--output`). `--output window` met toutes les
+sorties en fenêtres. L'état porte `video.test_pattern`.
 
 ## Tablette (page web + WebSocket)
 

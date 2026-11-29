@@ -20,6 +20,10 @@ thread_local! {
 
 /// Show reçu du moteur.
 pub fn received(app: &AppWindow, show: Show) {
+    // glissé en cours sur la page Mapping : le show local est plus récent
+    if crate::mapping_view::dragging() {
+        return;
+    }
     refresh(app, &show);
     CURRENT.with(|c| *c.borrow_mut() = Some(show));
 }
@@ -100,6 +104,31 @@ fn refresh(app: &AppWindow, show: &Show) {
         .collect();
     app.set_midi_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
     refresh_live(app, show);
+    crate::mapping_view::refresh(app, show);
+}
+
+/// Modifie le show affiché sans l'envoyer (l'appelant l'envoie) ; renvoie le show modifié.
+pub fn edit_local(app: &AppWindow, change: impl FnOnce(&mut Show)) -> Option<Show> {
+    let _ = app;
+    CURRENT.with(|c| {
+        let mut c = c.borrow_mut();
+        let show = c.as_mut()?;
+        change(show);
+        Some(show.clone())
+    })
+}
+
+/// Lecture du show affiché.
+pub fn with_current(f: impl FnOnce(&Show)) {
+    CURRENT.with(|c| {
+        if let Some(show) = c.borrow().as_ref() {
+            f(show);
+        }
+    });
+}
+
+pub fn current() -> Option<Show> {
+    CURRENT.with(|c| c.borrow().clone())
 }
 
 /// Modifie le show affiché, l'affiche et l'envoie au moteur.

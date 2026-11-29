@@ -24,6 +24,8 @@ export global Theme {
     /// texte posé sur une couleur choisie par l'utilisateur (cue) : foncé sur clair, clair sur foncé
     out property <color> ink-dark: #1d1c1a;
     out property <color> ink-light: #ffffff;
+    /// fond d'une sortie vidéo (le noir projeté), dans les deux apparences
+    out property <color> output-bg: #000000;
     /// couleurs proposées pour les cues (données de lumière, mêmes dans les deux apparences ;
     /// même ordre que CUE_COLORS dans ui/src/show_view.rs)
     out property <[color]> cue-palette: [#ffffff, #ff2a2a, #ff8a00, #ffd400, #2aff5a, #00d4ff, #2a4dff, #b43cff, #ff3cb4];

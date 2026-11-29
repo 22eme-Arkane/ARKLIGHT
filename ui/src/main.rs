@@ -7,6 +7,7 @@
 //! n'arrête pas le show.
 
 mod engine_link;
+mod mapping_view;
 mod settings;
 mod show_view;
 mod updates;
@@ -245,6 +246,16 @@ fn main() -> Result<(), slint::PlatformError> {
     on_edit!(on_live_new_slot, |a, l, track, scene, kind| if let Err(e) = show_view::live_new_slot(&a, &l, &track, &scene, &kind) {
         a.set_engine_error(e.into());
     });
+    // page Mapping
+    on_edit!(on_map_edit, |a, l, what, arg| mapping_view::edit(&a, &l, &what, &arg));
+    on_edit!(on_map_out_press, |a, l, x, y| mapping_view::out_press(&a, &l, x, y));
+    on_edit!(on_map_out_move, |a, l, x, y| mapping_view::out_move(&a, &l, x, y));
+    on_edit!(on_map_canvas_press, |a, l, x, y| mapping_view::canvas_press(&a, &l, x, y));
+    on_edit!(on_map_canvas_move, |a, l, x, y| mapping_view::canvas_move(&a, &l, x, y));
+    {
+        let link = link.clone();
+        app.on_map_release(move || mapping_view::release(&link));
+    }
     // séquenceur à pas
     on_edit!(on_seq_add_pattern, |a, l| show_view::seq_add_pattern(&a, &l));
     on_edit!(on_seq_set_steps, |a, l, id, n| show_view::seq_set_steps(&a, &l, &id, n.max(0) as u32));

@@ -1,0 +1,554 @@
+//! Page Mapping : modèles affichés et édition du mapping (sorties, surfaces, masques).
+//!
+//! Les éditeurs de la page n'ont qu'une zone de clic chacun ; ici on décide ce qui est saisi
+//! (coin, point de grille, point de masque, zone du canvas) et on modifie le show. Pendant un
+//! glissé, le show est modifié localement à chaque mouvement et envoyé au moteur au plus 20 fois
+//! par seconde (puis au relâché) ; les shows renvoyés par le moteur pendant le glissé sont ignorés
+//! pour que la poignée ne saute pas en arrière.
+
+use crate::engine_link::EngineLink;
+use crate::show_view;
+use crate::{AppWindow, MapHandle, MapOutput, MapShape};
+use arklight_live_protocol::mapping::{Mapping, Mask, OutputDef, OutputScreen, Surface, Warp};
+use arklight_live_protocol::{Action, Show};
+use slint::{ModelRc, VecModel};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+#[derive(Default)]
+struct Sel {
+    output: String,
+    /// surface ou masque choisi
+    shape: String,
+    adding: bool,
+    drag: Option<Drag>,
+    last_send: Option<Instant>,
+    pending: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Drag {
+    /// point d'une surface (coin ou point de grille) ou d'un masque, par son rang
+    Point(usize),
+    /// zone du canvas : déplacée (point saisi, zone de départ) ou redimensionnée
+    Move([f64; 2], [f64; 4]),
+    Resize,
+}
+
+thread_local! {
+    static SEL: RefCell<Sel> = RefCell::new(Sel::default());
+}
+
+/// Un glissé est en cours (les shows reçus du moteur sont alors ignorés).
+pub fn dragging() -> bool {
+    SEL.with(|s| s.borrow().drag.is_some())
+}
+
+fn current_output<'a>(m: &'a Mapping, sel: &Sel) -> Option<&'a OutputDef> {
+    m.outputs.iter().find(|o| o.id == sel.output).or(m.outputs.first())
+}
+
+/// Points saisissables d'une forme (sur la sortie).
+fn points_of(o: &OutputDef, id: &str) -> Vec<[f64; 2]> {
+    if let Some(s) = o.surfaces.iter().find(|s| s.id == id) {
+        return match &s.warp {
+            Warp::Corners { points } => points.to_vec(),
+            Warp::Grid { points, .. } => points.clone(),
+        };
+    }
+    o.masks.iter().find(|m| m.id == id).map(|m| m.points.clone()).unwrap_or_default()
+}
+
+/// Contour d'une surface (bords échantillonnés) en commandes de tracé, repère 0..1000.
+fn outline(points: &[[f64; 2]], closed: bool) -> String {
+    let mut out = String::new();
+    for (i, p) in points.iter().enumerate() {
+        out.push_str(&format!("{} {:.1} {:.1} ", if i == 0 { "M" } else { "L" }, p[0] * 1000.0, p[1] * 1000.0));
+    }
+    if closed && points.len() > 2 {
+        out.push('Z');
+    }
+    out
+}
+
+fn surface_outline(s: &Surface) -> Vec<[f64; 2]> {
+    let n = 16;
+    let mut pts = Vec::with_capacity(4 * n);
+    for i in 0..n {
+        pts.push(s.warp.map(i as f64 / n as f64, 0.0));
+    }
+    for i in 0..n {
+        pts.push(s.warp.map(1.0, i as f64 / n as f64));
+    }
+    for i in 0..n {
+        pts.push(s.warp.map(1.0 - i as f64 / n as f64, 1.0));
+    }
+    for i in 0..n {
+        pts.push(s.warp.map(0.0, 1.0 - i as f64 / n as f64));
+    }
+    pts
+}
+
+fn screen_key(s: OutputScreen) -> String {
+    match s {
+        OutputScreen::Auto => "auto".into(),
+        OutputScreen::Window => "window".into(),
+        OutputScreen::Screen { index } => index.to_string(),
+    }
+}
+
+/// Modèles de la page Mapping.
+pub fn refresh(app: &AppWindow, show: &Show) {
+    let m = &show.mapping;
+    SEL.with(|sel| {
+        let mut sel = sel.borrow_mut();
+        if !m.outputs.iter().any(|o| o.id == sel.output) {
+            sel.output = m.outputs.first().map(|o| o.id.clone()).unwrap_or_default();
+        }
+        let outputs: Vec<MapOutput> = m
+            .outputs
+            .iter()
+            .map(|o| MapOutput {
+                id: o.id.as_str().into(),
+                name: o.name.as_str().into(),
+                screen: screen_key(o.screen).into(),
+                selected: o.id == sel.output,
+                info: format!(
+                    "{} · {} surface(s){}",
+                    match o.screen {
+                        OutputScreen::Auto => "écran auto".to_string(),
+                        OutputScreen::Window => "fenêtre".to_string(),
+                        OutputScreen::Screen { index } => format!("écran {index}"),
+                    },
+                    o.surfaces.len(),
+                    if o.masks.is_empty() { String::new() } else { format!(", {} masque(s)", o.masks.len()) }
+                )
+                .into(),
+            })
+            .collect();
+        app.set_map_outputs(ModelRc::from(Rc::new(VecModel::from(outputs))));
+        app.set_map_canvas(format!("{}×{}", m.canvas[0], m.canvas[1]).into());
+        let Some(o) = current_output(m, &sel) else {
+            app.set_map_shapes(ModelRc::default());
+            app.set_map_handles(ModelRc::default());
+            app.set_map_sel_kind("".into());
+            app.set_map_sel_screen("".into());
+            return;
+        };
+        app.set_map_sel_screen(screen_key(o.screen).into());
+        if !o.surfaces.iter().any(|s| s.id == sel.shape) && !o.masks.iter().any(|k| k.id == sel.shape) {
+            sel.shape.clear();
+            sel.adding = false;
+        }
+        let mut shapes: Vec<MapShape> = o
+            .surfaces
+            .iter()
+            .map(|s| MapShape {
+                id: s.id.as_str().into(),
+                name: s.name.as_str().into(),
+                kind: "surface".into(),
+                outline: outline(&surface_outline(s), true).into(),
+                sx: s.source[0] as f32,
+                sy: s.source[1] as f32,
+                sw: s.source[2] as f32,
+                sh: s.source[3] as f32,
+                selected: s.id == sel.shape,
+                enabled: s.enabled,
+            })
+            .collect();
+        shapes.extend(o.masks.iter().map(|k| MapShape {
+            id: k.id.as_str().into(),
+            name: k.name.as_str().into(),
+            kind: "mask".into(),
+            outline: outline(&k.points, true).into(),
+            sx: 0.0,
+            sy: 0.0,
+            sw: 0.0,
+            sh: 0.0,
+            selected: k.id == sel.shape,
+            enabled: k.enabled,
+        }));
+        app.set_map_shapes(ModelRc::from(Rc::new(VecModel::from(shapes))));
+        let handles: Vec<MapHandle> = points_of(o, &sel.shape).iter().map(|p| MapHandle { x: p[0] as f32, y: p[1] as f32 }).collect();
+        app.set_map_handles(ModelRc::from(Rc::new(VecModel::from(handles))));
+        app.set_map_adding_points(sel.adding);
+        match (o.surfaces.iter().find(|s| s.id == sel.shape), o.masks.iter().find(|k| k.id == sel.shape)) {
+            (Some(s), _) => {
+                app.set_map_sel_kind("surface".into());
+                app.set_map_sel_name(s.name.as_str().into());
+                app.set_map_sel_opacity(s.opacity as f32);
+                app.set_map_sel_grid(matches!(s.warp, Warp::Grid { .. }));
+                app.set_map_sel_enabled(s.enabled);
+                let b = s.blend;
+                app.set_map_sel_blend(format!("G {:.0} % · H {:.0} % · D {:.0} % · B {:.0} %", b[0] * 100.0, b[1] * 100.0, b[2] * 100.0, b[3] * 100.0).into());
+            }
+            (_, Some(k)) => {
+                app.set_map_sel_kind("mask".into());
+                app.set_map_sel_name(k.name.as_str().into());
+                app.set_map_sel_invert(k.invert);
+                app.set_map_sel_enabled(k.enabled);
+            }
+            _ => app.set_map_sel_kind("".into()),
+        }
+    });
+}
+
+/// Modifie la sortie choisie, réaffiche et envoie au moteur (au plus 20 fois par seconde
+/// pendant un glissé ; `force` : tout de suite).
+fn change_output(app: &AppWindow, link: &EngineLink, force: bool, f: impl FnOnce(&mut OutputDef, &mut Sel)) {
+    let id = SEL.with(|s| s.borrow().output.clone());
+    let show = show_view::edit_local(app, |show| {
+        if let Some(o) = show.mapping.outputs.iter_mut().find(|o| o.id == id) {
+            SEL.with(|s| f(o, &mut s.borrow_mut()));
+        }
+    });
+    if let Some(show) = show {
+        refresh(app, &show);
+        send(link, show, force);
+    }
+}
+
+fn send(link: &EngineLink, show: Show, force: bool) {
+    let go = SEL.with(|s| {
+        let mut s = s.borrow_mut();
+        let due = force || s.last_send.is_none_or(|t| t.elapsed() >= Duration::from_millis(50));
+        if due {
+            s.last_send = Some(Instant::now());
+            s.pending = false;
+        } else {
+            s.pending = true;
+        }
+        due
+    });
+    if go {
+        link.send(arklight_live_protocol::Command::SetShow { show: Box::new(show) });
+    }
+}
+
+fn change_mapping(app: &AppWindow, link: &EngineLink, f: impl FnOnce(&mut Mapping, &mut Sel)) {
+    let show = show_view::edit_local(app, |show| SEL.with(|s| f(&mut show.mapping, &mut s.borrow_mut())));
+    if let Some(show) = show {
+        refresh(app, &show);
+        send(link, show, true);
+    }
+}
+
+fn fresh_id(m: &Mapping, prefix: &str) -> String {
+    let used = |id: &str| m.outputs.iter().any(|o| o.id == id || o.surfaces.iter().any(|s| s.id == id) || o.masks.iter().any(|k| k.id == id));
+    (1..).map(|n| format!("{prefix}{n}")).find(|id| !used(id)).unwrap_or_else(|| prefix.into())
+}
+
+/// Édition : (quoi, argument).
+pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
+    match what {
+        "test_pattern" => link.action(Action::SetTestPattern { on: arg == "on" }),
+        "select_output" => {
+            SEL.with(|s| {
+                let mut s = s.borrow_mut();
+                s.output = arg.into();
+                s.shape.clear();
+                s.adding = false;
+            });
+            show_view::with_current(|show| refresh(app, show));
+        }
+        "select" => {
+            SEL.with(|s| {
+                let mut s = s.borrow_mut();
+                s.shape = arg.into();
+                s.adding = false;
+            });
+            show_view::with_current(|show| refresh(app, show));
+        }
+        "add_output" => change_mapping(app, link, |m, sel| {
+            let id = fresh_id(m, "sortie");
+            let n = m.outputs.len() + 1;
+            let mut o = OutputDef { id: id.clone(), name: format!("Sortie {n}"), screen: OutputScreen::Auto, surfaces: Vec::new(), masks: Vec::new() };
+            o.surfaces.push(Surface::rect(&format!("{id}-s1"), "Surface 1", [0.0, 0.0, 1.0, 1.0], [0.1, 0.1, 0.8, 0.8]));
+            sel.output = id;
+            sel.shape = o.surfaces[0].id.clone();
+            m.outputs.push(o);
+        }),
+        "add_wall" => change_mapping(app, link, |m, sel| {
+            let (cols, rows) = arg.split_once('x').and_then(|(c, r)| Some((c.parse().ok()?, r.parse().ok()?))).unwrap_or((2, 2));
+            let id = fresh_id(m, "mur");
+            let o = Mapping::tv_wall(&id, &format!("Mur de télés {cols}×{rows}"), cols, rows, 0.02);
+            sel.output = id;
+            sel.shape.clear();
+            m.outputs.push(o);
+        }),
+        "delete_output" => change_mapping(app, link, |m, sel| {
+            m.outputs.retain(|o| o.id != sel.output);
+            sel.output = m.outputs.first().map(|o| o.id.clone()).unwrap_or_default();
+            sel.shape.clear();
+        }),
+        "screen" => change_output(app, link, true, |o, _| {
+            o.screen = match arg {
+                "auto" => OutputScreen::Auto,
+                "window" => OutputScreen::Window,
+                n => OutputScreen::Screen { index: n.parse().unwrap_or(1) },
+            }
+        }),
+        "add_surface" => {
+            let id = SEL.with(|s| s.borrow().output.clone());
+            change_mapping(app, link, |m, sel| {
+                let sid = fresh_id(m, "surface");
+                if let Some(o) = m.outputs.iter_mut().find(|o| o.id == id) {
+                    let n = o.surfaces.len() + 1;
+                    o.surfaces.push(Surface::rect(&sid, &format!("Surface {n}"), [0.0, 0.0, 1.0, 1.0], [0.25, 0.25, 0.5, 0.5]));
+                    sel.shape = sid;
+                }
+            });
+        }
+        "add_mask" => {
+            let id = SEL.with(|s| s.borrow().output.clone());
+            change_mapping(app, link, |m, sel| {
+                let mid = fresh_id(m, "masque");
+                if let Some(o) = m.outputs.iter_mut().find(|o| o.id == id) {
+                    let n = o.masks.len() + 1;
+                    // masque désactivé tant qu'il n'a pas 3 points
+                    o.masks.push(Mask { id: mid.clone(), name: format!("Masque {n}"), points: Vec::new(), invert: false, enabled: false });
+                    sel.shape = mid;
+                    sel.adding = true;
+                }
+            });
+        }
+        "adding" => {
+            SEL.with(|s| {
+                let mut s = s.borrow_mut();
+                s.adding = !s.adding;
+            });
+            // fin de saisie : le masque s'active s'il a assez de points
+            change_output(app, link, true, |o, sel| {
+                if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
+                    k.enabled = k.points.len() >= 3;
+                }
+            });
+        }
+        "clear_points" => change_output(app, link, true, |o, sel| {
+            if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
+                k.points.clear();
+                k.enabled = false;
+            }
+        }),
+        "invert" => change_output(app, link, true, |o, sel| {
+            if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
+                k.invert = !k.invert;
+            }
+        }),
+        "toggle" => change_output(app, link, true, |o, sel| {
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                s.enabled = !s.enabled;
+            }
+            if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
+                k.enabled = !k.enabled && k.points.len() >= 3;
+            }
+        }),
+        "delete" => change_output(app, link, true, |o, sel| {
+            o.surfaces.retain(|s| s.id != sel.shape);
+            o.masks.retain(|k| k.id != sel.shape);
+            sel.shape.clear();
+            sel.adding = false;
+        }),
+        "opacity" => change_output(app, link, true, |o, sel| {
+            let d: f64 = arg.parse().unwrap_or(0.0);
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                s.opacity = ((s.opacity + d) * 10.0).round().clamp(0.0, 10.0) / 10.0;
+            }
+        }),
+        "blend" => change_output(app, link, true, |o, sel| {
+            // un clic : 0 → 5 → 10 → 15 → 20 % → 0
+            let side: usize = arg.parse().unwrap_or(0).min(3);
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                let v = ((s.blend[side] * 100.0).round() as i32 + 5) % 25;
+                s.blend[side] = v as f64 / 100.0;
+            }
+        }),
+        "warp" => change_output(app, link, true, |o, sel| {
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                s.warp = match arg {
+                    "corners" => {
+                        let c = [s.warp.map(0.0, 0.0), s.warp.map(1.0, 0.0), s.warp.map(1.0, 1.0), s.warp.map(0.0, 1.0)];
+                        Warp::Corners { points: c }
+                    }
+                    n => {
+                        let n: u32 = n.parse().unwrap_or(3);
+                        s.warp.to_grid(n, n)
+                    }
+                };
+            }
+        }),
+        "reset_warp" => change_output(app, link, true, |o, sel| {
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                let c = [s.warp.map(0.0, 0.0), s.warp.map(1.0, 0.0), s.warp.map(1.0, 1.0), s.warp.map(0.0, 1.0)];
+                let (x0, y0) = (c.iter().map(|p| p[0]).fold(1.0, f64::min), c.iter().map(|p| p[1]).fold(1.0, f64::min));
+                let (x1, y1) = (c.iter().map(|p| p[0]).fold(0.0, f64::max), c.iter().map(|p| p[1]).fold(0.0, f64::max));
+                s.warp = Warp::Corners { points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] };
+            }
+        }),
+        "source_full" => change_output(app, link, true, |o, sel| {
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                s.source = [0.0, 0.0, 1.0, 1.0];
+            }
+        }),
+        _ => {}
+    }
+}
+
+fn clamp01(v: f32) -> f64 {
+    (v as f64).clamp(0.0, 1.0)
+}
+
+/// Appui sur l'éditeur de la sortie : point à saisir, point de masque ajouté, ou forme choisie.
+pub fn out_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    let (x, y) = (clamp01(x), clamp01(y));
+    let adding = SEL.with(|s| s.borrow().adding);
+    if adding {
+        change_output(app, link, true, |o, sel| {
+            if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
+                k.points.push([x, y]);
+                k.enabled = k.points.len() >= 3;
+            }
+        });
+        return;
+    }
+    let mut hit = None;
+    let mut pick = None;
+    show_view::with_current(|show| {
+        SEL.with(|s| {
+            let s = s.borrow();
+            let Some(o) = current_output(&show.mapping, &s) else { return };
+            // point le plus proche de la forme choisie (à moins de 3 % de la sortie)
+            hit = points_of(o, &s.shape)
+                .iter()
+                .enumerate()
+                .map(|(i, p)| (i, (p[0] - x).hypot((p[1] - y) * 9.0 / 16.0)))
+                .filter(|(_, d)| *d < 0.03)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(i, _)| i);
+            if hit.is_none() {
+                // sinon : la forme sous le pointeur (la plus haute d'abord)
+                pick = o
+                    .masks
+                    .iter()
+                    .rev()
+                    .find(|k| k.points.len() >= 3 && inside(&k.points, x, y))
+                    .map(|k| k.id.clone())
+                    .or_else(|| o.surfaces.iter().rev().find(|s| inside(&surface_outline(s), x, y)).map(|s| s.id.clone()));
+            }
+        })
+    });
+    match (hit, pick) {
+        (Some(i), _) => SEL.with(|s| s.borrow_mut().drag = Some(Drag::Point(i))),
+        (None, Some(id)) => edit(app, link, "select", &id),
+        _ => {}
+    }
+}
+
+fn inside(pts: &[[f64; 2]], x: f64, y: f64) -> bool {
+    let mut c = false;
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        if ((a[1] <= y && y < b[1]) || (b[1] <= y && y < a[1])) && x < a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+            c = !c;
+        }
+    }
+    c
+}
+
+pub fn out_move(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    let Some(Drag::Point(i)) = SEL.with(|s| s.borrow().drag) else { return };
+    let (x, y) = (clamp01(x), clamp01(y));
+    change_output(app, link, false, |o, sel| {
+        if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+            match &mut s.warp {
+                Warp::Corners { points } => {
+                    if let Some(p) = points.get_mut(i) {
+                        *p = [x, y];
+                    }
+                }
+                Warp::Grid { points, .. } => {
+                    if let Some(p) = points.get_mut(i) {
+                        *p = [x, y];
+                    }
+                }
+            }
+        }
+        if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
+            if let Some(p) = k.points.get_mut(i) {
+                *p = [x, y];
+            }
+        }
+    });
+}
+
+/// Fin d'un glissé : la dernière position part au moteur.
+pub fn release(link: &EngineLink) {
+    let pending = SEL.with(|s| {
+        let mut s = s.borrow_mut();
+        let was = s.drag.take().is_some();
+        was && s.pending
+    });
+    if pending {
+        if let Some(show) = show_view::current() {
+            send(link, show, true);
+        }
+    }
+}
+
+/// Appui sur l'éditeur du canvas : poignée de taille, déplacement de la zone, ou autre surface.
+pub fn canvas_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    let (x, y) = (clamp01(x), clamp01(y));
+    let mut action = None;
+    show_view::with_current(|show| {
+        SEL.with(|s| {
+            let s = s.borrow();
+            let Some(o) = current_output(&show.mapping, &s) else { return };
+            if let Some(sf) = o.surfaces.iter().find(|sf| sf.id == s.shape) {
+                let [sx, sy, sw, sh] = sf.source;
+                if (x - (sx + sw)).abs() < 0.03 && (y - (sy + sh)).abs() < 0.05 {
+                    action = Some((None, Some(Drag::Resize)));
+                    return;
+                }
+                if x >= sx && x <= sx + sw && y >= sy && y <= sy + sh {
+                    action = Some((None, Some(Drag::Move([x, y], sf.source))));
+                    return;
+                }
+            }
+            let other = o.surfaces.iter().rev().find(|sf| {
+                let [sx, sy, sw, sh] = sf.source;
+                x >= sx && x <= sx + sw && y >= sy && y <= sy + sh
+            });
+            if let Some(sf) = other {
+                action = Some((Some(sf.id.clone()), Some(Drag::Move([x, y], sf.source))));
+            }
+        })
+    });
+    if let Some((select, drag)) = action {
+        if let Some(id) = select {
+            edit(app, link, "select", &id);
+        }
+        SEL.with(|s| s.borrow_mut().drag = drag);
+    }
+}
+
+pub fn canvas_move(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    let drag = SEL.with(|s| s.borrow().drag);
+    let (x, y) = (clamp01(x), clamp01(y));
+    match drag {
+        Some(Drag::Move(start, src)) => change_output(app, link, false, |o, sel| {
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                let nx = (src[0] + x - start[0]).clamp(0.0, 1.0 - src[2]);
+                let ny = (src[1] + y - start[1]).clamp(0.0, 1.0 - src[3]);
+                s.source = [nx, ny, src[2], src[3]];
+            }
+        }),
+        Some(Drag::Resize) => change_output(app, link, false, |o, sel| {
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                s.source[2] = (x - s.source[0]).max(0.02);
+                s.source[3] = (y - s.source[1]).max(0.02);
+            }
+        }),
+        _ => {}
+    }
+}

@@ -10,6 +10,7 @@ import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
+import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
 export { Theme }
 
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
@@ -315,6 +316,27 @@ export component AppWindow inherits Window {
     callback live-new-slot(string, string, string);
     callback set-master(string, float);
     callback master-hold(string, bool);
+    /// page Mapping
+    in property <[MapOutput]> map-outputs;
+    in property <[MapShape]> map-shapes;
+    in property <[MapHandle]> map-handles;
+    in property <string> map-canvas;
+    in property <bool> map-test-pattern;
+    in property <string> map-sel-kind;
+    in property <string> map-sel-name;
+    in property <float> map-sel-opacity;
+    in property <string> map-sel-blend;
+    in property <bool> map-sel-grid;
+    in property <bool> map-sel-invert;
+    in property <bool> map-sel-enabled;
+    in property <bool> map-adding-points;
+    in property <string> map-sel-screen;
+    callback map-edit(string, string);
+    callback map-out-press(float, float);
+    callback map-out-move(float, float);
+    callback map-canvas-press(float, float);
+    callback map-canvas-move(float, float);
+    callback map-release();
 
     VerticalLayout {
         // ── Barre du haut ──────────────────────────────────────────────
@@ -436,6 +458,29 @@ export component AppWindow inherits Window {
                 live-edit(what, id, arg) => { root.live-edit(what, id, arg); }
                 new-slot(t, s, k) => { root.live-new-slot(t, s, k); }
             }
+            if root.current-page == "mapping": MappingPage {
+                outputs: root.map-outputs;
+                shapes: root.map-shapes;
+                handles: root.map-handles;
+                canvas: root.map-canvas;
+                test-pattern: root.map-test-pattern;
+                sel-kind: root.map-sel-kind;
+                sel-name: root.map-sel-name;
+                sel-opacity: root.map-sel-opacity;
+                sel-blend: root.map-sel-blend;
+                sel-grid: root.map-sel-grid;
+                sel-invert: root.map-sel-invert;
+                sel-enabled: root.map-sel-enabled;
+                adding-points: root.map-adding-points;
+                sel-screen: root.map-sel-screen;
+                map-edit(w, a) => { root.map-edit(w, a); }
+                out-press(x, y) => { root.map-out-press(x, y); }
+                out-move(x, y) => { root.map-out-move(x, y); }
+                out-release => { root.map-release(); }
+                canvas-press(x, y) => { root.map-canvas-press(x, y); }
+                canvas-move(x, y) => { root.map-canvas-move(x, y); }
+                canvas-release => { root.map-release(); }
+            }
             if root.current-page == "media": MediaPage {
                 rows: root.media-rows;
                 selected <=> root.selected-media;
@@ -461,7 +506,7 @@ export component AppWindow inherits Window {
                 delete-row(id, r) => { root.seq-delete-row(id, r); }
                 place(id) => { root.seq-place(id); }
             }
-            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live": Text {
+            if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping": Text {
                 text: @tr("Page à venir");
                 color: Theme.muted;
             }

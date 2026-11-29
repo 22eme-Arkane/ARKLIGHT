@@ -424,3 +424,120 @@ msgstr "OSC disabled."
 
 msgid "OSC (TouchOSC, Open Stage Control) : {} — adresses /arklight/… (docs/PROTOCOLE.md)"
 msgstr "OSC (TouchOSC, Open Stage Control): {} — addresses /arklight/… (docs/PROTOCOLE.md)"
+
+msgid "SORTIES"
+msgstr "OUTPUTS"
+
+msgid "+ Sortie"
+msgstr "+ Output"
+
+msgid "+ Mur 2×2"
+msgstr "+ Wall 2×2"
+
+msgid "3×3"
+msgstr "3×3"
+
+msgid "Écran de la sortie"
+msgstr "Output screen"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Fenêtre"
+msgstr "Window"
+
+msgid "Écran"
+msgstr "Screen"
+
+msgid "Supprimer la sortie"
+msgstr "Delete output"
+
+msgid "SURFACES ET MASQUES"
+msgstr "SURFACES AND MASKS"
+
+msgid "+ Surface"
+msgstr "+ Surface"
+
+msgid "+ Masque"
+msgstr "+ Mask"
+
+msgid "Mire de calage"
+msgstr "Test pattern"
+
+msgid "Canvas {}"
+msgstr "Canvas {}"
+
+msgid "Clique sur la sortie pour ajouter les points du masque ; « Terminer » quand c'est fini."
+msgstr "Click on the output to add mask points; “Done” when finished."
+
+msgid "Choisis une surface ou un masque. Tire les coins (ou les points de la grille) sur la sortie, et la zone montrée sur le canvas."
+msgstr "Pick a surface or a mask. Drag the corners (or grid points) on the output, and the area shown on the canvas."
+
+msgid "Tire les points de « {} » sur la sortie."
+msgstr "Drag the points of “{}” on the output."
+
+msgid "SORTIE"
+msgstr "OUTPUT"
+
+msgid "CANVAS (zone montrée)"
+msgstr "CANVAS (area shown)"
+
+msgid "Aucune forme choisie."
+msgstr "No shape selected."
+
+msgid "Déformation"
+msgstr "Warp"
+
+msgid "4 coins"
+msgstr "4 corners"
+
+msgid "Grille 3×3"
+msgstr "Grid 3×3"
+
+msgid "5×5"
+msgstr "5×5"
+
+msgid "Opacité : {} %"
+msgstr "Opacity: {} %"
+
+msgid "Fondu des bords (edge blending) : {}"
+msgstr "Edge blending: {}"
+
+msgid "G"
+msgstr "L"
+
+msgid "H"
+msgstr "T"
+
+msgid "D"
+msgstr "R"
+
+msgid "B"
+msgstr "B"
+
+msgid "Zone : tout le canvas"
+msgstr "Area: whole canvas"
+
+msgid "Remettre en rectangle"
+msgstr "Reset to rectangle"
+
+msgid "Terminer"
+msgstr "Done"
+
+msgid "Ajouter des points"
+msgstr "Add points"
+
+msgid "Garde l'intérieur"
+msgstr "Keeps the inside"
+
+msgid "Cache l'intérieur"
+msgstr "Hides the inside"
+
+msgid "Effacer les points"
+msgstr "Clear points"
+
+msgid "Désactiver"
+msgstr "Disable"
+
+msgid "Activer"
+msgstr "Enable"

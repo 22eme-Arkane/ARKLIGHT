@@ -172,11 +172,23 @@ Plan et tranches : `docs/V2_PLAN.md`. Fait :
 - Avant un vrai show : endurance de 8 h, essai sur un vrai node Art-Net, un vrai contrôleur MIDI,
   une vraie tablette en Wi-Fi et un vrai logiciel Link.
 
-## Version suivante : V3 — Mapping
+## V3 — Mapping : faite (29/11/2026, `scripts/validation-v3.py` 10/10)
 
-Cahier des charges : surfaces, déformation coins et grille, masques, multi-sorties, mur de télés.
-Validation : projection mappée sur un volume. Fonctions proposées pour la V2 et pas encore faites :
-animations de paramètres, Dashboard, crossfader A/B, decks, réactivité audio.
+Plan : `docs/V3_PLAN.md`. Chaîne de sortie : couches → **canvas** → **surfaces** (zone du canvas
+déformée par 4 coins ou grille, fondus de bords) → **sorties** (une fenêtre plein écran par
+écran), masques par sortie, mire de calage (`set_test_pattern`).
+- ✅ Modèle `protocol/src/mapping.rs` (homographie, grille Catmull-Rom, mur de télés).
+- ✅ Moteur : maillages et masques préparés au chargement (`engine/src/video/mapping.rs`), rendu en
+  deux étages (`video/output.rs`, `mapping.wgsl`), plusieurs fenêtres de sortie ; rendu de
+  contrôle sans projecteur : `arklight-live-engine --show S --mapping-test DOSSIER`.
+- ✅ Page Mapping (`ui/slint/mapping.slint`, `ui/src/mapping_view.rs`).
+- Démo : `shows/demo-mapping.json`. Reste : essai sur un vrai volume avec un vrai projecteur ;
+  calibrage par caméra (pas de caméra ici).
+
+## Fonctions proposées pour la V2 et pas encore faites
+
+Animations de paramètres, Dashboard, crossfader A/B, decks, réactivité audio (avec la V5 : entrée
+audio).
 
 ## Commandes
 
@@ -191,6 +203,7 @@ python scripts/surveillance.py 3600 journal.txt # surveillance d'un test d'endur
 python scripts/validation-v1.py rapport.txt     # validation V1 (moteur lancé avec --show shows/demo-morceau.json --artnet 127.0.0.1)
 python scripts/validation-v2.py 1800 rapport.txt # validation V2 : set improvisé de 30 min (moteur : --show shows/demo-morceau.json --artnet 127.0.0.1 --output window --web 127.0.0.1:47811 --osc 127.0.0.1:8000)
 cargo test -p arklight-live-engine -- --ignored link  # Link sur de vraies sockets (boucle locale)
+python scripts/validation-v3.py shows/demo-mapping.json rapport.txt 120  # validation V3 (mapping)
 ```
 
 ## Autres références

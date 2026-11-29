@@ -1,0 +1,15 @@
+Validation V3 — mapping de « Démo — mapping » : 2 sortie(s)
+OK    Rendu de contrôle de chaque sortie — C:\Users\22eme\AppData\Local\Temp\arklight-v3-n_45pv8f\mur.png
+OK    « Vidéoprojecteur » : chaque case du canvas à sa place — 176 points justes, 0 faux
+OK    « Vidéoprojecteur » : fond noir hors des surfaces — 22 points, 0 allumés
+OK    « Vidéoprojecteur » : masques — 4 points masqués, 0 allumés
+OK    « Mur de télés » : chaque case du canvas à sa place — 128 points justes, 0 faux
+OK    « Mur de télés » : fond noir hors des surfaces — 0 points, 0 allumés
+
+Essai en direct : 120 s, toutes les sorties en fenêtres
+OK    Une fenêtre par sortie du mapping — Vidéoprojecteur : fenêtre · Mur de télés : fenêtre
+OK    Mire de calage allumée — 
+OK    Sorties à cadence d'écran, aucune image en retard — 240 i/s, 29269 images, 0 en retard, couches 0
+OK    DMX régulier pendant le mapping — 44.0 Hz, 0 en retard
+
+RÉSULTAT : VALIDÉ (10/10)

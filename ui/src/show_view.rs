@@ -219,6 +219,21 @@ pub fn toggle(app: &AppWindow, link: &EngineLink, id: &str, what: &str) {
 /// Ouvre un fichier show et l'envoie au moteur. Erreur : message lisible.
 pub fn open(app: &AppWindow, link: &EngineLink) -> Result<(), String> {
     let Some(path) = rfd::FileDialog::new().add_filter("Show", &["json"]).set_title("Ouvrir un show").pick_file() else { return Ok(()) };
+    let show = load(app, &path)?;
+    link.send(Command::SetShow { show: Box::new(show) });
+    Ok(())
+}
+
+/// Show donné au lancement (`arklight-live.exe mon-show.json`) : envoyé au moteur dès la connexion.
+pub fn open_at_start(app: &AppWindow, path: &Path) -> Result<(), String> {
+    let show = load(app, path)?;
+    crate::engine_link::send_when_connected(Command::SetShow { show: Box::new(show) });
+    Ok(())
+}
+
+/// Lit un show, le vérifie et l'affiche.
+fn load(app: &AppWindow, path: &Path) -> Result<Show, String> {
+    let path = path.to_path_buf();
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{} : {e}", path.display()))?;
     let mut show: Show = serde_json::from_str(&text).map_err(|e| format!("show illisible : {e}"))?;
     if let Some(base) = path.parent() {
@@ -231,8 +246,7 @@ pub fn open(app: &AppWindow, link: &EngineLink) -> Result<(), String> {
     PATH.with(|p| *p.borrow_mut() = Some(path));
     refresh(app, &show);
     CURRENT.with(|c| *c.borrow_mut() = Some(show.clone()));
-    link.send(Command::SetShow { show: Box::new(show) });
-    Ok(())
+    Ok(show)
 }
 
 /// Enregistre le show affiché (JSON lisible).

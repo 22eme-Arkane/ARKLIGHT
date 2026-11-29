@@ -9,11 +9,16 @@ simulateur 3D. Deux programmes :
   arklight-live-engine.exe   le moteur (joue le show ; continue si l'interface est fermée)
 
 Configuration : Windows 10 ou 11 (64 bits), carte graphique récente (DirectX 12 ou Vulkan).
-Rien à installer : dézipper le dossier où l'on veut et lancer un des fichiers .bat.
 
 
 DÉMARRER
 --------
+
+Version installée (ARKLIGHT-LIVE-Setup) : menu Démarrer, dossier « ARKLIGHT LIVE » :
+ARKLIGHT LIVE, les trois démos (morceau, lumière, mapping), « Arrêter le moteur ». On peut aussi
+ouvrir un show en le donnant au programme : arklight-live.exe mon-show.json.
+
+Version zip : rien à installer, dézipper le dossier où l'on veut et lancer un des fichiers .bat :
 
   1 - ARKLIGHT LIVE.bat                       l'interface seule (« Ouvrir » pour charger un show)
   2 - Demo morceau (timeline, live, titre).bat  un morceau complet : timeline, grille live,
@@ -52,6 +57,12 @@ Simulateur   la scène en 3D : glisser pour tourner, clic droit (ou Maj) + gliss
 Sorties      état de la vidéo et du DMX, sortie OSC vers d'autres logiciels, entrée Art-Net.
 Réglages     langue (français / anglais), apparence (Resolve sombre / Studio clair), contrôleur
              MIDI (MIDI learn), entrée audio (niveaux et tempo détecté), tablette et OSC.
+
+Sans carte son : Réglages › Entrée audio › « Entrée par défaut » (souvent le micro de l'ordinateur)
+ou le micro dans la liste, et la musique sur une enceinte à côté. « Signal » montre ce que le micro
+entend. Le filtre anti-bruit et anti-foule (activé) retire le fond de la salle et écarte les cris
+et les applaudissements. Si « aucun son reçu » s'affiche : Paramètres Windows › Confidentialité
+et sécurité › Microphone › autoriser les applications de bureau.
 
 Tablette : sur une tablette du même réseau, ouvrir l'adresse affichée dans Réglages
 (http://<adresse de l'ordinateur>:47811).

@@ -213,6 +213,11 @@ Plan : `docs/V5_PLAN.md`. Show à deux logiciels synchronisés (Link, OSC, Art-N
 - Open source : `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, README bilingue, « Made with Slint ».
 - Démo : `shows/demo-ouverture-a.json` et `-b.json`. Reste : vraie table de mixage, vrai logiciel
   Link, deux ordinateurs en réseau.
+- Micro de l'ordinateur comme entrée (sans carte son), signal en dB, alerte « aucun son reçu » ;
+  filtre anti-bruit et anti-foule (`Analyzer::clean`, activé par défaut, `set_audio_filter`).
+- Installeur : `installer/arklight-live.iss` (Inno Setup, sur le modèle d'ARKLIGHT), textes
+  `installer/legal/`, pages par `scripts/installer_pages.py` (importe l'outil d'ARKLIGHT sans le
+  modifier). L'interface ouvre un show donné en argument (`arklight-live.exe show.json`).
 
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 
@@ -242,6 +247,7 @@ python scripts/validation-v3.py shows/demo-mapping.json rapport.txt 120  # valid
 python scripts/validation-v4.py rapport.txt 30   # validation V4 (pixel mapping, lyres, multi-univers)
 python scripts/validation-v5.py rapport.txt      # validation V5 : deux moteurs liés (Link, OSC, Art-Net), build release
 .\scripts\construire-build.ps1                  # build de test : dist\ARKLIGHT-LIVE-<version>\ et .zip (lanceurs, démos, LISEZ-MOI)
+.\scripts\construire-installeur.ps1             # installeur Inno Setup (comme ARKLIGHT) : target\installer\ARKLIGHT-LIVE-Setup-<version>.exe
 ```
 
 ## Autres références

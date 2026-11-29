@@ -11,6 +11,16 @@ use std::net::{SocketAddr, TcpStream};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
+/// Commande à envoyer dès la prochaine connexion au moteur (show ouvert au lancement).
+static PENDING: std::sync::Mutex<Option<Command>> = std::sync::Mutex::new(None);
+
+/// Envoie `cmd` au moteur dès qu'il est connecté (au lancement, il ne l'est pas encore).
+pub fn send_when_connected(cmd: Command) {
+    if let Ok(mut p) = PENDING.lock() {
+        *p = Some(cmd);
+    }
+}
+
 /// Envoi de commandes au moteur (perdues si le moteur n'est pas connecté).
 #[derive(Clone)]
 pub struct EngineLink {
@@ -96,7 +106,13 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
     }
     let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
     let hello = Command::Hello { client: "arklight-live".into(), version: env!("CARGO_PKG_VERSION").into(), protocol: PROTOCOL_VERSION };
-    if let Err(e) = send(&mut stream, &hello).and_then(|_| send(&mut stream, &Command::GetShow)) {
+    // show ouvert au lancement : envoyé avant de demander le show en cours
+    let pending = PENDING.lock().ok().and_then(|mut p| p.take());
+    let sent = send(&mut stream, &hello).and_then(|_| match &pending {
+        Some(cmd) => send(&mut stream, cmd),
+        None => Ok(()),
+    });
+    if let Err(e) = sent.and_then(|_| send(&mut stream, &Command::GetShow)) {
         return e.to_string();
     }
     let mut show_rev: Option<u64> = None;

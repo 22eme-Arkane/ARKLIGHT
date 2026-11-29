@@ -53,7 +53,8 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `set_strobe` | `on` | strobe général blanc (4 éclairs par temps) tant que `on` |
 | `set_flash` | `on` | plein feu blanc tant que `on` (hors master lumière) |
 | `set_test_pattern` | `on` | mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface) |
-| `set_audio_input` | `on`, `device` (facultatif) | entrée audio écoutée (numéro dans `audio.devices` ; absent : celle de Windows) |
+| `set_audio_input` | `on`, `device` (facultatif) | entrée audio écoutée (numéro dans `audio.devices` ; absent : celle de Windows, souvent le micro de l'ordinateur) |
+| `set_audio_filter` | `on` | filtre anti-bruit et anti-foule de l'analyse audio (activé au démarrage) |
 | `set_record` | `on` | enregistre la performance live ; à l'arrêt, chaque passage sur une case devient un bloc de la timeline (la plage jouée est écrasée), chaque arrêt efface la plage |
 
 ### Show
@@ -151,7 +152,15 @@ mapping).
 entrée de Windows (waveIn, 44,1 kHz mono) et l'analyse dans son propre fil : niveau général,
 basses, médiums et aigus (gain automatique), attaques, tempo (autocorrélation des attaques, 70 à
 180 BPM) et phase. L'état porte `audio` : `enabled`, `devices`, `device`, `level`, `bass`, `mid`,
-`high`, `bpm`, `confidence`, `last_error`. Horloge `audio` : le tempo suit le tempo détecté (quand
+`high`, `bpm`, `confidence`, `signal_db` (niveau réel reçu, avant le gain automatique), `filter`,
+`crowd` (foule écartée en ce moment), `last_error` (dont « aucun son reçu » après 4 s de silence
+pur : micro coupé ou bloqué par Windows).
+
+**Micro de l'ordinateur** : sans carte son, l'entrée par défaut (ou le micro choisi) écoute la
+musique jouée sur une enceinte. **Filtre anti-bruit et anti-foule** (`set_audio_filter`, OSC
+`/arklight/audio_filter`) : le minimum de chaque bande sur 3 s (fond de la salle) est retiré ; les
+cris et les applaudissements (médiums et aigus qui bondissent sans les basses) sont ramenés à la
+part habituelle pendant au plus 8 s ; les frappes et le tempo ne suivent que les basses. Horloge `audio` : le tempo suit le tempo détecté (quand
 la confiance suffit) et les temps de l'horloge sont recalés sur les temps détectés (au-delà de 3 % de temps d'écart). Cue : `fx.audio`
 (`none`, `level`, `bass`, `mid`, `high`) module l'intensité par cette bande.
 

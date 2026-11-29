@@ -45,6 +45,12 @@ fn main() -> Result<(), slint::PlatformError> {
     if let Ok(page) = std::env::var("ARKLIGHT_LIVE_PAGE") {
         app.set_current_page(page.into());
     }
+    // show donné en argument (raccourcis des démos, double-clic sur un show)
+    if let Some(path) = std::env::args_os().nth(1).map(std::path::PathBuf::from).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")))
+        && let Err(e) = show_view::open_at_start(&app, &path)
+    {
+        app.set_engine_error(e.into());
+    }
     // essais : case de la grille choisie au départ (« L1:s3 » : piste et scène ; « :s3 » : scène)
     if let Some((track, scene)) = std::env::var("ARKLIGHT_LIVE_SELECT").ok().as_deref().and_then(|v| v.split_once(':')) {
         app.set_live_sel_track(track.into());

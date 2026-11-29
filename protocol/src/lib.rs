@@ -82,6 +82,8 @@ pub enum Action {
         #[serde(default)]
         device: Option<u32>,
     },
+    /// filtre anti-bruit et anti-foule de l'entrée audio (activé au démarrage)
+    SetAudioFilter { on: bool },
     /// pilote automatique : enchaîne les scènes toutes les `phrase_bars` mesures (absent : inchangé)
     SetAutopilot {
         on: bool,
@@ -236,7 +238,19 @@ pub struct AudioState {
     /// tempo détecté (0 : pas encore) et confiance (0..1)
     pub bpm: f64,
     pub confidence: f64,
+    /// niveau réel du signal reçu, en dB (avant le gain automatique ; -120 : rien)
+    #[serde(default = "no_signal")]
+    pub signal_db: f64,
+    /// filtre anti-bruit et anti-foule actif, et foule (cris, applaudissements) écartée en ce moment
+    #[serde(default)]
+    pub filter: bool,
+    #[serde(default)]
+    pub crowd: bool,
     pub last_error: String,
+}
+
+fn no_signal() -> f64 {
+    -120.0
 }
 
 /// Pilote automatique : scènes enchaînées sur les phrases musicales.

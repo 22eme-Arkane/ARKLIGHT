@@ -814,3 +814,27 @@ msgstr "Crossfader deck"
 
 msgid "Crossfader A / B"
 msgstr "Crossfader A / B"
+
+msgid "Sans carte son : choisis le micro de l'ordinateur (souvent « Entrée par défaut » ou « Réseau de microphones ») et mets la musique sur une enceinte à côté ; le logiciel l'entend par le micro."
+msgstr "No sound card: choose the computer's microphone (often “Default input” or “Microphone Array”) and play the music on a speaker nearby; the software hears it through the microphone."
+
+msgid "Signal"
+msgstr "Signal"
+
+msgid "rien"
+msgstr "none"
+
+msgid "Filtre anti-bruit et anti-foule"
+msgstr "Noise and crowd filter"
+
+msgid "Activé"
+msgstr "On"
+
+msgid "● foule écartée"
+msgstr "● crowd filtered out"
+
+msgid "Retire le bruit de fond de la salle et écarte les cris et les applaudissements (forts en médiums et en aigus, sans basses) : la lumière et le tempo suivent la musique. À désactiver sur une sortie de table de mixage propre si un break sans basses doit faire réagir la lumière."
+msgstr "Removes the room's background noise and filters out shouts and applause (loud mids and highs, no bass): the lights and the tempo follow the music. Turn it off on a clean mixing-desk output if a break without bass should make the lights react."
+
+msgid "Désactivé"
+msgstr "Off"

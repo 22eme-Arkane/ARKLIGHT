@@ -147,6 +147,10 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
         Action::SetRecord { on } => record(shared, *on),
         Action::SetTestPattern { on } => shared.test_pattern.store(*on, std::sync::atomic::Ordering::Relaxed),
         Action::SetAudioInput { on, device } => *lock(&shared.audio_control) = (*on, *device),
+        Action::SetAudioFilter { on } => {
+            shared.audio_filter.store(*on, std::sync::atomic::Ordering::Relaxed);
+            lock(&shared.audio).filter = *on;
+        }
         _ => return false,
     }
     true

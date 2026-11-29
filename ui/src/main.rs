@@ -333,6 +333,16 @@ fn main() -> Result<(), slint::PlatformError> {
         let link = link.clone();
         app.on_audio_input(move |on, device| link.action(Action::SetAudioInput { on, device: u32::try_from(device).ok() }));
     }
+    {
+        let link = link.clone();
+        let weak = app.as_weak();
+        app.on_audio_filter_set(move |on| {
+            if let Some(a) = weak.upgrade() {
+                a.set_audio_filter(on);
+            }
+            link.action(Action::SetAudioFilter { on });
+        });
+    }
     // page Sorties
     on_edit!(on_net_edit, |a, l, what, arg| if let Err(e) = show_view::net_edit(&a, &l, &what, &arg) {
         a.set_engine_error(e.into());

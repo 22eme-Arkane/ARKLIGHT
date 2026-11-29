@@ -216,6 +216,7 @@ pub fn to_actions(show: &Show, m: &OscMessage, blackout: bool) -> Vec<Action> {
         ["strobe"] => vec![Action::SetStrobe { on: pressed }],
         ["flash"] => vec![Action::SetFlash { on: pressed }],
         ["record"] => vec![Action::SetRecord { on: pressed }],
+        ["audio_filter"] => vec![Action::SetAudioFilter { on: pressed }],
         ["autopilot"] => vec![Action::SetAutopilot { on: pressed, phrase_bars: None }],
         _ => Vec::new(),
     }

@@ -234,6 +234,11 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_audio_high(s.audio.high as f32);
     app.set_audio_bpm(if s.audio.bpm > 0.0 { format!("{:.1}", s.audio.bpm).into() } else { "".into() });
     app.set_audio_error(s.audio.last_error.clone().into());
+    app.set_audio_signal_db(s.audio.signal_db as f32);
+    if s.audio.enabled {
+        app.set_audio_filter(s.audio.filter);
+    }
+    app.set_audio_crowd(s.audio.crowd);
     // page Sorties
     app.set_video_late(s.video.late_frames.to_string().into());
     app.set_dmx_universes(s.dmx.universes.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(", ").into());

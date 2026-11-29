@@ -81,7 +81,12 @@ component SettingsPage inherits Rectangle {
     in property <string> audio-bpm;
     in property <string> audio-error;
     in property <bool> audio-clock;
+    /// signal réellement reçu, en dB (avant le gain automatique)
+    in property <float> audio-signal-db: -120;
+    in property <bool> audio-filter: true;
+    in property <bool> audio-crowd;
     callback audio-input(bool, int);
+    callback audio-filter-set(bool);
     background: Theme.bg;
 
     // défilement quand la page dépasse la hauteur de la fenêtre
@@ -169,6 +174,12 @@ component SettingsPage inherits Rectangle {
                 font-size: Theme.small;
                 wrap: word-wrap;
             }
+            Text {
+                text: @tr("Sans carte son : choisis le micro de l'ordinateur (souvent « Entrée par défaut » ou « Réseau de microphones ») et mets la musique sur une enceinte à côté ; le logiciel l'entend par le micro.");
+                color: Theme.muted;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
             HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
@@ -181,6 +192,32 @@ component SettingsPage inherits Rectangle {
             }
             if root.audio-on: VerticalLayout {
                 spacing: 4px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Meter { label: @tr("Signal"); value: (root.audio-signal-db + 60) / 60; }
+                    Text {
+                        text: root.audio-signal-db <= -119 ? @tr("rien") : round(root.audio-signal-db) + " dB";
+                        color: root.audio-signal-db < -60 ? Theme.accent-2 : Theme.muted;
+                        font-family: Theme.mono;
+                        font-size: Theme.small;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    Text { text: @tr("Filtre anti-bruit et anti-foule"); color: Theme.text; font-size: Theme.small; vertical-alignment: center; }
+                    ToolButton { text: @tr("Activé"); active: root.audio-filter; clicked => { root.audio-filter-set(true); } }
+                    ToolButton { text: @tr("Désactivé"); active: !root.audio-filter; clicked => { root.audio-filter-set(false); } }
+                    if root.audio-filter && root.audio-crowd: Text { text: @tr("● foule écartée"); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; }
+                }
+                Text {
+                    text: @tr("Retire le bruit de fond de la salle et écarte les cris et les applaudissements (forts en médiums et en aigus, sans basses) : la lumière et le tempo suivent la musique. À désactiver sur une sortie de table de mixage propre si un break sans basses doit faire réagir la lumière.");
+                    color: Theme.muted;
+                    font-size: Theme.small;
+                    wrap: word-wrap;
+                }
                 Meter { label: @tr("Niveau"); value: root.audio-level; }
                 Meter { label: @tr("Basses"); value: root.audio-bass; }
                 Meter { label: @tr("Médiums"); value: root.audio-mid; }
@@ -291,7 +328,11 @@ export component AppWindow inherits Window {
     in property <float> audio-high;
     in property <string> audio-bpm;
     in property <string> audio-error;
+    in property <float> audio-signal-db: -120;
+    in property <bool> audio-filter: true;
+    in property <bool> audio-crowd;
     callback audio-input(bool, int);
+    callback audio-filter-set(bool);
     /// page Sorties
     in property <string> video-late;
     in property <[string]> video-outputs;
@@ -682,6 +723,10 @@ export component AppWindow inherits Window {
                 audio-bpm: root.audio-bpm;
                 audio-error: root.audio-error;
                 audio-clock: root.audio-clock;
+                audio-signal-db: root.audio-signal-db;
+                audio-filter: root.audio-filter;
+                audio-crowd: root.audio-crowd;
+                audio-filter-set(on) => { root.audio-filter-set(on); }
                 audio-input(on, d) => { root.audio-input(on, d); }
             }
             if root.current-page == "outputs": OutputsPage {

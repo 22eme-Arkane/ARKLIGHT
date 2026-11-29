@@ -16,6 +16,12 @@ use std::time::{Duration, Instant};
 pub const SAMPLE_RATE: u32 = 44_100;
 /// Pas d'analyse : 512 échantillons (11,6 ms).
 const HOP: usize = 512;
+/// Plancher du gain automatique (puissance, soit -60 dB) : en dessous, c'est du bruit.
+const NOISE_FLOOR: f64 = 1e-6;
+/// Signal plus faible que ça (-90 dB) pendant `SILENCE_SECONDS` : rien n'arrive (micro coupé ou
+/// bloqué par Windows, qui envoie alors du silence pur).
+const SILENCE_DB: f64 = -90.0;
+const SILENCE_SECONDS: u64 = 4;
 /// Mémoire de l'enveloppe d'attaques pour le tempo (≈ 6 s).
 const HISTORY: usize = 520;
 const MIN_BPM: f64 = 70.0;
@@ -30,6 +36,8 @@ pub struct Levels {
     pub high: f64,
     /// frappes (grosse caisse, attaques) : 1 à chaque frappe détectée, puis décroît (~0,15 s)
     pub kick: f64,
+    /// bruit de foule détecté en ce moment (cris, applaudissements) : écarté de l'analyse
+    pub crowd: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,7 +51,10 @@ pub struct Tempo {
 /// Analyse d'un flux audio mono.
 pub struct Analyzer {
     sr: f64,
+    /// filtre anti-bruit et anti-foule (voir `hop`)
+    pub filter: bool,
     lp_bass: f64,
+    lp_bass2: f64,
     lp_mid: f64,
     a_bass: f64,
     a_mid: f64,
@@ -57,6 +68,17 @@ pub struct Analyzer {
     prev_bass_energy: f64,
     bass_flux_mean: f64,
     last_kick: u64,
+    /// bruit de fond par bande : minimum des 3 dernières secondes (murmure de la salle,
+    /// ventilation, souffle), par blocs de 0,25 s
+    floor_blocks: VecDeque<[f64; 4]>,
+    floor_block: [f64; 4],
+    floor_count: u32,
+    floor: [f64; 4],
+    /// part habituelle des médiums et aigus face aux basses (log, moyenne de ~3 s), et
+    /// nombre de pas de foule (cris, applaudissements) en cours
+    typical_ratio: f64,
+    crowd_hops: u32,
+    crowd_hold: u32,
     /// enveloppe d'attaques (un point par pas)
     onsets: VecDeque<f64>,
     /// pas d'analyse depuis le début
@@ -71,7 +93,9 @@ impl Analyzer {
         let coef = |fc: f64| 1.0 - (-std::f64::consts::TAU * fc / sr).exp();
         Analyzer {
             sr,
+            filter: true,
             lp_bass: 0.0,
+            lp_bass2: 0.0,
             lp_mid: 0.0,
             a_bass: coef(150.0),
             a_mid: coef(2000.0),
@@ -83,6 +107,13 @@ impl Analyzer {
             prev_bass_energy: 0.0,
             bass_flux_mean: 0.0,
             last_kick: 0,
+            floor_blocks: VecDeque::with_capacity(13),
+            floor_block: [f64::MAX; 4],
+            floor_count: 0,
+            floor: [0.0; 4],
+            typical_ratio: 0.0,
+            crowd_hops: 0,
+            crowd_hold: 0,
             onsets: VecDeque::with_capacity(HISTORY + 1),
             hops: 0,
             recent_bpm: VecDeque::with_capacity(8),
@@ -101,8 +132,9 @@ impl Analyzer {
         for &s in samples {
             let x = if s.is_finite() { s as f64 } else { 0.0 };
             self.lp_bass += self.a_bass * (x - self.lp_bass);
+            self.lp_bass2 += self.a_bass * (self.lp_bass - self.lp_bass2);
             self.lp_mid += self.a_mid * (x - self.lp_mid);
-            let (bass, mid, high) = (self.lp_bass, self.lp_mid - self.lp_bass, x - self.lp_mid);
+            let (bass, mid, high) = (self.lp_bass2, self.lp_mid - self.lp_bass2, x - self.lp_mid);
             self.acc[0] += x * x;
             self.acc[1] += bass * bass;
             self.acc[2] += mid * mid;
@@ -116,18 +148,21 @@ impl Analyzer {
     }
 
     fn hop(&mut self) -> bool {
-        let e = self.acc.map(|v| v / HOP as f64);
+        let raw = self.acc.map(|v| v / HOP as f64);
         self.acc = [0.0; 4];
         self.n = 0;
         self.hops += 1;
+        let (e, att) = if self.filter { self.clean(raw) } else { (raw, 1.0) };
         // gain automatique : la crête redescend doucement (≈ 10 s)
         let mut norm = [0.0; 4];
         for k in 0..4 {
-            self.peaks[k] = (self.peaks[k] * 0.9989).max(e[k]).max(1e-9);
+            // plancher à -60 dB : le souffle d'un micro dans une pièce calme reste bas
+            let floor = if self.filter { NOISE_FLOOR.max(3.0 * self.floor[k]) } else { NOISE_FLOOR };
+            self.peaks[k] = (self.peaks[k] * 0.9989).max(e[k]).max(floor);
             norm[k] = (e[k] / self.peaks[k]).sqrt().clamp(0.0, 1.0);
         }
         // attaques : montée de l'énergie (basses surtout, médiums un peu), en échelle logarithmique
-        let energy = (1.0 + 1000.0 * (e[1] + 0.3 * e[2]) / self.peaks[1].max(1e-9)).ln();
+        let energy = (1.0 + 1000.0 * (e[1] + 0.3 * att * e[2]) / self.peaks[1].max(1e-9)).ln();
         let flux = (energy - self.prev_onset_energy).max(0.0);
         // frappe : montée des seules basses (les charlestons n'en ont pas), nettement au-dessus de
         // sa moyenne récente, avec assez de basses ; au plus une frappe par 0,1 s
@@ -142,7 +177,7 @@ impl Analyzer {
             self.last_kick = self.hops;
         }
         let kick = if hit { 1.0 } else { self.levels.kick * decay };
-        self.levels = Levels { level: norm[0], bass: norm[1], mid: norm[2], high: norm[3], kick };
+        self.levels = Levels { level: norm[0], bass: norm[1], mid: norm[2], high: norm[3], kick, crowd: att < 1.0 };
         self.prev_onset_energy = energy;
         self.onsets.push_back(flux);
         while self.onsets.len() > HISTORY {
@@ -155,6 +190,67 @@ impl Analyzer {
             return true;
         }
         false
+    }
+
+    /// Filtre anti-bruit et anti-foule. Renvoie les énergies nettoyées et l'atténuation
+    /// appliquée aux médiums et aux aigus (1 : aucune).
+    ///
+    /// - **Bruit de fond** : le minimum de chaque bande sur les 3 dernières secondes, majoré de
+    ///   moitié, est retiré (murmure de la salle, ventilation, souffle du micro) ; un son tenu
+    ///   plus de 3 s finit donc par compter comme du fond.
+    /// - **Foule** : cris et applaudissements montent dans les médiums et les aigus sans basses,
+    ///   alors que la musique garde ses basses. Quand la part des médiums et des aigus bondit
+    ///   à plus de 4 fois l'habituelle sans que les basses suivent, elle est ramenée à
+    ///   l'habituelle (et un peu après, 0,25 s). Au-delà de 8 s, c'est que la musique a changé :
+    ///   le filtre s'y fait.
+    fn clean(&mut self, raw: [f64; 4]) -> ([f64; 4], f64) {
+        let hop = self.hop_seconds();
+        for k in 0..4 {
+            self.floor_block[k] = self.floor_block[k].min(raw[k]);
+        }
+        self.floor_count += 1;
+        if self.floor_count as f64 * hop >= 0.25 {
+            self.floor_blocks.push_back(self.floor_block);
+            if self.floor_blocks.len() > 12 {
+                self.floor_blocks.pop_front();
+            }
+            self.floor_block = [f64::MAX; 4];
+            self.floor_count = 0;
+            for k in 0..4 {
+                self.floor[k] = self.floor_blocks.iter().map(|b| b[k]).fold(f64::MAX, f64::min);
+            }
+        }
+        let mut e = [0.0; 4];
+        for k in 0..4 {
+            e[k] = (raw[k] - 1.5 * self.floor[k]).max(0.0);
+        }
+        let bass = e[1] + NOISE_FLOOR * 0.01;
+        let ratio = ((e[2] + e[3]) / bass).max(1e-9).ln();
+        let jump = ratio - self.typical_ratio;
+        let bass_rising = e[1] > 2.0 * self.floor[1].max(NOISE_FLOOR) && self.levels.bass > 0.5;
+        // un vrai son (au-dessus de -60 dB), pas le souffle d'une salle silencieuse
+        let loud = e[2] + e[3] > NOISE_FLOOR;
+        let burst = self.hops > 50 && loud && jump > 4f64.ln() && !bass_rising;
+        if burst {
+            self.crowd_hops += 1;
+            self.crowd_hold = (0.25 / hop) as u32;
+        } else if self.crowd_hold > 0 {
+            self.crowd_hold -= 1;
+        } else {
+            self.crowd_hops = 0;
+        }
+        let crowd = (burst || self.crowd_hold > 0) && (self.crowd_hops as f64 * hop) < 8.0;
+        // l'habituel n'apprend pas pendant la foule (sinon il s'y ferait en 3 s)
+        if !crowd && (e[1] + e[2] + e[3]) > NOISE_FLOOR * 0.01 {
+            let w = (hop / 3.0).min(1.0);
+            self.typical_ratio += (ratio - self.typical_ratio) * if self.hops <= 50 { 0.2 } else { w };
+        }
+        let att = if crowd { (self.typical_ratio - ratio).exp().clamp(0.0, 1.0) } else { 1.0 };
+        let removed = (1.0 - att) * (e[2] + e[3]);
+        e[2] *= att;
+        e[3] *= att;
+        e[0] = (e[0] - removed).max(0.0);
+        (e, att)
     }
 
     fn estimate(&mut self) {
@@ -234,6 +330,9 @@ pub fn run(shared: &Shared) {
     let mut origin = Instant::now();
     let mut buf: Vec<f32> = Vec::with_capacity(4096);
     let mut last_devices = Instant::now() - Duration::from_secs(60);
+    // signal reçu (dB, lissé) et début du silence
+    let mut signal_db = -120.0f64;
+    let mut silent_since: Option<Instant> = None;
     while !shared.quitting() {
         if last_devices.elapsed() > Duration::from_secs(5) {
             last_devices = Instant::now();
@@ -243,6 +342,7 @@ pub fn run(shared: &Shared) {
             let a = lock(&shared.audio_control);
             (a.0, a.1)
         };
+        analyzer.filter = shared.audio_filter.load(std::sync::atomic::Ordering::Relaxed);
         if !wanted {
             if capture.take().is_some() {
                 let mut st = lock(&shared.audio);
@@ -265,6 +365,8 @@ pub fn run(shared: &Shared) {
                     capture = Some(c);
                     analyzer = Analyzer::new(SAMPLE_RATE);
                     origin = Instant::now();
+                    silent_since = None;
+                    signal_db = -120.0;
                 }
                 Err(e) => {
                     let mut st = lock(&shared.audio);
@@ -286,7 +388,28 @@ pub fn run(shared: &Shared) {
         let estimated = analyzer.feed(&buf);
         let l = analyzer.levels;
         shared.set_audio_levels(l);
+        // niveau réel du signal (avant le gain automatique), pour voir que le micro entend
+        let rms = (buf.iter().map(|s| (*s as f64) * (*s as f64)).sum::<f64>() / buf.len() as f64).sqrt();
+        let db = if rms > 0.0 { (20.0 * rms.log10()).max(-120.0) } else { -120.0 };
+        signal_db = if db > signal_db { db } else { signal_db + (db - signal_db) * 0.1 };
+        if db < SILENCE_DB {
+            silent_since.get_or_insert_with(Instant::now);
+        } else {
+            silent_since = None;
+        }
+        let silent = silent_since.is_some_and(|t| t.elapsed() > Duration::from_secs(SILENCE_SECONDS));
         let mut st = lock(&shared.audio);
+        st.signal_db = signal_db;
+        st.filter = analyzer.filter;
+        st.crowd = l.crowd;
+        if silent {
+            st.last_error = format!(
+                "aucun son reçu de « {} » : micro coupé, ou bloqué par Windows (Paramètres › Confidentialité et sécurité › Microphone : autoriser les applications de bureau)",
+                st.device
+            );
+        } else if st.last_error.starts_with("aucun son reçu") {
+            st.last_error.clear();
+        }
         st.level = l.level;
         st.bass = l.bass;
         st.mid = l.mid;
@@ -344,6 +467,15 @@ mod capture {
         const BUFFERS: usize = 6;
         const FRAMES: usize = 1024;
 
+        /// Entrée choisie par défaut dans Windows (souvent le micro de l'ordinateur).
+        pub fn default_device() -> Option<u32> {
+            use windows_sys::Win32::Media::Audio::waveInMessage;
+            const DRVM_MAPPER_PREFERRED_GET: u32 = 0x2000 + 21;
+            let (mut id, mut flags) = (u32::MAX, 0u32);
+            let r = unsafe { waveInMessage(u32::MAX as usize as HWAVEIN, DRVM_MAPPER_PREFERRED_GET, &mut id as *mut u32 as usize, &mut flags as *mut u32 as usize) };
+            (r == 0 && id != u32::MAX).then_some(id)
+        }
+
         /// Noms des entrées audio.
         pub fn devices() -> Vec<String> {
             let n = unsafe { waveInGetNumDevs() };
@@ -393,7 +525,10 @@ mod capture {
                 }
                 let name = match device {
                     Some(i) => devices().get(i as usize).cloned().unwrap_or_else(|| format!("entrée {i}")),
-                    None => "entrée par défaut".into(),
+                    None => match default_device().and_then(|i| devices().get(i as usize).cloned()) {
+                        Some(n) => format!("{n} (par défaut)"),
+                        None => "entrée par défaut".into(),
+                    },
                 };
                 let mut w = WaveIn { handle, event, headers: Box::new(unsafe { std::mem::zeroed() }), data: Box::new([[0; FRAMES]; BUFFERS]), device, name };
                 for i in 0..BUFFERS {
@@ -532,6 +667,128 @@ mod tests {
         assert!(false_hits <= 2, "{false_hits} fausses frappes");
     }
 
+    /// Bruit blanc (graine fixe), amplitude 1.
+    fn noise(n: usize, seed: u64) -> Vec<f64> {
+        let mut s = seed;
+        (0..n)
+            .map(|_| {
+                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((s >> 33) as f64 / (1u64 << 31) as f64) - 1.0
+            })
+            .collect()
+    }
+
+    /// Analyse pas par pas : (instant, niveaux) à chaque pas.
+    fn levels_over(samples: &[f32], filter: bool) -> (Analyzer, Vec<(f64, Levels)>) {
+        let mut a = Analyzer::new(SAMPLE_RATE);
+        a.filter = filter;
+        let mut out = Vec::new();
+        for (i, chunk) in samples.chunks(HOP).enumerate() {
+            a.feed(chunk);
+            out.push(((i + 1) as f64 * HOP as f64 / SAMPLE_RATE as f64, a.levels));
+        }
+        (a, out)
+    }
+
+    #[test]
+    fn crowd_noise_is_ignored() {
+        // morceau à 128 BPM et applaudissements forts (bruit dans les aigus) par rafales de
+        // 0,8 s toutes les 2 s à partir de 4 s
+        let (bpm, offset) = (128.0, 0.1);
+        let sr = SAMPLE_RATE as f64;
+        let mut x = track(bpm, 14.0, offset, 0.02);
+        let clap = noise(x.len(), 99);
+        let in_burst = |t: f64| t >= 4.0 && (t - 4.0).rem_euclid(2.0) < 0.8;
+        for (i, v) in x.iter_mut().enumerate() {
+            let t = i as f64 / sr;
+            if in_burst(t) {
+                // dérivée du bruit : surtout des aigus, comme des mains qui claquent
+                let d = clap[i] - if i > 0 { clap[i - 1] } else { 0.0 };
+                *v += (0.5 * d) as f32;
+            }
+        }
+        let (filtered, lv) = levels_over(&x, true);
+        let (_, raw) = levels_over(&x, false);
+        let mean = |v: &[(f64, Levels)], f: &dyn Fn(f64) -> bool, g: &dyn Fn(&Levels) -> f64| {
+            let s: Vec<f64> = v.iter().filter(|(t, _)| f(*t)).map(|(_, l)| g(l)).collect();
+            s.iter().sum::<f64>() / s.len().max(1) as f64
+        };
+        let bursts = |t: f64| t > 6.0 && in_burst(t) && (t - 4.0).rem_euclid(2.0) > 0.1;
+        let calm = |t: f64| t > 6.0 && !in_burst(t) && (t - 4.0).rem_euclid(2.0) > 1.0;
+        let high_burst = mean(&lv, &bursts, &|l| l.high);
+        let high_calm = mean(&lv, &calm, &|l| l.high);
+        let high_raw = mean(&raw, &bursts, &|l| l.high);
+        let crowd = mean(&lv, &bursts, &|l| if l.crowd { 1.0 } else { 0.0 });
+        println!("aigus pendant la foule : {high_burst:.2} (sans filtre {high_raw:.2}, hors foule {high_calm:.2}), foule repérée {crowd:.2}");
+        assert!(crowd > 0.7, "applaudissements repérés");
+        assert!(high_burst < 0.6 * high_raw, "aigus ramenés");
+        // frappes et tempo toujours justes
+        let beat = 60.0 / bpm;
+        let mut hits = Vec::new();
+        let mut prev = 0.0;
+        for (t, l) in &lv {
+            if l.kick >= 0.999 && prev < 0.999 {
+                hits.push(*t);
+            }
+            prev = l.kick;
+        }
+        let expected: Vec<f64> = (0..).map(|k| offset + k as f64 * beat).skip_while(|t| *t < 2.0).take_while(|t| *t < 13.8).collect();
+        let found = expected.iter().filter(|t| hits.iter().any(|h| (h - *t).abs() < 0.05)).count();
+        let false_hits = hits.iter().filter(|h| **h >= 2.0 && !expected.iter().any(|t| (*h - t).abs() < 0.05)).count();
+        assert!(found as f64 >= 0.9 * expected.len() as f64, "{found}/{} frappes", expected.len());
+        assert!(false_hits <= 2, "{false_hits} fausses frappes (applaudissements)");
+        let tempo = filtered.tempo.map(|t| t.bpm).unwrap_or(0.0);
+        assert!((tempo - bpm).abs() < 1.0, "tempo {tempo:.1}");
+    }
+
+    #[test]
+    fn shouts_are_ignored() {
+        // cris : voix aiguë (fondamentale 350 à 700 Hz et harmoniques), rafales de 1,2 s
+        let (bpm, offset) = (126.0, 0.05);
+        let sr = SAMPLE_RATE as f64;
+        let mut x = track(bpm, 12.0, offset, 0.02);
+        let shouting = |t: f64| t >= 4.0 && (t - 4.0).rem_euclid(2.5) < 1.2;
+        let mut phase = 0.0;
+        for (i, v) in x.iter_mut().enumerate() {
+            let t = i as f64 / sr;
+            let f0 = 350.0 + 350.0 * ((t * 3.0).sin() * 0.5 + 0.5);
+            phase += std::f64::consts::TAU * f0 / sr;
+            if shouting(t) {
+                let voice: f64 = (1..6).map(|h| (phase * h as f64).sin() / h as f64).sum();
+                *v += (0.35 * voice) as f32;
+            }
+        }
+        let (a, lv) = levels_over(&x, true);
+        let (_, raw) = levels_over(&x, false);
+        let during = |v: &[(f64, Levels)]| {
+            let s: Vec<f64> = v.iter().filter(|(t, _)| *t > 6.0 && shouting(*t) && (*t - 4.0).rem_euclid(2.5) > 0.1).map(|(_, l)| l.mid).collect();
+            s.iter().sum::<f64>() / s.len().max(1) as f64
+        };
+        let (mid, mid_raw) = (during(&lv), during(&raw));
+        println!("médiums pendant les cris : {mid:.2} (sans filtre {mid_raw:.2})");
+        assert!(mid < 0.6 * mid_raw, "cris ramenés");
+        let tempo = a.tempo.map(|t| t.bpm).unwrap_or(0.0);
+        assert!((tempo - bpm).abs() < 1.0, "tempo {tempo:.1}");
+    }
+
+    #[test]
+    fn background_murmur_is_removed() {
+        // 6 s de murmur seul (bruit constant), puis la musique
+        let sr = SAMPLE_RATE as f64;
+        let n = (12.0 * sr) as usize;
+        let murmur = noise(n, 7);
+        let music = track(124.0, 6.0, 0.0, 0.0);
+        let x: Vec<f32> = (0..n).map(|i| (0.05 * murmur[i]) as f32 + if i >= (6.0 * sr) as usize { music[i - (6.0 * sr) as usize] } else { 0.0 }).collect();
+        let (_, lv) = levels_over(&x, true);
+        let quiet: Vec<f64> = lv.iter().filter(|(t, _)| *t > 3.0 && *t < 6.0).map(|(_, l)| l.level).collect();
+        let quiet = quiet.iter().sum::<f64>() / quiet.len() as f64;
+        let loud: Vec<f64> = lv.iter().filter(|(t, _)| *t > 8.0).map(|(_, l)| l.level).collect();
+        let loud = loud.iter().copied().fold(0.0, f64::max);
+        println!("niveau du murmure seul : {quiet:.2}, musique : {loud:.2}");
+        assert!(quiet < 0.15, "murmure retiré : {quiet:.2}");
+        assert!(loud > 0.8, "musique entendue : {loud:.2}");
+    }
+
     #[test]
     fn finds_beat_phase() {
         let (bpm, offset) = (128.0, 0.2);
@@ -551,6 +808,8 @@ mod tests {
         let low: Vec<f32> = (0..44100).map(|i| (0.5 * (std::f64::consts::TAU * 60.0 * i as f64 / sr).sin()) as f32).collect();
         let high: Vec<f32> = (0..44100).map(|i| (0.5 * (std::f64::consts::TAU * 6000.0 * i as f64 / sr).sin()) as f32).collect();
         let mut a = Analyzer::new(SAMPLE_RATE);
+        // sons purs tenus : sans le filtre anti-foule (un aigu seul y passerait pour de la foule)
+        a.filter = false;
         a.feed(&high);
         a.feed(&low);
         let l = a.levels;

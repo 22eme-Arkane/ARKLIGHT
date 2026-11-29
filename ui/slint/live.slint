@@ -240,30 +240,69 @@ component Cell inherits Rectangle {
     in property <bool> blink;
     callback launch;
     callback select;
+    callback stop-track;
+    callback menu(string);
+    /// dépôt d'un média du chutier (pistes vidéo)
+    callback dropped(data-transfer);
     height: 44px;
     border-radius: Theme.radius;
-    border-width: root.selected ? 2px : 1px;
-    border-color: root.selected ? Theme.accent : (root.cell.queued && root.blink ? Theme.accent : Theme.line);
+    border-width: root.selected || root.cell.playing || root.cell.queued ? 2px : 1px;
+    border-color: root.selected ? Theme.accent
+        : root.cell.playing ? Theme.green
+        : root.cell.queued ? (root.blink ? Theme.teal : Theme.line)
+        : drop.has-drag ? Theme.teal : Theme.line;
     property <color> fill: root.cell.use-color ? root.cell.color : (root.column-kind == "video" ? Theme.video-clip : Theme.light-clip);
     property <color> ink: root.cell.use-color ? (root.cell.bright ? Theme.ink-dark : Theme.ink-light) : (root.column-kind == "video" ? Theme.video-clip-text : Theme.light-clip-text);
-    background: root.cell.slot == "" ? Theme.panel : root.fill.with-alpha(root.cell.playing ? 1 : (root.cell.queued && root.blink ? 0.85 : 0.5));
+    background: root.cell.slot == "" ? (drop.has-drag ? Theme.panel-3 : Theme.panel) : root.fill.with-alpha(root.cell.playing ? 1 : (root.cell.queued && root.blink ? 0.85 : 0.55));
     accessible-role: button;
     accessible-label: root.cell.slot == "" ? @tr("Case libre") : root.cell.label;
+    drop := DropArea {
+        enabled: root.column-kind == "video";
+        can-drop(e) => { return e.proposed-action; }
+        dropped(e) => { root.dropped(e.data); return e.proposed-action; }
+    }
+    // clic sur la case : la choisir (inspecteur) ; double-clic : la lancer
+    TouchArea {
+        clicked => { root.select(); }
+        double-clicked => {
+            if (root.cell.slot != "") {
+                root.launch();
+            }
+        }
+    }
     HorizontalLayout {
         padding-left: 4px;
         padding-right: 8px;
         spacing: 6px;
-        // bouton de lancement (triangle), comme dans Ableton
+        // bouton de lancement, comme dans Ableton : triangle vert plein quand la case joue,
+        // qui clignote quand le lancement attend la quantification
         if root.cell.slot != "": Rectangle {
             width: 26px;
-            Path {
-                width: 12px;
-                height: 12px;
-                commands: "M 0 0 L 12 6 L 0 12 Z";
-                fill: root.cell.playing ? root.ink : root.ink.with-alpha(0.7);
-                stroke-width: 0;
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 3px;
+                background: root.cell.playing ? Theme.green : (root.cell.queued && root.blink ? Theme.teal : Theme.bg.with-alpha(0.35));
+                Path {
+                    width: 10px;
+                    height: 10px;
+                    commands: "M 0 0 L 10 5 L 0 10 Z";
+                    fill: root.cell.playing || (root.cell.queued && root.blink) ? Theme.on-accent : root.ink;
+                    stroke-width: 0;
+                }
             }
             TouchArea { clicked => { root.launch(); } }
+        }
+        // case libre : petit carré d'arrêt de la piste, comme dans Ableton
+        if root.cell.slot == "": Rectangle {
+            width: 26px;
+            Rectangle {
+                width: 10px;
+                height: 10px;
+                border-radius: 1px;
+                background: stop-touch.has-hover ? Theme.muted : Theme.dim;
+            }
+            stop-touch := TouchArea { clicked => { root.stop-track(); } }
         }
         Text {
             text: root.cell.slot == "" ? "" : root.cell.label;
@@ -275,12 +314,16 @@ component Cell inherits Rectangle {
             horizontal-stretch: 1;
         }
     }
-    // clic sur le reste de la case : la choisir (inspecteur)
-    TouchArea {
-        x: root.cell.slot == "" ? 0 : 30px;
-        width: parent.width - self.x;
-        clicked => { root.select(); }
-        double-clicked => { root.launch(); }
+    ContextMenuArea {
+        Menu {
+            MenuItem { title: @tr("Lancer"); enabled: root.cell.slot != ""; activated => { root.launch(); } }
+            MenuItem { title: @tr("Arrêter la piste"); activated => { root.stop-track(); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Nouvelle cue"); enabled: root.cell.slot == "" && root.column-kind == "light"; activated => { root.menu("new_cue"); } }
+            MenuItem { title: @tr("Nouveau clip vidéo…"); enabled: root.cell.slot == "" && root.column-kind == "video"; activated => { root.menu("new_video"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Supprimer la case"); enabled: root.cell.slot != ""; activated => { root.menu("delete_slot"); } }
+        }
     }
 }
 
@@ -304,6 +347,14 @@ export component LivePage inherits Rectangle {
     /// édition de la grille : (quoi, identifiant, argument)
     callback live-edit(string, string, string);
     callback new-slot(string, string, string);
+    /// média du chutier déposé dans une case (piste, scène, données)
+    callback drop-media(string, string, data-transfer);
+    /// largeur disponible pour la page (donnée par la fenêtre : la grille en dépend, la mise en
+    /// page de la page ne doit donc pas en dépendre)
+    in property <length> available-width: 1200px;
+    /// panneaux repliables
+    in-out property <bool> inspector-open: true;
+    in-out property <bool> left-open: true;
     background: Theme.bg;
 
     property <bool> blink;
@@ -315,8 +366,8 @@ export component LivePage inherits Rectangle {
 
     // largeur des colonnes : la grille tient dans la page (entre 96 et 170 px par colonne)
     property <length> scene-width: 150px;
-    property <length> inspector-width: 250px;
-    property <length> cell-width: max(96px, min(170px, (root.width - root.inspector-width - 36px - root.scene-width - 6px * root.columns.length) / max(1, root.columns.length)));
+    property <length> inspector-width: root.inspector-open ? 250px : 0px;
+    property <length> cell-width: max(96px, min(170px, (root.available-width - root.inspector-width - 36px - root.scene-width - 6px * root.columns.length) / max(1, root.columns.length)));
 
     HorizontalLayout {
         // ── grille ──
@@ -352,7 +403,10 @@ export component LivePage inherits Rectangle {
                         clicked => { root.live-action("record", ""); }
                     }
                 }
-                Rectangle { width: 16px; }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
                 VerticalLayout {
                     alignment: center;
                     ToolButton {
@@ -365,6 +419,11 @@ export component LivePage inherits Rectangle {
                     alignment: center;
                     ToolButton { text: @tr("{} mes.", n); active: root.phrase-bars == n; clicked => { root.live-action("phrase", n); } }
                 }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Médias"); active: root.left-open; clicked => { root.left-open = !root.left-open; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Inspecteur"); active: root.inspector-open; clicked => { root.inspector-open = !root.inspector-open; } } }
             }
 
             if root.scenes.length == 0: Text {
@@ -389,6 +448,15 @@ export component LivePage inherits Rectangle {
                             border-radius: Theme.radius;
                             background: Theme.panel;
                             Rectangle { x: 0; width: 4px; border-radius: 2px; background: col.kind == "video" ? Theme.video-clip : Theme.light-clip; }
+                            ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: @tr("Renommer la piste…"); activated => { root.live-action("rename_track", col.track); } }
+                                    MenuItem { title: @tr("Arrêter la piste"); activated => { root.live-action("stop_track", col.track); } }
+                                    MenuItem { title: @tr("Retour à la timeline"); activated => { root.live-action("timeline", col.track); } }
+                                    MenuSeparator {}
+                                    MenuItem { title: @tr("Supprimer la piste"); activated => { root.live-action("delete_track", col.track); } }
+                                }
+                            }
                             HorizontalLayout {
                                 padding-left: 10px;
                                 padding-right: 6px;
@@ -414,6 +482,19 @@ export component LivePage inherits Rectangle {
                             selected: root.sel-track == col.track && i < root.scenes.length && root.sel-scene == root.scenes[i].id;
                             launch => { root.live-action("launch_slot", cell.slot); }
                             select => { root.sel-track = col.track; root.sel-scene = root.scenes[i].id; }
+                            stop-track => { root.live-action("stop_track", col.track); }
+                            dropped(d) => { root.drop-media(col.track, root.scenes[i].id, d); }
+                            menu(a) => {
+                                root.sel-track = col.track;
+                                root.sel-scene = root.scenes[i].id;
+                                if (a == "new_cue") {
+                                    root.new-slot(col.track, root.scenes[i].id, "cue");
+                                } else if (a == "new_video") {
+                                    root.new-slot(col.track, root.scenes[i].id, "video");
+                                } else {
+                                    root.live-edit(a, cell.slot, "");
+                                }
+                            }
                         }
                         // pied de colonne : ce que suit la piste, arrêt, retour à la timeline
                         Rectangle {
@@ -457,8 +538,8 @@ export component LivePage inherits Rectangle {
                             height: 44px;
                             border-radius: Theme.radius;
                             border-width: root.sel-scene == sc.id && root.sel-track == "" ? 2px : 1px;
-                            border-color: root.sel-scene == sc.id && root.sel-track == "" ? Theme.accent : (sc.queued && root.blink ? Theme.accent : Theme.line);
-                            background: sc.playing ? Theme.accent.with-alpha(0.25) : Theme.panel-2;
+                            border-color: root.sel-scene == sc.id && root.sel-track == "" ? Theme.accent : sc.playing ? Theme.green : (sc.queued && root.blink ? Theme.teal : Theme.line);
+                            background: sc.playing ? Theme.green.with-alpha(0.18) : Theme.panel-2;
                             HorizontalLayout {
                                 padding-left: 4px;
                                 padding-right: 8px;
@@ -469,7 +550,7 @@ export component LivePage inherits Rectangle {
                                         width: 12px;
                                         height: 12px;
                                         commands: "M 0 0 L 12 6 L 0 12 Z";
-                                        fill: sc.playing ? Theme.accent : Theme.text;
+                                        fill: sc.playing ? Theme.green : (sc.queued && root.blink ? Theme.teal : Theme.text);
                                         stroke-width: 0;
                                     }
                                     TouchArea { clicked => { root.live-action("launch_scene", sc.id); } }
@@ -489,8 +570,8 @@ export component LivePage inherits Rectangle {
             }
         }
 
-        // ── inspecteur ──
-        Rectangle {
+        // ── inspecteur (repliable) ──
+        if root.inspector-open: Rectangle {
             width: root.inspector-width;
             background: Theme.panel;
             Rectangle { x: 0; width: 1px; background: Theme.line; }
@@ -498,7 +579,10 @@ export component LivePage inherits Rectangle {
                 padding: 14px;
                 spacing: 10px;
                 alignment: start;
-                Text { text: @tr("INSPECTEUR"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+                HorizontalLayout {
+                    Text { text: @tr("INSPECTEUR"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
+                    ToolButton { text: "×"; height: 22px; accessible-label: @tr("Replier le panneau"); clicked => { root.inspector-open = false; } }
+                }
 
                 if root.sel-scene == "": Text {
                     text: @tr("Choisis une case ou une scène de la grille.");

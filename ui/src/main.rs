@@ -273,6 +273,26 @@ fn main() -> Result<(), slint::PlatformError> {
                     }
                     return;
                 }
+                "add_track" => {
+                    if let Some(app) = weak.upgrade() {
+                        let kind = if arg == "video" { arklight_live_protocol::show::TrackKind::Video } else { arklight_live_protocol::show::TrackKind::Light };
+                        show_view::add_track(&app, &link, kind);
+                    }
+                    return;
+                }
+                "rename_track" => {
+                    if let Some(app) = weak.upgrade() {
+                        let name = show_view::current().and_then(|s| s.track(&arg).map(|t| t.name.clone())).unwrap_or_default();
+                        ask_name(&app, "track", &arg, &slint::SharedString::from("Renommer la piste"), &name);
+                    }
+                    return;
+                }
+                "delete_track" => {
+                    if let Some(app) = weak.upgrade() {
+                        show_view::delete_track(&app, &link, &arg);
+                    }
+                    return;
+                }
                 "autopilot" => Action::SetAutopilot { on: !weak.upgrade().is_some_and(|a| a.get_live_autopilot()), phrase_bars: None },
                 "phrase" => Action::SetAutopilot { on: weak.upgrade().is_some_and(|a| a.get_live_autopilot()), phrase_bars: arg.parse().ok() },
                 _ => return,
@@ -497,6 +517,18 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_drop_data(move |track, data, beat| {
             if let Some(app) = weak.upgrade() {
                 inspector::drop_media(&app, &ctx.link, &track, &data, beat as f64);
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_live_drop(move |track, scene, data| {
+            if let Some(app) = weak.upgrade() {
+                let path = data.plain_text().map(|p| p.to_string()).or_else(|_| data.file_paths().map(|mut f| f.next().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()));
+                if let Some(path) = path.ok().filter(|p| !p.is_empty()) {
+                    show_view::live_drop(&app, &ctx.link, &track, &scene, &path);
+                }
             }
         });
     }

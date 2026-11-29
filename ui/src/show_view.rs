@@ -1135,6 +1135,33 @@ pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: 
 
 /// Crée une case : cue (couleur suivante de la palette), pattern (le premier) ou clip vidéo
 /// (premier média du show, sinon un fichier choisi).
+/// Média du chutier déposé dans une case de la grille : la case joue ce média (créée si libre).
+pub fn live_drop(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, path: &str) {
+    let path = path.to_string();
+    edit(app, link, |show| {
+        if !show.media.contains(&path) {
+            show.media.push(path.clone());
+        }
+        if !show.track(track).is_some_and(|t| t.kind == TrackKind::Video) {
+            return;
+        }
+        let video = VideoClip { media: path.clone(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() };
+        match show.live.iter_mut().find(|s| s.track == track && s.scene == scene) {
+            Some(slot) => {
+                if let ClipContent::Video(v) = &mut slot.content {
+                    v.media = path.clone();
+                } else {
+                    slot.content = ClipContent::Video(video);
+                }
+            }
+            None => {
+                let id = show.fresh_id("g");
+                show.live.push(arklight_live_protocol::show::LiveSlot { id, track: track.to_string(), scene: scene.to_string(), content: ClipContent::Video(video) });
+            }
+        }
+    });
+}
+
 pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, kind: &str) -> Result<(), String> {
     let media = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.media.first().cloned()));
     let content = match kind {

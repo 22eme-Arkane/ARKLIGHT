@@ -329,6 +329,7 @@ export component AppWindow inherits Window {
     callback clip-menu(string, string, string);
     callback header-menu(string, string);
     callback drop-data(string, data-transfer, float);
+    callback live-drop(string, string, data-transfer);
     /// séquenceur : ligne choisie (Suppr), et son pattern
     in-out property <int> seq-selected-row: -1;
     in-out property <string> seq-selected-pattern-id;
@@ -749,7 +750,24 @@ export component AppWindow inherits Window {
                 edit(what, id) => { root.shortcut-edit(what, id); }
                 close => { root.current-page = "settings"; }
             }
-            if root.current-page == "live": LivePage {
+            if root.current-page == "live": HorizontalLayout {
+                if root.left-panel: LeftPanel {
+                    items: root.bin-items;
+                    effects: root.effect-items;
+                    tab: "media";
+                    selected <=> root.bin-selected;
+                    drag-data(p) => { return root.media-drag-data(p); }
+                    import => { root.command("file.import"); }
+                    item-menu(a, p) => { root.bin-menu(a, p); }
+                    close => { root.command("view.left_panel"); }
+                }
+            LivePage {
+                horizontal-stretch: 1;
+                // largeur de la fenêtre moins le chutier et les masters (la grille en dépend)
+                available-width: root.width - (root.left-panel ? 280px : 0px) - 118px;
+                left-open <=> root.left-panel;
+                inspector-open <=> root.inspector-open;
+                drop-media(t, sc, d) => { root.live-drop(t, sc, d); }
                 columns: root.live-columns;
                 scenes: root.live-scenes;
                 quantize: root.live-quantize;
@@ -765,6 +783,7 @@ export component AppWindow inherits Window {
                 live-action(what, arg) => { root.live-action(what, arg); }
                 live-edit(what, id, arg) => { root.live-edit(what, id, arg); }
                 new-slot(t, s, k) => { root.live-new-slot(t, s, k); }
+            }
             }
             if root.current-page == "light": LightingPage {
                 fixtures: root.light-fixtures;

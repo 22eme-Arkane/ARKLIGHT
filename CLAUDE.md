@@ -214,10 +214,16 @@ Plan : `docs/V5_PLAN.md`. Show à deux logiciels synchronisés (Link, OSC, Art-N
 - Démo : `shows/demo-ouverture-a.json` et `-b.json`. Reste : vraie table de mixage, vrai logiciel
   Link, deux ordinateurs en réseau.
 
-## Fonctions proposées pour la V2 et pas encore faites
+## V6 — Fonctions avancées : en partie faite (29/11/2026)
 
-Animations de paramètres, Dashboard, crossfader A/B, decks, réactivité audio (avec la V5 : entrée
-audio).
+Bilan complet (fait / pas fait et pourquoi) : `docs/V6_PLAN.md`.
+- ✅ Titrage (`engine/src/video/title.rs`, `Title` dans `protocol/src/show.rs`, « + Titre » dans la
+  timeline) ; ✅ pilote automatique (`engine/src/autopilot.rs`, page Live) ; ✅ détection des
+  frappes (`Levels::kick`, réactivité « Frappes ») ; ✅ crossfader A / B et decks (V2).
+- Pas faits (matériel, services ou chantiers à part) : IA des frappes, éditeur à nœuds et ISF,
+  loops PANDORA, reconnaissance du style / morceau, caméra de profondeur, reconstruction 3D,
+  Spout / NDI, Pro DJ Link, enregistrement de la sortie, animations de paramètres, Dashboard,
+  hot cues, panneaux détachables.
 
 ## Commandes
 

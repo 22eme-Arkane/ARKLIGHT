@@ -48,7 +48,8 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `stop_all` | | toutes les pistes s'arrêtent, quantifié |
 | `return_to_timeline` | `track` (facultatif) | la piste (ou toutes) suit de nouveau la timeline, quantifié |
 | `set_quantize` | `quantize` | `none`, `beat`, `bar` ou `four_bars` (rangé dans le show) |
-| `set_master` | `master`, `value` | `video` (opacité générale) ou `light` (intensité générale), 0 à 1 |
+| `set_master` | `master`, `value` | `video` (opacité générale), `light` (intensité générale) ou `crossfade` (crossfader des decks vidéo : 0 = A seul, 0,5 = les deux, 1 = B seul), 0 à 1 |
+| `set_autopilot` | `on`, `phrase_bars` (facultatif) | pilote automatique : une scène au début de chaque phrase de `phrase_bars` mesures (8 par défaut) |
 | `set_strobe` | `on` | strobe général blanc (4 éclairs par temps) tant que `on` |
 | `set_flash` | `on` | plein feu blanc tant que `on` (hors master lumière) |
 | `set_test_pattern` | `on` | mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface) |
@@ -169,6 +170,18 @@ depuis plus de 2 s ne compte plus.
 L'état porte `network` : `osc_out`, `osc_sent`, `artnet_in`, `artnet_received`, `last_error`.
 Options du moteur : `--port N` (socket de commandes, 47810 par défaut ; plusieurs moteurs sur un
 même ordinateur), `--link-ip IP` (interface d'Ableton Link).
+
+## Fonctions avancées (V6)
+
+- **Titrage** : un clip vidéo porte un texte au lieu d'un média :
+  `{"type":"video","media":"","title":{"text":"ARKLIGHT\nLIVE","size":0.12,"color":[1,1,1],"position":[0.5,0.5],"font":""}}`
+  (`size` : hauteur des lettres en part du canvas ; `font` : fichier de `C:\Windows\Fonts` ou
+  chemin, vide : Segoe UI gras). Dessiné au chargement du show, à la taille du canvas.
+- **Decks** : une piste vidéo peut porter `"deck":"A"` ou `"deck":"B"` ; le master `crossfade`
+  dose les deux decks. OSC : `/arklight/crossfade` ou `/arklight/master/crossfade` (0..1).
+- **Pilote automatique** : `set_autopilot` ; OSC `/arklight/autopilot` 1 / 0. L'état porte
+  `autopilot` : `enabled`, `phrase_bars`, `scene` (dernière lancée), `next_at`, `launches`.
+- **Frappes** : `fx.audio` peut valoir `kick` (éclat à chaque frappe de grosse caisse détectée).
 
 ## Tablette (page web + WebSocket)
 

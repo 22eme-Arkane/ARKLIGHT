@@ -82,6 +82,12 @@ pub enum Action {
         #[serde(default)]
         device: Option<u32>,
     },
+    /// pilote automatique : enchaîne les scènes toutes les `phrase_bars` mesures (absent : inchangé)
+    SetAutopilot {
+        on: bool,
+        #[serde(default)]
+        phrase_bars: Option<u32>,
+    },
 }
 
 /// Masters réglables.
@@ -90,6 +96,8 @@ pub enum Action {
 pub enum Master {
     Video,
     Light,
+    /// crossfader vidéo : 0 = deck A seul, 0,5 = les deux, 1 = deck B seul
+    Crossfade,
 }
 
 /// D'où vient le tempo.
@@ -207,6 +215,9 @@ pub struct EngineState {
     /// liaison avec d'autres logiciels (sortie OSC, entrée Art-Net)
     #[serde(default)]
     pub network: NetworkState,
+    /// pilote automatique (V6)
+    #[serde(default)]
+    pub autopilot: AutopilotState,
 }
 
 /// Entrée audio.
@@ -226,6 +237,25 @@ pub struct AudioState {
     pub bpm: f64,
     pub confidence: f64,
     pub last_error: String,
+}
+
+/// Pilote automatique : scènes enchaînées sur les phrases musicales.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AutopilotState {
+    pub enabled: bool,
+    /// longueur d'une phrase, en mesures
+    pub phrase_bars: u32,
+    /// dernière scène lancée par le pilote
+    pub scene: String,
+    /// début de la prochaine phrase (en temps)
+    pub next_at: f64,
+    pub launches: u64,
+}
+
+impl Default for AutopilotState {
+    fn default() -> Self {
+        Self { enabled: false, phrase_bars: 8, scene: String::new(), next_at: 0.0, launches: 0 }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -271,11 +301,31 @@ pub struct Masters {
     pub light: f64,
     pub strobe: bool,
     pub flash: bool,
+    /// crossfader des decks vidéo A / B
+    #[serde(default = "half")]
+    pub crossfade: f64,
+}
+
+fn half() -> f64 {
+    0.5
+}
+
+impl Masters {
+    /// Gain d'une piste selon son deck (courbe « puissance constante » simplifiée : les deux
+    /// decks pleins au milieu).
+    pub fn deck_gain(&self, deck: Option<show::Deck>) -> f64 {
+        let x = if self.crossfade.is_finite() { self.crossfade.clamp(0.0, 1.0) } else { 0.5 };
+        match deck {
+            Some(show::Deck::A) => (2.0 * (1.0 - x)).min(1.0),
+            Some(show::Deck::B) => (2.0 * x).min(1.0),
+            None => 1.0,
+        }
+    }
 }
 
 impl Default for Masters {
     fn default() -> Self {
-        Self { video: 1.0, light: 1.0, strobe: false, flash: false }
+        Self { video: 1.0, light: 1.0, strobe: false, flash: false, crossfade: 0.5 }
     }
 }
 
@@ -403,6 +453,19 @@ pub fn encode<T: Serialize>(value: &T) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn crossfader_gains() {
+        use crate::show::Deck;
+        let mut m = Masters::default();
+        assert_eq!((m.deck_gain(Some(Deck::A)), m.deck_gain(Some(Deck::B)), m.deck_gain(None)), (1.0, 1.0, 1.0));
+        m.crossfade = 0.0;
+        assert_eq!((m.deck_gain(Some(Deck::A)), m.deck_gain(Some(Deck::B))), (1.0, 0.0));
+        m.crossfade = 0.75;
+        assert_eq!((m.deck_gain(Some(Deck::A)), m.deck_gain(Some(Deck::B))), (0.5, 1.0));
+        m.crossfade = f64::NAN;
+        assert_eq!(m.deck_gain(Some(Deck::B)), 1.0);
+    }
+
     use super::*;
 
     #[test]

@@ -793,3 +793,24 @@ msgstr "Medium"
 
 msgid "Grand"
 msgstr "Large"
+
+msgid "Pilote auto"
+msgstr "Autopilot"
+
+msgid "Pilote auto ●"
+msgstr "Autopilot ●"
+
+msgid "Pilote auto ● {}"
+msgstr "Autopilot ● {}"
+
+msgid "{} mes."
+msgstr "{} bars"
+
+msgid "Frappes"
+msgstr "Kicks"
+
+msgid "Deck du crossfader"
+msgstr "Crossfader deck"
+
+msgid "Crossfader A / B"
+msgstr "Crossfader A / B"

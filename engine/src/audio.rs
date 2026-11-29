@@ -28,6 +28,8 @@ pub struct Levels {
     pub bass: f64,
     pub mid: f64,
     pub high: f64,
+    /// frappes (grosse caisse, attaques) : 1 à chaque frappe détectée, puis décroît (~0,15 s)
+    pub kick: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -51,6 +53,10 @@ pub struct Analyzer {
     peaks: [f64; 4],
     pub levels: Levels,
     prev_onset_energy: f64,
+    /// frappes : énergie des basses au pas précédent, moyenne de sa montée, pas de la dernière
+    prev_bass_energy: f64,
+    bass_flux_mean: f64,
+    last_kick: u64,
     /// enveloppe d'attaques (un point par pas)
     onsets: VecDeque<f64>,
     /// pas d'analyse depuis le début
@@ -74,6 +80,9 @@ impl Analyzer {
             peaks: [1e-6; 4],
             levels: Levels::default(),
             prev_onset_energy: 0.0,
+            prev_bass_energy: 0.0,
+            bass_flux_mean: 0.0,
+            last_kick: 0,
             onsets: VecDeque::with_capacity(HISTORY + 1),
             hops: 0,
             recent_bpm: VecDeque::with_capacity(8),
@@ -117,10 +126,23 @@ impl Analyzer {
             self.peaks[k] = (self.peaks[k] * 0.9989).max(e[k]).max(1e-9);
             norm[k] = (e[k] / self.peaks[k]).sqrt().clamp(0.0, 1.0);
         }
-        self.levels = Levels { level: norm[0], bass: norm[1], mid: norm[2], high: norm[3] };
         // attaques : montée de l'énergie (basses surtout, médiums un peu), en échelle logarithmique
         let energy = (1.0 + 1000.0 * (e[1] + 0.3 * e[2]) / self.peaks[1].max(1e-9)).ln();
         let flux = (energy - self.prev_onset_energy).max(0.0);
+        // frappe : montée des seules basses (les charlestons n'en ont pas), nettement au-dessus de
+        // sa moyenne récente, avec assez de basses ; au plus une frappe par 0,1 s
+        let bass_energy = (1.0 + 1000.0 * e[1] / self.peaks[1].max(1e-9)).ln();
+        let bass_flux = (bass_energy - self.prev_bass_energy).max(0.0);
+        self.prev_bass_energy = bass_energy;
+        self.bass_flux_mean += (bass_flux - self.bass_flux_mean) * 0.02;
+        let decay = (-self.hop_seconds() / 0.15).exp();
+        let since_kick = self.hops.saturating_sub(self.last_kick) as f64 * self.hop_seconds();
+        let hit = bass_flux > 3.0 * self.bass_flux_mean + 0.3 && norm[1] > 0.25 && since_kick > 0.1;
+        if hit {
+            self.last_kick = self.hops;
+        }
+        let kick = if hit { 1.0 } else { self.levels.kick * decay };
+        self.levels = Levels { level: norm[0], bass: norm[1], mid: norm[2], high: norm[3], kick };
         self.prev_onset_energy = energy;
         self.onsets.push_back(flux);
         while self.onsets.len() > HISTORY {
@@ -483,6 +505,31 @@ mod tests {
             assert!((t.bpm - bpm).abs() < 1.0, "{bpm} BPM : trouvé {:.2}", t.bpm);
             assert!(t.confidence > 0.2, "{bpm} : confiance {:.2}", t.confidence);
         }
+    }
+
+    #[test]
+    fn detects_each_kick() {
+        // 128 BPM, 8 s : une frappe par temps, détectée près de son instant
+        let (bpm, offset) = (128.0, 0.1);
+        let samples = track(bpm, 8.0, offset, 0.02);
+        let mut a = Analyzer::new(SAMPLE_RATE);
+        let hop = HOP;
+        let mut hits = Vec::new();
+        let mut prev = 0.0;
+        for (i, chunk) in samples.chunks(hop).enumerate() {
+            a.feed(chunk);
+            if a.levels.kick >= 0.999 && prev < 0.999 {
+                hits.push((i + 1) as f64 * hop as f64 / SAMPLE_RATE as f64);
+            }
+            prev = a.levels.kick;
+        }
+        let beat = 60.0 / bpm;
+        // après 2 s d'écoute (gain automatique installé)
+        let expected: Vec<f64> = (0..).map(|k| offset + k as f64 * beat).skip_while(|t| *t < 2.0).take_while(|t| *t < 7.8).collect();
+        let found = expected.iter().filter(|t| hits.iter().any(|h| (h - *t).abs() < 0.05)).count();
+        let false_hits = hits.iter().filter(|h| **h >= 2.0 && !expected.iter().any(|t| (*h - t).abs() < 0.05)).count();
+        assert!(found as f64 >= 0.9 * expected.len() as f64, "{found}/{} frappes trouvées", expected.len());
+        assert!(false_hits <= 2, "{false_hits} fausses frappes");
     }
 
     #[test]

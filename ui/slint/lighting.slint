@@ -295,7 +295,7 @@ export component LightingPage inherits Rectangle {
                     Label { text: @tr("Réactivité au son (entrée audio, page Réglages)"); }
                     HorizontalLayout {
                         spacing: 3px;
-                        for a in [{ key: "none", label: @tr("Aucune") }, { key: "level", label: @tr("Niveau") }, { key: "bass", label: @tr("Basses") }, { key: "mid", label: @tr("Médiums") }, { key: "high", label: @tr("Aigus") }]:
+                        for a in [{ key: "none", label: @tr("Aucune") }, { key: "level", label: @tr("Niveau") }, { key: "bass", label: @tr("Basses") }, { key: "mid", label: @tr("Médiums") }, { key: "high", label: @tr("Aigus") }, { key: "kick", label: @tr("Frappes") }]:
                             ToolButton { text: a.label; active: root.cue.audio == a.key; clicked => { root.light-edit("audio", a.key); } }
                     }
                 }

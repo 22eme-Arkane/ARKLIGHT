@@ -167,8 +167,18 @@ pub struct Track {
     pub solo: bool,
     #[serde(default)]
     pub lock: bool,
+    /// deck du crossfader (pistes vidéo) : A, B ou aucun
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck: Option<Deck>,
     #[serde(default)]
     pub clips: Vec<Clip>,
+}
+
+/// Côté du crossfader vidéo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Deck {
+    A,
+    B,
 }
 
 /// Un bloc posé sur une piste.
@@ -576,7 +586,7 @@ pub const LONG: f64 = 1.0e9;
 impl Show {
     /// Show vide : les pistes de la V1 (4 vidéo, 2 lumière, 1 audio) et un PAR.
     pub fn empty(name: &str) -> Show {
-        let track = |id: &str, kind, name: &str| Track { id: id.into(), kind, name: name.into(), mute: false, solo: false, lock: false, clips: Vec::new() };
+        let track = |id: &str, kind, name: &str| Track { id: id.into(), kind, name: name.into(), mute: false, solo: false, lock: false, deck: None, clips: Vec::new() };
         Show {
             format: SHOW_FORMAT,
             name: name.into(),

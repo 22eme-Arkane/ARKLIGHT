@@ -239,6 +239,14 @@ fn main() -> Result<(), slint::PlatformError> {
                     None => return,
                 },
                 "record" => Action::SetRecord { on: !weak.upgrade().is_some_and(|a| a.get_live_recording()) },
+                "deck" => {
+                    if let Some(app) = weak.upgrade() {
+                        show_view::cycle_deck(&app, &link, &arg);
+                    }
+                    return;
+                }
+                "autopilot" => Action::SetAutopilot { on: !weak.upgrade().is_some_and(|a| a.get_live_autopilot()), phrase_bars: None },
+                "phrase" => Action::SetAutopilot { on: weak.upgrade().is_some_and(|a| a.get_live_autopilot()), phrase_bars: arg.parse().ok() },
                 _ => return,
             };
             link.action(action);
@@ -247,7 +255,11 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let link = link.clone();
         app.on_set_master(move |which, value| {
-            let master = if which == "video" { arklight_live_protocol::Master::Video } else { arklight_live_protocol::Master::Light };
+            let master = match which.as_str() {
+                "video" => arklight_live_protocol::Master::Video,
+                "crossfade" => arklight_live_protocol::Master::Crossfade,
+                _ => arklight_live_protocol::Master::Light,
+            };
             link.action(Action::SetMaster { master, value: value as f64 });
         });
     }

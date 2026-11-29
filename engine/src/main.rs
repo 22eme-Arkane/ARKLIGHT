@@ -8,6 +8,7 @@
 
 mod actions;
 mod audio;
+mod autopilot;
 mod clock;
 mod control;
 mod dmx;
@@ -362,6 +363,10 @@ fn main() {
     {
         let s = shared.clone();
         spawn_resilient("osc-sortie", shared.clone(), move || network::osc_out(&s));
+    }
+    {
+        let s = shared.clone();
+        spawn_resilient("pilote", shared.clone(), move || autopilot::run(&s));
     }
     {
         let s = shared.clone();

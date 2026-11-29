@@ -175,6 +175,7 @@ fn refresh_cue(app: &AppWindow, show: &Show) {
         AudioBand::Bass => "bass",
         AudioBand::Mid => "mid",
         AudioBand::High => "high",
+        AudioBand::Kick => "kick",
     };
     app.set_light_cue(CueFxView {
         exists: true,
@@ -354,6 +355,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 "bass" => AudioBand::Bass,
                 "mid" => AudioBand::Mid,
                 "high" => AudioBand::High,
+                "kick" => AudioBand::Kick,
                 _ => AudioBand::None,
             };
         }),

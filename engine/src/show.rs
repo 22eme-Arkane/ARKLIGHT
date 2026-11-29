@@ -47,6 +47,8 @@ struct VideoLayer {
     track: usize,
     /// piste jouée (ni muette, ni coupée par un solo)
     audible: bool,
+    /// deck du crossfader
+    deck: Option<arklight_live_protocol::show::Deck>,
     clips: Vec<PlacedVideo>,
 }
 
@@ -210,7 +212,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                         }
                     }
                 }
-                video.push(VideoLayer { track: ti, audible, clips });
+                video.push(VideoLayer { track: ti, audible, deck: track.deck, clips });
             }
             TrackKind::Light if audible => {
                 light_tracks.push(ti);
@@ -336,7 +338,7 @@ impl PreparedShow {
                 TrackMode::Stopped => None,
             };
             if let Some((clip, local, opacity)) = frame {
-                let opacity = opacity * master;
+                let opacity = opacity * master * live.masters.deck_gain(layer.deck);
                 if opacity > 0.0 {
                     out.push(LayerFrame { slot, clip, local, opacity });
                 }
@@ -469,6 +471,7 @@ fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64
             AudioBand::Bass => ctx.audio.bass,
             AudioBand::Mid => ctx.audio.mid,
             AudioBand::High => ctx.audio.high,
+            AudioBand::Kick => ctx.audio.kick,
         };
         let react = if react.is_finite() { react.clamp(0.0, 1.0) } else { 0.0 };
         let level = (cue.intensity.clamp(0.0, 1.0) * env * fade * react).clamp(0.0, 1.0);
@@ -577,7 +580,7 @@ mod tests {
     const NOLIVE: LiveSnapshot = LiveSnapshot {
         rev: 0,
         tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None, prev: None }; crate::live::MAX_TRACKS],
-        masters: arklight_live_protocol::Masters { video: 1.0, light: 1.0, strobe: false, flash: false },
+        masters: arklight_live_protocol::Masters { video: 1.0, light: 1.0, strobe: false, flash: false, crossfade: 0.5 },
     };
 
     fn cue(start: f64, length: f64, color: [f64; 3], intensity: f64, effect: CueEffect, fixtures: &[&str]) -> ShowClip {

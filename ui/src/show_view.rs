@@ -407,6 +407,20 @@ pub fn delete_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str) {
 }
 
 /// La sélection est-elle une cue lumière ?
+/// Deck du crossfader d'une piste vidéo : aucun → A → B → aucun.
+pub fn cycle_deck(app: &AppWindow, link: &EngineLink, track: &str) {
+    use arklight_live_protocol::show::Deck;
+    edit(app, link, |show| {
+        if let Some(t) = show.track_mut(track) {
+            t.deck = match t.deck {
+                None => Some(Deck::A),
+                Some(Deck::A) => Some(Deck::B),
+                Some(Deck::B) => None,
+            };
+        }
+    });
+}
+
 /// Texte du titre choisi (`None` : la sélection n'est pas un titre).
 pub fn title_of(track: &str, id: &str) -> Option<String> {
     CURRENT.with(|c| {
@@ -765,6 +779,11 @@ fn refresh_live(app: &AppWindow, show: &Show) {
                 cells: ModelRc::from(Rc::new(VecModel::from(cells))),
                 state: state.map(|s| play_key(&s.playing)).unwrap_or("timeline").into(),
                 next: state.and_then(|s| s.next.as_ref().map(play_key)).unwrap_or("").into(),
+                deck: match t.deck {
+                    Some(arklight_live_protocol::show::Deck::A) => "A".into(),
+                    Some(arklight_live_protocol::show::Deck::B) => "B".into(),
+                    None => "".into(),
+                },
             }
         })
         .collect();
@@ -844,6 +863,7 @@ pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
     app.set_live_quantize(state.quantize.key().into());
     app.set_live_recording(state.recording);
     app.set_master_video(state.masters.video as f32);
+    app.set_master_crossfade(state.masters.crossfade as f32);
     app.set_master_light(state.masters.light as f32);
     app.set_master_strobe(state.masters.strobe);
     app.set_master_flash(state.masters.flash);

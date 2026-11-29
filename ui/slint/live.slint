@@ -34,6 +34,8 @@ export struct LiveColumn {
     state: string,
     /// bascule en attente (vide : aucune)
     next: string,
+    /// deck du crossfader (pistes vidéo) : « A », « B » ou vide
+    deck: string,
 }
 
 export struct SceneView {
@@ -153,7 +155,53 @@ export component HoldButton inherits Rectangle {
 }
 
 /// Masters toujours visibles : vidéo, lumière, strobe, flash, noir.
+/// Crossfader horizontal des decks vidéo (A à gauche, B à droite).
+component Crossfader inherits Rectangle {
+    in property <float> value;
+    callback moved(float);
+    height: 34px;
+    property <float> shown: touch.pressed ? root.dragged : root.value;
+    property <float> dragged;
+    accessible-role: slider;
+    accessible-label: @tr("Crossfader A / B");
+    accessible-value: round(root.shown * 100) + " %";
+    HorizontalLayout {
+        spacing: 4px;
+        Text { text: "A"; color: Theme.muted; font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; }
+        bar := Rectangle {
+            horizontal-stretch: 1;
+            border-radius: Theme.radius;
+            background: Theme.panel-2;
+            border-width: 1px;
+            border-color: Theme.line;
+            Rectangle {
+                x: parent.width * root.shown - 3px;
+                width: 6px;
+                y: 2px;
+                height: parent.height - 4px;
+                border-radius: 2px;
+                background: Theme.accent;
+            }
+            touch := TouchArea {
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        root.dragged = clamp(self.mouse-x / self.width, 0, 1);
+                        root.moved(root.dragged);
+                    }
+                }
+                moved => {
+                    root.dragged = clamp(self.mouse-x / self.width, 0, 1);
+                    root.moved(root.dragged);
+                }
+                double-clicked => { root.moved(0.5); }
+            }
+        }
+        Text { text: "B"; color: Theme.muted; font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
 export component MastersStrip inherits Rectangle {
+    in property <float> crossfade: 0.5;
     in property <float> video;
     in property <float> light;
     in property <bool> strobe;
@@ -177,6 +225,7 @@ export component MastersStrip inherits Rectangle {
             Fader { label: @tr("VIDÉO"); value: root.video; moved(v) => { root.set-master("video", v); } }
             Fader { label: @tr("LUM."); value: root.light; moved(v) => { root.set-master("light", v); } }
         }
+        Crossfader { value: root.crossfade; moved(v) => { root.set-master("crossfade", v); } }
         HoldButton { text: @tr("STROBE"); on: root.strobe; hold(on) => { root.hold("strobe", on); } }
         HoldButton { text: @tr("FLASH"); on: root.flash; hold(on) => { root.hold("flash", on); } }
         ToolButton { height: 40px; text: @tr("NOIR"); active: root.blackout; enabled: root.enabled; clicked => { root.toggle-blackout(); } }
@@ -240,6 +289,10 @@ export component LivePage inherits Rectangle {
     in property <[SceneView]> scenes;
     in property <string> quantize;
     in property <bool> recording;
+    /// pilote automatique : actif, longueur des phrases (mesures), dernière scène lancée
+    in property <bool> autopilot;
+    in property <int> phrase-bars;
+    in property <string> autopilot-scene;
     in property <bool> playing;
     in property <LiveSlotView> selected;
     in property <[string]> patterns;
@@ -299,6 +352,19 @@ export component LivePage inherits Rectangle {
                         clicked => { root.live-action("record", ""); }
                     }
                 }
+                Rectangle { width: 16px; }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton {
+                        text: root.autopilot ? (root.autopilot-scene == "" ? @tr("Pilote auto ●") : @tr("Pilote auto ● {}", root.autopilot-scene)) : @tr("Pilote auto");
+                        active: root.autopilot;
+                        clicked => { root.live-action("autopilot", ""); }
+                    }
+                }
+                for n in [4, 8, 16]: VerticalLayout {
+                    alignment: center;
+                    ToolButton { text: @tr("{} mes.", n); active: root.phrase-bars == n; clicked => { root.live-action("phrase", n); } }
+                }
             }
 
             if root.scenes.length == 0: Text {
@@ -329,6 +395,16 @@ export component LivePage inherits Rectangle {
                                 spacing: 6px;
                                 Text { text: col.track; color: Theme.text; font-weight: 700; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
                                 Text { text: col.name; color: Theme.muted; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                                if col.kind == "video": VerticalLayout {
+                                    alignment: center;
+                                    ToolButton {
+                                        height: 22px;
+                                        text: col.deck == "" ? "A/B" : col.deck;
+                                        active: col.deck != "";
+                                        accessible-label: @tr("Deck du crossfader");
+                                        clicked => { root.live-action("deck", col.track); }
+                                    }
+                                }
                             }
                         }
                         for cell[i] in col.cells: Cell {

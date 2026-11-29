@@ -219,6 +219,9 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);
     app.set_link_peers(s.link.peers as i32);
     app.set_audio_clock(s.clock_source == arklight_live_protocol::ClockSource::Audio);
+    app.set_live_autopilot(s.autopilot.enabled);
+    app.set_live_phrase_bars(s.autopilot.phrase_bars as i32);
+    app.set_live_autopilot_scene(s.autopilot.scene.clone().into());
     app.set_audio_on(s.audio.enabled);
     let devices: Vec<slint::SharedString> = s.audio.devices.iter().map(|d| d.as_str().into()).collect();
     if app.get_audio_devices().row_count() != devices.len() || devices.iter().enumerate().any(|(i, d)| app.get_audio_devices().row_data(i).as_ref() != Some(d)) {

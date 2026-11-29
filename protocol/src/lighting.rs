@@ -205,6 +205,8 @@ pub enum AudioBand {
     Bass,
     Mid,
     High,
+    /// frappes détectées (grosse caisse) : éclat à chaque frappe
+    Kick,
 }
 
 /// Source de la couleur d'un cue.

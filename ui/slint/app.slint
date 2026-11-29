@@ -415,6 +415,10 @@ export component AppWindow inherits Window {
     in property <[string]> pattern-names;
     in property <string> live-quantize: "bar";
     in property <bool> live-recording;
+    in property <float> master-crossfade: 0.5;
+    in property <bool> live-autopilot;
+    in property <int> live-phrase-bars: 8;
+    in property <string> live-autopilot-scene;
     in property <float> master-video: 1;
     in property <float> master-light: 1;
     in property <bool> master-strobe;
@@ -573,6 +577,9 @@ export component AppWindow inherits Window {
                 scenes: root.live-scenes;
                 quantize: root.live-quantize;
                 recording: root.live-recording;
+                autopilot: root.live-autopilot;
+                phrase-bars: root.live-phrase-bars;
+                autopilot-scene: root.live-autopilot-scene;
                 playing: root.playing;
                 selected: root.live-selected;
                 patterns: root.pattern-names;
@@ -743,6 +750,7 @@ export component AppWindow inherits Window {
         if root.current-page == "timeline" || root.current-page == "live": MastersStrip {
             video: root.master-video;
             light: root.master-light;
+            crossfade: root.master-crossfade;
             strobe: root.master-strobe;
             flash: root.master-flash;
             blackout: root.blackout;

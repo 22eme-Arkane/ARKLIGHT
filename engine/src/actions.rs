@@ -105,26 +105,13 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
             let Some(track) = show.show.tracks.iter().position(|t| t.id == show.show.live[index].track) else { return true };
             launch(shared, &[(track, Launch::Slot(index))]);
         }
-        Action::LaunchScene { scene } => {
-            let show = shared.prepared();
-            let Some(index) = show.show.scenes.iter().position(|s| &s.id == scene) else { return true };
-            // les logiciels liés (sortie OSC) lancent la même scène
-            if echo {
-                lock(&shared.osc_events).push(format!("/arklight/scene/{}", index + 1));
+        Action::LaunchScene { scene } => launch_scene_at(shared, scene, None, echo),
+        Action::SetAutopilot { on, phrase_bars } => {
+            let mut a = lock(&shared.autopilot);
+            a.enabled = *on;
+            if let Some(n) = phrase_bars {
+                a.phrase_bars = (*n).clamp(1, 64);
             }
-            // chaque piste (hors audio) lance sa case de la scène, ou s'arrête si elle n'en a pas
-            let plan: Vec<(usize, Launch)> = show
-                .show
-                .tracks
-                .iter()
-                .enumerate()
-                .filter(|(_, t)| t.kind != TrackKind::Audio)
-                .map(|(i, t)| match show.show.live.iter().position(|s| &s.scene == scene && s.track == t.id) {
-                    Some(slot) => (i, Launch::Slot(slot)),
-                    None => (i, Launch::Mode(TrackMode::Stopped)),
-                })
-                .collect();
-            launch(shared, &plan);
         }
         Action::StopTrack { track } => {
             if let Some(i) = shared.prepared().show.tracks.iter().position(|t| &t.id == track) {
@@ -152,6 +139,7 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
             match master {
                 Master::Video => live.snap.masters.video = v,
                 Master::Light => live.snap.masters.light = v,
+                Master::Crossfade => live.snap.masters.crossfade = v,
             }
         }
         Action::SetStrobe { on } => lock(&shared.live).snap.masters.strobe = *on,
@@ -177,7 +165,34 @@ fn all_tracks(shared: &Shared, mode: TrackMode) -> Vec<(usize, Launch)> {
 /// Programme des bascules de pistes à la prochaine division de la quantification. À l'arrêt, la
 /// bascule est immédiate, et lancer une case démarre la lecture (un arrêt ou un retour à la
 /// timeline ne la démarre pas).
+/// Lance une scène : à la prochaine division de la quantification, ou au temps `at` (pilote
+/// automatique). `echo` : les logiciels liés (sortie OSC) lancent la même scène.
+pub fn launch_scene_at(shared: &Shared, scene: &str, at: Option<f64>, echo: bool) {
+    let show = shared.prepared();
+    let Some(index) = show.show.scenes.iter().position(|s| s.id == scene) else { return };
+    if echo {
+        lock(&shared.osc_events).push(format!("/arklight/scene/{}", index + 1));
+    }
+    // chaque piste (hors audio) lance sa case de la scène, ou s'arrête si elle n'en a pas
+    let plan: Vec<(usize, Launch)> = show
+        .show
+        .tracks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.kind != TrackKind::Audio)
+        .map(|(i, t)| match show.show.live.iter().position(|s| s.scene == scene && s.track == t.id) {
+            Some(slot) => (i, Launch::Slot(slot)),
+            None => (i, Launch::Mode(TrackMode::Stopped)),
+        })
+        .collect();
+    launch_at(shared, &plan, at);
+}
+
 fn launch(shared: &Shared, plan: &[(usize, Launch)]) {
+    launch_at(shared, plan, None);
+}
+
+fn launch_at(shared: &Shared, plan: &[(usize, Launch)], at_beat: Option<f64>) {
     let show = shared.prepared();
     let starts = plan.iter().any(|(_, l)| matches!(l, Launch::Slot(_)));
     let (now, at) = {
@@ -190,7 +205,7 @@ fn launch(shared: &Shared, plan: &[(usize, Launch)]) {
             (now, now)
         } else {
             let now = t.clock.beats();
-            (now, show.show.quantize.next_launch(now, show.show.beats_per_bar))
+            (now, at_beat.filter(|b| b.is_finite() && *b >= now).unwrap_or_else(|| show.show.quantize.next_launch(now, show.show.beats_per_bar)))
         }
     };
     let mut live = lock(&shared.live);

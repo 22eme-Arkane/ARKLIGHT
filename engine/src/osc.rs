@@ -212,9 +212,11 @@ pub fn to_actions(show: &Show, m: &OscMessage, blackout: bool) -> Vec<Action> {
         ["quantize", key] => Quantize::from_key(key).map(|quantize| trigger(Action::SetQuantize { quantize })).unwrap_or_default(),
         ["master", "video"] => value.map(|value| vec![Action::SetMaster { master: Master::Video, value }]).unwrap_or_default(),
         ["master", "light"] => value.map(|value| vec![Action::SetMaster { master: Master::Light, value }]).unwrap_or_default(),
+        ["master", "crossfade"] | ["crossfade"] => value.map(|value| vec![Action::SetMaster { master: Master::Crossfade, value }]).unwrap_or_default(),
         ["strobe"] => vec![Action::SetStrobe { on: pressed }],
         ["flash"] => vec![Action::SetFlash { on: pressed }],
         ["record"] => vec![Action::SetRecord { on: pressed }],
+        ["autopilot"] => vec![Action::SetAutopilot { on: pressed, phrase_bars: None }],
         _ => Vec::new(),
     }
 }

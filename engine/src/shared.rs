@@ -56,9 +56,10 @@ pub struct Shared {
     /// entrée audio : état, demande (active, entrée), niveaux (bits f64 : général, basses, médiums, aigus)
     pub audio: Mutex<AudioState>,
     pub audio_control: Mutex<(bool, Option<u32>)>,
-    audio_levels: [AtomicU64; 4],
+    audio_levels: [AtomicU64; 5],
     /// liaison avec d'autres logiciels
     pub network: Mutex<NetworkState>,
+    pub autopilot: Mutex<arklight_live_protocol::AutopilotState>,
     /// messages OSC à envoyer (scènes lancées…)
     pub osc_events: Mutex<Vec<String>>,
     /// univers Art-Net reçus d'un autre logiciel : (univers, données, heure)
@@ -87,8 +88,9 @@ impl Shared {
             video_colors: Mutex::new(Arc::new(crate::video::colors::VideoColors::default())),
             audio: Mutex::new(AudioState::default()),
             audio_control: Mutex::new((false, None)),
-            audio_levels: [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)],
+            audio_levels: [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)],
             network: Mutex::new(NetworkState::default()),
+            autopilot: Mutex::new(Default::default()),
             osc_events: Mutex::new(Vec::new()),
             artnet_in: Mutex::new(Vec::new()),
             dmx_frames: Mutex::new(Vec::new()),
@@ -117,7 +119,7 @@ impl Shared {
     }
 
     pub fn set_audio_levels(&self, l: crate::audio::Levels) {
-        for (slot, v) in self.audio_levels.iter().zip([l.level, l.bass, l.mid, l.high]) {
+        for (slot, v) in self.audio_levels.iter().zip([l.level, l.bass, l.mid, l.high, l.kick]) {
             slot.store(v.to_bits(), Ordering::Relaxed);
         }
     }
@@ -125,7 +127,7 @@ impl Shared {
     /// Niveaux de l'entrée audio (sans verrou).
     pub fn audio_levels(&self) -> crate::audio::Levels {
         let v = |i: usize| f64::from_bits(self.audio_levels[i].load(Ordering::Relaxed));
-        crate::audio::Levels { level: v(0), bass: v(1), mid: v(2), high: v(3) }
+        crate::audio::Levels { level: v(0), bass: v(1), mid: v(2), high: v(3), kick: v(4) }
     }
 
     pub fn store_artnet_in(&self, universe: u16, data: [u8; 512]) {
@@ -272,6 +274,7 @@ impl Shared {
             palette: self.video_colors().palette.to_vec(),
             audio: lock(&self.audio).clone(),
             network: lock(&self.network).clone(),
+            autopilot: lock(&self.autopilot).clone(),
             clock_source: source,
             midi: lock(&self.midi).clone(),
             playing: t.playing,

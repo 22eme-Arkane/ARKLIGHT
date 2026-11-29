@@ -361,7 +361,7 @@ while time.perf_counter() < end_at:
         act(type="set_master", master="light", value=0.5)
         start = time.perf_counter()
         time.sleep(1.5)
-        master_checks.append((start + 0.1, time.perf_counter(), 77, (42, 77, 255)))
+        master_checks.append((start + 0.1, time.perf_counter() - 0.03, 77, (42, 77, 255)))
         act(type="set_master", master="light", value=1.0)
         act(type="set_master", master="video", value=rng.choice([0.3, 1.0]))
         act(type="set_master", master="video", value=1.0)
@@ -403,6 +403,21 @@ def check(name, ok, detail):
     log(f"{'OK   ' if ok else 'ÉCHEC'} {name} — {detail}")
 
 
+# Heures d'envoi plutôt que de réception : le script (Python, Windows) reçoit parfois avec plus
+# de 100 ms de retard, ce qui ferait croire qu'une trame calculée avant une division est arrivée
+# après. Les retards ne font que s'ajouter : on prend le plus petit. Trames DMX : cadence fixe du
+# moteur (44 Hz, aucune perte vérifiée plus bas) ; états : heure du moteur (`uptime`).
+PERIOD = 1 / 44.0
+gaps = [b[0] - a[0] for a, b in zip(frames, frames[1:])]  # à la réception
+if frames:
+    off_f = min(t - i * PERIOD for i, (t, *_) in enumerate(frames))
+    frames = [(i * PERIOD + off_f, d, r, g, b) for i, (_, d, r, g, b) in enumerate(frames)]
+off_s = min(t - st["uptime"] for t, _, st in all_states)
+table = [(st["uptime"] + off_s, b) for _, b, st in all_states]
+if len(sys.argv) > 3:
+    # données brutes, pour une nouvelle analyse
+    with open(sys.argv[3], "w", encoding="utf-8") as raw:
+        json.dump({"frames": frames, "table": table, "launches": launches, "holds": holds, "masters": master_checks}, raw)
 samples = [(t, beat_at(t, table), d, r, g, b) for (t, d, r, g, b) in frames if t >= table[0][0]]
 
 # lancements de scènes : départ sur la division, bon état, au plus une trame après
@@ -477,7 +492,6 @@ check("Vidéo sans image en retard", bool(v.get("running")) and v.get("late_fram
 # trames perdues : numéro de séquence qui saute (l'heure d'arrivée dépend aussi du script,
 # retardé par Windows ou Python ; la régularité d'envoi est vérifiée côté moteur, « DMX régulier »)
 lost = sum(((b - a - 1) % 255) for a, b in zip(sequences, sequences[1:]) if b != (a % 255) + 1)
-gaps = [b[0] - a[0] for a, b in zip(frames, frames[1:])]
 check("Aucune trame Art-Net perdue", bool(sequences) and lost == 0, f"{len(sequences)} trames reçues, {lost} perdue(s) ; plus long écart à la réception {max(gaps) * 1000:.0f} ms" if gaps else "aucune trame")
 if len(mem) >= 4:
     half = [m for t, m in mem if t >= mem[len(mem) // 2][0]]

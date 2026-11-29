@@ -187,7 +187,8 @@ check("Art-Net : univers 5 du partenaire dans la sortie de A", len(u5) > 100 and
 check("Art-Net : univers 0 de A toujours envoyé", len(frames.get(0, [])) > 100, f"{len(frames.get(0, []))} trames")
 sa, _ = a.get()
 check("Entrée Art-Net de A active", sa.get("network", {}).get("artnet_received", 0) > 100, f"{sa.get('network', {}).get('artnet_received')} trames reçues de B")
-check("DMX de A régulier", sa.get("dmx", {}).get("late_ticks", 1) == 0, f"{sa.get('dmx', {}).get('rate', 0):.1f} Hz")
+dmx = sa.get("dmx", {})
+check("DMX de A régulier", dmx.get("late_ticks", 1) == 0, f"{dmx.get('rate', 0):.1f} Hz, {dmx.get('late_ticks')} trame(s) en retard (max {dmx.get('max_late_ms', 0):.1f} ms)")
 
 a.quit()
 b.quit()

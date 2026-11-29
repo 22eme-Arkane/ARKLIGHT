@@ -241,6 +241,7 @@ cargo test -p arklight-live-engine -- --ignored link  # Link sur de vraies socke
 python scripts/validation-v3.py shows/demo-mapping.json rapport.txt 120  # validation V3 (mapping)
 python scripts/validation-v4.py rapport.txt 30   # validation V4 (pixel mapping, lyres, multi-univers)
 python scripts/validation-v5.py rapport.txt      # validation V5 : deux moteurs liés (Link, OSC, Art-Net), build release
+.\scripts\construire-build.ps1                  # build de test : dist\ARKLIGHT-LIVE-<version>\ et .zip (lanceurs, démos, LISEZ-MOI)
 ```
 
 ## Autres références

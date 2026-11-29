@@ -1,0 +1,73 @@
+ARKLIGHT LIVE — build de test
+=============================
+
+Logiciel de live vidéo + lumière sur une timeline calée sur la musique : timeline (façon
+DaVinci Resolve), grille live, séquenceur à pas, lumière DMX (Art-Net), mapping, pixel mapping,
+simulateur 3D. Deux programmes :
+
+  arklight-live.exe          l'interface (édite et pilote le show)
+  arklight-live-engine.exe   le moteur (joue le show ; continue si l'interface est fermée)
+
+Configuration : Windows 10 ou 11 (64 bits), carte graphique récente (DirectX 12 ou Vulkan).
+Rien à installer : dézipper le dossier où l'on veut et lancer un des fichiers .bat.
+
+
+DÉMARRER
+--------
+
+  1 - ARKLIGHT LIVE.bat                       l'interface seule (« Ouvrir » pour charger un show)
+  2 - Demo morceau (timeline, live, titre).bat  un morceau complet : timeline, grille live,
+                                               titre d'ouverture, un PAR en Art-Net
+  3 - Demo lumiere et simulateur 3D.bat       lyres, matrice, tubes Astera, pixel mapping ;
+                                               s'ouvre sur la page Simulateur
+  4 - Demo mapping.bat                        surfaces déformées, masques, mur de télés
+  Arreter le moteur.bat                       arrête le moteur (il tourne tant qu'on ne l'arrête pas)
+
+Les démos ouvrent la sortie vidéo dans une fenêtre. Pour la sortie plein écran sur le 2e écran
+(vidéoprojecteur) : lancer le moteur sans « --output window ».
+
+Au premier lancement, Windows peut demander d'autoriser le moteur sur le réseau : accepter
+« réseaux privés » (Art-Net, tablette, OSC, Ableton Link en ont besoin).
+
+
+À ESSAYER
+---------
+
+Barre du haut : lecture / stop, tempo (taper un nombre, + / −, TAP), source du tempo
+  (INT → MIDI → LINK → AUDIO), noir général.
+
+Médias       clips du show, « Générer un média optimisé » (demande FFmpeg).
+Timeline     pistes vidéo / lumière / audio, muet (M), solo (S), verrou ; glisser, rogner, ajouter
+             des clips, cues et titres (« + Titre ») ; Ctrl + molette pour zoomer.
+Live         grille de cases et de scènes, quantification, retour à la timeline, enregistrement
+             dans la timeline, pilote automatique (« Pilote auto », phrases de 4 / 8 / 16 mesures),
+             decks A / B des pistes vidéo (bouton A/B) et crossfader dans les masters.
+Séquenceur   patterns à 16 / 32 / 64 pas.
+Lumière      patch, plan en direct, réglages du cue choisi : effets, couleur (fixe, arc-en-ciel,
+             vidéo, palette), mouvements des lyres, réactivité au son (niveau, basses, médiums,
+             aigus, frappes).
+Mapping      sorties, surfaces (4 coins ou grille), masques, mire de calage.
+Simulateur   la scène en 3D : glisser pour tourner, clic droit (ou Maj) + glisser pour déplacer,
+             molette pour zoomer.
+Sorties      état de la vidéo et du DMX, sortie OSC vers d'autres logiciels, entrée Art-Net.
+Réglages     langue (français / anglais), apparence (Resolve sombre / Studio clair), contrôleur
+             MIDI (MIDI learn), entrée audio (niveaux et tempo détecté), tablette et OSC.
+
+Tablette : sur une tablette du même réseau, ouvrir l'adresse affichée dans Réglages
+(http://<adresse de l'ordinateur>:47811).
+OSC : port 8000, adresses /arklight/... (docs\PROTOCOLE.md).
+Lumière : Art-Net envoyé à tout le réseau local (255.255.255.255), univers 0 par défaut.
+
+
+LIMITES CONNUES DE CE BUILD
+---------------------------
+
+- Pas encore essayé avec du vrai matériel : node Art-Net, projecteurs, lyres, vidéoprojecteur en
+  mapping, contrôleur MIDI, tablette en Wi-Fi, table de mixage sur l'entrée audio.
+- Ableton Link : protocole écrit pour ARKLIGHT, vérifié entre deux ARKLIGHT seulement ; à essayer
+  avec Ableton Live ou Rekordbox.
+- Seuls les clips HAP (.mov) sont lus ; « Générer un média optimisé » demande FFmpeg.
+- Test d'endurance de 8 h à faire avant un vrai show.
+- Fonctions du cahier des charges pas encore faites : voir docs\V6_PLAN.md.
+
+ARKLIGHT LIVE — 22eme ARKANE — licence Apache 2.0 (LICENSE, NOTICE). Made with Slint.

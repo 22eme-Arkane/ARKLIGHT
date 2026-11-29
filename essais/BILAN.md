@@ -75,6 +75,16 @@ quand l'horloge suit déjà une source (Link avec participants, MIDI clock, audi
 Entrée audio : essais unitaires sur signaux synthétiques (tempos de 96 à 174 BPM retrouvés à
 moins de 1 BPM, phase à moins de 25 ms) ; pas d'écoute du micro dans les essais automatiques.
 
+## Build de test 0.6.0 (29/11/2026)
+
+Avant le build, toutes les validations relancées sur la version finale : V1 11/11, V3 10/10,
+V4 14/14, V5 10/10 (quatre passages de suite). Deux passages ratés en chemin, non reproduits :
+Link à 0 participant au **premier** lancement après une recompilation (piste : le pare-feu de
+Windows examine le nouvel exécutable ; déjà vu avant) et une trame DMX en retard sur un passage
+de V5 (deux moteurs, un renifleur et le script sur le même portable). Le build
+(`scripts/construire-build.ps1`) a été dézippé dans un dossier neuf et lancé par son fichier .bat :
+moteur et interface reliés, titre et clip sur la sortie, DMX à 44 Hz.
+
 ## Limites connues
 
 - « Générer un média optimisé » (FFmpeg) jamais essayé : FFmpeg absent de ce PC.

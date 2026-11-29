@@ -408,6 +408,39 @@ pub struct VideoClip {
     pub fade_in: f64,
     #[serde(default)]
     pub fade_out: f64,
+    /// titrage : le clip montre ce texte au lieu d'un média (`media` vide)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<Title>,
+}
+
+/// Texte d'un clip de titrage, dessiné dans le canvas.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Title {
+    pub text: String,
+    /// hauteur des lettres, en part de la hauteur du canvas
+    #[serde(default = "title_size")]
+    pub size: f64,
+    #[serde(default = "white")]
+    pub color: [f64; 3],
+    /// centre du texte dans le canvas (0..1)
+    #[serde(default = "title_center")]
+    pub position: [f64; 2],
+    /// police : fichier de `C:\Windows\Fonts` (« impact.ttf ») ou chemin ; vide : Segoe UI gras
+    #[serde(default)]
+    pub font: String,
+}
+
+fn title_size() -> f64 {
+    0.12
+}
+fn title_center() -> [f64; 2] {
+    [0.5, 0.5]
+}
+
+impl Default for Title {
+    fn default() -> Self {
+        Title { text: String::new(), size: title_size(), color: white(), position: title_center(), font: String::new() }
+    }
 }
 
 fn default_clip_bpm() -> f64 {
@@ -602,7 +635,7 @@ impl Show {
                     id: "c1".into(),
                     start: 0.0,
                     length: LONG,
-                    content: ClipContent::Video(VideoClip { media: media.into(), media_bpm, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+                    content: ClipContent::Video(VideoClip { media: media.into(), media_bpm, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
                 });
             }
         }
@@ -784,7 +817,7 @@ mod tests {
             id: "x".into(),
             start: 0.0,
             length: 4.0,
-            content: ClipContent::Video(VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+            content: ClipContent::Video(VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
         });
         let e = show.validate();
         assert_eq!(e.len(), 2, "{e:?}");

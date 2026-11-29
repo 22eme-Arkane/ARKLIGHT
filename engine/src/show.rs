@@ -163,13 +163,22 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         if fixtures.is_empty() { (0..patches.len()).collect() } else { fixtures.iter().filter_map(|id| patch_index.get(id).copied()).collect() }
     };
     // ouvre un média (une seule fois par média et tempo d'origine)
-    let mut open = |media: &str, media_bpm: f64, track: &str, warnings: &mut Vec<String>| -> Option<Arc<Clip>> {
-        let path = resolve(media, base);
+    let canvas = show.mapping.canvas;
+    let mut open = |v: &arklight_live_protocol::show::VideoClip, track: &str, warnings: &mut Vec<String>| -> Option<Arc<Clip>> {
+        let (media, media_bpm) = (v.media.as_str(), v.media_bpm);
+        // titre : clé faite du texte et de son style (redessiné seulement s'il change)
+        let path = match &v.title {
+            Some(t) => PathBuf::from(format!("titre:{}:{}x{}", serde_json::to_string(t).unwrap_or_default(), canvas[0], canvas[1])),
+            None => resolve(media, base),
+        };
         let key = (path.clone(), media_bpm.to_bits());
         let clip = match opened.get(&key) {
             Some(clip) => Some(clip.clone()),
             None if failed.contains(&path) => None,
-            None => match Clip::open(&path, media_bpm) {
+            None => match match &v.title {
+                Some(t) => Clip::title(&path, t, canvas),
+                None => Clip::open(&path, media_bpm),
+            } {
                 Ok(clip) => {
                     let clip = Arc::new(clip);
                     opened.insert(key, clip.clone());
@@ -196,7 +205,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                 if audible {
                     for c in &track.clips {
                         let ClipContent::Video(v) = &c.content else { continue };
-                        if let Some(clip) = open(&v.media, v.media_bpm, &track.id, &mut warnings) {
+                        if let Some(clip) = open(v, &track.id, &mut warnings) {
                             clips.push(PlacedVideo { start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                         }
                     }
@@ -231,7 +240,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         let audible = show.track(&s.track).is_some_and(|t| show.track_audible(t));
         let slot = match &s.content {
             _ if !audible => PreparedSlot::Nothing,
-            ClipContent::Video(v) => match open(&v.media, v.media_bpm, &s.track, &mut warnings) {
+            ClipContent::Video(v) => match open(v, &s.track, &mut warnings) {
                 Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip },
                 None => PreparedSlot::Nothing,
             },
@@ -655,7 +664,7 @@ mod tests {
             id: "v".into(),
             start: 8.0,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: "absent.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: "absent.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
         });
         let (p, _) = prepare(show, 3, None, None).unwrap();
         let mut live = NOLIVE;
@@ -674,7 +683,7 @@ mod tests {
             id: "v".into(),
             start: 8.0,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
         });
         let (p, _) = prepare(show, 3, None, None).unwrap();
         p.video_edges(4.0, 20.0, &live, &mut out);
@@ -695,7 +704,7 @@ mod tests {
             id: format!("v{start}"),
             start,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity, fade_in: 0.0, fade_out: 0.0 }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity, fade_in: 0.0, fade_out: 0.0, title: None }),
         };
         show.tracks[3].clips.push(clip(0.0, 1.0)); // V1
         show.tracks[1].clips.push(clip(4.0, 0.5)); // V3

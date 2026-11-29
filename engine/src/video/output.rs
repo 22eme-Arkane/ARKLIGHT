@@ -717,6 +717,7 @@ impl Gpu {
                 TexFormat::Bc1 => wgpu::TextureFormat::Bc1RgbaUnorm,
                 TexFormat::Bc3 | TexFormat::Bc3YCoCg => wgpu::TextureFormat::Bc3RgbaUnorm,
                 TexFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnorm,
+                TexFormat::Rgba8 => wgpu::TextureFormat::Rgba8Unorm,
             };
             // taille arrondie aux blocs de 4×4 ; la marge est coupée par les coordonnées de texture
             let texture = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -733,6 +734,19 @@ impl Gpu {
             layer.texture = Some((texture, format, width, height));
         }
         let Some((texture, ..)) = &layer.texture else { return };
+        if format == TexFormat::Rgba8 {
+            // titres : taille déjà multiple de 4, une ligne de pixels par rangée
+            if data.len() < (width * height * 4) as usize {
+                return;
+            }
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                data,
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 4), rows_per_image: Some(height) },
+                wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            );
+            return;
+        }
         let blocks_w = width.div_ceil(4);
         let blocks_h = height.div_ceil(4);
         let row = blocks_w * format.block_bytes() as u32;
@@ -756,7 +770,7 @@ impl Gpu {
                     let clip_aspect = *w as f32 / *h as f32;
                     let scale = if clip_aspect > out_aspect { [1.0, out_aspect / clip_aspect] } else { [clip_aspect / out_aspect, 1.0] };
                     let uv = [*w as f32 / (w.div_ceil(4) * 4) as f32, *h as f32 / (h.div_ceil(4) * 4) as f32];
-                    let alpha = matches!(format, TexFormat::Bc3 | TexFormat::Bc7);
+                    let alpha = matches!(format, TexFormat::Bc3 | TexFormat::Bc7 | TexFormat::Rgba8);
                     (scale, uv, if *format == TexFormat::Bc3YCoCg { 1.0 } else { 0.0 }, 1.0, if alpha { 1.0 } else { 0.0 })
                 }
                 _ => ([1.0, 1.0], [1.0, 1.0], 0.0, 0.0, 0.0),

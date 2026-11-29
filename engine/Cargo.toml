@@ -19,6 +19,8 @@ arklight-net.workspace = true
 # entrées MIDI (WinMM) reprises d'ARKLIGHT : MIDI clock, et plus tard MIDI learn
 arklight-midi.workspace = true
 serde_json.workspace = true
+# titrage : dessin du texte (police de Windows) au chargement du show
+ab_glyph = "0.2"
 wgpu.workspace = true
 winit.workspace = true
 pollster.workspace = true

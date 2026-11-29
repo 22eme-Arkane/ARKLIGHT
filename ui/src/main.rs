@@ -151,6 +151,9 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_selection_changed(move |track, clip| {
             if let Some(app) = weak.upgrade() {
                 app.set_selected_is_cue(show_view::is_cue(&track, &clip));
+                let title = show_view::title_of(&track, &clip);
+                app.set_selected_is_title(title.is_some());
+                app.set_selected_title(title.unwrap_or_default().into());
                 show_view::with_current(|show| lighting_view::refresh(&app, show));
             }
         });
@@ -177,6 +180,15 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     on_edit!(on_add_cue, |a, l, track| if let Err(e) = show_view::add_cue(&a, &l, &track) {
         a.set_engine_error(e.into());
+    });
+    on_edit!(on_add_title, |a, l, track| if let Err(e) = show_view::add_title(&a, &l, &track) {
+        a.set_engine_error(e.into());
+    });
+    on_edit!(on_title_edit, |a, l, track, id, what, value| {
+        show_view::title_edit(&a, &l, &track, &id, &what, &value);
+        if let Some(t) = show_view::title_of(&track, &id) {
+            a.set_selected_title(t.into());
+        }
     });
     // MIDI learn : le moteur attend le prochain bouton ; recliquer annule
     {

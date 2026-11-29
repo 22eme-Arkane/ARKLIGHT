@@ -283,6 +283,11 @@ export component Timeline inherits Rectangle {
     in-out property <string> selected-clip;
     /// la sélection est une cue (affiche couleurs et effets)
     in property <bool> selected-is-cue;
+    /// la sélection est un titre (texte et style modifiables)
+    in property <bool> selected-is-title;
+    in property <string> selected-title;
+    callback add-title(string);
+    callback title-edit(string, string, string, string);
     callback clip-move(string, string, float);
     callback clip-resize(string, string, float);
     callback add-video(string);
@@ -408,7 +413,57 @@ export component Timeline inherits Rectangle {
                 }
                 VerticalLayout {
                     alignment: center;
+                    ToolButton { text: @tr("+ Titre"); clicked => { root.add-title(root.selected-track); } }
+                }
+                VerticalLayout {
+                    alignment: center;
                     ToolButton { text: @tr("+ Cue lumière"); clicked => { root.add-cue(root.selected-track); } }
+                }
+                if root.selected-clip != "" && root.selected-is-title: HorizontalLayout {
+                    spacing: 4px;
+                    padding-left: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 200px;
+                            height: 28px;
+                            border-radius: Theme.radius;
+                            border-width: 1px;
+                            border-color: title-input.has-focus ? Theme.accent : Theme.line;
+                            background: Theme.panel-2;
+                            title-input := TextInput {
+                                x: 8px;
+                                width: parent.width - 16px;
+                                text: root.selected-title;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                single-line: true;
+                                accessible-label: @tr("Texte du titre");
+                                accepted => { root.title-edit(root.selected-track, root.selected-clip, "text", self.text); self.clear-focus(); }
+                            }
+                        }
+                    }
+                    for s in [{ key: "0.07", label: @tr("Petit") }, { key: "0.12", label: @tr("Moyen") }, { key: "0.2", label: @tr("Grand") }]: VerticalLayout {
+                        alignment: center;
+                        ToolButton { text: s.label; clicked => { root.title-edit(root.selected-track, root.selected-clip, "size", s.key); } }
+                    }
+                    for p in [{ key: "0.2", label: @tr("Haut") }, { key: "0.5", label: @tr("Centre") }, { key: "0.82", label: @tr("Bas") }]: VerticalLayout {
+                        alignment: center;
+                        ToolButton { text: p.label; clicked => { root.title-edit(root.selected-track, root.selected-clip, "y", p.key); } }
+                    }
+                    // couleurs du texte (données du show, comme celles des cues)
+                    for col[i] in Theme.cue-palette: VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 3px;
+                            background: col;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            TouchArea { clicked => { root.title-edit(root.selected-track, root.selected-clip, "color", i); } }
+                        }
+                    }
                 }
                 if root.selected-clip != "" && root.selected-is-cue: HorizontalLayout {
                     spacing: 4px;

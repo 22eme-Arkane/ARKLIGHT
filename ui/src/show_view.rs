@@ -48,7 +48,10 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                 .iter()
                 .map(|c| {
                     let (label, tint) = match &c.content {
-                        ClipContent::Video(v) => (file_name(&v.media), None),
+                        ClipContent::Video(v) => match &v.title {
+                            Some(t) => (format!("T · {}", t.text.replace('\n', " ")), None),
+                            None => (file_name(&v.media), None),
+                        },
                         ClipContent::Light(q) => (q.name.clone(), Some(q.color)),
                         ClipContent::Audio(a) => (file_name(&a.media), None),
                         ClipContent::Pattern(r) => {
@@ -303,7 +306,7 @@ pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
-                content: ClipContent::Video(VideoClip { media: file.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+                content: ClipContent::Video(VideoClip { media: file.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
             });
         }
     });
@@ -404,6 +407,67 @@ pub fn delete_clip(app: &AppWindow, link: &EngineLink, track: &str, id: &str) {
 }
 
 /// La sélection est-elle une cue lumière ?
+/// Texte du titre choisi (`None` : la sélection n'est pas un titre).
+pub fn title_of(track: &str, id: &str) -> Option<String> {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let clip = c.as_ref()?.tracks.iter().find(|t| t.id == track)?.clips.iter().find(|c| c.id == id)?;
+        match &clip.content {
+            ClipContent::Video(VideoClip { title: Some(t), .. }) => Some(t.text.clone()),
+            _ => None,
+        }
+    })
+}
+
+/// Ajoute un titre de 2 mesures à la tête de lecture, sur la piste vidéo choisie (ou la plus haute).
+pub fn add_title(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), String> {
+    let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, track, TrackKind::Video))) else {
+        return Err("aucune piste vidéo".into());
+    };
+    if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
+        return Err(format!("piste {target} verrouillée"));
+    }
+    let playhead = app.get_playhead() as f64;
+    edit(app, link, |show| {
+        let bar = show.beats_per_bar.max(1) as f64;
+        let id = next_id(show, "c");
+        if let Some(t) = show.track_mut(&target) {
+            let title = arklight_live_protocol::show::Title { text: "TITRE".into(), ..Default::default() };
+            t.clips.push(Clip {
+                id,
+                start: (playhead / bar).floor() * bar,
+                length: 2.0 * bar,
+                content: ClipContent::Video(VideoClip { media: String::new(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.5, fade_out: 0.5, title: Some(title) }),
+            });
+        }
+    });
+    Ok(())
+}
+
+/// Modifie le titre choisi : texte, taille, hauteur, couleur (numéro de la palette des cues).
+pub fn title_edit(app: &AppWindow, link: &EngineLink, track: &str, id: &str, what: &str, value: &str) {
+    let palette: Vec<[f64; 3]> = {
+        use slint::Model;
+        let p = app.global::<crate::Theme>().get_cue_palette();
+        (0..p.row_count()).filter_map(|i| p.row_data(i)).map(|c| [c.red() as f64 / 255.0, c.green() as f64 / 255.0, c.blue() as f64 / 255.0]).collect()
+    };
+    edit(app, link, |show| {
+        let Some(c) = show.track_mut(track).and_then(|t| t.clips.iter_mut().find(|c| c.id == id)) else { return };
+        let ClipContent::Video(VideoClip { title: Some(t), .. }) = &mut c.content else { return };
+        match what {
+            "text" => t.text = value.replace("\\n", "\n"),
+            "size" => t.size = value.parse().unwrap_or(t.size),
+            "y" => t.position[1] = value.parse().unwrap_or(t.position[1]),
+            "color" => {
+                if let Some(rgb) = value.parse::<usize>().ok().and_then(|i| palette.get(i)) {
+                    t.color = *rgb;
+                }
+            }
+            _ => {}
+        }
+    });
+}
+
 pub fn is_cue(track: &str, id: &str) -> bool {
     CURRENT.with(|c| {
         c.borrow().as_ref().is_some_and(|s| s.tracks.iter().any(|t| t.id == track && t.clips.iter().any(|c| c.id == id && matches!(c.content, ClipContent::Light(_)))))
@@ -584,7 +648,7 @@ pub fn media_add(app: &AppWindow, link: &EngineLink, path: &str) -> Result<(), S
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
-                content: ClipContent::Video(VideoClip { media: path, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 }),
+                content: ClipContent::Video(VideoClip { media: path, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None }),
             });
         }
     });
@@ -898,7 +962,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
                     None => return Ok(()),
                 },
             };
-            ClipContent::Video(VideoClip { media, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0 })
+            ClipContent::Video(VideoClip { media, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None })
         }
         _ => return Ok(()),
     };

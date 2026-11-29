@@ -778,3 +778,18 @@ msgstr "ARKLIGHT LIVE — 22eme ARKANE — Apache 2.0 license (LICENSE and NOTIC
 
 msgid "Made with Slint — interface sous licence Slint Royalty-free. Modules lumière et 3D d'ARKLIGHT. Ableton Link : protocole implémenté par ARKLIGHT (« Ableton » et « Link » sont des marques d'Ableton AG)."
 msgstr "Made with Slint — interface under the Slint Royalty-free license. Lighting and 3D modules from ARKLIGHT. Ableton Link: protocol implemented by ARKLIGHT (“Ableton” and “Link” are trademarks of Ableton AG)."
+
+msgid "+ Titre"
+msgstr "+ Title"
+
+msgid "Texte du titre"
+msgstr "Title text"
+
+msgid "Petit"
+msgstr "Small"
+
+msgid "Moyen"
+msgstr "Medium"
+
+msgid "Grand"
+msgstr "Large"

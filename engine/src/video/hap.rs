@@ -16,6 +16,8 @@ pub enum TexFormat {
     Bc3YCoCg,
     /// Hap R : BC7, RVBA
     Bc7,
+    /// image RVBA non compressée (titres)
+    Rgba8,
 }
 
 impl TexFormat {
@@ -28,6 +30,9 @@ impl TexFormat {
 
     /// Taille des données d'une image `w`×`h` (blocs de 4×4).
     pub fn data_len(self, w: u32, h: u32) -> usize {
+        if self == TexFormat::Rgba8 {
+            return w as usize * h as usize * 4;
+        }
         (w.div_ceil(4) as usize) * (h.div_ceil(4) as usize) * self.block_bytes()
     }
 
@@ -47,6 +52,7 @@ impl TexFormat {
             TexFormat::Bc3 => "Hap Alpha",
             TexFormat::Bc3YCoCg => "Hap Q",
             TexFormat::Bc7 => "Hap R",
+            TexFormat::Rgba8 => "Titre",
         }
     }
 }
@@ -180,6 +186,8 @@ fn format_code(f: TexFormat) -> u8 {
         TexFormat::Bc3 => 0x0e,
         TexFormat::Bc3YCoCg => 0x0f,
         TexFormat::Bc7 => 0x0c,
+        // pas de HAP pour les titres (jamais écrits en fichier)
+        TexFormat::Rgba8 => 0x0c,
     }
 }
 

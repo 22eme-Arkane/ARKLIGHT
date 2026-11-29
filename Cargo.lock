@@ -275,6 +275,7 @@ dependencies = [
 name = "arklight-live-engine"
 version = "0.0.1"
 dependencies = [
+ "ab_glyph",
  "arklight-core",
  "arklight-live-media",
  "arklight-live-protocol",

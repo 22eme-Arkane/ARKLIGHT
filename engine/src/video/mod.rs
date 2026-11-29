@@ -10,6 +10,7 @@ pub mod mapping;
 pub use arklight_live_media::mov;
 pub mod output;
 pub mod testclip;
+pub mod title;
 
 use crate::shared::{Shared, lock};
 use std::collections::HashMap;
@@ -41,6 +42,8 @@ pub struct Clip {
     /// longueur de la boucle, en temps : le clip se cale sur le tempo
     pub loop_beats: f64,
     cache: Mutex<HashMap<u32, Arc<Frame>>>,
+    /// image fixe préparée au chargement (titre) : jamais relue ni retirée du cache
+    pub still: bool,
 }
 
 impl Clip {
@@ -54,7 +57,17 @@ impl Clip {
             return Err(format!("taille d'image impossible ({}×{})", track.width, track.height));
         }
         let loop_beats = (track.duration() * clip_bpm / 60.0).round().max(1.0);
-        Ok(Clip { path: path.to_path_buf(), media_bpm: clip_bpm, track, format, loop_beats, cache: Mutex::new(HashMap::new()) })
+        Ok(Clip { path: path.to_path_buf(), media_bpm: clip_bpm, track, format, loop_beats, cache: Mutex::new(HashMap::new()), still: false })
+    }
+
+    /// Clip de titrage : le texte dessiné une fois, à la taille du canvas (multiple de 4).
+    pub fn title(key: &Path, title: &arklight_live_protocol::show::Title, canvas: [u32; 2]) -> Result<Clip, String> {
+        let (w, h) = ((canvas[0].clamp(16, 8192) / 4) * 4, (canvas[1].clamp(16, 8192) / 4) * 4);
+        let data = title::render(title, w, h)?;
+        let track = mov::Track { codec: *b"Text", width: w, height: h, fps: 1.0, samples: vec![(0, 0)] };
+        let frame = Arc::new(Frame { index: 0, format: hap::TexFormat::Rgba8, data });
+        let cache = Mutex::new(HashMap::from([(0, frame)]));
+        Ok(Clip { path: key.to_path_buf(), media_bpm: 120.0, track, format: hap::TexFormat::Rgba8, loop_beats: 1.0, cache, still: true })
     }
 
     pub fn frame_count(&self) -> u32 {
@@ -160,14 +173,14 @@ pub fn reader(shared: &Shared) {
                 }
             }
         }
-        for clip in &show.clips {
+        for clip in show.clips.iter().filter(|c| !c.still) {
             let id = Arc::as_ptr(clip) as usize;
             lock(&clip.cache).retain(|i, _| wanted.contains(&(id, *i)));
         }
         files.retain(|path, _| show.clips.iter().any(|c| &c.path == path));
 
         let missing = wanted.iter().find_map(|&(id, i)| {
-            let clip = show.clips.iter().find(|c| Arc::as_ptr(c) as usize == id)?;
+            let clip = show.clips.iter().find(|c| Arc::as_ptr(c) as usize == id && !c.still)?;
             (!lock(&clip.cache).contains_key(&i)).then(|| (clip.clone(), i))
         });
         let Some((clip, index)) = missing else {

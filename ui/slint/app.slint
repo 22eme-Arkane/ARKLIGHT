@@ -364,6 +364,10 @@ export component AppWindow inherits Window {
     callback save-show;
     /// édition de la timeline
     in property <bool> selected-is-cue;
+    in property <bool> selected-is-title;
+    in property <string> selected-title;
+    callback add-title(string);
+    callback title-edit(string, string, string, string);
     in-out property <string> selected-track;
     in-out property <string> selected-clip;
     changed selected-track => { root.selection-changed(root.selected-track, root.selected-clip); }
@@ -719,6 +723,10 @@ export component AppWindow inherits Window {
                 seek(b) => { root.seek(b); }
                 track-toggle(id, what) => { root.track-toggle(id, what); }
                 selected-is-cue: root.selected-is-cue;
+                selected-is-title: root.selected-is-title;
+                selected-title: root.selected-title;
+                add-title(t) => { root.add-title(t); }
+                title-edit(t, id, what, v) => { root.title-edit(t, id, what, v); }
                 selected-track <=> root.selected-track;
                 selected-clip <=> root.selected-clip;
                 clip-move(t, id, start) => { root.clip-move(t, id, start); }

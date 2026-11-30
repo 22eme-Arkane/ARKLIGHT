@@ -5,7 +5,7 @@
 use crate::commands::{self, Ctx};
 use crate::engine_link::EngineLink;
 use crate::show_view;
-use crate::{AppWindow, BinItem, EffectItem, InspFixture, InspectorView};
+use crate::{AppWindow, BinItem, EffectItem, InspEffect, InspFixture, InspectorView};
 use arklight_live_protocol::show::{Clip, ClipContent, CueEffect, Show, TrackKind, VIDEO_EFFECTS, VideoClip, VideoEffect};
 use slint::{Color, ModelRc, SharedString, VecModel};
 use std::path::Path;
@@ -70,8 +70,12 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                 v.opacity = vc.opacity as f32;
                 v.fade_in = vc.fade_in as f32;
                 v.fade_out = vc.fade_out as f32;
-                let names: Vec<SharedString> = vc.effects.iter().map(|e| VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into()).collect();
-                v.effects = ModelRc::from(Rc::new(VecModel::from(names)));
+                let fx: Vec<InspEffect> = vc
+                    .effects
+                    .iter()
+                    .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32 })
+                    .collect();
+                v.effects = ModelRc::from(Rc::new(VecModel::from(fx)));
                 match &vc.title {
                     Some(t) => {
                         v.kind = "title".into();
@@ -174,6 +178,11 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
                 ("add_effect", _) => {
                     if VIDEO_EFFECTS.iter().any(|e| e.0 == value) {
                         vc.effects.push(VideoEffect { kind: value.to_string(), amount: 0.5 });
+                    }
+                }
+                (f, Some(x)) if f.starts_with("effect_amount_") => {
+                    if let Some(e) = f["effect_amount_".len()..].parse::<usize>().ok().and_then(|i| vc.effects.get_mut(i)) {
+                        e.amount = x.clamp(0.0, 1.0);
                     }
                 }
                 ("remove_effect", Some(i)) => {

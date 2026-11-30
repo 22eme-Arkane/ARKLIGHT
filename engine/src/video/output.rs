@@ -126,6 +126,9 @@ struct Layer {
     /// la couche a un clip à cet instant
     visible: bool,
     opacity: f32,
+    /// effets vidéo du clip montré, et temps de l'horloge (stroboscope)
+    effects: crate::show::Effects,
+    beat: f32,
 }
 
 /// Une sortie : sa fenêtre, son écran et ses surfaces prêtes à dessiner.
@@ -372,6 +375,8 @@ impl App {
                 // une couche qui n'a encore jamais rien montré reste masquée
                 l.visible = l.shown.is_some();
                 l.opacity = f.opacity as f32;
+                l.effects = f.effects;
+                l.beat = beats as f32;
             }
         }
         // moniteurs de l'interface : le média en aperçu est monté avant la composition (ses
@@ -534,7 +539,8 @@ enum Presented {
     Skipped,
 }
 
-const PARAMS_SIZE: u64 = 32;
+/// Réglages d'une couche (voir `Params` dans shader.wgsl) : 8 nombres, 2 × 4 pour les effets, 4.
+const PARAMS_SIZE: u64 = 80;
 
 impl Canvas {
     fn new(device: &wgpu::Device, size: [u32; 2]) -> Canvas {
@@ -657,7 +663,7 @@ impl Gpu {
             .map(|_| {
                 let params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("couche"), size: PARAMS_SIZE, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
                 let bind_group = layer_bind_group(&device, &layer_layout, &black, &sampler, &params);
-                Layer { params, bind_group, texture: None, shown: None, visible: false, opacity: 1.0 }
+                Layer { params, bind_group, texture: None, shown: None, visible: false, opacity: 1.0, effects: [[0.0; 2]; 4], beat: 0.0 }
             })
             .collect();
         let map_params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("mapping"), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
@@ -841,7 +847,10 @@ impl Gpu {
                 _ => ([1.0, 1.0], [1.0, 1.0], 0.0, 0.0, 0.0),
             };
             let mut p = [0u8; PARAMS_SIZE as usize];
-            for (i, v) in [scale[0], scale[1], uv_scale[0], uv_scale[1], ycocg, has, layer.opacity, use_alpha].iter().enumerate() {
+            let (tw, th) = layer.texture.as_ref().map(|(_, _, w, h)| (*w as f32, *h as f32)).unwrap_or((1.0, 1.0));
+            let e = layer.effects;
+            let values = [scale[0], scale[1], uv_scale[0], uv_scale[1], ycocg, has, layer.opacity, use_alpha, e[0][0], e[0][1], e[1][0], e[1][1], e[2][0], e[2][1], e[3][0], e[3][1], layer.beat, tw, th, 0.0];
+            for (i, v) in values.iter().enumerate() {
                 p[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
             }
             self.queue.write_buffer(&layer.params, 0, &p);

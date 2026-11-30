@@ -27,6 +27,12 @@ export struct InspFixture {
     on: bool,
 }
 
+/// Un effet vidéo du clip choisi et son réglage.
+export struct InspEffect {
+    name: string,
+    amount: float,
+}
+
 export struct InspectorView {
     /// « none », « video », « title », « light », « pattern »
     kind: string,
@@ -51,8 +57,8 @@ export struct InspectorView {
     intensity: float,
     all-fixtures: bool,
     audio: string,
-    /// effets vidéo du clip (noms), dans l'ordre
-    effects: [string],
+    /// effets vidéo du clip, dans l'ordre
+    effects: [InspEffect],
 }
 
 /// Curseur horizontal 0..1 : la valeur suit la souris, l'édition part au relâché.
@@ -432,9 +438,8 @@ export component Inspector inherits Rectangle {
                     HSlider { label: @tr("Opacité"); value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
                     Section { text: @tr("EFFETS VIDÉO"); }
                     for e[i] in root.view.effects: HorizontalLayout {
-                        height: 28px;
                         spacing: 6px;
-                        Text { text: e; color: Theme.text; font-size: Theme.small; vertical-alignment: center; horizontal-stretch: 1; }
+                        HSlider { horizontal-stretch: 1; label: e.name; value: e.amount; unit: " %"; committed(v) => { root.edit("effect_amount_" + i, v); } }
                         VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; accessible-label: @tr("Retirer l'effet"); clicked => { root.edit("remove_effect", i); } } }
                     }
                     if root.view.effects.length == 0: Text { text: @tr("Aucun : panneau Effets, double-clic sur un effet."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }

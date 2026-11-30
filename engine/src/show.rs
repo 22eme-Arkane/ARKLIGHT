@@ -57,12 +57,27 @@ struct VideoLayer {
 enum PreparedSlot {
     /// média illisible, piste muette… : la case ne joue rien
     Nothing,
-    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip> },
+    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip>, effects: Effects },
     Cue { cue: LightCue, targets: Vec<usize> },
     Pattern { pattern: Pattern, targets: Vec<Vec<usize>> },
 }
 
+/// Effets vidéo d'un clip pour le rendu : (numéro du genre, réglage) × 4, numéro 0 : aucun.
+pub type Effects = [[f32; 2]; 4];
+
+/// Effets d'un clip, numérotés comme dans le shader (rang dans `VIDEO_EFFECTS`, à partir de 1).
+fn effects_of(list: &[arklight_live_protocol::show::VideoEffect]) -> Effects {
+    let mut out = [[0.0; 2]; 4];
+    for (slot, e) in out.iter_mut().zip(list.iter().filter_map(|e| {
+        arklight_live_protocol::show::VIDEO_EFFECTS.iter().position(|x| x.0 == e.kind).map(|i| [(i + 1) as f32, e.amount.clamp(0.0, 1.0) as f32])
+    })) {
+        *slot = e;
+    }
+    out
+}
+
 struct PlacedVideo {
+    effects: Effects,
     start: f64,
     end: f64,
     offset: f64,
@@ -110,6 +125,7 @@ pub struct LayerFrame {
     pub clip: Arc<Clip>,
     pub local: f64,
     pub opacity: f64,
+    pub effects: Effects,
 }
 
 /// Ce que vaut un projecteur à un instant.
@@ -222,7 +238,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                         match &c.content {
                             ClipContent::Video(v) => {
                                 if let Some(clip) = open(v, &track.id, &mut warnings) {
-                                    clips.push(PlacedVideo { start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
+                                    clips.push(PlacedVideo { effects: effects_of(&v.effects), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                                 }
                             }
                             // pattern à lignes vidéo : chaque ligne allume son média sur ses pas
@@ -276,7 +292,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         let slot = match &s.content {
             _ if !audible => PreparedSlot::Nothing,
             ClipContent::Video(v) => match open(v, &s.track, &mut warnings) {
-                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip },
+                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects) },
                 None => PreparedSlot::Nothing,
             },
             ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: targets_of(&cue.fixtures) },
@@ -366,19 +382,19 @@ impl PreparedShow {
                     .find(|p| beat >= p.start && beat < p.end)
                     .map(|p| {
                         let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
-                        (p.clip.clone(), beat - p.start + p.offset, opacity)
+                        (p.clip.clone(), beat - p.start + p.offset, opacity, p.effects)
                     })
-                    .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat))),
+                    .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat)).map(|(c, l, o)| (c, l, o, [[0.0; 2]; 4]))),
                 TrackMode::Slot { slot: s, start } => match self.slots.get(s as usize) {
-                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip }) => Some((clip.clone(), (beat - start).max(0.0) + offset, clamp(*opacity) * launch_fade(beat, start, *fade_in))),
+                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip, effects }) => Some((clip.clone(), (beat - start).max(0.0) + offset, clamp(*opacity) * launch_fade(beat, start, *fade_in), *effects)),
                     _ => None,
                 },
                 TrackMode::Stopped => None,
             };
-            if let Some((clip, local, opacity)) = frame {
+            if let Some((clip, local, opacity, effects)) = frame {
                 let opacity = opacity * master * live.masters.deck_gain(layer.deck);
                 if opacity > 0.0 {
-                    out.push(LayerFrame { slot, clip, local, opacity });
+                    out.push(LayerFrame { slot, clip, local, opacity, effects });
                 }
             }
         }

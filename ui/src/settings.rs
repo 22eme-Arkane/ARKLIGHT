@@ -26,6 +26,10 @@ pub struct Settings {
     pub left_panel: bool,
     #[serde(default = "yes")]
     pub inspector: bool,
+    /// fenêtre de sortie vidéo du moteur (Affichage → Sortie vidéo) ; coupée, le moteur rend
+    /// quand même l'image pour les moniteurs
+    #[serde(default = "yes")]
+    pub video_output: bool,
 }
 
 fn yes() -> bool {

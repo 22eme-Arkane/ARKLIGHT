@@ -41,7 +41,7 @@ pub fn run(shared: Arc<Shared>, screen: Screen) -> Result<(), String> {
     crate::priority::raise_thread(crate::priority::Level::AboveNormal);
     let event_loop = EventLoop::new().map_err(|e| format!("boucle d'événements : {e}"))?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = App { shared, screen, frames: Vec::with_capacity(MAX_LAYERS), gpu: None, outputs: Vec::new(), mapping_seen: 0, failed: false, stats: Stats::new() };
+    let mut app = App { shared, screen, frames: Vec::with_capacity(MAX_LAYERS), gpu: None, outputs: Vec::new(), mapping_seen: 0, failed: false, stats: Stats::new(), output_seen: true, next_offscreen: Instant::now() };
     event_loop.run_app(&mut app).map_err(|e| format!("sortie vidéo : {e}"))
 }
 
@@ -176,7 +176,14 @@ struct App {
     mapping_seen: usize,
     failed: bool,
     stats: Stats,
+    /// fenêtres de sortie voulues lors de la dernière mise à jour
+    output_seen: bool,
+    /// prochaine image du rendu hors écran (sortie coupée)
+    next_offscreen: Instant,
 }
+
+/// Rendu hors écran (sortie coupée) : 60 images par seconde.
+const OFFSCREEN_PERIOD: Duration = Duration::from_micros(16_667);
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
@@ -185,15 +192,16 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, _event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => {
-                // en lecture, la sortie ne se ferme pas par erreur
+                // en lecture, la sortie ne se ferme pas par erreur ; sinon, fermer la fenêtre coupe
+                // la sortie vidéo (Affichage → Sortie vidéo pour la rouvrir) : le moteur continue
                 if self.shared.transport().playing {
                     lock(&self.shared.video).last_error = "fermeture de la sortie refusée pendant la lecture".into();
                 } else {
-                    self.shared.request_quit();
-                    event_loop.exit();
+                    self.shared.video_output.store(false, Ordering::Relaxed);
+                    lock(&self.shared.video).output_off = true;
                 }
             }
             WindowEvent::Resized(size) => {
@@ -221,6 +229,15 @@ impl ApplicationHandler for App {
         }
         match self.outputs.first() {
             Some(o) => o.window.request_redraw(),
+            // sortie coupée : rendu hors écran à 60 i/s (moniteurs, pixel mapping)
+            None if self.gpu.is_some() && !self.failed => {
+                let now = Instant::now();
+                if self.next_offscreen > now {
+                    std::thread::sleep(self.next_offscreen - now);
+                }
+                self.next_offscreen = Instant::now().max(self.next_offscreen + OFFSCREEN_PERIOD);
+                self.redraw();
+            }
             // pas de sortie possible : le moteur continue (DMX, commandes) sans vidéo
             None => std::thread::sleep(Duration::from_millis(50)),
         }
@@ -240,9 +257,11 @@ impl App {
     fn sync_outputs(&mut self, event_loop: &ActiveEventLoop) {
         let mapping = self.shared.prepared().mapping.clone();
         let key = Arc::as_ptr(&mapping) as usize;
-        if key == self.mapping_seen && self.gpu.is_some() {
+        let enabled = self.shared.video_output.load(Ordering::Relaxed);
+        if key == self.mapping_seen && enabled == self.output_seen && self.gpu.is_some() {
             return;
         }
+        self.output_seen = enabled;
         // écran voulu pour chaque sortie (la sortie par défaut suit l'option du moteur)
         let wanted: Vec<(&PreparedOutput, OutputScreen)> = mapping
             .outputs
@@ -255,8 +274,26 @@ impl App {
                 };
                 (o, screen)
             })
+            .filter(|_| enabled)
             .collect();
+        if wanted.is_empty() && self.gpu.is_none() {
+            // sortie coupée dès le départ : carte graphique sans fenêtre
+            match Gpu::new(None, mapping.canvas) {
+                Ok(gpu) => self.gpu = Some(gpu),
+                Err(e) => return self.fail(e),
+            }
+        }
         let same = wanted.len() == self.outputs.len() && wanted.iter().zip(&self.outputs).all(|((o, s), w)| o.id == w.id && *s == w.screen);
+        if same && !enabled {
+            // coupée dès le démarrage (aucune fenêtre à fermer) : l'état le dit quand même
+            let mut v = lock(&self.shared.video);
+            v.running = self.gpu.is_some();
+            v.output_off = true;
+            v.output = "sortie vidéo coupée (rendu pour les moniteurs)".into();
+            if let Some(gpu) = &self.gpu {
+                v.gpu = gpu.name.clone();
+            }
+        }
         if !same {
             // fenêtres refaites (rare : sorties ajoutées, retirées ou changées d'écran)
             self.outputs.clear();
@@ -310,8 +347,13 @@ impl App {
                 self.outputs.push(OutWin { id: o.id.clone(), screen: *screen, label, window, surface, config, target });
             }
             let mut v = lock(&self.shared.video);
-            v.running = !self.outputs.is_empty();
-            v.output = self.outputs.iter().map(|o| o.label.clone()).collect::<Vec<_>>().join(" · ");
+            v.running = self.gpu.is_some();
+            v.output_off = !enabled;
+            v.output = if enabled {
+                self.outputs.iter().map(|o| o.label.clone()).collect::<Vec<_>>().join(" · ")
+            } else {
+                "sortie vidéo coupée (rendu pour les moniteurs)".into()
+            };
             if let Some(gpu) = &self.gpu {
                 v.gpu = gpu.name.clone();
                 if !gpu.bc_supported {

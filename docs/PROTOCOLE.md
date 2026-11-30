@@ -56,6 +56,7 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `set_test_pattern` | `on` | mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface) |
 | `set_audio_input` | `on`, `device` (facultatif) | entrée audio écoutée (numéro dans `audio.devices` ; absent : celle de Windows, souvent le micro de l'ordinateur) |
 | `set_audio_filter` | `on` | filtre anti-bruit et anti-foule de l'analyse audio (activé au démarrage) |
+| `set_video_output` | `on` | fenêtres de sortie vidéo ouvertes ou fermées ; fermées, le rendu continue hors écran à 60 i/s (moniteurs, pixel mapping) ; état : `video.output_off`. Démarrer sans fenêtre : `--output off`. OSC : `/arklight/video_output`. Fermer la fenêtre de sortie (hors lecture) revient à `on: false` |
 | `set_record` | `on` | enregistre la performance live ; à l'arrêt, chaque passage sur une case devient un bloc de la timeline (la plage jouée est écrasée), chaque arrêt efface la plage |
 
 ### Show

@@ -49,6 +49,8 @@ pub struct Shared {
     quit: AtomicBool,
     /// mire de calage du mapping
     pub test_pattern: AtomicBool,
+    /// fenêtres de sortie vidéo voulues (`set_video_output`, option `--output off`)
+    pub video_output: AtomicBool,
     /// mire de contrôle dans le canvas à la place des clips (essais du pixel mapping)
     pub test_card: AtomicBool,
     /// couleurs de la vidéo (image réduite du canvas, palette) pour la lumière
@@ -91,6 +93,7 @@ impl Shared {
             show: Mutex::new(Arc::new(PreparedShow::empty())),
             quit: AtomicBool::new(false),
             test_pattern: AtomicBool::new(false),
+            video_output: AtomicBool::new(true),
             test_card: AtomicBool::new(false),
             video_colors: Mutex::new(Arc::new(crate::video::colors::VideoColors::default())),
             audio: Mutex::new(AudioState::default()),

@@ -320,6 +320,8 @@ export component AppWindow inherits Window {
     /// source de chacun (« preview », « program », « sim »), images reçues du moteur ; le
     /// simulateur 3D se rend aussi pour un moniteur (à sa taille)
     in-out property <bool> monitors-open: true;
+    /// fenêtre de sortie vidéo du moteur ouverte (Affichage → Sortie vidéo)
+    in-out property <bool> video-output-on: true;
     in-out property <length> monitors-height: 280px;
     in-out property <string> monitor-left: "preview";
     in-out property <string> monitor-right: "program";
@@ -422,6 +424,7 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Panneau Médias / Effets"); checkable: true; checked: root.left-panel; activated => { root.command("view.left_panel"); } }
             MenuItem { title: @tr("Inspecteur"); checkable: true; checked: root.inspector-open; activated => { root.command("view.inspector"); } }
             MenuItem { title: @tr("Moniteurs (aperçu, sortie)"); checkable: true; checked: root.monitors-open; activated => { root.command("view.monitors"); } }
+            MenuItem { title: @tr("Sortie vidéo"); checkable: true; checked: root.video-output-on; activated => { root.command("view.video_output"); } }
             MenuSeparator {}
             MenuItem { title: Theme.light ? @tr("Apparence sombre") : @tr("Apparence claire"); activated => { Theme.light = !Theme.light; root.appearance-changed(Theme.light); } }
         }

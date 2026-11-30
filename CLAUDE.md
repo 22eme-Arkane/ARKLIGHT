@@ -241,6 +241,10 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - **Médias** façon Resolve (`ui/slint/media.slint`, `ui/src/media_view.rs`) ; FFmpeg cherché aussi
   après une installation par winget, bouton « Installer FFmpeg » (`ui/src/ffmpeg.rs`).
 - **Effets vidéo** rendus par le moteur (`VideoClip::effects`, `shader.wgsl`).
+- **Sortie vidéo activable** (Affichage → Sortie vidéo, Ctrl+4, mémorisé) : action `set_video_output`,
+  moteur lancé avec `--output off` ; sortie coupée, le rendu continue hors écran pour les moniteurs.
+- Link fiabilisé : minuteur Windows à 1 ms dans le moteur (`priority.rs`), mesure ratée retentée
+  après 2 s ; journal détaillé avec `ARKLIGHT_LINK_TRACE=1`.
 - Essais : moteur et interface d'essai sur le port 47850 (`ARKLIGHT_LIVE_PORT`), jamais ceux de
   la version installée ; `ARKLIGHT_LIVE_CLIP=V4:t1` et `ARKLIGHT_LIVE_MONITORS=sim,program`
   choisissent un clip et les sources des moniteurs au lancement.

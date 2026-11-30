@@ -163,6 +163,14 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         "view.left_panel" => app.set_left_panel(!app.get_left_panel()),
         "view.inspector" => app.set_inspector_open(!app.get_inspector_open()),
         "view.monitors" => app.set_monitors_open(!app.get_monitors_open()),
+        "view.video_output" => {
+            let on = !app.get_video_output_on();
+            app.set_video_output_on(on);
+            link.action(Action::SetVideoOutput { on });
+            let mut s = ctx.settings.borrow_mut();
+            s.video_output = on;
+            s.save();
+        }
         // ── Pages
         p if p.starts_with("page.") => {
             let name = match &p[5..] {

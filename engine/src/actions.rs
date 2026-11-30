@@ -151,6 +151,10 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
             shared.audio_filter.store(*on, std::sync::atomic::Ordering::Relaxed);
             lock(&shared.audio).filter = *on;
         }
+        Action::SetVideoOutput { on } => {
+            shared.video_output.store(*on, std::sync::atomic::Ordering::Relaxed);
+            lock(&shared.video).output_off = !*on;
+        }
         _ => return false,
     }
     true

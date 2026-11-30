@@ -42,7 +42,8 @@ Utilisation : arklight-live-engine [options]
   --show FICHIER        show à jouer (.json, voir protocol/src/show.rs)
   --clip FICHIER        sans show : clip HAP (.mov) joué en boucle sur la piste V1, calé sur le tempo
   --clip-bpm N          tempo d'origine du clip (120 par défaut) : fixe la longueur de la boucle
-  --output auto|window|N  sortie vidéo : 2e écran en plein écran (auto), fenêtre, ou écran N
+  --output auto|window|N|off  sortie vidéo : 2e écran en plein écran (auto), fenêtre, écran N,
+                        ou aucune fenêtre (off : rendu pour les moniteurs, rouverte par set_video_output)
   --no-video            pas de sortie vidéo
   --bpm N               tempo de départ (124 par défaut)
   --midi-clock          le tempo suit la MIDI clock reçue (table de mixage, logiciel DJ)
@@ -78,6 +79,8 @@ struct Config {
     universe_given: bool,
     clip_bpm: f64,
     screen: Option<Screen>,
+    /// `--output off` : pas de fenêtre de sortie au démarrage
+    output_off: bool,
     bpm: f64,
     play: bool,
     midi_clock: bool,
@@ -99,7 +102,7 @@ enum Mode {
 }
 
 fn parse_args() -> Result<Mode, String> {
-    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, link: false, screen: Some(Screen::Auto), bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, test_card: false, audio: false, audio_device: None, artnet_in_ip: std::net::Ipv4Addr::UNSPECIFIED.into(), port: PORT, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
+    let mut cfg = Config { show: None, clip: None, artnet_given: false, universe_given: false, clip_bpm: 120.0, midi_clock: false, link: false, screen: Some(Screen::Auto), output_off: false, bpm: 124.0, play: false, dmx: dmx::DmxConfig::default(), duration: None, test_card: false, audio: false, audio_device: None, artnet_in_ip: std::net::Ipv4Addr::UNSPECIFIED.into(), port: PORT, web: Some(([0, 0, 0, 0], web::DEFAULT_PORT).into()), osc: Some(([0, 0, 0, 0], osc::DEFAULT_PORT).into()) };
     let mut args = std::env::args().skip(1);
     let num = |name: &str, v: Option<String>| -> Result<f64, String> {
         v.as_deref().and_then(|s| s.parse::<f64>().ok()).filter(|n| n.is_finite()).ok_or_else(|| format!("{name} attend un nombre"))
@@ -114,8 +117,10 @@ fn parse_args() -> Result<Mode, String> {
             "--clip" => cfg.clip = Some(args.next().ok_or("--clip attend un fichier")?.into()),
             "--clip-bpm" => cfg.clip_bpm = num("--clip-bpm", args.next())?.clamp(20.0, 300.0),
             "--output" => {
-                let v = args.next().ok_or("--output attend auto, window ou un numéro d'écran")?;
+                let v = args.next().ok_or("--output attend auto, window, off ou un numéro d'écran")?;
+                cfg.output_off = v == "off";
                 cfg.screen = Some(match v.as_str() {
+                    "off" => Screen::Auto,
                     "auto" => Screen::Auto,
                     "window" | "fenetre" | "fenêtre" => Screen::Window,
                     n => Screen::Index(n.parse::<usize>().map_err(|_| format!("--output : « {n} » inconnu"))?.max(1)),
@@ -266,6 +271,10 @@ fn main() {
         show.dmx.universe = cfg.dmx.universe;
     }
     let shared = Arc::new(Shared::new(show.bpm));
+    if cfg.output_off {
+        shared.video_output.store(false, std::sync::atomic::Ordering::Relaxed);
+        lock(&shared.video).output_off = true;
+    }
     match show::prepare(show, 1, base.as_deref(), None) {
         Ok((prepared, warnings)) => {
             for w in &warnings {

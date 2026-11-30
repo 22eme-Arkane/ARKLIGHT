@@ -71,6 +71,7 @@ pub const ACTIONS: &[ActionDef] = &[
     a("view.left_panel", "Affichage", "Panneau Médias / Effets", &["ctrl+1"]),
     a("view.inspector", "Affichage", "Inspecteur", &["ctrl+2"]),
     a("view.monitors", "Affichage", "Moniteurs (aperçu, sortie)", &["ctrl+3"]),
+    a("view.video_output", "Affichage", "Sortie vidéo", &["ctrl+4"]),
     a("page.projects", "Pages", "Projets", &["shift+1"]),
     a("page.media", "Pages", "Médias", &["shift+2"]),
     a("page.timeline", "Pages", "Timeline", &["shift+3"]),

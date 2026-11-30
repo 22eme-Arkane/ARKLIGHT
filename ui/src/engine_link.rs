@@ -97,6 +97,10 @@ fn launch_engine() -> Result<(), String> {
         return Err(format!("moteur introuvable : {}", engine.display()));
     }
     let mut cmd = std::process::Command::new(&engine);
+    if !crate::settings::Settings::load().video_output {
+        // sortie vidéo coupée (Affichage → Sortie vidéo) : pas de fenêtre qui s'ouvre puis se ferme
+        cmd.args(["--output", "off"]);
+    }
     if port() != PORT {
         // essais : moteur à part, sans tablette ni OSC (ports déjà pris par la version en service)
         cmd.args(["--port", &port().to_string(), "--no-web", "--no-osc"]);
@@ -120,7 +124,9 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
     crate::monitors::forget_preview();
     // show ouvert au lancement : envoyé avant de demander le show en cours
     let pending = PENDING.lock().ok().and_then(|mut p| p.take());
-    let sent = send(&mut stream, &hello).and_then(|_| match &pending {
+    // sortie vidéo selon le réglage (Affichage → Sortie vidéo), même si le moteur tournait déjà
+    let video_output = Command::Action { action: Action::SetVideoOutput { on: crate::settings::Settings::load().video_output } };
+    let sent = send(&mut stream, &hello).and_then(|_| send(&mut stream, &video_output)).and_then(|_| match &pending {
         Some(cmd) => send(&mut stream, cmd),
         None => Ok(()),
     });
@@ -292,6 +298,7 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_dmx_fixture(s.dmx.fixture.clone().into());
     app.set_dmx_level(s.dmx.level as f32);
     app.set_video_running(s.video.running);
+    app.set_video_output_on(!s.video.output_off);
     app.set_video_output(s.video.output.clone().into());
     app.set_video_fps(format!("{:.0}", s.video.fps).into());
     app.set_video_clip(s.video.clip.clone().into());

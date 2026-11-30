@@ -920,6 +920,9 @@ msgstr "Inspector"
 msgid "Moniteurs (aperçu, sortie)"
 msgstr "Monitors (preview, output)"
 
+msgid "Sortie vidéo"
+msgstr "Video output"
+
 msgid "Apparence sombre"
 msgstr "Dark appearance"
 

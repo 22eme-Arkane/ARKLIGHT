@@ -84,6 +84,9 @@ pub enum Action {
     },
     /// filtre anti-bruit et anti-foule de l'entrée audio (activé au démarrage)
     SetAudioFilter { on: bool },
+    /// fenêtres de sortie vidéo ouvertes ou fermées ; fermées, le rendu continue hors écran
+    /// (moniteurs de l'interface, pixel mapping)
+    SetVideoOutput { on: bool },
     /// pilote automatique : enchaîne les scènes toutes les `phrase_bars` mesures (absent : inchangé)
     SetAutopilot {
         on: bool,
@@ -462,6 +465,9 @@ pub struct VideoState {
     pub hidden: bool,
     #[serde(default)]
     pub hidden_count: u64,
+    /// fenêtres de sortie coupées (`set_video_output`) : rien n'est projeté, rendu hors écran
+    #[serde(default)]
+    pub output_off: bool,
     pub last_error: String,
 }
 

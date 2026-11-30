@@ -176,18 +176,57 @@ component TrackRow inherits Rectangle {
                 background: c.use-color ? c.color : root.kind-color;
                 border-width: self.chosen ? 2px : 1px;
                 border-color: self.chosen ? Theme.accent : (c.use-color ? c.color : root.kind-color).darker(25%);
-                // fondus : dégradés vers le fond au début et à la fin du clip
-                if c.fade-in > 0: Rectangle {
+                // fondus, comme dans Resolve : une diagonale et un léger voile au-dessus seulement ;
+                // le clip garde sa couleur unie et son nom reste lisible
+                if c.fade-in > 0: Path {
                     x: 0;
                     width: min(parent.width, c.fade-in * root.px-per-beat * 1px);
-                    border-radius: Theme.radius;
-                    background: @linear-gradient(90deg, Theme.bg.with-alpha(0.75) 0%, Theme.bg.with-alpha(0) 100%);
+                    height: parent.height;
+                    // viewbox aux vraies dimensions : sinon le dessin garde ses proportions (carré)
+                    property <float> vw: max(1, self.width / 1px);
+                    property <float> vh: max(1, self.height / 1px);
+                    viewbox-width: self.vw;
+                    viewbox-height: self.vh;
+                    commands: "M 0 0 L " + self.vw + " 0 L 0 " + self.vh + " Z";
+                    fill: Theme.bg.with-alpha(0.28);
                 }
-                if c.fade-out > 0: Rectangle {
+                if c.fade-in > 0: Path {
+                    x: 0;
+                    width: min(parent.width, c.fade-in * root.px-per-beat * 1px);
+                    height: parent.height;
+                    // viewbox aux vraies dimensions : sinon le dessin garde ses proportions (carré)
+                    property <float> vw: max(1, self.width / 1px);
+                    property <float> vh: max(1, self.height / 1px);
+                    viewbox-width: self.vw;
+                    viewbox-height: self.vh;
+                    commands: "M 0 " + self.vh + " L " + self.vw + " 0";
+                    stroke: Theme.text.with-alpha(0.7);
+                    stroke-width: 1px;
+                }
+                if c.fade-out > 0: Path {
                     x: parent.width - self.width;
                     width: min(parent.width, c.fade-out * root.px-per-beat * 1px);
-                    border-radius: Theme.radius;
-                    background: @linear-gradient(90deg, Theme.bg.with-alpha(0) 0%, Theme.bg.with-alpha(0.75) 100%);
+                    height: parent.height;
+                    // viewbox aux vraies dimensions : sinon le dessin garde ses proportions (carré)
+                    property <float> vw: max(1, self.width / 1px);
+                    property <float> vh: max(1, self.height / 1px);
+                    viewbox-width: self.vw;
+                    viewbox-height: self.vh;
+                    commands: "M 0 0 L " + self.vw + " 0 L " + self.vw + " " + self.vh + " Z";
+                    fill: Theme.bg.with-alpha(0.28);
+                }
+                if c.fade-out > 0: Path {
+                    x: parent.width - self.width;
+                    width: min(parent.width, c.fade-out * root.px-per-beat * 1px);
+                    height: parent.height;
+                    // viewbox aux vraies dimensions : sinon le dessin garde ses proportions (carré)
+                    property <float> vw: max(1, self.width / 1px);
+                    property <float> vh: max(1, self.height / 1px);
+                    viewbox-width: self.vw;
+                    viewbox-height: self.vh;
+                    commands: "M 0 0 L " + self.vw + " " + self.vh;
+                    stroke: Theme.text.with-alpha(0.7);
+                    stroke-width: 1px;
                 }
                 body := TouchArea {
                     mouse-cursor: root.info.locked ? default : move;

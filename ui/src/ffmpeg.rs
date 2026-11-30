@@ -29,20 +29,17 @@ fn candidates(path_var: Option<std::ffi::OsString>, local_app_data: Option<PathB
         }
     }
     out.push(PathBuf::from(r"C:\ffmpeg\bin").join(EXE));
-    if let Some(pf) = std::env::var_os("ProgramFiles") {
-        out.push(PathBuf::from(pf).join("ffmpeg").join("bin").join(EXE));
-    }
+    let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
+    out.push(program_files.join("ffmpeg").join("bin").join(EXE));
+    // FFmpeg fourni avec PANDORA (même auteur) : souvent la version « essentials », sans HAP
+    out.push(program_files.join("PANDORA").join("_internal").join(EXE));
     out
 }
 
 /// Premier FFmpeg trouvé sur le disque.
+#[cfg(test)]
 fn find_in(path_var: Option<std::ffi::OsString>, local_app_data: Option<PathBuf>) -> Option<PathBuf> {
     candidates(path_var, local_app_data).into_iter().find(|p| p.is_file())
-}
-
-/// FFmpeg de cet ordinateur, s'il y en a un.
-pub fn find() -> Option<PathBuf> {
-    find_in(std::env::var_os("PATH"), std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
 }
 
 fn command(exe: &Path) -> std::process::Command {
@@ -55,16 +52,30 @@ fn command(exe: &Path) -> std::process::Command {
     cmd
 }
 
-/// FFmpeg trouvé et capable d'écrire du HAP (encodeur « hap » présent dans sa version).
+/// Cet FFmpeg sait-il écrire du HAP (encodeur « hap » dans sa liste) ?
+fn writes_hap(exe: &Path) -> bool {
+    command(exe)
+        .args(["-hide_banner", "-encoders"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.split_whitespace().nth(1) == Some("hap")))
+        .unwrap_or(false)
+}
+
+/// Premier FFmpeg qui écrit du HAP ; sinon, dit lequel a été trouvé et ce qui lui manque.
+fn pick(found: Vec<PathBuf>, hap: impl Fn(&Path) -> bool) -> Result<PathBuf, String> {
+    let Some(first) = found.first().cloned() else {
+        return Err("FFmpeg n'est pas installé".into());
+    };
+    found.into_iter().find(|p| hap(p)).ok_or_else(|| {
+        let owner = if first.to_string_lossy().contains("PANDORA") { " (celui de PANDORA)" } else { "" };
+        format!("FFmpeg trouvé{owner} : {}, mais sans l'encodeur HAP (version « essentials ») ; « Installer FFmpeg » ajoute la version complète", first.display())
+    })
+}
+
+/// FFmpeg trouvé et capable d'écrire du HAP.
 pub fn find_with_hap() -> Result<PathBuf, String> {
-    let exe = find().ok_or_else(|| "FFmpeg n'est pas installé".to_string())?;
-    let out = command(&exe).args(["-hide_banner", "-encoders"]).output().map_err(|e| format!("FFmpeg : {e}"))?;
-    let list = String::from_utf8_lossy(&out.stdout);
-    if list.lines().any(|l| l.split_whitespace().nth(1) == Some("hap")) {
-        Ok(exe)
-    } else {
-        Err("cette version de FFmpeg n'a pas l'encodeur HAP (prendre une version « full »)".into())
-    }
+    let found: Vec<PathBuf> = candidates(std::env::var_os("PATH"), std::env::var_os("LOCALAPPDATA").map(PathBuf::from)).into_iter().filter(|p| p.is_file()).collect();
+    pick(found, writes_hap)
 }
 
 /// Ouvre une console qui installe FFmpeg avec winget (l'utilisateur y voit et accepte la licence) ;
@@ -119,5 +130,19 @@ mod tests {
         assert_eq!(find_in(empty_path.clone(), Some(dir.clone())), Some(bin.join(EXE)));
         assert_eq!(find_in(empty_path, Some(dir.join("ailleurs"))).filter(|p| p.starts_with(&dir)), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Le FFmpeg de PANDORA (version « essentials », sans HAP) est trouvé et nommé ; un FFmpeg
+    /// avec HAP plus loin dans la liste passe devant.
+    #[test]
+    fn prefers_an_ffmpeg_that_writes_hap() {
+        let pandora = PathBuf::from(r"C:\Program Files\PANDORA\_internal\ffmpeg.exe");
+        let full = PathBuf::from(r"C:\ffmpeg\bin\ffmpeg.exe");
+        assert!(candidates(None, None).contains(&pandora), "dossier de PANDORA cherché");
+        let only_pandora = pick(vec![pandora.clone()], |_| false);
+        let err = only_pandora.unwrap_err();
+        assert!(err.contains("PANDORA") && err.contains("HAP"), "{err}");
+        assert_eq!(pick(vec![pandora.clone(), full.clone()], |p| *p == full), Ok(full));
+        assert!(pick(Vec::new(), |_| true).unwrap_err().contains("pas installé"));
     }
 }

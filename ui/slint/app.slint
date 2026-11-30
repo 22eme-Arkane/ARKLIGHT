@@ -586,6 +586,10 @@ export component AppWindow inherits Window {
     in property <[StorageEntry]> media-entries;
     callback media-browse(string);
     callback media-add-file(string);
+    callback media-entry-click(int, bool, bool);
+    pure callback media-entry-drag-data(string) -> data-transfer;
+    callback media-add-selection;
+    in property <int> media-selection-count;
     callback media-install-ffmpeg;
     pure callback media-drag-text(data-transfer) -> string;
     callback media-import;
@@ -870,6 +874,10 @@ export component AppWindow inherits Window {
                 import => { root.media-import(); }
                 browse(p) => { root.media-browse(p); }
                 add-file(p) => { root.media-add-file(p); }
+                entry-click(i, ctrl, shift) => { root.media-entry-click(i, ctrl, shift); }
+                entry-drag-data(p) => { return root.media-entry-drag-data(p); }
+                add-selection => { root.media-add-selection(); }
+                selection-count: root.media-selection-count;
                 optimize(p) => { root.media-optimize(p); }
                 install-ffmpeg => { root.media-install-ffmpeg(); }
                 item-menu(a, p) => {

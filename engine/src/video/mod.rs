@@ -46,10 +46,34 @@ pub struct Clip {
     pub still: bool,
 }
 
+/// Média optimisé d'un média : « nom_HAP.mov » dans le même dossier.
+pub fn optimized_path(path: &Path) -> Option<std::path::PathBuf> {
+    let stem = path.file_stem()?.to_string_lossy();
+    if stem.ends_with("_HAP") {
+        return None;
+    }
+    Some(path.with_file_name(format!("{stem}_HAP.mov")))
+}
+
 impl Clip {
     /// Ouvre un clip HAP. `clip_bpm` : tempo auquel le clip a été conçu (sa durée y fait un
-    /// nombre entier de temps).
+    /// nombre entier de temps). Un média pas en HAP (H.264…) est remplacé par son média optimisé
+    /// s'il existe (« nom_HAP.mov » à côté, écrit par « Générer un média optimisé ») : « Utiliser
+    /// le média optimisé si disponible », comme dans Resolve.
     pub fn open(path: &Path, clip_bpm: f64) -> Result<Clip, String> {
+        match Self::open_hap(path, clip_bpm) {
+            Ok(clip) => Ok(clip),
+            Err(e) => {
+                let optimized = optimized_path(path);
+                match optimized.filter(|p| p.is_file()) {
+                    Some(p) => Self::open_hap(&p, clip_bpm).map_err(|e2| format!("{e} ; média optimisé illisible : {e2}")),
+                    None => Err(e),
+                }
+            }
+        }
+    }
+
+    fn open_hap(path: &Path, clip_bpm: f64) -> Result<Clip, String> {
         let track = mov::open(path)?;
         let format = hap::codec_format(&track.codec)
             .ok_or_else(|| format!("format « {} » : seuls les clips HAP sont lus (Hap, Hap Alpha, Hap Q, Hap R)", track.codec_name()))?;
@@ -253,6 +277,22 @@ fn insert_placeholder(clip: &Clip, index: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Un .mp4 (pas en HAP) dont le média optimisé existe : c'est lui qui est lu.
+    #[test]
+    fn uses_the_optimized_media_when_present() {
+        let dir = std::env::temp_dir().join(format!("arklight-optimise-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("rush.mp4");
+        std::fs::write(&src, b"pas une video HAP").unwrap();
+        assert!(Clip::open(&src, 120.0).is_err(), "sans média optimisé : illisible");
+        let hap = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("media").join("test.mov");
+        std::fs::copy(&hap, dir.join("rush_HAP.mov")).unwrap();
+        let clip = Clip::open(&src, 120.0).expect("le média optimisé est lu");
+        assert!(clip.path.ends_with("rush_HAP.mov"));
+        assert_eq!(optimized_path(&dir.join("rush_HAP.mov")), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn frame_follows_beats() {

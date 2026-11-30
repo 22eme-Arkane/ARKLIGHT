@@ -252,7 +252,18 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
-    app.on_media_drag_text(|d| d.plain_text().unwrap_or_default());
+    // dépôt dans le chutier de la page Médias : un chemin par ligne (plusieurs fichiers)
+    app.on_media_drag_text(|d| inspector::dropped_paths(&d).join("\n").into());
+    {
+        let weak = app.as_weak();
+        app.on_media_entry_click(move |i, ctrl, shift| {
+            if let Some(app) = weak.upgrade() {
+                media_view::entry_click(&app, i.max(0) as usize, ctrl, shift);
+            }
+        });
+    }
+    app.on_media_entry_drag_data(|p| media_view::entry_drag_data(&p));
+    on_edit!(on_media_add_selection, |a, l| media_view::add_selection(&a, &l));
     on_edit!(on_media_add, |a, l, p| if let Err(e) = show_view::media_add(&a, &l, &p) {
         a.set_engine_error(e.into());
     });

@@ -22,6 +22,8 @@ export struct StorageEntry {
     name: string,
     path: string,
     folder: bool,
+    /// choisie (clic, Ctrl+clic, Maj+clic, comme dans FilmCraft)
+    selected: bool,
 }
 
 export component MediaPage inherits Rectangle {
@@ -40,6 +42,11 @@ export component MediaPage inherits Rectangle {
     callback import;
     callback browse(string);
     callback add-file(string);
+    /// stockage : clic sur une entrée (rang, Ctrl, Maj), glisser la sélection, l'ajouter au show
+    callback entry-click(int, bool, bool);
+    pure callback entry-drag-data(string) -> data-transfer;
+    callback add-selection;
+    in property <int> selection-count;
     callback optimize(string);
     callback install-ffmpeg;
     callback item-menu(string, string);
@@ -92,15 +99,23 @@ export component MediaPage inherits Rectangle {
                         padding-left: 6px;
                         padding-right: 6px;
                         alignment: start;
-                        for e in root.entries: Rectangle {
+                        for e[i] in root.entries: Rectangle {
                             height: 26px;
                             border-radius: Theme.radius;
-                            background: entry-touch.has-hover ? Theme.panel-2 : transparent;
+                            background: e.selected ? Theme.accent.with-alpha(0.22) : (entry-touch.has-hover ? Theme.panel-2 : transparent);
+                            border-width: e.selected ? 1px : 0px;
+                            border-color: Theme.accent;
                             DragArea {
                                 enabled: !e.folder;
                                 allow-copy: true;
-                                data: root.drag-data(e.path);
+                                // une entrée choisie emporte toute la sélection
+                                data: root.entry-drag-data(e.path);
                                 entry-touch := TouchArea {
+                                    pointer-event(ev) => {
+                                        if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                                            root.entry-click(i, ev.modifiers.control, ev.modifiers.shift);
+                                        }
+                                    }
                                     double-clicked => {
                                         if (e.folder) {
                                             root.browse(e.path);
@@ -114,11 +129,20 @@ export component MediaPage inherits Rectangle {
                                 padding-left: 8px;
                                 spacing: 6px;
                                 VerticalLayout { alignment: center; Icon { width: 16px; height: 16px; name: e.folder ? "nav-media" : "video-clip"; opacity: e.folder ? 0.8 : 1; } }
-                                Text { text: e.name; color: e.folder ? Theme.text : Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                Text { text: e.name; color: e.folder || e.selected ? Theme.text : Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                             }
                             if !e.folder: ContextMenuArea {
                                 Menu {
-                                    MenuItem { title: @tr("Ajouter au show"); activated => { root.add-file(e.path); } }
+                                    MenuItem {
+                                        title: e.selected && root.selection-count > 1 ? @tr("Ajouter la sélection au show ({})", root.selection-count) : @tr("Ajouter au show");
+                                        activated => {
+                                            if (e.selected && root.selection-count > 1) {
+                                                root.add-selection();
+                                            } else {
+                                                root.add-file(e.path);
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -126,7 +150,7 @@ export component MediaPage inherits Rectangle {
                     }
                 }
                 Text {
-                    text: @tr("Double-clic ou glisser vers le chutier pour ajouter une vidéo.");
+                    text: @tr("Clic : choisir · Ctrl+clic, Maj+clic : plusieurs · double-clic ou glisser vers le chutier, la timeline ou une case Live : ajouter.");
                     color: Theme.dim;
                     font-size: Theme.tiny;
                     wrap: word-wrap;

@@ -1234,3 +1234,9 @@ msgstr "Follow playback"
 
 msgid "Ajuster"
 msgstr "Fit"
+
+msgid "Ajouter la sélection au show ({})"
+msgstr "Add the selection to the show ({})"
+
+msgid "Clic : choisir · Ctrl+clic, Maj+clic : plusieurs · double-clic ou glisser vers le chutier, la timeline ou une case Live : ajouter."
+msgstr "Click: select · Ctrl+click, Shift+click: several · double-click or drag to the media pool, the timeline or a Live slot: add."

@@ -49,8 +49,22 @@ const MAX_TIMEOUTS: u32 = 5;
 const SESSION_EPS: i64 = 500_000;
 /// nouvelle mesure de la session suivie (dérive des horloges), et d'une session écartée
 const REMEASURE: i64 = 30_000_000;
+/// mesure ratée (participant occupé, paquets perdus) : nouvel essai bientôt, pas dans 30 s
+const RETRY_FAILED: i64 = 2_000_000;
 /// quantum : la phase est alignée sur la mesure (4 temps)
 pub const QUANTUM: f64 = 4.0;
+
+/// Journal détaillé de Link (variable d'environnement `ARKLIGHT_LINK_TRACE`), pour les essais.
+fn trace(msg: impl FnOnce() -> String) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *ON.get_or_init(|| std::env::var_os("ARKLIGHT_LINK_TRACE").is_some()) {
+        println!("[link] {}", msg());
+    }
+}
+
+fn sid(s: &[u8; 8]) -> String {
+    String::from_utf8_lossy(s).into_owned()
+}
 
 fn key(k: &[u8; 4]) -> u32 {
     u32::from_be_bytes(*k)
@@ -303,7 +317,10 @@ impl Node {
                         p.endpoint = st.endpoint;
                         p.expires = expires;
                     }
-                    None => self.peers.push(Peer { node: st.node, session, timeline, endpoint: st.endpoint, expires }),
+                    None => {
+                        trace(|| format!("nouveau participant {} (session {}) depuis {from}", sid(&st.node), sid(&session)));
+                        self.peers.push(Peer { node: st.node, session, timeline, endpoint: st.endpoint, expires })
+                    }
                 }
                 if session == self.session.id {
                     // la ligne de temps la plus récente l'emporte
@@ -329,6 +346,7 @@ impl Node {
     }
 
     fn measure(&mut self, session: [u8; 8], endpoint: SocketAddrV4, now: i64) -> Vec<Out> {
+        trace(|| format!("mesure de la session {} ({endpoint})", sid(&session)));
         self.measuring = Some(Measurement { session, endpoint, samples: Vec::with_capacity(SAMPLES * 2 + 2), prev_ghost: 0, sent_at: now, timeouts: 0 });
         vec![Out::To(SocketAddr::V4(endpoint), ping(now, 0))]
     }
@@ -381,6 +399,7 @@ impl Node {
             }
         }
         m.prev_ghost = gt;
+        m.timeouts = 0;
         if m.samples.len() > SAMPLES {
             let mut s = std::mem::take(&mut m.samples);
             s.sort_by(f64::total_cmp);
@@ -405,9 +424,11 @@ impl Node {
         let ours = self.ghost(now);
         let theirs = now + intercept;
         let diff = theirs - ours;
+        trace(|| format!("session {} mesurée : écart {:.3} s", sid(&session), diff as f64 / 1e6));
         if diff > SESSION_EPS || (diff.abs() < SESSION_EPS && session < self.session.id) {
             let timeline = self.peers.iter().filter(|p| p.session == session).map(|p| p.timeline).max_by_key(|t| t.beat_origin);
             if let Some(timeline) = timeline {
+                trace(|| format!("session {} rejointe", sid(&session)));
                 self.session = Session { id: session, timeline, intercept };
                 self.synced = true;
                 self.rejected.clear();
@@ -433,6 +454,7 @@ impl Node {
         if let Some(m) = self.measuring.as_mut() {
             if now - m.sent_at > PING_TIMEOUT {
                 m.timeouts += 1;
+                trace(|| format!("ping sans réponse après {} ms ({}e fois)", (now - m.sent_at) / 1000, m.timeouts));
                 if m.timeouts > MAX_TIMEOUTS {
                     failed = true;
                 } else {
@@ -443,7 +465,8 @@ impl Node {
         }
         if failed {
             if let Some(m) = self.measuring.take() {
-                self.rejected.push((m.session, now + REMEASURE));
+                trace(|| format!("mesure de {} abandonnée ({} écarts reçus), nouvel essai dans 2 s", sid(&m.session), m.samples.len()));
+                self.rejected.push((m.session, now + RETRY_FAILED));
             }
         }
         if self.measuring.is_none() {
@@ -739,5 +762,45 @@ mod tests {
         }
         assert!((a.bpm() - 140.0).abs() < 1e-3);
         assert!((a.beats_at(host_a(t + 1_000)) - b.beats_at(host_b(t + 1_000))).abs() < 0.001);
+    }
+
+    /// A est occupé (démarrage, minuteur Windows grossier) et ne répond pas aux pings pendant
+    /// la première mesure de B : la mesure échoue. B doit réessayer vite et rejoindre A, pas
+    /// écarter sa session pendant 30 s.
+    #[test]
+    fn failed_measurement_is_retried_soon() {
+        let ep_a = SocketAddrV4::new(Ipv4Addr::new(10, 0, 0, 1), 40001);
+        let ep_b = SocketAddrV4::new(Ipv4Addr::new(10, 0, 0, 2), 40002);
+        let mut a = Node::new(*b"AAAAAAAA", 0, 124.0, 0.0, ep_a);
+        let mut b = Node::new(*b"BBBBBBBB", 3_000_000, 100.0, 0.0, ep_b);
+        let busy_until = 4_000_000;
+        let mut queue: Vec<(i64, bool, Vec<u8>, SocketAddr)> = Vec::new();
+        let send = |queue: &mut Vec<(i64, bool, Vec<u8>, SocketAddr)>, t: i64, from_a: bool, outs: Vec<Out>| {
+            let from = SocketAddr::V4(if from_a { ep_a } else { ep_b });
+            for o in outs {
+                let (Out::Multicast(d) | Out::To(_, d)) = o;
+                queue.push((t + 1_000, !from_a, d, from));
+            }
+        };
+        // B arrive 3 s après A ; 8 s ensuite pour se rejoindre (comme la validation V5)
+        for t in (3_000_000..11_000_000i64).step_by(500) {
+            let due: Vec<_> = queue.iter().filter(|q| q.0 <= t).cloned().collect();
+            queue.retain(|q| q.0 > t);
+            for (_, to_a, data, from) in due {
+                if to_a && t < busy_until && data.starts_with(&MEASURE) {
+                    continue; // ping perdu : A ne répond pas encore
+                }
+                let node = if to_a { &mut a } else { &mut b };
+                let outs = if data.starts_with(&DISCOVERY) { node.on_discovery(&data, from, t) } else { node.on_measure(&data, from, t) };
+                send(&mut queue, t, to_a, outs);
+            }
+            let outs = a.poll(t);
+            send(&mut queue, t, true, outs);
+            let outs = b.poll(t);
+            send(&mut queue, t, false, outs);
+        }
+        assert_eq!(b.session.id, *b"AAAAAAAA", "B a rejoint la session de A après une mesure ratée");
+        assert_eq!((a.peer_count(), b.peer_count()), (1, 1));
+        assert!((b.bpm() - 124.0).abs() < 1e-3);
     }
 }

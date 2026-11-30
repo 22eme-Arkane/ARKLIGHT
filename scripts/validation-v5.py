@@ -102,7 +102,7 @@ class Engine:
             self.proc.kill()
 
 
-subprocess.run(["taskkill", "/IM", "arklight-live-engine.exe", "/F"], capture_output=True)
+subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process arklight-live-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*ARKLIGHT LIVE?target?*' } | Stop-Process -Force"], capture_output=True)  # moteurs de développement seulement, jamais la version installée
 time.sleep(0.5)
 
 # Art-Net envoyé par A (vers 127.0.0.2)

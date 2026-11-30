@@ -52,7 +52,7 @@ def card_color(col, row):
 
 def run_engine(extra, seconds, commands=()):
     """Lance le moteur, écoute l'Art-Net et l'état ; renvoie (trames par univers, dernier état)."""
-    subprocess.run(["taskkill", "/IM", "arklight-live-engine.exe", "/F"], capture_output=True)
+    subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process arklight-live-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*ARKLIGHT LIVE?target?*' } | Stop-Process -Force"], capture_output=True)  # moteurs de développement seulement, jamais la version installée
     time.sleep(0.5)
     frames = {}
     stop = [False]
@@ -146,8 +146,12 @@ else:
 
 # lyres : chenillard (une seule allumée), cercle, décalage
 u0 = [d for t, d in frames.get(0, [])]
+lyres = [fx[f"lyre{i + 1}"]["address"] - 1 for i in range(4)]
+# la première trame peut partir juste avant le début de la lecture (arrêt complet : tout à zéro) ;
+# on analyse à partir de la première trame jouée
+while u0 and not any(u0[0][a:a + 4] != b"\0\0\0\0" for a in lyres):
+    u0.pop(0)
 if u0:
-    lyres = [fx[f"lyre{i + 1}"]["address"] - 1 for i in range(4)]
     one_on = sum(1 for d in u0 if sum(1 for a in lyres if d[a + 5] > 0) == 1)
     check("Lyres : chenillard, une seule allumée à la fois", one_on >= 0.95 * len(u0), f"{one_on}/{len(u0)} trames")
     radius_bad = 0

@@ -24,6 +24,14 @@ pub fn raise_process() {
         if ok == 0 {
             eprintln!("[priorité] impossible de relever la priorité du moteur");
         }
+        // Minuteur de Windows à 1 ms (15,6 ms sinon, selon les autres programmes ouverts) : les
+        // attentes courtes des fils (Link, OSC, réseau) durent ce qu'on leur demande. Sans ça,
+        // la mesure Link entre deux logiciels échouait une fois sur deux ou trois.
+        use windows_sys::Win32::Media::timeBeginPeriod;
+        // SAFETY : simple réglage du processus, sans pointeur ; rendu par Windows à la fermeture
+        if unsafe { timeBeginPeriod(1) } != 0 {
+            eprintln!("[priorité] minuteur de 1 ms refusé par Windows");
+        }
     }
 }
 

@@ -838,3 +838,396 @@ msgstr "Removes the room's background noise and filters out shouts and applause 
 
 msgid "Désactivé"
 msgstr "Off"
+
+msgid "Fichier"
+msgstr "File"
+
+msgid "Nouveau projet…"
+msgstr "New project…"
+
+msgid "Ouvrir un projet…"
+msgstr "Open project…"
+
+msgid "Projets récents"
+msgstr "Recent projects"
+
+msgid "Enregistrer sous…"
+msgstr "Save as…"
+
+msgid "Importer des médias…"
+msgstr "Import media…"
+
+msgid "Quitter"
+msgstr "Quit"
+
+msgid "Édition"
+msgstr "Edit"
+
+msgid "Annuler"
+msgstr "Undo"
+
+msgid "Rétablir"
+msgstr "Redo"
+
+msgid "Couper"
+msgstr "Cut"
+
+msgid "Copier"
+msgstr "Copy"
+
+msgid "Coller à la tête de lecture"
+msgstr "Paste at playhead"
+
+msgid "Dupliquer"
+msgstr "Duplicate"
+
+msgid "Scinder à la tête de lecture"
+msgstr "Split at playhead"
+
+msgid "Ajouter un marqueur"
+msgstr "Add marker"
+
+msgid "Tout désélectionner"
+msgstr "Deselect all"
+
+msgid "Raccourcis clavier…"
+msgstr "Keyboard shortcuts…"
+
+msgid "Aller au début"
+msgstr "Go to start"
+
+msgid "Aller à la fin"
+msgstr "Go to end"
+
+msgid "Affichage"
+msgstr "View"
+
+msgid "Zoom avant"
+msgstr "Zoom in"
+
+msgid "Zoom arrière"
+msgstr "Zoom out"
+
+msgid "Ajuster le zoom au show"
+msgstr "Zoom to fit"
+
+msgid "Panneau Médias / Effets"
+msgstr "Media / Effects panel"
+
+msgid "Inspecteur"
+msgstr "Inspector"
+
+msgid "Moniteurs (aperçu, sortie)"
+msgstr "Monitors (preview, output)"
+
+msgid "Apparence sombre"
+msgstr "Dark appearance"
+
+msgid "Apparence claire"
+msgstr "Light appearance"
+
+msgid "Pages"
+msgstr "Pages"
+
+msgid "Projets"
+msgstr "Projects"
+
+msgid "Nouvelle cue"
+msgstr "New cue"
+
+msgid "Nouveau clip vidéo…"
+msgstr "New video clip…"
+
+msgid "+ Piste vidéo"
+msgstr "+ Video track"
+
+msgid "+ Piste lumière"
+msgstr "+ Light track"
+
+msgid "Renommer la piste…"
+msgstr "Rename track…"
+
+msgid "Supprimer la piste"
+msgstr "Delete track"
+
+msgid "Replier le panneau"
+msgstr "Collapse panel"
+
+msgid "Stockage"
+msgstr "Storage"
+
+msgid "Dossier parent"
+msgstr "Parent folder"
+
+msgid "Ajouter au show"
+msgstr "Add to show"
+
+msgid "Aucune vidéo dans ce dossier."
+msgstr "No video in this folder."
+
+msgid "Double-clic ou glisser vers le chutier pour ajouter une vidéo."
+msgstr "Double-click or drag to the media pool to add a video."
+
+msgid "Choisis un média dans le chutier."
+msgstr "Choose a media file in the media pool."
+
+msgid "Fichier introuvable ou illisible"
+msgstr "File missing or unreadable"
+
+msgid "● HAP : se lit en direct"
+msgstr "● HAP: plays live"
+
+msgid "● Pas en HAP : à convertir avec « Générer un média optimisé » pour le direct"
+msgstr "● Not HAP: convert it with “Generate optimized media” for live playback"
+
+msgid "Génération en cours…"
+msgstr "Generating…"
+
+msgid "Installer FFmpeg"
+msgstr "Install FFmpeg"
+
+msgid "FFmpeg est nécessaire pour convertir en HAP ({}). « Installer FFmpeg » ouvre une console (winget) ; ARKLIGHT LIVE le trouve dès la fin de l'installation."
+msgstr "FFmpeg is needed to convert to HAP ({}). “Install FFmpeg” opens a console (winget); ARKLIGHT LIVE finds it as soon as the installation ends."
+
+msgid "Chutier · {} média(s)"
+msgstr "Media pool · {} item(s)"
+
+msgid "Suppr : retirer · clic droit : actions"
+msgstr "Delete: remove · right-click: actions"
+
+msgid "Afficher dans l'explorateur"
+msgstr "Show in Explorer"
+
+msgid "Retirer du show"
+msgstr "Remove from show"
+
+msgid "Chutier vide : double-clic sur une vidéo du stockage, « Importer… », ou glisser des fichiers dans la fenêtre."
+msgstr "Empty media pool: double-click a video in the storage, “Import…”, or drag files into the window."
+
+msgid "Effets"
+msgstr "Effects"
+
+msgid "Glisser sur la timeline ou la grille live"
+msgstr "Drag onto the timeline or the live grid"
+
+msgid "Aucun média : « Importer… » ou glisse des fichiers .mov dans la fenêtre."
+msgstr "No media: “Import…” or drag .mov files into the window."
+
+msgid "Double-clic : ajouter au clip vidéo choisi"
+msgstr "Double-click: add to the selected video clip"
+
+msgid "Choisis un clip vidéo sur la timeline, puis double-clique sur un effet."
+msgstr "Choose a video clip on the timeline, then double-click an effect."
+
+msgid "Ajouter au clip choisi"
+msgstr "Add to the selected clip"
+
+msgid "Choisis un clip, un titre ou une cue sur la timeline."
+msgstr "Choose a clip, a title or a cue on the timeline."
+
+msgid "TEXTE"
+msgstr "TEXT"
+
+msgid "Entrée : nouvelle ligne."
+msgstr "Enter: new line."
+
+msgid "Appliquer"
+msgstr "Apply"
+
+msgid "Taille"
+msgstr "Size"
+
+msgid "Position horizontale"
+msgstr "Horizontal position"
+
+msgid "Position verticale"
+msgstr "Vertical position"
+
+msgid "POLICE"
+msgstr "FONT"
+
+msgid "COULEUR"
+msgstr "COLOR"
+
+msgid "EFFET"
+msgstr "EFFECT"
+
+msgid "Intensité"
+msgstr "Intensity"
+
+msgid "RÉACTIVITÉ AU SON"
+msgstr "SOUND REACTIVITY"
+
+msgid "PROJECTEURS VISÉS"
+msgstr "TARGET FIXTURES"
+
+msgid "Tous"
+msgstr "All"
+
+msgid "Patch, adresses DMX : page Lumière"
+msgstr "Patch, DMX addresses: Lighting page"
+
+msgid "MÉDIA"
+msgstr "MEDIA"
+
+msgid "Opacité"
+msgstr "Opacity"
+
+msgid "EFFETS VIDÉO"
+msgstr "VIDEO EFFECTS"
+
+msgid "Retirer l'effet"
+msgstr "Remove effect"
+
+msgid "Aucun : panneau Effets, double-clic sur un effet."
+msgstr "None: Effects panel, double-click an effect."
+
+msgid "FONDUS"
+msgstr "FADES"
+
+msgid "Entrée (temps)"
+msgstr "In (beats)"
+
+msgid "Sortie (temps)"
+msgstr "Out (beats)"
+
+msgid "Aperçu"
+msgstr "Preview"
+
+msgid "Sortie"
+msgstr "Output"
+
+msgid "● sortie"
+msgstr "● output"
+
+msgid "Choisis un clip, une case ou un média pour le voir ici sans toucher à la sortie."
+msgstr "Choose a clip, a slot or a media file to see it here without touching the output."
+
+msgid "Dernière modification : {}"
+msgstr "Last modified: {}"
+
+msgid "Renommer…"
+msgstr "Rename…"
+
+msgid "Retirer de la liste"
+msgstr "Remove from list"
+
+msgid "Nouveau projet"
+msgstr "New project"
+
+msgid "Rechercher un projet"
+msgstr "Search projects"
+
+msgid "⚠ {} projet(s) introuvable(s) retiré(s) de la liste."
+msgstr "⚠ {} missing project(s) removed from the list."
+
+msgid "PROJETS RÉCENTS"
+msgstr "RECENT PROJECTS"
+
+msgid "Aucun projet récent.\nCrée ton premier projet avec « ＋ Nouveau projet »."
+msgstr "No recent project.\nCreate your first project with “＋ New project”."
+
+msgid "Aucun projet ne correspond."
+msgstr "No matching project."
+
+msgid "+ Ligne lumière"
+msgstr "+ Light row"
+
+msgid "+ Ligne vidéo"
+msgstr "+ Video row"
+
+msgid "Couleur suivante"
+msgstr "Next color"
+
+msgid "Mode déclencher (T)"
+msgstr "Trigger mode (T)"
+
+msgid "Mode maintenir (G)"
+msgstr "Gate mode (G)"
+
+msgid "Changer de média"
+msgstr "Change media"
+
+msgid "Tout allumer"
+msgstr "All on"
+
+msgid "Tout éteindre"
+msgstr "All off"
+
+msgid "Supprimer la ligne"
+msgstr "Delete row"
+
+msgid "glisser un média ici"
+msgstr "drag a media file here"
+
+msgid "Clique sur une case pour l'allumer. « T » : flash qui décroît pendant le pas ; « G » : plein pendant tout le pas. Une ligne vidéo allume son média sur ses pas (stroboscope vidéo). Posé dans la timeline, le pattern se répète sur toute la longueur du bloc. Double-clic sur un nom : le renommer."
+msgstr "Click a step to turn it on. “T”: a flash that fades during the step; “G”: full for the whole step. A video row shows its media on its steps (video strobe). Placed on the timeline, the pattern repeats over the whole block. Double-click a name to rename it."
+
+msgid "Raccourcis clavier"
+msgstr "Keyboard shortcuts"
+
+msgid "Tout rétablir"
+msgstr "Reset all"
+
+msgid "Fermer"
+msgstr "Close"
+
+msgid "Appuie sur la nouvelle combinaison… (Échap : annuler)"
+msgstr "Press the new key combination… (Esc: cancel)"
+
+msgid "« Modifier » puis appuie sur la combinaison voulue. Une touche déjà prise passe à cette action."
+msgstr "“Change” then press the key combination. A key already used moves to this action."
+
+msgid "FICHIER"
+msgstr "FILE"
+
+msgid "ÉDITION"
+msgstr "EDIT"
+
+msgid "LECTURE"
+msgstr "PLAYBACK"
+
+msgid "AFFICHAGE"
+msgstr "VIEW"
+
+msgid "PAGES"
+msgstr "PAGES"
+
+msgid "…"
+msgstr "…"
+
+msgid "Modifier"
+msgstr "Change"
+
+msgid "Par défaut"
+msgstr "Default"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Réactiver"
+msgstr "Unmute"
+
+msgid "Rendre muette"
+msgstr "Mute"
+
+msgid "Déverrouiller"
+msgstr "Unlock"
+
+msgid "Ajouter une piste vidéo"
+msgstr "Add video track"
+
+msgid "Ajouter une piste lumière"
+msgstr "Add light track"
+
+msgid "Fondu d'entrée"
+msgstr "Fade in"
+
+msgid "Fondu de sortie"
+msgstr "Fade out"
+
+msgid "Suivre la lecture"
+msgstr "Follow playback"
+
+msgid "Ajuster"
+msgstr "Fit"

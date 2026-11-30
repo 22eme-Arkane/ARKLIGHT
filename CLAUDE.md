@@ -219,6 +219,34 @@ Plan : `docs/V5_PLAN.md`. Show à deux logiciels synchronisés (Link, OSC, Art-N
   `installer/legal/`, pages par `scripts/installer_pages.py` (importe l'outil d'ARKLIGHT sans le
   modifier). L'interface ouvre un show donné en argument (`arklight-live.exe show.json`).
 
+## Retours d'essai du build 0.6.0 : faits (30/11/2026)
+
+Interface refaite d'après les retours de Matthieu (références : `memory/interface-references`) :
+- Couleurs de PANDORA (thème « Noir » et « Clair », `docs/THEME.md`) ; barre des menus Fichier /
+  Édition / Lecture / Affichage / Pages ; **raccourcis réglables** (`ui/src/shortcuts.rs`, défauts
+  de FilmCraft + Final Cut, Ctrl+pavé ± pour le zoom ; page Raccourcis clavier) ; annuler /
+  rétablir (`show_view::undo`) ; Suppr / Retour arrière au lieu des boutons « Supprimer » ;
+  clics droits partout (`ContextMenuArea`).
+- **Page Projets** façon PANDORA (`ui/src/projects.rs`, `Documents\ARKLIGHT LIVE\<Nom>\`, vignette
+  prise sur la sortie) ; icône Projets détourée de celle de PANDORA (`scripts/icone-projets.py`).
+- **Timeline** : navigation de FilmCraft (molette verticale, Maj+molette, Ctrl+molette autour du
+  pointeur, barre de défilement, suivi page par page en lecture), rognage sans tremblement et
+  rognage du début, chutier et effets à gauche, inspecteur à droite (`ui/slint/panels.slint`,
+  `ui/src/inspector.rs`), pistes ajoutées / supprimées, médias glissés depuis le chutier.
+- **Moniteurs** Aperçu / Sortie / Simulateur 3D au-dessus de la timeline, de la grille live et du
+  séquenceur (`engine/src/monitors.rs`, `ui/src/monitors.rs`, commande `set_preview`).
+- **Live** façon Ableton (case qui joue en vert, en attente qui clignote, scène en cours), pistes
+  ajoutées depuis la page, chutier et inspecteur repliables, médias glissés dans les cases.
+- **Séquenceur** : lignes renommables, lignes vidéo (stroboscope vidéo sur les pas).
+- **Médias** façon Resolve (`ui/slint/media.slint`, `ui/src/media_view.rs`) ; FFmpeg cherché aussi
+  après une installation par winget, bouton « Installer FFmpeg » (`ui/src/ffmpeg.rs`).
+- **Effets vidéo** rendus par le moteur (`VideoClip::effects`, `shader.wgsl`).
+- Essais : moteur et interface d'essai sur le port 47850 (`ARKLIGHT_LIVE_PORT`), jamais ceux de
+  la version installée ; `ARKLIGHT_LIVE_CLIP=V4:t1` et `ARKLIGHT_LIVE_MONITORS=sim,program`
+  choisissent un clip et les sources des moniteurs au lancement.
+- En discussion avec Matthieu (pas commencé) : ce que montre la timeline pendant le jeu live (pistes
+  reprises par la grille ; voir la conversation du 29/11).
+
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 
 Bilan complet (fait / pas fait et pourquoi) : `docs/V6_PLAN.md`.

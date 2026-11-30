@@ -24,6 +24,7 @@ L'aperçu vidéo passera plus tard par une **mémoire partagée** (pas dans la V
 | MIDI learn | `{"cmd":"midi_learn","action":"tap"}` (le prochain bouton touché déclenchera « tap » ; `null` annule) |
 | Oublier un bouton | `{"cmd":"midi_forget","action":"tap"}` |
 | Trames DMX (simulateur 3D) | `{"cmd":"watch_dmx","on":true}` : message `dmx` ~30 fois par seconde tant que `on` |
+| Média en aperçu (moniteur) | `{"cmd":"set_preview","media":"C:\\…\\clip.mov"}` ; sans `media` : aucun. Ouvert par le fil des commandes, rendu à part, sans toucher à la sortie |
 | Arrêt du moteur | `{"cmd":"quit"}` (refusé pendant la lecture) ou `{"cmd":"quit","force":true}` |
 
 ### Actions (`action.type`)
@@ -191,6 +192,25 @@ même ordinateur), `--link-ip IP` (interface d'Ableton Link).
 - **Pilote automatique** : `set_autopilot` ; OSC `/arklight/autopilot` 1 / 0. L'état porte
   `autopilot` : `enabled`, `phrase_bars`, `scene` (dernière lancée), `next_at`, `launches`.
 - **Frappes** : `fx.audio` peut valoir `kick` (éclat à chaque frappe de grosse caisse détectée).
+
+## Moniteurs de l'interface
+
+Port local à part : **port des commandes + 3** (47813 par défaut), sur 127.0.0.1 seulement. Tant
+qu'un client y est connecté, le moteur relit 25 fois par seconde, sans attendre la carte
+graphique, une image réduite de la sortie (canvas, 512 points de large) et le rendu du média en
+aperçu (`set_preview`), et les envoie : `ALMF`, source (u32 : 0 sortie, 1 aperçu), largeur,
+hauteur (u32), numéro (u64), tous en petit-boutien, puis largeur × hauteur × 4 octets RVBA.
+Sans client, rien n'est relu.
+
+## Effets vidéo, lignes vidéo
+
+- Clip vidéo : `"effects":[{"kind":"pixelate","amount":0.6}]` (4 au plus rendus, dans l'ordre) ;
+  genres : `invert`, `grayscale`, `sepia`, `hue`, `posterize`, `vignette`, `pixelate`, `blur`,
+  `zoom`, `mirror_h`, `mirror_v`, `kaleido`, `rgb_shift`, `strobe` (liste : `VIDEO_EFFECTS`).
+  Rendus dans le shader de composition (`engine/src/video/shader.wgsl`).
+- Ligne de pattern : `"media":"…"` en fait une ligne vidéo. Un bloc de pattern se pose aussi sur
+  une piste vidéo : ses lignes vidéo y allument leur média sur leurs pas (« déclencher » : éclat
+  qui décroît pendant le pas ; « maintenir » : plein).
 
 ## Tablette (page web + WebSocket)
 

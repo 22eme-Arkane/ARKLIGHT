@@ -31,5 +31,9 @@ png = "0.18"
 # simulateur 3D (page Simulateur) : moteur de rendu d'ARKLIGHT, dans la carte graphique de Slint
 arklight-render.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# position du curseur quand des fichiers sont lâchés depuis l'explorateur (même version que le moteur)
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
 [build-dependencies]
 slint-build.workspace = true

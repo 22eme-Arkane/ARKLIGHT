@@ -264,25 +264,41 @@ pub fn drag_data(path: &str) -> slint::DataTransfer {
     slint::DataTransfer::from(SharedString::from(path))
 }
 
-/// Média déposé sur une piste vidéo, à `beat` (calé sur le temps).
-pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint::DataTransfer, beat: f64) {
-    let path = match data.plain_text() {
-        Ok(p) => p.to_string(),
-        Err(_) => match data.file_paths() {
-            Ok(mut files) => match files.next() {
-                Some(f) => f.to_string_lossy().into_owned(),
-                None => return,
-            },
-            Err(_) => return,
-        },
-    };
-    place_media(app, link, track, &path, beat);
+/// Chemins des médias glissés : un média du chutier (texte) ou des fichiers de l'explorateur.
+pub fn dropped_paths(data: &slint::DataTransfer) -> Vec<String> {
+    match data.plain_text() {
+        Ok(p) if !p.is_empty() => vec![p.to_string()],
+        _ => data.file_paths().map(|f| f.map(|p| p.to_string_lossy().into_owned()).collect()).unwrap_or_default(),
+    }
 }
 
-/// Pose un média sur une piste vidéo (ajouté aux médias du show s'il n'y est pas).
-pub fn place_media(app: &AppWindow, link: &EngineLink, track: &str, path: &str, beat: f64) {
+/// Vidéos pas encore en HAP : acceptées, mais le moteur ne les lit qu'optimisées.
+pub fn warn_not_hap(app: &AppWindow, paths: &[String]) {
+    let not_hap: Vec<&String> = paths.iter().filter(|p| !arklight_live_media::probe(Path::new(p)).is_ok_and(|i| i.hap)).collect();
+    if let Some(first) = not_hap.first() {
+        let name = Path::new(first).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        app.set_engine_error(
+            format!("{name}{} : pas en HAP — « Générer un média optimisé » (page Médias) pour le lire en direct", if not_hap.len() > 1 { format!(" et {} autre(s)", not_hap.len() - 1) } else { String::new() }).into(),
+        );
+    }
+}
+
+/// Médias déposés sur une piste vidéo, à `beat` (calé sur le temps), les uns après les autres.
+pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint::DataTransfer, beat: f64) {
+    let paths = dropped_paths(data);
+    let mut at = beat;
+    for path in &paths {
+        at += place_media(app, link, track, path, at);
+    }
+    warn_not_hap(app, &paths);
+}
+
+/// Pose un média sur une piste vidéo (ajouté aux médias du show s'il n'y est pas) ; rend la
+/// longueur posée, en temps.
+pub fn place_media(app: &AppWindow, link: &EngineLink, track: &str, path: &str, beat: f64) -> f64 {
     let at = beat.max(0.0).round();
     let bpm_beats = arklight_live_media::probe(Path::new(path)).ok().map(|i| (i.duration * 2.0).round().max(1.0));
+    let mut placed = 0.0;
     show_view::edit_pub(app, link, |show| {
         if !show.media.iter().any(|m| m == path) {
             show.media.push(path.to_string());
@@ -293,6 +309,7 @@ pub fn place_media(app: &AppWindow, link: &EngineLink, track: &str, path: &str, 
         let bar = show.beats_per_bar.max(1) as f64;
         // durée : celle du média à 120 BPM (temps entiers), au moins une mesure
         let length = bpm_beats.unwrap_or(4.0 * bar).max(bar);
+        placed = length;
         if let Some(t) = show.track_mut(track) {
             t.clips.push(Clip {
                 id,
@@ -302,23 +319,26 @@ pub fn place_media(app: &AppWindow, link: &EngineLink, track: &str, path: &str, 
             });
         }
     });
+    placed
 }
 
 /// Fichiers glissés depuis l'explorateur dans la fenêtre : ajoutés aux médias du show, et posés
 /// à la tête de lecture sur la piste vidéo choisie (page Timeline).
 pub fn files_dropped(app: &AppWindow, link: &EngineLink, paths: &[std::path::PathBuf]) {
+    let mut playhead = app.get_playhead() as f64;
+    let mut accepted = Vec::new();
     for p in paths {
-        let ok = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mov"));
-        if !ok {
-            app.set_engine_error(format!("{} : seuls les clips HAP (.mov) sont lus", p.display()).into());
+        if !crate::os_drop::is_video(p) {
+            app.set_engine_error(format!("{} : pas une vidéo", p.display()).into());
             continue;
         }
         let path = p.to_string_lossy().into_owned();
+        accepted.push(path.clone());
         if app.get_current_page() == "timeline" {
             let track = show_view::current()
                 .and_then(|s| s.track(&app.get_selected_track()).filter(|t| t.kind == TrackKind::Video).map(|t| t.id.clone()).or_else(|| s.tracks.iter().rev().find(|t| t.kind == TrackKind::Video).map(|t| t.id.clone())));
             if let Some(track) = track {
-                place_media(app, link, &track, &path, app.get_playhead() as f64);
+                playhead += place_media(app, link, &track, &path, playhead);
                 continue;
             }
         }
@@ -328,6 +348,7 @@ pub fn files_dropped(app: &AppWindow, link: &EngineLink, paths: &[std::path::Pat
             }
         });
     }
+    warn_not_hap(app, &accepted);
 }
 
 /// Clic droit dans le chutier.

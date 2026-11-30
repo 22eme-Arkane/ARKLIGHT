@@ -4,7 +4,7 @@
 // timeline, une case de la grille ou rien ; « Retour à la timeline » lui rend la main.
 // Les masters (vidéo, lumière, strobe, flash, noir) restent visibles à droite.
 
-import { Theme, ToolButton, Keys } from "theme.slint";
+import { Theme, ToolButton, Keys, OsDrop } from "theme.slint";
 
 /// Une case de la grille.
 export struct LiveCell {
@@ -260,6 +260,16 @@ component Cell inherits Rectangle {
         enabled: root.column-kind == "video";
         can-drop(e) => { return e.proposed-action; }
         dropped(e) => { root.dropped(e.data); return e.proposed-action; }
+        // fichiers lâchés depuis l'explorateur sur cette case
+        property <int> os-seq: OsDrop.seq;
+        changed os-seq => {
+            if (self.enabled && OsDrop.page == "live" && !OsDrop.taken
+                && OsDrop.x >= self.absolute-position.x && OsDrop.x < self.absolute-position.x + self.width
+                && OsDrop.y >= self.absolute-position.y && OsDrop.y < self.absolute-position.y + self.height) {
+                OsDrop.taken = true;
+                root.dropped(OsDrop.data);
+            }
+        }
     }
     // clic sur la case : la choisir (inspecteur) ; double-clic : la lancer
     TouchArea {

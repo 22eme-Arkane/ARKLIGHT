@@ -2,7 +2,7 @@
 // VIDÉO / LUMIÈRE / AUDIO, muet, solo, verrou), règle en mesures, clips posés en temps,
 // tête de lecture. Molette : défilement ; Ctrl + molette : zoom ; clic sur la règle : se placer.
 
-import { Theme, ToolButton, TrackToggle, Icon, Keys } from "theme.slint";
+import { Theme, ToolButton, TrackToggle, Icon, Keys, OsDrop } from "theme.slint";
 
 /// Un clip ou une cue posé sur une piste (positions en temps).
 export struct ClipView {
@@ -156,6 +156,16 @@ component TrackRow inherits Rectangle {
                 dropped(e) => {
                     root.drop-data(e.data, max(0, root.scroll + e.position.x / 1px / root.px-per-beat));
                     return e.proposed-action;
+                }
+                // fichiers lâchés depuis l'explorateur sur cette piste : au temps visé
+                property <int> os-seq: OsDrop.seq;
+                changed os-seq => {
+                    if (self.enabled && OsDrop.page == "timeline" && !OsDrop.taken
+                        && OsDrop.x >= self.absolute-position.x && OsDrop.x < self.absolute-position.x + self.width
+                        && OsDrop.y >= self.absolute-position.y && OsDrop.y < self.absolute-position.y + self.height) {
+                        OsDrop.taken = true;
+                        root.drop-data(OsDrop.data, max(0, root.scroll + (OsDrop.x - self.absolute-position.x) / 1px / root.px-per-beat));
+                    }
                 }
             }
             for c in root.info.clips: clip-box := Rectangle {

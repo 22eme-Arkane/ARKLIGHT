@@ -5,7 +5,7 @@
 // (timeline pour l'instant), barre d'état, puis barre de navigation EN BAS avec icônes,
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
-import { Theme, ToolButton, NavItem, Keys } from "theme.slint";
+import { Theme, ToolButton, NavItem, Keys, OsDrop } from "theme.slint";
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
@@ -17,7 +17,7 @@ import { LeftPanel, Inspector, BinItem, EffectItem, InspFixture, InspectorView, 
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { OutputsPage } from "outputs.slint";
-export { Theme, Keys }
+export { Theme, Keys, OsDrop }
 
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
 export struct MidiRow {

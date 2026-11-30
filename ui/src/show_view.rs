@@ -426,7 +426,7 @@ pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
     if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
         return Err(format!("piste {target} verrouillée"));
     }
-    let Some(file) = rfd::FileDialog::new().add_filter("HAP (.mov)", &["mov"]).set_title("Ajouter un clip vidéo").pick_file() else { return Ok(()) };
+    let Some(file) = rfd::FileDialog::new().add_filter("Vidéos", crate::os_drop::VIDEO_EXTENSIONS).set_title("Ajouter un clip vidéo").pick_file() else { return Ok(()) };
     let playhead = app.get_playhead() as f64;
     edit(app, link, |show| {
         let bar = show.beats_per_bar.max(1) as f64;
@@ -855,7 +855,7 @@ pub fn seq_add_video_row(app: &AppWindow, link: &EngineLink, id: &str) {
     });
     let media = match chosen {
         Some(m) => m,
-        None => match rfd::FileDialog::new().add_filter("HAP (.mov)", &["mov"]).set_title("Média de la ligne vidéo").pick_file() {
+        None => match rfd::FileDialog::new().add_filter("Vidéos", crate::os_drop::VIDEO_EXTENSIONS).set_title("Média de la ligne vidéo").pick_file() {
             Some(f) => f.to_string_lossy().into_owned(),
             None => return,
         },
@@ -1223,12 +1223,24 @@ pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: 
 /// Crée une case : cue (couleur suivante de la palette), pattern (le premier) ou clip vidéo
 /// (premier média du show, sinon un fichier choisi).
 /// Média du chutier déposé dans une case de la grille : la case joue ce média (créée si libre).
-pub fn live_drop(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, path: &str) {
-    let path = path.to_string();
+/// Médias déposés sur une case Live : le premier dans la case, les suivants dans les cases des
+/// scènes suivantes (comme dans Ableton) ; au-delà de la dernière scène, dans le chutier.
+pub fn live_drop(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, paths: &[String]) {
     edit(app, link, |show| {
-        if !show.media.contains(&path) {
-            show.media.push(path.clone());
+        let first = show.scenes.iter().position(|s| s.id == scene).unwrap_or(0);
+        for (i, path) in paths.iter().enumerate() {
+            if !show.media.contains(path) {
+                show.media.push(path.clone());
+            }
+            let Some(scene) = show.scenes.get(first + i).map(|s| s.id.clone()) else { continue };
+            drop_in_slot(show, track, &scene, path);
         }
+    });
+}
+
+fn drop_in_slot(show: &mut Show, track: &str, scene: &str, path: &str) {
+    let path = path.to_string();
+    {
         if !show.track(track).is_some_and(|t| t.kind == TrackKind::Video) {
             return;
         }
@@ -1246,7 +1258,7 @@ pub fn live_drop(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, p
                 show.live.push(arklight_live_protocol::show::LiveSlot { id, track: track.to_string(), scene: scene.to_string(), content: ClipContent::Video(video) });
             }
         }
-    });
+    }
 }
 
 pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, kind: &str) -> Result<(), String> {
@@ -1264,7 +1276,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         "video" => {
             let media = match media {
                 Some(m) => m,
-                None => match rfd::FileDialog::new().add_filter("HAP (.mov)", &["mov"]).set_title("Clip vidéo de la case").pick_file() {
+                None => match rfd::FileDialog::new().add_filter("Vidéos", crate::os_drop::VIDEO_EXTENSIONS).set_title("Clip vidéo de la case").pick_file() {
                     Some(f) => f.to_string_lossy().into_owned(),
                     None => return Ok(()),
                 },

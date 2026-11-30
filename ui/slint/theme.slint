@@ -6,6 +6,18 @@
 
 /// Clavier : saisie de texte en cours (les raccourcis la laissent passer) et action dont on
 /// règle le raccourci (page Raccourcis clavier : la prochaine combinaison pressée lui revient).
+/// Fichiers glissés depuis l'explorateur de Windows : Slint ne les donne pas aux zones de dépôt.
+/// L'interface pose ici la position du lâcher (coordonnées de la fenêtre) et les fichiers ;
+/// chaque zone de dépôt de la page affichée regarde si le point tombe chez elle.
+export global OsDrop {
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <string> page;
+    in-out property <data-transfer> data;
+    in-out property <int> seq;
+    in-out property <bool> taken;
+}
+
 export global Keys {
     in-out property <bool> typing;
     in-out property <string> capturing;

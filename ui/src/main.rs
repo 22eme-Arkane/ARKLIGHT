@@ -14,6 +14,7 @@ mod lighting_view;
 mod mapping_view;
 mod media_view;
 mod monitors;
+mod os_drop;
 mod projects;
 mod shortcut_page;
 mod shortcuts;
@@ -530,9 +531,10 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = app.as_weak();
         app.on_live_drop(move |track, scene, data| {
             if let Some(app) = weak.upgrade() {
-                let path = data.plain_text().map(|p| p.to_string()).or_else(|_| data.file_paths().map(|mut f| f.next().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()));
-                if let Some(path) = path.ok().filter(|p| !p.is_empty()) {
-                    show_view::live_drop(&app, &ctx.link, &track, &scene, &path);
+                let paths = inspector::dropped_paths(&data);
+                if !paths.is_empty() {
+                    show_view::live_drop(&app, &ctx.link, &track, &scene, &paths);
+                    inspector::warn_not_hap(&app, &paths);
                 }
             }
         });
@@ -632,7 +634,7 @@ fn install_keyboard(app: &AppWindow, ctx: &commands::Ctx) {
                 // fichiers glissés depuis l'explorateur
                 winit::event::WindowEvent::DroppedFile(path) => {
                     if let Some(app) = weak.upgrade() {
-                        inspector::files_dropped(&app, &ctx.link, std::slice::from_ref(path));
+                        os_drop::file_dropped(&app, &ctx.link, path.clone());
                     }
                 }
                 _ => {}

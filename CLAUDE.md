@@ -248,8 +248,13 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Essais : moteur et interface d'essai sur le port 47850 (`ARKLIGHT_LIVE_PORT`), jamais ceux de
   la version installée ; `ARKLIGHT_LIVE_CLIP=V4:t1` et `ARKLIGHT_LIVE_MONITORS=sim,program`
   choisissent un clip et les sources des moniteurs au lancement.
-- En discussion avec Matthieu (pas commencé) : ce que montre la timeline pendant le jeu live (pistes
-  reprises par la grille ; voir la conversation du 29/11).
+- En attente d'une décision de Matthieu (pas commencé) : ce que montre la timeline pendant le jeu
+  live (options 1 à 4 : pistes reprises grisées, « Mode live », écrire ce qui joue, horloges séparées ;
+  recommandé 1 et 3) ; lecture directe des vidéos H.264 (FFmpeg en tube, comme ArtCraft) ou
+  optimisation automatique à l'import.
+- Fait après l'installeur du 30/11 (pas encore dans un installeur) : fondus dessinés en diagonale,
+  FFmpeg de PANDORA détecté (sans HAP), dépôt depuis l'explorateur à l'endroit visé (`ui/src/os_drop.rs`),
+  vidéos non HAP acceptées, sélection multiple du stockage Médias, média optimisé utilisé par le moteur.
 
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 
@@ -284,6 +289,9 @@ python scripts/validation-v5.py rapport.txt      # validation V5 : deux moteurs 
 
 ## Autres références
 
-- FilmCraft / ArtCraft (Rust, MIT/Apache 2.0) : `..\artcraft-main` — mécaniques de montage et de compositing (titrage).
+- FilmCraft / ArtCraft (MIT/Apache 2.0) : `..\_eXterne\artcraft-main\artcraft-main`. L'éditeur de montage
+  (`frontend/libs/components/video-editor`, dérivé d'OpenCut) est en **TypeScript** : on en reprend les
+  mécaniques (sélection, raccourcis, ripple, import), pas le code. La lecture vidéo en Rust
+  (`artcraft-native/src/backend/video.rs`) passe par FFmpeg en tube (images RGBA).
 - PANDORA : module des fournisseurs d'IA (Seedance…) à partager pour « Générer une loop ».
 - QLC+ (timeline lumière), Chataigne (séquencement MIDI/OSC/DMX), Open Fixture Library.

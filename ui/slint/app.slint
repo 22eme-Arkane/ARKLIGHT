@@ -331,9 +331,14 @@ export component AppWindow inherits Window {
     in-out property <length> insp-width: 320px;
     in-out property <bool> masters-open: true;
     callback panels-changed;
-    in-out property <string> monitor-left: "preview";
-    in-out property <string> monitor-right: "program";
+    in-out property <string> monitor-left: "program";
+    in-out property <string> monitor-right: "output";
     in property <image> monitor-program;
+    /// sortie après mapping (moteur : source 2)
+    in property <image> monitor-output;
+    /// visionneuse de la page Médias : lecture propre du média choisi
+    in-out property <bool> media-preview-playing;
+    callback media-preview-play(bool);
     in property <image> monitor-preview;
     in-out property <bool> monitor-has-preview;
     in-out property <bool> sim-monitor;
@@ -834,6 +839,10 @@ export component AppWindow inherits Window {
                 left-source <=> root.monitor-left;
                 right-source <=> root.monitor-right;
                 program: root.monitor-program;
+                output: root.monitor-output;
+                playing: root.playing;
+                position: root.position;
+                transport(c) => { root.command(c); }
                 preview: root.monitor-preview;
                 has-preview: root.monitor-has-preview;
                 sim: root.sim-view;
@@ -908,6 +917,10 @@ export component AppWindow inherits Window {
                 canvas-release => { root.map-release(); }
             }
             if root.current-page == "media": MediaPage {
+                preview: root.monitor-preview;
+                has-preview: root.monitor-has-preview;
+                preview-playing: root.media-preview-playing;
+                preview-play(p) => { root.media-preview-play(p); }
                 rows: root.media-rows;
                 selected <=> root.selected-media;
                 ffmpeg: root.ffmpeg;
@@ -941,6 +954,10 @@ export component AppWindow inherits Window {
                 left-source <=> root.monitor-left;
                 right-source <=> root.monitor-right;
                 program: root.monitor-program;
+                output: root.monitor-output;
+                playing: root.playing;
+                position: root.position;
+                transport(c) => { root.command(c); }
                 preview: root.monitor-preview;
                 has-preview: root.monitor-has-preview;
                 sim: root.sim-view;
@@ -1079,6 +1096,10 @@ export component AppWindow inherits Window {
                     left-source <=> root.monitor-left;
                     right-source <=> root.monitor-right;
                     program: root.monitor-program;
+                output: root.monitor-output;
+                playing: root.playing;
+                position: root.position;
+                transport(c) => { root.command(c); }
                     preview: root.monitor-preview;
                     has-preview: root.monitor-has-preview;
                     sim: root.sim-view;

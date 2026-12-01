@@ -200,9 +200,14 @@ pub fn reader(shared: &Shared) {
         // média en aperçu (moniteur de l'interface) : ses images suivent l'horloge
         let preview = if shared.monitor_watchers.load(std::sync::atomic::Ordering::Relaxed) > 0 { lock(&shared.preview).clone() } else { None };
         if let Some(p) = &preview {
+            let clock = *lock(&shared.preview_clock);
             for k in 0..4 {
-                let ahead = if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 };
-                let key = (Arc::as_ptr(p) as usize, p.frame_at(t.beats + ahead));
+                // lecture propre : images d'après sa propre horloge, à la vitesse du média
+                let (at, ahead) = match clock.own {
+                    Some(playing) => (clock.beats(0.0, p.media_bpm), if playing { k as f64 * LOOKAHEAD_STEP * p.media_bpm / 60.0 } else { 0.0 }),
+                    None => (t.beats, if t.playing { k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0 } else { 0.0 }),
+                };
+                let key = (Arc::as_ptr(p) as usize, p.frame_at(at + ahead));
                 if !wanted.contains(&key) {
                     wanted.push(key);
                 }

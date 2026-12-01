@@ -103,9 +103,14 @@ struct Readback {
 /// Moniteurs : réduction du canvas (sortie) et rendu du média en aperçu, à la même taille.
 struct Monitors {
     pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     program: Readback,
     preview: Readback,
+    /// sortie après mapping (surfaces de la première sortie, comme sur son écran)
+    output: Readback,
+    /// surfaces de la première sortie, dessinées pour le moniteur (même sans fenêtre de sortie)
+    target: Option<OutTarget>,
     last: Instant,
 }
 
@@ -371,11 +376,19 @@ impl App {
             if gpu.canvas.size != mapping.canvas {
                 gpu.canvas = Canvas::new(&gpu.device, mapping.canvas);
                 gpu.thumb.bind_group = thumb_bind_group(&gpu.device, &gpu.thumb.layout, &gpu.canvas.view, &gpu.sampler);
+                // moniteurs : reliés au nouveau canvas, à ses proportions (sinon image figée)
+                gpu.monitors.rebind(&gpu.device, &gpu.canvas, &gpu.sampler);
                 gpu.card_shown = false;
                 for (w, (o, _)) in self.outputs.iter_mut().zip(&wanted) {
                     w.target = gpu.make_target(o);
                 }
             }
+        }
+        // moniteur « sortie » : surfaces de la première sortie, au format du canvas
+        if let Some(gpu) = &mut self.gpu {
+            gpu.pipeline_for(CANVAS_FORMAT);
+            let target = mapping.outputs.first().map(|o| gpu.make_target(o));
+            gpu.monitors.target = target;
         }
         self.mapping_seen = key;
     }
@@ -426,7 +439,8 @@ impl App {
         let watching = self.shared.monitor_watchers.load(Ordering::Relaxed) > 0;
         let preview = if watching { lock(&self.shared.preview).clone() } else { None };
         if let Some(clip) = &preview {
-            let key = (Arc::as_ptr(clip) as usize, clip.frame_at(beats));
+            let at = lock(&self.shared.preview_clock).beats(beats, clip.media_bpm);
+            let key = (Arc::as_ptr(clip) as usize, clip.frame_at(at));
             let shown = gpu.layers.get(MAX_LAYERS).and_then(|l| l.shown);
             if shown != Some(key)
                 && let Some(frame) = clip.ready(key.1)
@@ -496,11 +510,12 @@ impl App {
         }
         if start_monitors {
             gpu.monitors.program.request();
+            gpu.monitors.output.request();
             if preview.is_some() {
                 gpu.monitors.preview.request();
             }
         }
-        for (i, rb) in [&mut gpu.monitors.program, &mut gpu.monitors.preview].into_iter().enumerate() {
+        for (i, rb) in [&mut gpu.monitors.program, &mut gpu.monitors.preview, &mut gpu.monitors.output].into_iter().enumerate() {
             if let Some(rgba) = rb.collect(&gpu.device) {
                 rb.seq += 1;
                 lock(&self.shared.monitor_frames)[i] = crate::monitors::MonitorFrame { width: rb.size[0], height: rb.size[1], seq: rb.seq, rgba: Arc::new(rgba) };
@@ -631,13 +646,6 @@ impl Gpu {
         device.on_uncaptured_error(Arc::new(|e| eprintln!("[vidéo] erreur carte graphique : {e}")));
         device.set_device_lost_callback(|reason, msg| eprintln!("[vidéo] carte graphique perdue ({reason:?}) : {msg}"));
 
-        let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
-            count: None,
-        };
-        let sampler_entry = |binding| wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None };
         let uniform_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -921,7 +929,7 @@ impl Gpu {
     /// Moniteurs : sortie réduite et média en aperçu, copiés pour relecture (si la relecture
     /// précédente est finie et date de plus de 40 ms). Renvoie vrai si une relecture est à demander.
     fn encode_monitors(&mut self, encoder: &mut wgpu::CommandEncoder, preview: bool) -> bool {
-        if self.monitors.program.in_flight || self.monitors.preview.in_flight || self.monitors.last.elapsed() < Duration::from_millis(40) {
+        if self.monitors.program.in_flight || self.monitors.preview.in_flight || self.monitors.output.in_flight || self.monitors.last.elapsed() < Duration::from_millis(40) {
             return false;
         }
         {
@@ -931,6 +939,17 @@ impl Gpu {
             p.draw(0..3, 0..1);
         }
         self.monitors.program.copy(encoder);
+        // sortie après mapping : les surfaces de la première sortie ; sans mapping, le canvas
+        match &self.monitors.target {
+            Some(target) => self.draw_output(encoder, &self.monitors.output.view, CANVAS_FORMAT, target),
+            None => {
+                let mut p = monitor_pass(encoder, &self.monitors.output.view);
+                p.set_pipeline(&self.monitors.pipeline);
+                p.set_bind_group(0, &self.monitors.bind_group, &[]);
+                p.draw(0..3, 0..1);
+            }
+        }
+        self.monitors.output.copy(encoder);
         if preview {
             {
                 let mut p = monitor_pass(encoder, &self.monitors.preview.view);
@@ -967,6 +986,21 @@ impl Gpu {
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.draw(0..target.count, 0..1);
     }
+}
+
+/// Entrée de mise en page : une texture lue par le fragment shader.
+fn tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+        count: None,
+    }
+}
+
+/// Entrée de mise en page : un échantillonneur filtrant.
+fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None }
 }
 
 fn thumb_bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, canvas: &wgpu::TextureView, sampler: &wgpu::Sampler) -> wgpu::BindGroup {
@@ -1047,6 +1081,21 @@ impl Readback {
 }
 
 impl Monitors {
+    /// Relie les moniteurs à un nouveau canvas (ses proportions), sans recompiler le shader.
+    fn rebind(&mut self, device: &wgpu::Device, canvas: &Canvas, sampler: &wgpu::Sampler) {
+        self.bind_group = thumb_bind_group(device, &self.layout, &canvas.view, sampler);
+        let size = Self::size(canvas);
+        self.program = Readback::new(device, size, "moniteur timeline");
+        self.preview = Readback::new(device, size, "moniteur média");
+        self.output = Readback::new(device, size, "moniteur sortie");
+    }
+
+    /// Même proportions que le canvas, 512 points de large, hauteur paire.
+    fn size(canvas: &Canvas) -> [u32; 2] {
+        let w = crate::monitors::WIDTH;
+        [w, ((w as f64 * canvas.size[1] as f64 / canvas.size[0].max(1) as f64 / 2.0).round() as u32 * 2).clamp(16, 1024)]
+    }
+
     fn new(device: &wgpu::Device, canvas: &Canvas, sampler: &wgpu::Sampler, tex: wgpu::BindGroupLayoutEntry, samp: wgpu::BindGroupLayoutEntry) -> Monitors {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("moniteur"), source: wgpu::ShaderSource::Wgsl(include_str!("monitor.wgsl").into()) });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("moniteur"), entries: &[tex, samp] });
@@ -1071,7 +1120,16 @@ impl Monitors {
         // même proportions que le canvas, 512 points de large, hauteur paire
         let w = crate::monitors::WIDTH;
         let h = ((w as f64 * canvas.size[1] as f64 / canvas.size[0].max(1) as f64 / 2.0).round() as u32 * 2).clamp(16, 1024);
-        Monitors { pipeline, bind_group, program: Readback::new(device, [w, h], "moniteur sortie"), preview: Readback::new(device, [w, h], "moniteur aperçu"), last: Instant::now() }
+        Monitors {
+            pipeline,
+            layout,
+            bind_group,
+            program: Readback::new(device, [w, h], "moniteur timeline"),
+            preview: Readback::new(device, [w, h], "moniteur média"),
+            output: Readback::new(device, [w, h], "moniteur sortie"),
+            target: None,
+            last: Instant::now(),
+        }
     }
 }
 

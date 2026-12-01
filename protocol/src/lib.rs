@@ -143,6 +143,12 @@ pub enum Command {
         #[serde(default)]
         media: Option<String>,
     },
+    /// lecture propre du média en aperçu (visionneuse de la page Médias, comme le visualiseur de
+    /// source de Resolve) : `true` lecture, `false` pause, absent : calé sur la timeline
+    PreviewPlay {
+        #[serde(default)]
+        playing: Option<bool>,
+    },
     /// arrête le moteur (refusé pendant la lecture, sauf `force`)
     Quit {
         #[serde(default)]

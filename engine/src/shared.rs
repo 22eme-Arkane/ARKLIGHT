@@ -64,9 +64,11 @@ pub struct Shared {
     pub autopilot: Mutex<arklight_live_protocol::AutopilotState>,
     /// moniteurs de l'interface : clients connectés, dernières images (sortie, aperçu)
     pub monitor_watchers: std::sync::atomic::AtomicUsize,
-    pub monitor_frames: Mutex<[crate::monitors::MonitorFrame; 2]>,
+    pub monitor_frames: Mutex<[crate::monitors::MonitorFrame; 3]>,
     /// média en aperçu (moniteur « Aperçu ») : ouvert par le fil des commandes
     pub preview: Mutex<Option<Arc<crate::video::Clip>>>,
+    /// lecture propre de l'aperçu (sinon calé sur la timeline)
+    pub preview_clock: Mutex<PreviewClock>,
     /// filtre anti-bruit et anti-foule de l'analyse audio
     pub audio_filter: std::sync::atomic::AtomicBool,
     /// messages OSC à envoyer (scènes lancées…)
@@ -104,6 +106,7 @@ impl Shared {
             monitor_watchers: std::sync::atomic::AtomicUsize::new(0),
             monitor_frames: Mutex::new(Default::default()),
             preview: Mutex::new(None),
+            preview_clock: Mutex::new(PreviewClock::default()),
             audio_filter: std::sync::atomic::AtomicBool::new(true),
             osc_events: Mutex::new(Vec::new()),
             artnet_in: Mutex::new(Vec::new()),
@@ -304,5 +307,65 @@ impl Shared {
             dmx: lock(&self.dmx).clone(),
             video: lock(&self.video).clone(),
         }
+    }
+}
+
+/// Horloge de l'aperçu : calé sur la timeline (par défaut), ou lecture propre (lecture / pause),
+/// à la vitesse d'origine du média.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PreviewClock {
+    /// lecture propre : `Some(true)` en lecture, `Some(false)` en pause ; `None` : la timeline
+    pub own: Option<bool>,
+    /// secondes déjà jouées (en pause : la position)
+    pub held: f64,
+    pub since: Option<std::time::Instant>,
+}
+
+impl PreviewClock {
+    /// Position (en temps du clip) où lire l'aperçu, d'après les temps de la timeline `beats`.
+    pub fn beats(&self, timeline_beats: f64, clip_bpm: f64) -> f64 {
+        match self.own {
+            None => timeline_beats,
+            Some(_) => self.seconds() * clip_bpm / 60.0,
+        }
+    }
+
+    pub fn seconds(&self) -> f64 {
+        self.held + if self.own == Some(true) { self.since.map(|s| s.elapsed().as_secs_f64()).unwrap_or(0.0) } else { 0.0 }
+    }
+
+    /// Lecture, pause, ou retour au calage sur la timeline.
+    pub fn set(&mut self, playing: Option<bool>) {
+        let pos = self.seconds();
+        match playing {
+            None => *self = PreviewClock::default(),
+            Some(p) => {
+                self.held = if self.own.is_some() { pos } else { 0.0 };
+                self.own = Some(p);
+                self.since = p.then(std::time::Instant::now);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod preview_clock_tests {
+    use super::PreviewClock;
+
+    #[test]
+    fn own_playback_starts_at_zero_and_pauses() {
+        let mut c = PreviewClock::default();
+        assert_eq!(c.beats(12.0, 120.0), 12.0, "calé sur la timeline par défaut");
+        c.set(Some(false));
+        assert_eq!(c.beats(12.0, 120.0), 0.0, "lecture propre : du début");
+        c.set(Some(true));
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        c.set(Some(false));
+        let paused = c.beats(0.0, 120.0);
+        assert!(paused > 0.05 && paused < 0.5, "a avancé puis s'est arrêté : {paused}");
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        assert_eq!(c.beats(0.0, 120.0), paused, "en pause, la position ne bouge plus");
+        c.set(None);
+        assert_eq!(c.beats(7.0, 120.0), 7.0);
     }
 }

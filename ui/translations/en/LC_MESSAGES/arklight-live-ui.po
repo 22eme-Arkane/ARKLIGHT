@@ -1453,3 +1453,21 @@ msgstr "Add to patch"
 
 msgid "Double-clic : ajouter au patch (adresse libre suivante)."
 msgstr "Double-click: add to the patch (next free address)."
+
+msgid "Aperçu (image de la timeline)"
+msgstr "Preview (timeline image)"
+
+msgid "Sortie (après mapping)"
+msgstr "Output (after mapping)"
+
+msgid "Média choisi"
+msgstr "Selected media"
+
+msgid "Aller au début (Origine)"
+msgstr "Go to start (Home)"
+
+msgid "Reculer d'une mesure (J)"
+msgstr "Back one bar (J)"
+
+msgid "Avancer d'une mesure (L)"
+msgstr "Forward one bar (L)"

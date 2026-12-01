@@ -600,29 +600,46 @@ export component Inspector inherits Rectangle {
 
 /// Un moniteur : sa source au choix (Aperçu, Sortie, Simulateur 3D) et son image.
 export component MonitorView inherits Rectangle {
+    /// « program » : aperçu = image de la timeline (avant mapping) ; « output » : sortie après
+    /// mapping ; « preview » : média choisi ; « sim » : simulateur 3D
     in-out property <string> source: "program";
     in property <image> program;
+    in property <image> output;
     in property <image> preview;
     in property <bool> has-preview;
     in property <image> sim;
+    in property <bool> playing;
+    in property <string> position;
+    callback transport(string);
     out property <length> view-width: area.width;
     out property <length> view-height: area.height;
+    property <string> label: root.source == "program" ? @tr("Aperçu") : root.source == "output" ? @tr("Sortie") : root.source == "preview" ? @tr("Média choisi") : @tr("Simulateur 3D");
     background: Theme.panel;
     border-radius: Theme.radius;
     VerticalLayout {
         padding: 4px;
         spacing: 4px;
-        HorizontalLayout {
-            spacing: 3px;
+        // source : menu déroulant centré (comme le visualiseur de Resolve)
+        Rectangle {
             height: 24px;
-            for s in [{ key: "preview", label: @tr("Aperçu") }, { key: "program", label: @tr("Sortie") }, { key: "sim", label: @tr("Simulateur 3D") }]: ToolButton {
-                text: s.label;
+            source-button := Rectangle {
+                width: source-text.preferred-width + 40px;
                 height: 22px;
-                active: root.source == s.key;
-                clicked => { root.source = s.key; }
+                border-radius: Theme.radius;
+                background: source-touch.has-hover ? Theme.panel-2 : transparent;
+                source-text := Text { x: 10px; text: root.label; color: Theme.text; font-size: Theme.small; font-weight: 600; vertical-alignment: center; height: parent.height; }
+                Icon { x: source-text.x + source-text.preferred-width + 6px; y: (parent.height - self.height) / 2; width: 14px; height: 14px; name: "chevron-down"; tint: Theme.muted; }
+                source-touch := TouchArea { clicked => { source-menu.show({ x: 0, y: source-button.height }); } }
+                source-menu := ContextMenuArea {
+                    Menu {
+                        MenuItem { title: @tr("Aperçu (image de la timeline)"); activated => { root.source = "program"; } }
+                        MenuItem { title: @tr("Sortie (après mapping)"); activated => { root.source = "output"; } }
+                        MenuItem { title: @tr("Média choisi"); activated => { root.source = "preview"; } }
+                        MenuItem { title: @tr("Simulateur 3D"); activated => { root.source = "sim"; } }
+                    }
+                }
             }
-            Rectangle { horizontal-stretch: 1; }
-            if root.source == "program": Text { text: @tr("● sortie"); color: Theme.accent-2; font-size: Theme.tiny; vertical-alignment: center; }
+            if root.source == "output": Text { x: parent.width - self.width - 6px; text: @tr("● sortie"); color: Theme.accent-2; font-size: Theme.tiny; vertical-alignment: center; height: parent.height; }
         }
         area := Rectangle {
             background: Theme.output-bg;
@@ -632,7 +649,7 @@ export component MonitorView inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
                 image-fit: contain;
-                source: root.source == "program" ? root.program : root.source == "preview" ? root.preview : root.sim;
+                source: root.source == "program" ? root.program : root.source == "output" ? root.output : root.source == "preview" ? root.preview : root.sim;
             }
             if root.source == "preview" && !root.has-preview: Text {
                 text: @tr("Choisis un clip, une case ou un média pour le voir ici sans toucher à la sortie.");
@@ -643,14 +660,29 @@ export component MonitorView inherits Rectangle {
                 width: parent.width - 40px;
             }
         }
+        // transport sous l'image (comme sous les visualiseurs de Resolve)
+        HorizontalLayout {
+            height: 26px;
+            spacing: 2px;
+            alignment: center;
+            ToolButton { icon: "tr-start"; height: 24px; tip: @tr("Aller au début (Origine)"); clicked => { root.transport("play.start"); } }
+            ToolButton { icon: "tr-back"; height: 24px; tip: @tr("Reculer d'une mesure (J)"); clicked => { root.transport("play.back"); } }
+            ToolButton { icon: root.playing ? "pause" : "play"; height: 24px; active: root.playing; tip: @tr("Lecture / pause (Espace)"); clicked => { root.transport("play.toggle"); } }
+            ToolButton { icon: "tr-forward"; height: 24px; tip: @tr("Avancer d'une mesure (L)"); clicked => { root.transport("play.forward"); } }
+            Text { text: root.position; color: Theme.muted; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; width: 80px; horizontal-alignment: center; }
+        }
     }
 }
 
 /// Deux moniteurs côte à côte (Resolume : aperçu à gauche, sortie à droite).
 export component MonitorRow inherits Rectangle {
-    in-out property <string> left-source: "preview";
-    in-out property <string> right-source: "program";
+    in-out property <string> left-source: "program";
+    in-out property <string> right-source: "output";
     in property <image> program;
+    in property <image> output;
+    in property <bool> playing;
+    in property <string> position;
+    callback transport(string);
     in property <image> preview;
     in property <bool> has-preview;
     in property <image> sim;
@@ -662,8 +694,8 @@ export component MonitorRow inherits Rectangle {
     HorizontalLayout {
         padding: 6px;
         spacing: 6px;
-        left := MonitorView { source <=> root.left-source; program: root.program; preview: root.preview; has-preview: root.has-preview; sim: root.sim; }
-        right := MonitorView { source <=> root.right-source; program: root.program; preview: root.preview; has-preview: root.has-preview; sim: root.sim; }
+        left := MonitorView { source <=> root.left-source; program: root.program; output: root.output; preview: root.preview; has-preview: root.has-preview; sim: root.sim; playing: root.playing; position: root.position; transport(c) => { root.transport(c); } }
+        right := MonitorView { source <=> root.right-source; program: root.program; output: root.output; preview: root.preview; has-preview: root.has-preview; sim: root.sim; playing: root.playing; position: root.position; transport(c) => { root.transport(c); } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
 }

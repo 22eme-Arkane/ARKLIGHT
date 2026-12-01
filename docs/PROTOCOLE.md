@@ -199,7 +199,7 @@ même ordinateur), `--link-ip IP` (interface d'Ableton Link).
 Port local à part : **port des commandes + 3** (47813 par défaut), sur 127.0.0.1 seulement. Tant
 qu'un client y est connecté, le moteur relit 25 fois par seconde, sans attendre la carte
 graphique, une image réduite de la sortie (canvas, 512 points de large) et le rendu du média en
-aperçu (`set_preview`), et les envoie : `ALMF`, source (u32 : 0 sortie, 1 aperçu), largeur,
+aperçu (`set_preview`), et l'image de la sortie après mapping (surfaces de la première sortie), et les envoie : `ALMF`, source (u32 : 0 timeline / canvas, 1 média en aperçu, 2 sortie après mapping), largeur,
 hauteur (u32), numéro (u64), tous en petit-boutien, puis largeur × hauteur × 4 octets RVBA.
 Sans client, rien n'est relu.
 

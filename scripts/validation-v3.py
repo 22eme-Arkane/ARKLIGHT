@@ -216,9 +216,15 @@ if sock is None:
     check("Moteur joignable", False, "pas de réponse")
 else:
     sock.sendall(b'{"cmd":"hello","client":"validation-v3","version":"0","protocol":3}\n')
-    pause(3)
-    st = state()
-    outputs = st.get("video", {}).get("output", "")
+    # fenêtres de sortie : annoncées quand la carte graphique est prête (quelques secondes ;
+    # davantage si l'ordinateur est chargé), jusqu'à 15 s
+    st, outputs = {}, ""
+    for _ in range(30):
+        pause(0.5)
+        st = state()
+        outputs = st.get("video", {}).get("output", "")
+        if outputs:
+            break
     check("Une fenêtre par sortie du mapping", all(o["name"] in outputs for o in mapping.get("outputs", [])), outputs)
     sock.sendall(b'{"cmd":"action","action":{"type":"set_test_pattern","on":true}}\n')
     pause(DURATION / 2)

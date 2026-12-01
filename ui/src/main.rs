@@ -511,6 +511,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     // panneaux de la page Timeline : chutier, effets, inspecteur, dépôts, clics droits
     app.on_media_drag_data(|path| inspector::drag_data(&path));
+    on_edit!(on_media_preview_play, |a, l, playing| monitors::preview_play(&a, &l, playing));
     {
         let weak = app.as_weak();
         app.on_fixture_search(move |t| {
@@ -627,7 +628,8 @@ fn main() -> Result<(), slint::PlatformError> {
         sim_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(33), move || {
             if let Some(app) = weak.upgrade() {
                 simulator::tick(&app);
-                let shown = app.get_monitors_open() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer");
+                // images des moniteurs : pages avec moniteurs, et visionneuse de la page Médias
+                let shown = (app.get_monitors_open() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer")) || app.get_current_page() == "media";
                 monitors::WATCH.store(shown, std::sync::atomic::Ordering::Relaxed);
                 n = n.wrapping_add(1);
                 if n % 3 == 0 && (shown || app.get_current_page() == "media") {

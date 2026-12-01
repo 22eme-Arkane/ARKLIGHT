@@ -152,7 +152,10 @@ fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &
                 }
             });
             *lock(&shared.preview) = clip;
+            // nouveau média : calé sur la timeline jusqu'à une demande de lecture propre
+            lock(&shared.preview_clock).set(None);
         }
+        Command::PreviewPlay { playing } => lock(&shared.preview_clock).set(playing),
         Command::Quit { force } => {
             if shared.transport().playing && !force {
                 send(stream, &Message::Error { message: "lecture en cours : arrêt du moteur refusé".into() })?;

@@ -70,11 +70,13 @@ fn receive(mut stream: TcpStream, weak: &slint::Weak<AppWindow>) -> std::io::Res
         let _ = weak.upgrade_in_event_loop(move |app| {
             let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);
             let image = Image::from_rgba8(buffer);
-            if source == 0 {
-                app.set_monitor_program(image);
-            } else {
-                app.set_monitor_preview(image);
-                app.set_monitor_has_preview(true);
+            match source {
+                0 => app.set_monitor_program(image),
+                2 => app.set_monitor_output(image),
+                _ => {
+                    app.set_monitor_preview(image);
+                    app.set_monitor_has_preview(true);
+                }
             }
         });
     }
@@ -95,8 +97,20 @@ pub fn sync_preview(app: &AppWindow, link: &crate::engine_link::EngineLink) {
         if wanted.is_none() {
             app.set_monitor_has_preview(false);
         }
+        let own = wanted.is_some() && app.get_current_page() == "media";
         link.send(Command::SetPreview { media: wanted });
+        // page Médias : la visionneuse a sa propre lecture, en pause sur la première image
+        app.set_media_preview_playing(false);
+        if own {
+            link.send(Command::PreviewPlay { playing: Some(false) });
+        }
     }
+}
+
+/// Lecture / pause de la visionneuse de la page Médias (sans toucher à la sortie).
+pub fn preview_play(app: &AppWindow, link: &crate::engine_link::EngineLink, playing: bool) {
+    app.set_media_preview_playing(playing);
+    link.send(Command::PreviewPlay { playing: Some(playing) });
 }
 
 /// Oublie l'aperçu envoyé (nouvelle connexion au moteur : il faut le redemander).

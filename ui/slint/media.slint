@@ -27,6 +27,11 @@ export struct StorageEntry {
 }
 
 export component MediaPage inherits Rectangle {
+    /// visionneuse : image du média choisi (moteur), lecture propre
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <bool> preview-playing;
+    callback preview-play(bool);
     in property <[MediaRow]> rows;
     in-out property <int> selected: -1;
     /// FFmpeg trouvé sur l'ordinateur (avec l'encodeur HAP), sinon pourquoi
@@ -171,13 +176,29 @@ export component MediaPage inherits Rectangle {
                 if root.has-selection: HorizontalLayout {
                     padding: 18px;
                     spacing: 18px;
+                    // visionneuse (comme le visualiseur de source de Resolve) : clic ou bouton lecture
                     Rectangle {
                         width: 320px;
                         border-radius: 6px;
                         background: Theme.output-bg;
                         border-width: 1px;
                         border-color: Theme.line;
-                        Icon { width: 48px; height: 48px; name: "video-clip"; opacity: 0.4; }
+                        clip: true;
+                        if root.has-preview: Image { width: parent.width; height: parent.height; image-fit: contain; source: root.preview; }
+                        if !root.has-preview: Icon { width: 48px; height: 48px; name: "video-clip"; opacity: 0.4; }
+                        TouchArea { clicked => { root.preview-play(!root.preview-playing); } }
+                        Rectangle {
+                            x: 8px;
+                            y: parent.height - self.height - 8px;
+                            width: 34px;
+                            height: 28px;
+                            border-radius: Theme.radius;
+                            background: Theme.panel.with-alpha(0.85);
+                            border-width: 1px;
+                            border-color: root.preview-playing ? Theme.accent : Theme.line-bright;
+                            Icon { width: 16px; height: 16px; name: root.preview-playing ? "pause" : "play"; tint: Theme.text; }
+                            TouchArea { clicked => { root.preview-play(!root.preview-playing); } }
+                        }
                     }
                     VerticalLayout {
                         spacing: 8px;

@@ -1,8 +1,8 @@
-//! Moniteurs de l'interface (façon Resolume) : petites images de la sortie (« programme ») et du
-//! média en aperçu, envoyées sur un port local à part (port des commandes + 3, 47813 par défaut),
-//! seulement quand un moniteur est affiché (l'interface s'y connecte alors).
+//! Moniteurs de l'interface (façon Resolume) : petites images de la timeline (canvas, avant
+//! mapping), du média en aperçu et de la sortie après mapping, envoyées sur un port local à part
+//! (port des commandes + 3, 47813 par défaut), seulement quand un moniteur est affiché.
 //!
-//! Chaque image : « ALMF », source (0 sortie, 1 aperçu), largeur, hauteur (u32, petit-boutien),
+//! Chaque image : « ALMF », source (0 timeline, 1 média, 2 sortie après mapping), largeur, hauteur (u32, petit-boutien),
 //! numéro (u64), puis largeur × hauteur × 4 octets RVBA. Le rendu ne fait que copier l'image dans
 //! `Shared` (relue sans attendre la carte graphique) ; ce fil l'envoie, 25 fois par seconde au plus.
 
@@ -43,11 +43,11 @@ pub fn serve(listener: TcpListener, shared: Arc<Shared>) {
 fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     stream.set_nodelay(true)?;
     stream.set_write_timeout(Some(Duration::from_secs(2)))?;
-    let mut sent = [0u64; 2];
+    let mut sent = [0u64; 3];
     let mut header = Vec::with_capacity(24);
     while !shared.quitting() {
         std::thread::sleep(Duration::from_millis(40));
-        for source in 0..2 {
+        for source in 0..3 {
             let frame = lock(&shared.monitor_frames)[source].clone();
             if frame.seq == sent[source] || frame.rgba.is_empty() {
                 continue;

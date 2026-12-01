@@ -53,6 +53,36 @@ export component TipTimer {
     }
 }
 
+/// Poignée entre deux panneaux (comme dans Resolve) : `vertical` = barre verticale qui change une
+/// largeur, sinon barre horizontale qui change une hauteur. `moved` donne le déplacement depuis
+/// l'appel précédent (le panneau redimensionné déplace la poignée avec lui) ; `released` : fin.
+export component Splitter inherits Rectangle {
+    in property <bool> vertical: true;
+    callback moved(length);
+    callback released;
+    // épaisseur fixe de 5 points ; l'autre sens s'étire avec la mise en page
+    min-width: root.vertical ? 5px : 0px;
+    max-width: root.vertical ? 5px : 100000px;
+    min-height: root.vertical ? 0px : 5px;
+    max-height: root.vertical ? 100000px : 5px;
+    horizontal-stretch: root.vertical ? 0 : 1;
+    vertical-stretch: root.vertical ? 1 : 0;
+    background: touch.pressed ? Theme.accent : (touch.has-hover ? Theme.line-bright : transparent);
+    touch := TouchArea {
+        mouse-cursor: root.vertical ? MouseCursor.ew-resize : MouseCursor.ns-resize;
+        moved => {
+            if (self.pressed) {
+                root.moved(root.vertical ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y);
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up) {
+                root.released();
+            }
+        }
+    }
+}
+
 export global Keys {
     in-out property <bool> typing;
     in-out property <string> capturing;
@@ -207,6 +237,35 @@ export component ToolButton inherits Rectangle {
         enabled: root.enabled;
         clicked => { root.clicked(); }
     }
+}
+
+/// Bouton d'un panneau (barre du haut, comme dans Resolve) : icône et libellé, allumé quand le
+/// panneau est ouvert.
+export component PanelButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> active;
+    in property <string> tip;
+    callback clicked;
+    height: 30px;
+    border-radius: Theme.radius;
+    background: touch.pressed ? Theme.panel-3 : (touch.has-hover ? Theme.panel-2 : transparent);
+    accessible-role: button;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Icon { width: 18px; height: 18px; name: root.icon; tint: root.active ? Theme.accent : Theme.muted; faded: !root.active; }
+        }
+        Text { text: root.text; color: root.active ? Theme.accent : Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+    }
+    // trait sous le bouton quand le panneau est ouvert
+    if root.active: Rectangle { y: parent.height - 2px; height: 2px; background: Theme.accent; border-radius: 1px; }
+    TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
+    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 /// Page de la barre de navigation du bas : icône au-dessus d'un libellé court,

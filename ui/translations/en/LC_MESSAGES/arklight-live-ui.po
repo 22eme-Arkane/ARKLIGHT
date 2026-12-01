@@ -1363,3 +1363,24 @@ msgstr "Add a title track"
 
 msgid "Suivi de la lecture coupé"
 msgstr "Playback follow off"
+
+msgid "Moniteurs"
+msgstr "Monitors"
+
+msgid "Masters"
+msgstr "Masters"
+
+msgid "Chutier des médias du show (Ctrl+1)"
+msgstr "The show's media pool (Ctrl+1)"
+
+msgid "Effets vidéo à glisser ou double-cliquer sur un clip"
+msgstr "Video effects to drag or double-click onto a clip"
+
+msgid "Moniteurs Aperçu et Sortie au-dessus de la page (Ctrl+3)"
+msgstr "Preview and Output monitors above the page (Ctrl+3)"
+
+msgid "Inspecteur de l'élément choisi (Ctrl+2)"
+msgstr "Inspector of the selected item (Ctrl+2)"
+
+msgid "Masters vidéo et lumière, crossfader, strobe, flash, noir (Ctrl+5)"
+msgstr "Video and light masters, crossfader, strobe, flash, blackout (Ctrl+5)"

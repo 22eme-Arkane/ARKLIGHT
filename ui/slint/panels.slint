@@ -147,7 +147,8 @@ export component LeftPanel inherits Rectangle {
     callback item-menu(string, string);
     callback add-effect(string);
     callback close;
-    width: 280px;
+    in property <length> panel-width: 280px;
+    width: root.panel-width;
     background: Theme.panel;
     Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
     VerticalLayout {
@@ -285,7 +286,8 @@ export component Inspector inherits Rectangle {
     in property <[InspFixture]> fixtures;
     callback edit(string, string);
     callback close;
-    width: 320px;
+    in property <length> panel-width: 320px;
+    width: root.panel-width;
     background: Theme.panel;
     Rectangle { x: 0; width: 1px; background: Theme.line; }
     // clic dans le vide de l'inspecteur : le champ de texte rend le clavier (et applique le texte)

@@ -30,6 +30,29 @@ pub struct Settings {
     /// quand même l'image pour les moniteurs
     #[serde(default = "yes")]
     pub video_output: bool,
+    /// tailles des panneaux (points) et masters affichés : mémorisés d'une séance à l'autre
+    #[serde(default = "left_width")]
+    pub left_width: f32,
+    #[serde(default = "insp_width")]
+    pub insp_width: f32,
+    #[serde(default = "monitors_height")]
+    pub monitors_height: f32,
+    #[serde(default = "yes")]
+    pub masters: bool,
+    #[serde(default = "yes")]
+    pub monitors: bool,
+}
+
+fn left_width() -> f32 {
+    280.0
+}
+
+fn insp_width() -> f32 {
+    320.0
+}
+
+fn monitors_height() -> f32 {
+    280.0
 }
 
 fn yes() -> bool {

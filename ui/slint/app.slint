@@ -5,7 +5,7 @@
 // (timeline pour l'instant), barre d'état, puis barre de navigation EN BAS avec icônes,
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
-import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip } from "theme.slint";
+import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton } from "theme.slint";
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
@@ -326,6 +326,11 @@ export component AppWindow inherits Window {
     /// fenêtre de sortie vidéo du moteur ouverte (Affichage → Sortie vidéo)
     in-out property <bool> video-output-on: true;
     in-out property <length> monitors-height: 280px;
+    /// largeurs des panneaux (poignées) et masters affichés ; mémorisés (`panels-changed`)
+    in-out property <length> left-width: 280px;
+    in-out property <length> insp-width: 320px;
+    in-out property <bool> masters-open: true;
+    callback panels-changed;
     in-out property <string> monitor-left: "preview";
     in-out property <string> monitor-right: "program";
     in property <image> monitor-program;
@@ -679,6 +684,21 @@ export component AppWindow inherits Window {
                     alignment: center;
                     Image { source: @image-url("logo.png"); width: 24px; height: 24px; }
                 }
+                Rectangle { width: 6px; }
+                // panneaux (comme dans Resolve) : les boutons montrent ce qui est ouvert
+                property <bool> work-page: root.current-page == "timeline" || root.current-page == "live" || root.current-page == "sequencer";
+                if self.work-page && root.current-page != "sequencer": VerticalLayout {
+                    alignment: center;
+                    PanelButton { icon: "nav-media"; text: @tr("Médias"); active: root.left-panel && (root.current-page == "live" || root.left-tab == "media"); tip: @tr("Chutier des médias du show (Ctrl+1)"); clicked => { root.command("view.media"); } }
+                }
+                if root.current-page == "timeline": VerticalLayout {
+                    alignment: center;
+                    PanelButton { icon: "layers"; text: @tr("Effets"); active: root.left-panel && root.left-tab == "effects"; tip: @tr("Effets vidéo à glisser ou double-cliquer sur un clip"); clicked => { root.command("view.effects"); } }
+                }
+                if self.work-page: VerticalLayout {
+                    alignment: center;
+                    PanelButton { icon: "fullscreen"; text: @tr("Moniteurs"); active: root.monitors-open; tip: @tr("Moniteurs Aperçu et Sortie au-dessus de la page (Ctrl+3)"); clicked => { root.command("view.monitors"); } }
+                }
                 Rectangle { horizontal-stretch: 1; }
                 // Transport : l'état affiché est toujours celui du moteur
                 VerticalLayout {
@@ -747,6 +767,15 @@ export component AppWindow inherits Window {
                     alignment: center;
                     ToolButton { tip: @tr("Noir général : coupe la lumière et la vidéo en sortie (B)"); text: @tr("NOIR"); active: root.blackout; enabled: root.engine-connected; clicked => { root.action("blackout"); } }
                 }
+                if root.current-page == "timeline" || root.current-page == "live": Rectangle { width: 1px; background: Theme.line; }
+                if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
+                    alignment: center;
+                    PanelButton { icon: "exposure"; text: @tr("Inspecteur"); active: root.inspector-open; tip: @tr("Inspecteur de l'élément choisi (Ctrl+2)"); clicked => { root.command("view.inspector"); } }
+                }
+                if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
+                    alignment: center;
+                    PanelButton { icon: "blackout"; text: @tr("Masters"); active: root.masters-open; tip: @tr("Masters vidéo et lumière, crossfader, strobe, flash, noir (Ctrl+5)"); clicked => { root.command("view.masters"); } }
+                }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         }
@@ -783,6 +812,11 @@ export component AppWindow inherits Window {
                     import => { root.command("file.import"); }
                     item-menu(a, p) => { root.bin-menu(a, p); }
                     close => { root.command("view.left_panel"); }
+                    panel-width: root.left-width;
+                }
+                if root.left-panel: Splitter {
+                    moved(d) => { root.left-width = clamp(root.left-width + d, 200px, 640px); }
+                    released => { root.panels-changed(); }
                 }
             VerticalLayout {
             horizontal-stretch: 1;
@@ -799,10 +833,15 @@ export component AppWindow inherits Window {
                 changed sim-width => { root.sim-monitor-width = self.sim-width; }
                 changed sim-height => { root.sim-monitor-height = self.sim-height; }
             }
+            if root.monitors-open: Splitter {
+                vertical: false;
+                moved(d) => { root.monitors-height = clamp(root.monitors-height + d, 120px, root.height * 0.7); }
+                released => { root.panels-changed(); }
+            }
             LivePage {
                 vertical-stretch: 1;
                 // largeur de la fenêtre moins le chutier et les masters (la grille en dépend)
-                available-width: root.width - (root.left-panel ? 280px : 0px) - 118px;
+                available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px);
                 left-open <=> root.left-panel;
                 inspector-open <=> root.inspector-open;
                 drop-media(t, sc, d) => { root.live-drop(t, sc, d); }
@@ -900,6 +939,11 @@ export component AppWindow inherits Window {
                 changed shows-sim => { root.sim-monitor = self.shows-sim; }
                 changed sim-width => { root.sim-monitor-width = self.sim-width; }
                 changed sim-height => { root.sim-monitor-height = self.sim-height; }
+            }
+            if root.monitors-open: Splitter {
+                vertical: false;
+                moved(d) => { root.monitors-height = clamp(root.monitors-height + d, 120px, root.height * 0.7); }
+                released => { root.panels-changed(); }
             }
             SequencerPage {
                 vertical-stretch: 1;
@@ -1009,6 +1053,11 @@ export component AppWindow inherits Window {
                     item-menu(a, p) => { root.bin-menu(a, p); }
                     add-effect(id) => { root.insp-edit("add_effect", id); }
                     close => { root.command("view.left_panel"); }
+                    panel-width: root.left-width;
+                }
+                if root.left-panel: Splitter {
+                    moved(d) => { root.left-width = clamp(root.left-width + d, 200px, 640px); }
+                    released => { root.panels-changed(); }
                 }
                 VerticalLayout {
                 horizontal-stretch: 1;
@@ -1024,6 +1073,11 @@ export component AppWindow inherits Window {
                     changed shows-sim => { root.sim-monitor = self.shows-sim; }
                     changed sim-width => { root.sim-monitor-width = self.sim-width; }
                     changed sim-height => { root.sim-monitor-height = self.sim-height; }
+                }
+                if root.monitors-open: Splitter {
+                    vertical: false;
+                    moved(d) => { root.monitors-height = clamp(root.monitors-height + d, 120px, root.height * 0.7); }
+                    released => { root.panels-changed(); }
                 }
                 Timeline {
                     vertical-stretch: 1;
@@ -1054,7 +1108,12 @@ export component AppWindow inherits Window {
                     drop-data(t, d, b) => { root.drop-data(t, d, b); }
                 }
                 }
+                if root.inspector-open: Splitter {
+                    moved(d) => { root.insp-width = clamp(root.insp-width - d, 240px, 640px); }
+                    released => { root.panels-changed(); }
+                }
                 if root.inspector-open: Inspector {
+                    panel-width: root.insp-width;
                     view: root.inspector-view;
                     fixtures: root.insp-fixtures;
                     edit(f, v) => { root.insp-edit(f, v); }
@@ -1064,7 +1123,7 @@ export component AppWindow inherits Window {
             }
         }
         // masters toujours visibles pendant le jeu (pages Timeline et Live)
-        if root.current-page == "timeline" || root.current-page == "live": MastersStrip {
+        if root.masters-open && (root.current-page == "timeline" || root.current-page == "live"): MastersStrip {
             video: root.master-video;
             light: root.master-light;
             crossfade: root.master-crossfade;

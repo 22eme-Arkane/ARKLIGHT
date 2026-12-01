@@ -164,6 +164,18 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         "view.inspector" => app.set_inspector_open(!app.get_inspector_open()),
         "view.monitors" => app.set_monitors_open(!app.get_monitors_open()),
         "view.follow" => app.set_tl_follow(!app.get_tl_follow()),
+        "view.masters" => app.set_masters_open(!app.get_masters_open()),
+        // boutons Médias / Effets : ouvrent le panneau sur cet onglet, ou le ferment s'il y est déjà
+        "view.media" | "view.effects" => {
+            let tab = if id == "view.media" { "media" } else { "effects" };
+            let on_tab = app.get_current_page() == "live" || app.get_left_tab() == tab;
+            if app.get_left_panel() && on_tab {
+                app.set_left_panel(false);
+            } else {
+                app.set_left_tab(tab.into());
+                app.set_left_panel(true);
+            }
+        }
         "view.video_output" => {
             let on = !app.get_video_output_on();
             app.set_video_output_on(on);

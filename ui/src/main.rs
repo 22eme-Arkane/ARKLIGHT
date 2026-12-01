@@ -388,8 +388,25 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     // ── commandes (menu, raccourcis, clics droits), projets, saisie d'un nom ──
     let ctx = commands::Ctx { link: link.clone(), settings: settings.clone() };
-    app.set_left_panel(settings.borrow().left_panel);
-    app.set_inspector_open(settings.borrow().inspector);
+    {
+        let s = settings.borrow();
+        app.set_left_panel(s.left_panel);
+        app.set_inspector_open(s.inspector);
+        app.set_left_width(s.left_width.clamp(200.0, 640.0));
+        app.set_insp_width(s.insp_width.clamp(240.0, 640.0));
+        app.set_monitors_height(s.monitors_height.clamp(120.0, 900.0));
+        app.set_masters_open(s.masters);
+        app.set_monitors_open(s.monitors);
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_panels_changed(move || {
+            if let Some(app) = weak.upgrade() {
+                remember_panels(&app, &ctx);
+            }
+        });
+    }
     {
         let ctx = ctx.clone();
         let weak = app.as_weak();
@@ -624,11 +641,12 @@ pub fn ask_name(app: &AppWindow, kind: &str, arg: &str, title: &slint::SharedStr
 }
 
 /// Panneaux repliés ou ouverts : retenus d'une session à l'autre.
+/// Panneaux ouverts et leurs tailles, mémorisés quand ils changent.
 fn remember_panels(app: &AppWindow, ctx: &commands::Ctx) {
     let mut s = ctx.settings.borrow_mut();
-    if s.left_panel != app.get_left_panel() || s.inspector != app.get_inspector_open() {
-        s.left_panel = app.get_left_panel();
-        s.inspector = app.get_inspector_open();
+    let now = (app.get_left_panel(), app.get_inspector_open(), app.get_left_width(), app.get_insp_width(), app.get_monitors_height(), app.get_masters_open(), app.get_monitors_open());
+    if now != (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors) {
+        (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors) = now;
         s.save();
     }
 }

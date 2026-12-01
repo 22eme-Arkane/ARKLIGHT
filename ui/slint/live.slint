@@ -460,8 +460,6 @@ export component LivePage inherits Rectangle {
                 Rectangle { horizontal-stretch: 1; }
                 VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une piste vidéo (une colonne de la grille)."); text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } } }
                 VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une piste lumière (une colonne de la grille)."); text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } } }
-                VerticalLayout { alignment: center; ToolButton { tip: @tr("Afficher / masquer le chutier des médias."); text: @tr("Médias"); active: root.left-open; clicked => { root.left-open = !root.left-open; } } }
-                VerticalLayout { alignment: center; ToolButton { tip: @tr("Afficher / masquer l'inspecteur de la case choisie."); text: @tr("Inspecteur"); active: root.inspector-open; clicked => { root.inspector-open = !root.inspector-open; } } }
             }
 
             if root.scenes.length == 0: Text {

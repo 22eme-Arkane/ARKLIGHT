@@ -1240,3 +1240,15 @@ msgstr "Add the selection to the show ({})"
 
 msgid "Clic : choisir · Ctrl+clic, Maj+clic : plusieurs · double-clic ou glisser vers le chutier, la timeline ou une case Live : ajouter."
 msgstr "Click: select · Ctrl+click, Shift+click: several · double-click or drag to the media pool, the timeline or a Live slot: add."
+
+msgid "Afficher / masquer le panneau Médias / Effets"
+msgstr "Show / hide the Media / Effects panel"
+
+msgid "Afficher / masquer l'inspecteur"
+msgstr "Show / hide the inspector"
+
+msgid "Afficher / masquer les moniteurs"
+msgstr "Show / hide the monitors"
+
+msgid "Ouvrir / fermer la sortie vidéo"
+msgstr "Open / close the video output"

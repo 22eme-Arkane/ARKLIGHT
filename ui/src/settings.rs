@@ -37,13 +37,23 @@ fn yes() -> bool {
 }
 
 fn path() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(APP_DIR).join("settings.json"))
+    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(dir_name()).join("settings.json"))
+}
+
+/// Dossier des réglages : celui de la version en service, ou un dossier à part pour une
+/// interface d'essai (port de commandes changé par `ARKLIGHT_LIVE_PORT`) : les essais ne touchent
+/// jamais aux réglages de l'utilisateur.
+fn dir_name() -> String {
+    if crate::engine_link::port() == arklight_live_protocol::PORT { APP_DIR.to_string() } else { format!("{APP_DIR} (essai)") }
 }
 
 impl Settings {
     /// Réglages enregistrés ; fichier absent ou abîmé : réglages par défaut.
     pub fn load() -> Settings {
-        path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+        // fichier absent : « {} » lu comme un fichier vide, pour que les valeurs par défaut des
+        // champs (panneaux ouverts…) s'appliquent, et pas celles de `Default` (tout à faux)
+        let text = path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_else(|| "{}".into());
+        serde_json::from_str(&text).or_else(|_| serde_json::from_str("{}")).unwrap_or_default()
     }
 
     /// Enregistre (écriture dans un fichier temporaire puis remplacement : jamais de fichier à moitié écrit).
@@ -57,5 +67,14 @@ impl Settings {
         if std::fs::write(&tmp, json).is_ok() {
             let _ = std::fs::rename(&tmp, &p);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn panels_are_open_without_a_settings_file() {
+        let s: super::Settings = serde_json::from_str("{}").unwrap_or_default();
+        assert!(s.left_panel && s.inspector && s.video_output);
     }
 }

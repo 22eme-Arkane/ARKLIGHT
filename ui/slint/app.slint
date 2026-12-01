@@ -421,12 +421,15 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Zoom arrière"); activated => { root.command("view.zoom_out"); } }
             MenuItem { title: @tr("Ajuster le zoom au show"); activated => { root.command("view.zoom_fit"); } }
             MenuSeparator {}
-            MenuItem { title: @tr("Panneau Médias / Effets"); checkable: true; checked: root.left-panel; activated => { root.command("view.left_panel"); } }
-            MenuItem { title: @tr("Inspecteur"); checkable: true; checked: root.inspector-open; activated => { root.command("view.inspector"); } }
-            MenuItem { title: @tr("Moniteurs (aperçu, sortie)"); checkable: true; checked: root.monitors-open; activated => { root.command("view.monitors"); } }
-            MenuItem { title: @tr("Sortie vidéo"); checkable: true; checked: root.video-output-on; activated => { root.command("view.video_output"); } }
+            // éléments fixes (sans coche qui change) : chaque changement du menu natif le fait
+            // reconstruire par Windows, et toute la fenêtre clignote en blanc
+            MenuItem { title: @tr("Afficher / masquer le panneau Médias / Effets"); activated => { root.command("view.left_panel"); } }
+            MenuItem { title: @tr("Afficher / masquer l'inspecteur"); activated => { root.command("view.inspector"); } }
+            MenuItem { title: @tr("Afficher / masquer les moniteurs"); activated => { root.command("view.monitors"); } }
+            MenuItem { title: @tr("Ouvrir / fermer la sortie vidéo"); activated => { root.command("view.video_output"); } }
             MenuSeparator {}
-            MenuItem { title: Theme.light ? @tr("Apparence sombre") : @tr("Apparence claire"); activated => { Theme.light = !Theme.light; root.appearance-changed(Theme.light); } }
+            MenuItem { title: @tr("Apparence sombre"); activated => { Theme.light = false; root.appearance-changed(false); } }
+            MenuItem { title: @tr("Apparence claire"); activated => { Theme.light = true; root.appearance-changed(true); } }
         }
         Menu {
             title: @tr("Pages");

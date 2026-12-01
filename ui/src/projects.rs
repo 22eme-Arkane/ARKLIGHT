@@ -124,8 +124,7 @@ fn safe_name(name: &str) -> String {
 }
 
 /// Dossier libre pour `name` dans le dossier des projets (« Nom », « Nom 2 »…).
-fn free_folder(name: &str) -> PathBuf {
-    let base = projects_dir();
+fn free_folder(base: &Path, name: &str) -> PathBuf {
     let mut n = 1;
     loop {
         let folder = if n == 1 { base.join(name) } else { base.join(format!("{name} {n}")) };
@@ -142,7 +141,9 @@ pub fn create(app: &AppWindow, ctx: &Ctx, name: &str) {
         return;
     }
     let name = safe_name(name);
-    let folder = free_folder(&name);
+    // dossier de destination choisi (proposé : Documents\ARKLIGHT LIVE) ; Annuler : rien n'est créé
+    let Some(base) = rfd::FileDialog::new().set_title("Dossier où créer le projet").set_directory(projects_dir()).pick_folder() else { return };
+    let folder = free_folder(&base, &name);
     let stem = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name);
     let path = folder.join(format!("{stem}.json"));
     let result = std::fs::create_dir_all(&folder).map_err(|e| e.to_string()).and_then(|_| show_view::create_at(app, &ctx.link, &path, &stem));
@@ -170,7 +171,9 @@ pub fn card_action(app: &AppWindow, ctx: &Ctx, action: &str, path: &str, arg: &s
         }
         "duplicate" => {
             let stem = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let folder = free_folder(&format!("{stem} (copie)"));
+            // la copie va à côté du dossier du projet d'origine
+            let base = p.parent().and_then(Path::parent).map(Path::to_path_buf).unwrap_or_else(projects_dir);
+            let folder = free_folder(&base, &format!("{stem} (copie)"));
             let new_stem = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let target = folder.join(format!("{new_stem}.json"));
             let copied = std::fs::create_dir_all(&folder).and_then(|_| std::fs::copy(&p, &target)).map(|_| {

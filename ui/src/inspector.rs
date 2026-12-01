@@ -393,17 +393,6 @@ pub fn dropped_paths(data: &slint::DataTransfer) -> Vec<String> {
     }
 }
 
-/// Vidéos pas encore en HAP : acceptées, mais le moteur ne les lit qu'optimisées.
-pub fn warn_not_hap(app: &AppWindow, paths: &[String]) {
-    let not_hap: Vec<&String> = paths.iter().filter(|p| !arklight_live_media::probe(Path::new(p)).is_ok_and(|i| i.hap)).collect();
-    if let Some(first) = not_hap.first() {
-        let name = Path::new(first).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        app.set_engine_error(
-            format!("{name}{} : pas en HAP — « Générer un média optimisé » (page Médias) pour le lire en direct", if not_hap.len() > 1 { format!(" et {} autre(s)", not_hap.len() - 1) } else { String::new() }).into(),
-        );
-    }
-}
-
 /// Médias déposés sur une piste vidéo, à `beat` (calé sur le temps), les uns après les autres.
 pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint::DataTransfer, beat: f64) {
     // projecteur glissé du panneau Projecteurs sur une piste lumière : une cue pour lui
@@ -418,7 +407,7 @@ pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint:
     for path in &paths {
         at += place_media(app, link, track, path, at);
     }
-    warn_not_hap(app, &paths);
+    crate::optimize::imported(app, link, &paths);
 }
 
 /// Pose un média sur une piste vidéo (ajouté aux médias du show s'il n'y est pas) ; rend la
@@ -457,7 +446,7 @@ pub fn files_dropped(app: &AppWindow, link: &EngineLink, paths: &[std::path::Pat
     let mut accepted = Vec::new();
     for p in paths {
         if !crate::os_drop::is_video(p) {
-            app.set_engine_error(format!("{} : pas une vidéo", p.display()).into());
+            app.set_engine_error(format!("{} : format non pris en charge", p.display()).into());
             continue;
         }
         let path = p.to_string_lossy().into_owned();
@@ -476,7 +465,7 @@ pub fn files_dropped(app: &AppWindow, link: &EngineLink, paths: &[std::path::Pat
             }
         });
     }
-    warn_not_hap(app, &accepted);
+    crate::optimize::imported(app, link, &accepted);
 }
 
 /// Clic droit dans le chutier.

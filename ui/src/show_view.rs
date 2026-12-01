@@ -80,7 +80,7 @@ fn color(rgb: [f64; 3]) -> Color {
     Color::from_rgb_u8(c(rgb[0]), c(rgb[1]), c(rgb[2]))
 }
 
-fn file_name(media: &str) -> String {
+pub fn file_name(media: &str) -> String {
     Path::new(media).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| media.to_string())
 }
 
@@ -325,6 +325,8 @@ pub fn open(app: &AppWindow, link: &EngineLink) -> Result<Option<PathBuf>, Strin
 /// Ouvre ce show et l'envoie au moteur.
 pub fn open_path(app: &AppWindow, link: &EngineLink, path: &Path) -> Result<(), String> {
     let show = load(app, path)?;
+    // médias pas encore en HAP (show venu d'un autre ordinateur…) : optimisés en tâche de fond
+    crate::optimize::imported(app, link, &show.media);
     link.send(Command::SetShow { show: Box::new(show) });
     Ok(())
 }
@@ -476,7 +478,7 @@ pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
     if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
         return Err(format!("piste {target} verrouillée"));
     }
-    let Some(file) = rfd::FileDialog::new().add_filter("Vidéos", crate::os_drop::VIDEO_EXTENSIONS).set_title("Ajouter un clip vidéo").pick_file() else { return Ok(()) };
+    let Some(file) = rfd::FileDialog::new().add_filter("Vidéos et images", &crate::os_drop::media_extensions()).set_title("Ajouter un clip vidéo").pick_file() else { return Ok(()) };
     let playhead = insert_point(app);
     edit(app, link, |show| {
         let bar = show.beats_per_bar.max(1) as f64;
@@ -905,7 +907,7 @@ pub fn seq_add_video_row(app: &AppWindow, link: &EngineLink, id: &str) {
     });
     let media = match chosen {
         Some(m) => m,
-        None => match rfd::FileDialog::new().add_filter("Vidéos", crate::os_drop::VIDEO_EXTENSIONS).set_title("Média de la ligne vidéo").pick_file() {
+        None => match rfd::FileDialog::new().add_filter("Vidéos et images", &crate::os_drop::media_extensions()).set_title("Média de la ligne vidéo").pick_file() {
             Some(f) => f.to_string_lossy().into_owned(),
             None => return,
         },
@@ -974,8 +976,18 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
         .iter()
         .map(|path| {
             let info = PROBED.with(|p| p.borrow_mut().entry(path.clone()).or_insert_with(|| arklight_live_media::probe(Path::new(path)).ok()).clone());
+            // média optimisé (HAP Q) écrit à côté : c'est lui que le moteur lit
+            let optimized = arklight_live_media::optimized_path(Path::new(path)).is_some_and(|p| p.is_file());
             let (text, hap, missing) = match info {
-                Some(i) => (format!("{} · {}×{} · {:.2} i/s · {:.1} s", i.codec, i.width, i.height, i.fps, i.duration), i.hap, false),
+                Some(i) => {
+                    let mut text = format!("{} · {}×{} · {:.2} i/s · {:.1} s", i.codec, i.width, i.height, i.fps, i.duration);
+                    if optimized && !i.hap {
+                        text.push_str(" · média optimisé (Hap Q)");
+                    } else if !i.hap {
+                        text.push_str(" · lecture directe");
+                    }
+                    (text, i.hap || optimized, false)
+                }
                 None => (String::new(), false, true),
             };
             MediaRow { path: path.as_str().into(), name: file_name(path).into(), info: text.into(), hap, missing }
@@ -984,18 +996,33 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
     ModelRc::from(Rc::new(VecModel::from(rows)))
 }
 
-/// Importe des vidéos dans les médias du show.
+/// Oublie les infos lues d'un média (relues au prochain affichage, après une conversion).
+pub fn forget_probe(path: &Path) {
+    let p = path.to_string_lossy().into_owned();
+    PROBED.with(|c| c.borrow_mut().remove(&p));
+}
+
+/// Page Médias redessinée (après une conversion).
+pub fn refresh_media(app: &AppWindow, show: &Show) {
+    app.set_media_rows(media_rows(show));
+}
+
+/// Importe des médias (vidéos de tous formats, images) dans le show ; ceux qui ne sont pas en
+/// HAP sont optimisés en tâche de fond.
 pub fn media_import(app: &AppWindow, link: &EngineLink) {
-    let Some(files) = rfd::FileDialog::new().add_filter("Vidéo", &["mov", "mp4", "m4v"]).set_title("Importer des médias").pick_files() else { return };
+    let Some(files) = rfd::FileDialog::new().add_filter("Vidéos et images", &crate::os_drop::media_extensions()).set_title("Importer des médias").pick_files() else { return };
+    let mut added = Vec::new();
     edit(app, link, |show| {
         for f in files {
             let p = f.to_string_lossy().into_owned();
             PROBED.with(|c| c.borrow_mut().remove(&p));
             if !show.media.contains(&p) {
-                show.media.push(p);
+                show.media.push(p.clone());
             }
+            added.push(p);
         }
     });
+    crate::optimize::imported(app, link, &added);
 }
 
 pub fn media_remove(app: &AppWindow, link: &EngineLink, path: &str) {
@@ -1434,7 +1461,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         "video" => {
             let media = match media {
                 Some(m) => m,
-                None => match rfd::FileDialog::new().add_filter("Vidéos", crate::os_drop::VIDEO_EXTENSIONS).set_title("Clip vidéo de la case").pick_file() {
+                None => match rfd::FileDialog::new().add_filter("Vidéos et images", &crate::os_drop::media_extensions()).set_title("Clip vidéo de la case").pick_file() {
                     Some(f) => f.to_string_lossy().into_owned(),
                     None => return Ok(()),
                 },

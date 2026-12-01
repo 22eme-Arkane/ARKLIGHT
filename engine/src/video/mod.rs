@@ -1,14 +1,18 @@
-//! Vidéo : lecture d'un clip HAP calé sur le tempo, sortie plein écran (wgpu).
+//! Vidéo : lecture des clips calés sur le tempo, sortie plein écran (wgpu).
 //!
 //! Deux fils : le **lecteur** lit et décompresse à l'avance les images qui vont être affichées
 //! (selon l'horloge maître), le **rendu** (fil principal) ne fait qu'envoyer à la carte
 //! graphique l'image prête. Image pas prête à temps : la dernière reste à l'écran.
+//!
+//! Les clips HAP sont lus par le lecteur lui-même ; les autres formats (H.264, ProRes, images…)
+//! sont décodés par FFmpeg, chacun dans son fil (`stream`).
 
 pub mod colors;
 pub mod hap;
 pub mod mapping;
 pub use arklight_live_media::mov;
 pub mod output;
+pub mod stream;
 pub mod testclip;
 pub mod title;
 
@@ -35,42 +39,87 @@ pub struct Frame {
 }
 
 pub struct Clip {
+    /// fichier lu (le média optimisé quand il remplace le média du show)
     pub path: PathBuf,
+    /// média demandé par le show
+    pub source: PathBuf,
     pub media_bpm: f64,
     pub track: mov::Track,
     pub format: hap::TexFormat,
     /// longueur de la boucle, en temps : le clip se cale sur le tempo
     pub loop_beats: f64,
     cache: Mutex<HashMap<u32, Arc<Frame>>>,
-    /// image fixe préparée au chargement (titre) : jamais relue ni retirée du cache
+    /// image fixe préparée au chargement (titre, image) : jamais relue ni retirée du cache
     pub still: bool,
+    /// média pas en HAP, décodé par FFmpeg dans son propre fil
+    pub stream: Option<stream::Stream>,
 }
 
-/// Média optimisé d'un média : « nom_HAP.mov » dans le même dossier.
-pub fn optimized_path(path: &Path) -> Option<std::path::PathBuf> {
-    let stem = path.file_stem()?.to_string_lossy();
-    if stem.ends_with("_HAP") {
-        return None;
-    }
-    Some(path.with_file_name(format!("{stem}_HAP.mov")))
-}
+pub use arklight_live_media::optimized_path;
+
+/// Taille de canvas quand on n'en connaît pas (aperçu d'un média).
+pub const DEFAULT_CANVAS: [u32; 2] = [1920, 1080];
 
 impl Clip {
-    /// Ouvre un clip HAP. `clip_bpm` : tempo auquel le clip a été conçu (sa durée y fait un
-    /// nombre entier de temps). Un média pas en HAP (H.264…) est remplacé par son média optimisé
-    /// s'il existe (« nom_HAP.mov » à côté, écrit par « Générer un média optimisé ») : « Utiliser
-    /// le média optimisé si disponible », comme dans Resolve.
-    pub fn open(path: &Path, clip_bpm: f64) -> Result<Clip, String> {
-        match Self::open_hap(path, clip_bpm) {
-            Ok(clip) => Ok(clip),
-            Err(e) => {
-                let optimized = optimized_path(path);
-                match optimized.filter(|p| p.is_file()) {
-                    Some(p) => Self::open_hap(&p, clip_bpm).map_err(|e2| format!("{e} ; média optimisé illisible : {e2}")),
-                    None => Err(e),
+    /// Ouvre un clip. `clip_bpm` : tempo auquel le clip a été conçu (sa durée y fait un nombre
+    /// entier de temps). Un média pas en HAP (H.264…) est remplacé par son média optimisé s'il
+    /// existe (« nom_HAP.mov » à côté) : « Utiliser le média optimisé si disponible », comme dans
+    /// Resolve ; sinon il est lu directement par FFmpeg, ramené à la taille du `canvas`.
+    pub fn open(path: &Path, clip_bpm: f64, canvas: [u32; 2]) -> Result<Clip, String> {
+        let hap_error = match Self::open_hap(path, clip_bpm) {
+            Ok(clip) => return Ok(clip),
+            Err(e) => e,
+        };
+        if let Some(p) = optimized_path(path).filter(|p| p.is_file()) {
+            match Self::open_hap(&p, clip_bpm) {
+                Ok(mut clip) => {
+                    clip.source = path.to_path_buf();
+                    return Ok(clip);
                 }
+                Err(e) => eprintln!("[vidéo] média optimisé {} illisible ({e}) : lecture directe", p.display()),
             }
         }
+        // déjà un fichier HAP, mais abîmé : FFmpeg n'y ferait pas mieux
+        if mov::open(path).is_ok_and(|t| hap::codec_format(&t.codec).is_some()) {
+            return Err(hap_error);
+        }
+        Self::open_stream(path, clip_bpm, canvas)
+    }
+
+    /// Média lu par FFmpeg (tous les formats qu'il connaît) ; une image est décodée tout de suite.
+    fn open_stream(path: &Path, clip_bpm: f64, canvas: [u32; 2]) -> Result<Clip, String> {
+        let exe = arklight_live_media::ffmpeg::find().ok_or("pas en HAP, et FFmpeg introuvable pour le lire directement")?;
+        let probe = arklight_live_media::ffmpeg::probe(&exe, path)?;
+        let (w, h) = arklight_live_media::ffmpeg::fit(probe.width, probe.height, canvas);
+        let frames = probe.frames();
+        let track = mov::Track { codec: *b"ffmp", width: w, height: h, fps: probe.fps, samples: vec![(0, 0); frames as usize] };
+        let loop_beats = (track.duration() * clip_bpm / 60.0).round().max(1.0);
+        let base = Clip {
+            path: path.to_path_buf(),
+            source: path.to_path_buf(),
+            media_bpm: clip_bpm,
+            track,
+            format: hap::TexFormat::Rgba8,
+            loop_beats,
+            cache: Mutex::new(HashMap::new()),
+            still: false,
+            stream: None,
+        };
+        if probe.still {
+            let mut pipe = arklight_live_media::ffmpeg::RgbaPipe::spawn(&exe, path, &probe, 0, w, h, false)?;
+            let mut data = Vec::new();
+            if !pipe.read(&mut data)? {
+                return Err("image illisible".into());
+            }
+            lock(&base.cache).insert(0, Arc::new(Frame { index: 0, format: hap::TexFormat::Rgba8, data }));
+            return Ok(Clip { still: true, ..base });
+        }
+        Ok(Clip { stream: Some(stream::Stream::new(exe, path.to_path_buf(), probe, w, h)), ..base })
+    }
+
+    /// Lu par FFmpeg alors que son média optimisé existe maintenant (à rouvrir en HAP).
+    pub fn optimized_now(&self) -> bool {
+        self.track.codec == *b"ffmp" && optimized_path(&self.source).is_some_and(|p| p.is_file())
     }
 
     fn open_hap(path: &Path, clip_bpm: f64) -> Result<Clip, String> {
@@ -81,7 +130,7 @@ impl Clip {
             return Err(format!("taille d'image impossible ({}×{})", track.width, track.height));
         }
         let loop_beats = (track.duration() * clip_bpm / 60.0).round().max(1.0);
-        Ok(Clip { path: path.to_path_buf(), media_bpm: clip_bpm, track, format, loop_beats, cache: Mutex::new(HashMap::new()), still: false })
+        Ok(Clip { path: path.to_path_buf(), source: path.to_path_buf(), media_bpm: clip_bpm, track, format, loop_beats, cache: Mutex::new(HashMap::new()), still: false, stream: None })
     }
 
     /// Clip de titrage : le texte dessiné une fois, à la taille du canvas (multiple de 4).
@@ -91,7 +140,7 @@ impl Clip {
         let track = mov::Track { codec: *b"Text", width: w, height: h, fps: 1.0, samples: vec![(0, 0)] };
         let frame = Arc::new(Frame { index: 0, format: hap::TexFormat::Rgba8, data });
         let cache = Mutex::new(HashMap::from([(0, frame)]));
-        Ok(Clip { path: key.to_path_buf(), media_bpm: 120.0, track, format: hap::TexFormat::Rgba8, loop_beats: 1.0, cache, still: true })
+        Ok(Clip { path: key.to_path_buf(), source: key.to_path_buf(), media_bpm: 120.0, track, format: hap::TexFormat::Rgba8, loop_beats: 1.0, cache, still: true, stream: None })
     }
 
     pub fn frame_count(&self) -> u32 {
@@ -112,9 +161,14 @@ impl Clip {
     }
 
     pub fn describe(&self) -> String {
+        let format = match &self.stream {
+            Some(s) => format!("Lecture directe ({})", s.probe.codec),
+            None if self.track.codec == *b"ffmp" => "Image".to_string(),
+            None => self.format.name().to_string(),
+        };
         format!(
             "{} {}×{} · {:.2} i/s · {} images · boucle de {} temps",
-            self.format.name(),
+            format,
             self.track.width,
             self.track.height,
             self.track.fps,
@@ -136,6 +190,7 @@ pub fn reader(shared: &Shared) {
     let mut firsts = Vec::new();
     let mut edges = Vec::new();
     let mut samples: Vec<f64> = Vec::with_capacity(LOOKAHEAD + KEEP_BEHIND as usize + 16);
+    let mut stream_missing: Vec<u32> = Vec::with_capacity(LOOKAHEAD * 4);
     // toutes les pistes sur la timeline : un retour à la timeline immédiat trouve son image prête
     let timeline_only = crate::live::LiveSnapshot::default();
     let mut last_turn = std::time::Instant::now();
@@ -221,8 +276,23 @@ pub fn reader(shared: &Shared) {
         }
         files.retain(|path, _| show.clips.iter().any(|c| &c.path == path) || preview.as_ref().is_some_and(|p| &p.path == path));
 
+        // médias lus par FFmpeg : chacun a son fil, on lui dit seulement quelles images manquent
+        for clip in show.clips.iter().chain(preview.iter()) {
+            let Some(s) = &clip.stream else { continue };
+            let id = Arc::as_ptr(clip) as usize;
+            stream_missing.clear();
+            {
+                let cache = lock(&clip.cache);
+                stream_missing.extend(wanted.iter().filter(|(c, i)| *c == id && !cache.contains_key(i)).map(|&(_, i)| i));
+            }
+            s.request(clip, &stream_missing);
+            if let Some(e) = s.take_error() {
+                lock(&shared.video).last_error = e;
+            }
+        }
+
         let missing = wanted.iter().find_map(|&(id, i)| {
-            let clip = show.clips.iter().chain(preview.iter()).find(|c| Arc::as_ptr(c) as usize == id && !c.still)?;
+            let clip = show.clips.iter().chain(preview.iter()).find(|c| Arc::as_ptr(c) as usize == id && !c.still && c.stream.is_none())?;
             (!lock(&clip.cache).contains_key(&i)).then(|| (clip.clone(), i))
         });
         let Some((clip, index)) = missing else {
@@ -290,11 +360,11 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("rush.mp4");
         std::fs::write(&src, b"pas une video HAP").unwrap();
-        assert!(Clip::open(&src, 120.0).is_err(), "sans média optimisé : illisible");
+        assert!(Clip::open(&src, 120.0, DEFAULT_CANVAS).is_err(), "sans média optimisé : illisible");
         let hap = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("media").join("test.mov");
         std::fs::copy(&hap, dir.join("rush_HAP.mov")).unwrap();
-        let clip = Clip::open(&src, 120.0).expect("le média optimisé est lu");
-        assert!(clip.path.ends_with("rush_HAP.mov"));
+        let clip = Clip::open(&src, 120.0, DEFAULT_CANVAS).expect("le média optimisé est lu");
+        assert!(clip.path.ends_with("rush_HAP.mov") && clip.source == src);
         assert_eq!(optimized_path(&dir.join("rush_HAP.mov")), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -305,7 +375,7 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("c.mov");
         testclip::TestClip { width: 32, height: 16, fps: 30, bpm: 120.0, beats: 8 }.write(&path).unwrap();
-        let clip = Clip::open(&path, 120.0).unwrap();
+        let clip = Clip::open(&path, 120.0, DEFAULT_CANVAS).unwrap();
         assert_eq!(clip.loop_beats, 8.0);
         assert_eq!(clip.frame_count(), 120);
         assert_eq!(clip.frame_at(0.0), 0);

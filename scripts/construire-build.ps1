@@ -28,6 +28,14 @@ Copy-Item 'media\test.mov' "$dossier\media"
 Copy-Item 'LICENSE', 'NOTICE' $dossier
 Copy-Item 'docs\PROTOCOLE.md', 'docs\V6_PLAN.md' "$dossier\docs"
 Copy-Item 'scripts\build\LISEZ-MOI.txt' $dossier
+# FFmpeg d'ArkLight (lecture des vidéos qui ne sont pas en HAP) : préparé s'il manque
+if (-not (Test-Path 'tools\ffmpeg\ffmpeg.exe')) { & (Join-Path $PSScriptRoot 'preparer-ffmpeg.ps1') }
+if (Test-Path 'tools\ffmpeg\ffmpeg.exe') {
+    New-Item -ItemType Directory -Force "$dossier\ffmpeg" | Out-Null
+    Copy-Item 'tools\ffmpeg\*' "$dossier\ffmpeg"
+} else {
+    Write-Warning "build sans FFmpeg : seules les vidéos HAP seront lues"
+}
 
 # lanceurs (fichiers .bat : fins de ligne Windows)
 $lanceurs = @{

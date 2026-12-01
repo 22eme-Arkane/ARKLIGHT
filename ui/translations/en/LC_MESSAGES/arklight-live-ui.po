@@ -1504,3 +1504,18 @@ msgstr "Writes what was played on the grid (green passes) into the timeline, rep
 
 msgid "Oublie les passages joués sur la grille, sans toucher à la timeline"
 msgstr "Forgets the passes played on the grid, without touching the timeline"
+
+msgid "Média optimisé : {}"
+msgstr "Optimized media: {}"
+
+msgid "● HAP : lecture la plus légère pour le direct"
+msgstr "● HAP: lightest playback for live"
+
+msgid "● Pas en HAP : lu directement par FFmpeg ; le média optimisé (Hap Q) se prépare en tâche de fond"
+msgstr "● Not HAP: played directly through FFmpeg; the optimized media (Hap Q) is being prepared in the background"
+
+msgid "FFmpeg est nécessaire pour lire les vidéos qui ne sont pas en HAP et les convertir ({}). Il est fourni avec ArkLight ; s'il manque, « Installer FFmpeg » ouvre une console (winget) et ArkLight le trouve dès la fin de l'installation."
+msgstr "FFmpeg is needed to play videos that are not in HAP and to convert them ({}). It ships with ArkLight; if it is missing, \"Install FFmpeg\" opens a console (winget) and ArkLight finds it as soon as the installation ends."
+
+msgid "Effacer"
+msgstr "Clear"

@@ -20,7 +20,13 @@ Composants tiers / Third-party components:
   de la bibliothèque d'Ableton (GPLv2). « Ableton » et « Link » sont des marques d'Ableton AG.
   The Link protocol is implemented natively (engine/src/link.rs), without Ableton's GPLv2 library.
   "Ableton" and "Link" are trademarks of Ableton AG.
-- HAP : format vidéo ouvert de Vidvox (https://hap.video) ; décodage écrit pour ce projet.
+- HAP : format vidéo ouvert de Vidvox (https://hap.video) ; décodage et compression Hap Q écrits
+  pour ce projet (compression d'après « Real-Time YCoCg-DXT Compression », van Waveren et
+  Castaño, 2007).
+- FFmpeg (https://ffmpeg.org) : programme séparé fourni dans le dossier « ffmpeg », lancé à part
+  pour décoder les vidéos qui ne sont pas en HAP ; compilation de gyan.dev sous GPLv3 (voir
+  ffmpeg\FFMPEG.txt). FFmpeg is a separate program shipped in the "ffmpeg" folder, run on its own
+  to decode non-HAP videos; gyan.dev build under GPLv3 (see ffmpeg\FFMPEG.txt).
 
 ARKLIGHT LIVE n'est affilié à aucun des fabricants ou éditeurs cités ; leurs marques leur
 appartiennent. ARKLIGHT LIVE is not affiliated with the manufacturers or publishers mentioned;

@@ -109,6 +109,8 @@ Source: "{#Icon}"; DestDir: "{app}"; DestName: "arklight-live.ico"; Flags: ignor
 ; démos : les shows lisent leurs médias dans ..\media
 Source: "{#Root}\shows\*.json"; DestDir: "{app}\shows"; Flags: ignoreversion
 Source: "{#Root}\media\test.mov"; DestDir: "{app}\media"; Flags: ignoreversion
+; FFmpeg d'ArkLight (scripts\preparer-ffmpeg.ps1) : lecture des vidéos qui ne sont pas en HAP
+Source: "{#Root}\tools\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{userprograms}\ARKLIGHT LIVE\ARKLIGHT LIVE"; Filename: "{app}\arklight-live.exe"; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"; Comment: "{cm:AppComment}"

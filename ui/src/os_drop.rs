@@ -13,12 +13,15 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// Extensions des vidéos acceptées (le moteur lit le HAP ; les autres sont à optimiser).
-pub const VIDEO_EXTENSIONS: &[&str] = &["mov", "mp4", "m4v", "avi", "mkv", "webm", "mxf", "wmv", "mpg", "mpeg"];
+/// Extensions acceptées : vidéos (HAP lu directement, les autres par FFmpeg en attendant leur
+/// média optimisé) et images fixes.
+pub fn media_extensions() -> Vec<&'static str> {
+    arklight_live_media::ffmpeg::VIDEO_EXTENSIONS.iter().chain(arklight_live_media::ffmpeg::IMAGE_EXTENSIONS).copied().collect()
+}
 
-/// Ce fichier est-il une vidéo (d'après son extension) ?
+/// Ce fichier est-il un média lisible (vidéo ou image, d'après son extension) ?
 pub fn is_video(path: &std::path::Path) -> bool {
-    path.extension().map(|e| e.to_string_lossy().to_lowercase()).is_some_and(|e| VIDEO_EXTENSIONS.contains(&e.as_str()))
+    arklight_live_media::ffmpeg::is_media(path)
 }
 
 thread_local! {
@@ -109,6 +112,8 @@ mod tests {
         assert!(is_video(std::path::Path::new(r"C:\rushs\plan.MP4")));
         assert!(is_video(std::path::Path::new("boucle_HAP.mov")));
         assert!(!is_video(std::path::Path::new("notes.txt")));
+        assert!(is_video(std::path::Path::new("concert.mkv")) && is_video(std::path::Path::new("logo.PNG")));
+        assert!(media_extensions().contains(&"webm") && media_extensions().contains(&"jpg"));
         assert!(!is_video(std::path::Path::new("sans_extension")));
     }
 }

@@ -1,16 +1,13 @@
 //! Page Médias (façon DaVinci Resolve) : stockage (dossiers de l'ordinateur), fiche du média
-//! choisi, chutier ; « Générer un média optimisé » avec FFmpeg (installable par winget).
+//! choisi, chutier ; « Générer un média optimisé » (Hap Q, `optimize`).
 
 use crate::engine_link::EngineLink;
-use crate::{AppWindow, StorageEntry, ffmpeg, show_view};
+use crate::{AppWindow, StorageEntry, ffmpeg, optimize, show_view};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// Extensions vidéo montrées dans le stockage (seul le HAP .mov se lit en direct ; les autres
-/// passent par « Générer un média optimisé »).
-const VIDEO: [&str; 7] = ["mov", "mp4", "m4v", "avi", "mkv", "webm", "mxf"];
 
 thread_local! {
     static FOLDER: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
@@ -69,7 +66,7 @@ pub fn browse(app: &AppWindow, path: &str) {
             }
             if path.is_dir() {
                 folders.push((name, path));
-            } else if path.extension().and_then(|x| x.to_str()).is_some_and(|x| VIDEO.contains(&x.to_lowercase().as_str())) {
+            } else if arklight_live_media::ffmpeg::is_media(&path) {
                 files.push((name, path));
             }
         }
@@ -168,19 +165,20 @@ pub fn refresh(app: &AppWindow) {
     check_ffmpeg(app);
 }
 
-/// Cherche FFmpeg (dans un fil : la vérification lance FFmpeg une fois).
+/// Cherche FFmpeg (celui d'ArkLight, sinon celui de la machine ; dans un fil : la recherche
+/// parcourt quelques dossiers).
 pub fn check_ffmpeg(app: &AppWindow) {
     let weak = app.as_weak();
     let _ = std::thread::Builder::new().name("ffmpeg".into()).spawn(move || {
-        let found = ffmpeg::find_with_hap();
+        let found = arklight_live_media::ffmpeg::find();
         let _ = weak.upgrade_in_event_loop(move |app| match found {
-            Ok(_) => {
+            Some(_) => {
                 app.set_ffmpeg(true);
                 app.set_ffmpeg_problem("".into());
             }
-            Err(e) => {
+            None => {
                 app.set_ffmpeg(false);
-                app.set_ffmpeg_problem(e.into());
+                app.set_ffmpeg_problem("FFmpeg introuvable".into());
             }
         });
     });
@@ -216,33 +214,10 @@ pub fn install_ffmpeg(app: &AppWindow) {
     }
 }
 
-/// « Générer un média optimisé » : HAP Q à côté de l'original (« nom_HAP.mov »), ajouté au show.
+/// « Générer un média optimisé » : Hap Q à côté de l'original (« nom_HAP.mov »), fait en tâche
+/// de fond ; le moteur le lit à la place de l'original dès qu'il est écrit.
 pub fn optimize(app: &AppWindow, link: &EngineLink, path: &str) {
-    let exe = match ffmpeg::find_with_hap() {
-        Ok(exe) => exe,
-        Err(e) => {
-            app.set_engine_error(format!("média optimisé : {e} — « Installer FFmpeg » sur la page Médias").into());
-            app.set_ffmpeg(false);
-            app.set_ffmpeg_problem(e.into());
-            return;
-        }
-    };
-    let src = PathBuf::from(path);
-    let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "media".into());
-    let out = src.with_file_name(format!("{stem}_HAP.mov"));
-    app.set_optimizing(src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default().into());
-    let weak = app.as_weak();
-    let link = link.clone();
-    let _ = std::thread::Builder::new().name("média optimisé".into()).spawn(move || {
-        let result = ffmpeg::optimize(&exe, &src, &out).map(|_| out.to_string_lossy().into_owned());
-        let _ = weak.upgrade_in_event_loop(move |app| {
-            app.set_optimizing("".into());
-            match result {
-                Ok(out) => add_file(&app, &link, &out),
-                Err(e) => app.set_engine_error(format!("média optimisé : {e}").into()),
-            }
-        });
-    });
+    optimize::request(app, link, path);
 }
 
 #[cfg(test)]

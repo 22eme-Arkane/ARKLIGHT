@@ -1,0 +1,27 @@
+FFmpeg fourni avec ArkLight / FFmpeg shipped with ArkLight
+==========================================================
+
+ArkLight emporte un programme FFmpeg (dossier « ffmpeg » de son installation). ArkLight s'en
+sert comme d'un programme séparé, lancé à part, pour décoder les vidéos et les images qui ne sont
+pas en HAP (lecture directe, conversion en média optimisé Hap Q). ArkLight n'est pas lié à FFmpeg
+et n'en contient pas le code.
+
+FFmpeg est un logiciel libre du projet FFmpeg (https://ffmpeg.org). La version fournie est une
+compilation de gyan.dev (https://www.gyan.dev/ffmpeg/builds/), publiée sous la licence GNU General
+Public License version 3 (GPLv3), car elle inclut des bibliothèques sous GPL (x264, x265…). Le
+texte de la licence accompagne ce fichier (LICENSE.txt) ou se trouve sur
+https://www.gnu.org/licenses/gpl-3.0.html. Le code source de FFmpeg est disponible sur
+https://ffmpeg.org/download.html ; celui des bibliothèques incluses, aux adresses indiquées par
+gyan.dev. Sur demande, l'auteur d'ArkLight fournit le code source correspondant à la version livrée.
+
+ArkLight ships an FFmpeg program (the "ffmpeg" folder of its installation). ArkLight runs it as a
+separate program to decode videos and images that are not in HAP (direct playback, conversion to
+Hap Q optimized media). ArkLight is not linked to FFmpeg and contains none of its code.
+
+FFmpeg is free software from the FFmpeg project (https://ffmpeg.org). The shipped version is a
+gyan.dev build (https://www.gyan.dev/ffmpeg/builds/), released under the GNU General Public
+License version 3 (GPLv3), since it includes GPL libraries (x264, x265…). The license text comes
+with this file (LICENSE.txt) or is available at https://www.gnu.org/licenses/gpl-3.0.html. FFmpeg's
+source code is available at https://ffmpeg.org/download.html; that of the included libraries at
+the addresses listed by gyan.dev. On request, ArkLight's author provides the source code matching
+the shipped version.

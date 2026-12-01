@@ -248,10 +248,12 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Essais : moteur et interface d'essai sur le port 47850 (`ARKLIGHT_LIVE_PORT`), jamais ceux de
   la version installée ; `ARKLIGHT_LIVE_CLIP=V4:t1` et `ARKLIGHT_LIVE_MONITORS=sim,program`
   choisissent un clip et les sources des moniteurs au lancement.
-- En attente d'une décision de Matthieu (pas commencé) : ce que montre la timeline pendant le jeu
-  live (options 1 à 4 : pistes reprises grisées, « Mode live », écrire ce qui joue, horloges séparées ;
-  recommandé 1 et 3) ; lecture directe des vidéos H.264 (FFmpeg en tube, comme ArtCraft) ou
-  optimisation automatique à l'import.
+- Vidéos non HAP (décision du 01/12 : les deux) : lecture directe par FFmpeg en tube
+  (`engine/src/video/stream.rs`) et conversion en Hap Q en tâche de fond (`ui/src/optimize.rs`,
+  compression HAP d'ArkLight `media-probe/src/hap.rs`, « nom_HAP.mov » à côté de l'original, pris
+  par le moteur dès qu'il existe). Tous formats et images (`media-probe/src/ffmpeg.rs`). FFmpeg
+  fourni avec ArkLight : `scripts/preparer-ffmpeg.ps1` → `tools\ffmpeg\` (hors git), copié dans
+  `ffmpeg\` par le build et l'installeur ; cherché d'abord à côté du programme.
 - Fait après l'installeur du 30/11 (pas encore dans un installeur) : fondus dessinés en diagonale,
   FFmpeg de PANDORA détecté (sans HAP), dépôt depuis l'explorateur à l'endroit visé (`ui/src/os_drop.rs`),
   vidéos non HAP acceptées, sélection multiple du stockage Médias, média optimisé utilisé par le moteur.

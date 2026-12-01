@@ -13,6 +13,7 @@ mod inspector;
 mod lighting_view;
 mod mapping_view;
 mod media_view;
+mod optimize;
 mod monitors;
 mod os_drop;
 mod projects;
@@ -112,6 +113,10 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     let link = engine_link::start(app.as_weak());
+    // show donné au lancement : ses médias pas encore en HAP sont optimisés en tâche de fond
+    if let Some(show) = show_view::current() {
+        optimize::imported(&app, &link, &show.media);
+    }
     {
         let link = link.clone();
         let weak = app.as_weak();
@@ -574,7 +579,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 let paths = inspector::dropped_paths(&data);
                 if !paths.is_empty() {
                     show_view::live_drop(&app, &ctx.link, &track, &scene, &paths);
-                    inspector::warn_not_hap(&app, &paths);
+                    optimize::imported(&app, &ctx.link, &paths);
                 }
             }
         });

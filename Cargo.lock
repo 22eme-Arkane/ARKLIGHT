@@ -296,6 +296,9 @@ dependencies = [
 [[package]]
 name = "arklight-live-media"
 version = "0.6.0"
+dependencies = [
+ "snap",
+]
 
 [[package]]
 name = "arklight-live-protocol"

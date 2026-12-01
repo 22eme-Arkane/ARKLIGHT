@@ -42,6 +42,10 @@ snap = "1"
 # dépendances optimisées même en développement : la vidéo et la 3D restent fluides
 opt-level = 2
 
+[profile.dev.package.arklight-live-media]
+# compression HAP (médias optimisés) : 30 fois plus lente sans optimisation
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 panic = "unwind"   # un plantage doit pouvoir être détecté par le superviseur, qui relance le moteur

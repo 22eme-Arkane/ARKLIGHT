@@ -1229,6 +1229,15 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                 }
                 Rectangle { horizontal-stretch: 1; }
+                if root.optimizing != "": Text {
+                    text: @tr("Média optimisé : {}", root.optimizing);
+                    color: Theme.muted;
+                    font-size: Theme.small;
+                    overflow: elide;
+                    max-width: 360px;
+                    vertical-alignment: center;
+                    TouchArea { clicked => { root.current-page = "media"; } }
+                }
                 if root.update-state == 5: Text {
                     text: @tr("Nouvelle version {} disponible — Réglages", root.update-version);
                     color: Theme.accent;

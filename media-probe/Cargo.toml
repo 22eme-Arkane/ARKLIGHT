@@ -9,3 +9,4 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+snap.workspace = true

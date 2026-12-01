@@ -211,6 +211,9 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
                 }
             }
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {}
+            // Windows rend parfois « opération avec chevauchement en cours » (997) au lieu d'un
+            // simple délai dépassé : la connexion est intacte
+            Err(e) if e.raw_os_error() == Some(997) => {}
             Err(e) => return e.to_string(),
         }
         // recopie dans la fenêtre, 30 fois par seconde au plus

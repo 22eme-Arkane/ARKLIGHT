@@ -83,6 +83,8 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
                 }
             }
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {}
+            // Windows : « opération avec chevauchement en cours » (997) au lieu d'un délai dépassé
+            Err(e) if e.raw_os_error() == Some(997) => {}
             Err(e) => return Err(e),
         }
         let now = Instant::now();
@@ -144,7 +146,7 @@ fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &
         Command::WatchDmx { on } => *watch_dmx = on,
         Command::SetPreview { media } => {
             // ouvert ici (lecture de l'en-tête), jamais dans le rendu
-            let clip = media.and_then(|m| match crate::video::Clip::open(std::path::Path::new(&m), 120.0) {
+            let clip = media.and_then(|m| match crate::video::Clip::open(std::path::Path::new(&m), 120.0, crate::video::DEFAULT_CANVAS) {
                 Ok(c) => Some(Arc::new(c)),
                 Err(e) => {
                     println!("[aperçu] {m} : {e}");

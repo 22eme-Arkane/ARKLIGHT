@@ -182,7 +182,10 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
     let mut opened: HashMap<(PathBuf, u64), Arc<Clip>> = HashMap::new();
     if let Some(prev) = previous {
         for c in &prev.clips {
-            opened.insert((c.path.clone(), c.media_bpm.to_bits()), c.clone());
+            // un média lu par FFmpeg dont le média optimisé vient d'être écrit est rouvert en HAP
+            if !c.optimized_now() {
+                opened.insert((c.source.clone(), c.media_bpm.to_bits()), c.clone());
+            }
         }
     }
     let mut used: Vec<Arc<Clip>> = Vec::new();
@@ -209,7 +212,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
             None if failed.contains(&path) => None,
             None => match match &v.title {
                 Some(t) => Clip::title(&path, t, canvas),
-                None => Clip::open(&path, media_bpm),
+                None => Clip::open(&path, media_bpm, canvas),
             } {
                 Ok(clip) => {
                     let clip = Arc::new(clip);

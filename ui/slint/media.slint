@@ -207,7 +207,7 @@ export component MediaPage inherits Rectangle {
                         Text { text: root.sel.missing ? @tr("Fichier introuvable ou illisible") : root.sel.info; color: root.sel.missing ? Theme.accent-2 : Theme.muted; font-family: Theme.mono; font-size: Theme.small; }
                         Text { text: root.sel.path; color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
                         if !root.sel.missing: Text {
-                            text: root.sel.hap ? @tr("● HAP : se lit en direct") : @tr("● Pas en HAP : à convertir avec « Générer un média optimisé » pour le direct");
+                            text: root.sel.hap ? @tr("● HAP : lecture la plus légère pour le direct") : @tr("● Pas en HAP : lu directement par FFmpeg ; le média optimisé (Hap Q) se prépare en tâche de fond");
                             color: root.sel.hap ? Theme.green : Theme.accent;
                             font-size: Theme.small;
                         }
@@ -215,15 +215,14 @@ export component MediaPage inherits Rectangle {
                             spacing: 8px;
                             alignment: start;
                             ToolButton {
-                                text: root.optimizing != "" ? @tr("Génération en cours…") : @tr("Générer un média optimisé");
+                                text: @tr("Générer un média optimisé");
                                 active: root.ffmpeg;
-                                enabled: root.optimizing == "";
                                 clicked => { root.optimize(root.sel.path); }
                             }
                             if !root.ffmpeg: ToolButton { text: @tr("Installer FFmpeg"); clicked => { root.install-ffmpeg(); } }
                         }
                         if !root.ffmpeg && !root.sel.hap && !root.sel.missing: Text {
-                            text: @tr("FFmpeg est nécessaire pour convertir en HAP ({}). « Installer FFmpeg » ouvre une console (winget) ; ArkLight le trouve dès la fin de l'installation.", root.ffmpeg-problem);
+                            text: @tr("FFmpeg est nécessaire pour lire les vidéos qui ne sont pas en HAP et les convertir ({}). Il est fourni avec ArkLight ; s'il manque, « Installer FFmpeg » ouvre une console (winget) et ArkLight le trouve dès la fin de l'installation.", root.ffmpeg-problem);
                             color: Theme.muted;
                             font-size: Theme.tiny;
                             wrap: word-wrap;
@@ -298,7 +297,7 @@ export component MediaPage inherits Rectangle {
                                 }
                                 ContextMenuArea {
                                     Menu {
-                                        MenuItem { title: @tr("Générer un média optimisé"); enabled: !row.hap && !row.missing && root.optimizing == ""; activated => { root.optimize(row.path); } }
+                                        MenuItem { title: @tr("Générer un média optimisé"); enabled: !row.hap && !row.missing; activated => { root.optimize(row.path); } }
                                         MenuItem { title: @tr("Ajouter à la timeline"); enabled: !row.missing; activated => { root.item-menu("add_to_timeline", row.path); } }
                                         MenuItem { title: @tr("Afficher dans l'explorateur"); activated => { root.item-menu("reveal", row.path); } }
                                         MenuSeparator {}

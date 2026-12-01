@@ -9,6 +9,8 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+# journal des plantages (sans la mise à jour automatique ni HTTPS)
+arkane-common = { workspace = true, default-features = false }
 arklight-live-protocol.workspace = true
 # en-têtes QuickTime des clips (partagés avec la page Médias de l'interface)
 arklight-live-media.workspace = true

@@ -276,6 +276,7 @@ name = "arklight-live-engine"
 version = "0.6.0"
 dependencies = [
  "ab_glyph",
+ "arkane-common",
  "arklight-core",
  "arklight-live-media",
  "arklight-live-protocol",

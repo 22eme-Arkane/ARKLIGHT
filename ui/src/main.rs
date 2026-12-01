@@ -31,6 +31,8 @@ use std::rc::Rc;
 slint::include_modules!();
 
 fn main() -> Result<(), slint::PlatformError> {
+    // plantages écrits dans %APPDATA%\ARKLIGHT LIVE\plantages.log
+    arkane_common::crash::install(settings::APP_DIR, "interface");
     // rendu par wgpu : le simulateur 3D partage la carte graphique de l'interface (limites
     // normales de wgpu, carte la plus puissante sur les portables à deux cartes)
     let mut wgpu_settings = slint::wgpu_30::WGPUSettings::default();

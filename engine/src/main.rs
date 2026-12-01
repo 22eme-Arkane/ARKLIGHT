@@ -221,6 +221,8 @@ where
 }
 
 fn main() {
+    // plantages écrits dans %APPDATA%\ARKLIGHT LIVE\plantages.log
+    arkane_common::crash::install("ARKLIGHT LIVE", "moteur");
     let cfg = match parse_args() {
         Ok(Mode::Run(cfg)) => cfg,
         Ok(Mode::Exit) => return,

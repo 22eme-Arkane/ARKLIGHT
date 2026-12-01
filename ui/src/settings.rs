@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Dossier des réglages (un seul endroit à changer lors du passage au nom « ARKLIGHT »).
-const APP_DIR: &str = "ARKLIGHT LIVE";
+pub const APP_DIR: &str = "ARKLIGHT LIVE";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Settings {

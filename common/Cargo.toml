@@ -8,7 +8,12 @@ license.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# mise à jour automatique (HTTPS) : l'interface s'en sert, pas le moteur (journal des plantages seul)
+default = ["update"]
+update = ["dep:arklight-ai", "dep:serde_json"]
+
 [dependencies]
 # HTTPS (rustls) d'ARKLIGHT, déjà utilisé pour les fournisseurs d'IA
-arklight-ai.workspace = true
-serde_json.workspace = true
+arklight-ai = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }

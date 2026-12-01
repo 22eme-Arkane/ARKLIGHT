@@ -1628,6 +1628,7 @@ mod live_pass_tests {
 
     fn t(track: &str, slot: Option<&str>, since: f64, next: Option<&str>) -> LiveTrack {
         LiveTrack {
+            level: 1.0,
             track: track.into(),
             playing: slot.map(|s| TrackPlay::Slot { slot: s.into() }).unwrap_or(TrackPlay::Timeline),
             since,

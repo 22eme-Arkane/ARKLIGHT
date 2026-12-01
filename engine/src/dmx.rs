@@ -62,6 +62,8 @@ pub struct Patch {
 
 enum Kind {
     Library {
+        /// mode du projecteur (calcul du DMX par ARKLIGHT en blanc ou en teinte / saturation)
+        mode: &'static DmxMode,
         slots: &'static [Slot],
         /// valeurs « plein feu » de chaque canal
         base: Vec<u16>,
@@ -126,7 +128,7 @@ impl Patch {
         let pixels = slots.iter().filter(|s| s.px >= 0).map(|s| s.px as usize + 1).max().unwrap_or(0);
         let mode_name = if mode.name.is_empty() { mode.id.clone() } else { mode.name.clone() };
         let label = format!("{} {} · {} · univ. {universe} adr. {}", ty.brand, ty.name, mode_name, address).trim().to_string();
-        Ok(common(label, Kind::Library { slots, base: default_faders(mode), dimmers, emitters }, pixels, pixels.max(1) as u32, 1, false))
+        Ok(common(label, Kind::Library { mode, slots, base: default_faders(mode), dimmers, emitters }, pixels, pixels.max(1) as u32, 1, false))
     }
 
     /// Écrit le projecteur seul, en blanc (essais).
@@ -155,7 +157,21 @@ impl Patch {
             }
         };
         match &self.kind {
-            Kind::Library { slots, base, dimmers, emitters } => {
+            // blanc (Kelvin, vert / magenta) ou teinte / saturation : le DMX est calculé par
+            // ARKLIGHT, canal par canal (température, tint, teinte, mélange, émetteurs…)
+            Kind::Library { mode, slots, .. } if look.tone.is_some() && !look.mapped => {
+                let Some(t) = look.tone else { return };
+                let mut l = arklight_core::engine::console::Look { level: Some(level), cct: Some(t.kelvin.clamp(1000.0, 20000.0)), tint: Some(t.tint.clamp(-1.0, 1.0)), ..Default::default() };
+                if t.mode == arklight_live_protocol::show::ColorMode::Hsi {
+                    l.hue = Some(t.hue.rem_euclid(360.0));
+                    l.sat = Some(t.sat.clamp(0.0, 1.0));
+                }
+                let values = arklight_core::engine::console::look_to_values(mode, &[l], Default::default());
+                for (slot, v) in slots.iter().zip(values) {
+                    put(slot.offset, v, slot.bytes());
+                }
+            }
+            Kind::Library { slots, base, dimmers, emitters, .. } => {
                 let scale = if dimmers.is_empty() { level } else { 1.0 };
                 for (i, slot) in slots.iter().enumerate() {
                     let b = base.get(i).copied().unwrap_or(0);
@@ -425,6 +441,39 @@ mod tests {
         assert_eq!(u[1], 255, "couleur conservée");
     }
 
+    /// Cinéma : un ARRI Skypanel en blanc à 3200 K reçoit 3200 K sur son canal de température
+    /// (calculé par ARKLIGHT), et le vert / magenta sur le sien.
+    #[test]
+    fn white_cue_drives_the_cct_channel() {
+        use arklight_core::engine::dmx::Func;
+        use arklight_live_protocol::show::{ColorMode, CueTone};
+        let cfg = DmxConfig { fixture: "arri.skypanel-s60c".into(), mode: "m2".into(), address: 1, ..Default::default() };
+        let patch = Patch::new(&cfg).unwrap();
+        let mode = arklight_core::library().fixture("arri.skypanel-s60c").and_then(|t| t.mode(Some("m2"))).unwrap();
+        let slots = &mode.compiled().slots;
+        let cct = slots.iter().find(|s| s.func() == Func::Cct).expect("canal CCT");
+        let tint = slots.iter().find(|s| s.func() == Func::Tint).expect("canal vert / magenta");
+        let tone = CueTone { mode: ColorMode::White, kelvin: 3200.0, tint: 0.5, ..CueTone::default() };
+        let mut u = [0u8; 512];
+        patch.write_look(&FixtureLook { level: 1.0, tone: Some(tone), ..FixtureLook::OFF }, &[], &mut u);
+        let expected = encode_slot(cct, 3200.0);
+        assert_eq!(u[cct.offset] as u16, expected.min(255), "3200 K sur le canal CCT");
+        assert_eq!(u[tint.offset] as u16, encode_slot(tint, 0.5).min(255), "magenta sur le canal Tint");
+        // en teinte / saturation : même DMX que celui d'ARKLIGHT
+        let tone = CueTone { mode: ColorMode::Hsi, hue: 120.0, sat: 1.0, ..CueTone::default() };
+        let mut u2 = [0u8; 512];
+        let hsi = arklight_core::library().fixture("arri.skypanel-s60c").and_then(|t| t.mode(Some("m5"))).unwrap();
+        let patch = Patch::new(&DmxConfig { fixture: "arri.skypanel-s60c".into(), mode: "m5".into(), address: 1, ..Default::default() }).unwrap();
+        patch.write_look(&FixtureLook { level: 0.8, tone: Some(tone), ..FixtureLook::OFF }, &[], &mut u2);
+        let look = arklight_core::engine::console::Look { level: Some(0.8), cct: Some(5600.0), tint: Some(0.0), hue: Some(120.0), sat: Some(1.0), rgb: None };
+        let values = arklight_core::engine::console::look_to_values(hsi, &[look], Default::default());
+        for (slot, v) in hsi.compiled().slots.iter().zip(&values) {
+            if slot.bytes() == 1 {
+                assert_eq!(u2[slot.offset] as u16, (*v).min(255), "canal {:?}", slot.func());
+            }
+        }
+    }
+
     #[test]
     fn color_goes_to_emitters() {
         let patch = Patch::new(&DmxConfig::default()).unwrap();
@@ -486,7 +535,7 @@ mod tests {
         let p = Patch::from_show(&l, &show, 0).unwrap();
         assert!(p.moving);
         let mut u = [0u8; 512];
-        p.write_look(&FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0], pan: 0.5, tilt: 0.25, moving: true, mapped: false }, &[], &mut u);
+        p.write_look(&FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0], pan: 0.5, tilt: 0.25, moving: true, mapped: false, tone: None }, &[], &mut u);
         assert_eq!(&u[99..103], &[128, 0, 64, 0], "pan 0,5 et tilt 0,25 en 16 bits");
         assert_eq!(u[104], 255, "gradateur");
         assert_eq!(&u[106..110], &[255, 0, 0, 0], "rouge, pas de blanc");

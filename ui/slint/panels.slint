@@ -12,6 +12,16 @@ export struct BinItem {
     missing: bool,
 }
 
+/// Un projecteur : du patch (id du patch) ou de la bibliothèque d'ARKLIGHT (id du type).
+export struct FixtureItem {
+    id: string,
+    name: string,
+    /// patch : « univ. 0 · adr. 1 · Astera AX9 » ; bibliothèque : « Astera · LED »
+    info: string,
+    /// marque (en-têtes de la bibliothèque)
+    group: string,
+}
+
 export struct EffectItem {
     id: string,
     name: string,
@@ -56,6 +66,14 @@ export struct InspectorView {
     effect: string,
     intensity: float,
     all-fixtures: bool,
+    /// « rgb », « white » (Kelvin, vert / magenta), « hsi » (teinte, saturation)
+    color-mode: string,
+    kelvin: float,
+    tint: float,
+    hue: float,
+    sat: float,
+    /// ce que permettent les projecteurs visés (« canal de température », « mélange RVB »…)
+    tone-hint: string,
     audio: string,
     /// effets vidéo du clip, dans l'ordre
     effects: [InspEffect],
@@ -139,6 +157,11 @@ component PanelHeader inherits Rectangle {
 export component LeftPanel inherits Rectangle {
     in property <[BinItem]> items;
     in property <[EffectItem]> effects;
+    /// onglet Projecteurs : patch du show et bibliothèque d'ARKLIGHT (filtrée par `fixture-search`)
+    in property <[FixtureItem]> patched;
+    in property <[FixtureItem]> library;
+    callback fixture-search(string);
+    callback fixture-action(string, string);
     in-out property <string> tab: "media";
     in-out property <int> selected: -1;
     in property <bool> has-clip;
@@ -162,6 +185,7 @@ export component LeftPanel inherits Rectangle {
                 spacing: 2px;
                 VerticalLayout { alignment: center; ToolButton { text: @tr("Médias"); height: 24px; active: root.tab == "media"; clicked => { root.tab = "media"; } } }
                 VerticalLayout { alignment: center; ToolButton { text: @tr("Effets"); height: 24px; active: root.tab == "effects"; clicked => { root.tab = "effects"; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Projecteurs"); height: 24px; active: root.tab == "fixtures"; clicked => { root.tab = "fixtures"; } } }
                 Rectangle { horizontal-stretch: 1; }
                 VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; accessible-label: @tr("Replier le panneau"); clicked => { root.close(); } } }
             }
@@ -230,6 +254,88 @@ export component LeftPanel inherits Rectangle {
                     }
                 }
             }
+        }
+        if root.tab == "fixtures": VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            Text { text: @tr("DANS LE SHOW"); color: Theme.accent; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+            Text { text: @tr("Glisser sur une piste lumière : une cue pour ce projecteur."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+            Flickable {
+                height: min(patch-list.preferred-height, 220px);
+                content-height: patch-list.preferred-height;
+                patch-list := VerticalLayout {
+                    spacing: 2px;
+                    alignment: start;
+                    for f in root.patched: Rectangle {
+                        height: 38px;
+                        border-radius: Theme.radius;
+                        background: patch-touch.has-hover ? Theme.panel-2 : transparent;
+                        DragArea {
+                            allow-copy: true;
+                            data: root.drag-data("fixture:" + f.id);
+                            patch-touch := TouchArea { double-clicked => { root.fixture-action("cue", f.id); } }
+                        }
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            spacing: 8px;
+                            VerticalLayout { alignment: center; Icon { width: 20px; height: 20px; name: "light-cue"; } }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: f.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                                Text { text: f.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                            }
+                        }
+                        ContextMenuArea {
+                            Menu {
+                                MenuItem { title: @tr("Cue sur la piste lumière choisie"); activated => { root.fixture-action("cue", f.id); } }
+                                MenuItem { title: @tr("Réglages et adresse (page Lumière)"); activated => { root.fixture-action("open", f.id); } }
+                                MenuSeparator {}
+                                MenuItem { title: @tr("Retirer du patch"); activated => { root.fixture-action("remove", f.id); } }
+                            }
+                        }
+                    }
+                    if root.patched.length == 0: Text { text: @tr("Aucun projecteur : double-clic dans la bibliothèque ci-dessous."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            Text { text: @tr("BIBLIOTHÈQUE D'ARKLIGHT"); color: Theme.accent; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+            TextField { placeholder: @tr("Rechercher (marque, modèle)"); edited(t) => { root.fixture-search(t); } }
+            Flickable {
+                vertical-stretch: 1;
+                content-height: lib-list.preferred-height;
+                lib-list := VerticalLayout {
+                    spacing: 1px;
+                    alignment: start;
+                    for f[i] in root.library: VerticalLayout {
+                        if i == 0 || root.library[i - 1].group != f.group: Text {
+                            text: f.group;
+                            color: Theme.muted;
+                            font-size: Theme.tiny;
+                            font-weight: 700;
+                            height: 24px;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle {
+                            height: 34px;
+                            border-radius: Theme.radius;
+                            background: lib-touch.has-hover ? Theme.panel-2 : transparent;
+                            lib-touch := TouchArea { double-clicked => { root.fixture-action("add", f.id); } }
+                            VerticalLayout {
+                                padding-left: 8px;
+                                alignment: center;
+                                Text { text: f.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                                Text { text: f.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                            }
+                            ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: @tr("Ajouter au patch"); activated => { root.fixture-action("add", f.id); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Text { text: @tr("Double-clic : ajouter au patch (adresse libre suivante)."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
         }
         if root.tab == "effects": VerticalLayout {
             padding: 8px;
@@ -359,8 +465,8 @@ export component Inspector inherits Rectangle {
                     }
                 }
 
-                // ── couleur (titre, cue)
-                if root.view.kind == "title" || root.view.kind == "light": VerticalLayout {
+                // ── couleur d'un titre
+                if root.view.kind == "title": VerticalLayout {
                     spacing: 6px;
                     Section { text: @tr("COULEUR"); }
                     HorizontalLayout {
@@ -377,35 +483,21 @@ export component Inspector inherits Rectangle {
                     }
                 }
 
-                // ── cue lumière
+                // ── cue lumière, dans l'ordre d'ARKLIGHT : projecteurs, couleur, intensité, effet
                 if root.view.kind == "light": VerticalLayout {
                     spacing: 8px;
-                    Section { text: @tr("EFFET"); }
                     HorizontalLayout {
-                        spacing: 3px;
-                        for e in [{ key: "static", label: @tr("Fixe") }, { key: "beat_flash", label: @tr("Flash") }, { key: "pulse", label: @tr("Mesure") }, { key: "strobe", label: @tr("Strobe") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
-                    }
-                    HorizontalLayout {
-                        spacing: 3px;
-                        for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
-                    }
-                    HSlider { label: @tr("Intensité"); value: root.view.intensity; unit: " %"; committed(v) => { root.edit("intensity", v); } }
-                    Section { text: @tr("RÉACTIVITÉ AU SON"); }
-                    HorizontalLayout {
-                        spacing: 3px;
-                        for a in [{ key: "none", label: @tr("Aucune") }, { key: "level", label: @tr("Niveau") }, { key: "bass", label: @tr("Basses") }, { key: "kick", label: @tr("Frappes") }]: ToolButton { text: a.label; height: 24px; active: root.view.audio == a.key; clicked => { root.edit("audio", a.key); } }
-                    }
-                    HorizontalLayout {
-                        Section { text: @tr("PROJECTEURS VISÉS"); vertical-alignment: center; }
+                        Section { text: @tr("PROJECTEURS"); vertical-alignment: center; }
                         Rectangle { horizontal-stretch: 1; }
-                        ToolButton { text: @tr("Tous"); height: 22px; active: root.view.all-fixtures; clicked => { root.edit("all_fixtures", ""); } }
+                        ToolButton { text: @tr("Tous"); height: 22px; active: root.view.all-fixtures; tip: @tr("La cue vise tous les projecteurs du patch"); clicked => { root.edit("all_fixtures", ""); } }
                     }
+                    if root.fixtures.length == 0: Text { text: @tr("Aucun projecteur : panneau Projecteurs ou page Lumière pour en ajouter."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
                     for f in root.fixtures: Rectangle {
                         height: 40px;
                         border-radius: Theme.radius;
-                        background: f.on ? Theme.light-clip.with-alpha(0.25) : Theme.panel-2;
+                        background: f.on ? Theme.accent.with-alpha(0.16) : Theme.panel-2;
                         border-width: 1px;
-                        border-color: f.on ? Theme.light-clip : Theme.line;
+                        border-color: f.on ? Theme.accent : Theme.line;
                         TouchArea { clicked => { root.edit("fixture", f.id); } }
                         HorizontalLayout {
                             padding-left: 8px;
@@ -418,8 +510,8 @@ export component Inspector inherits Rectangle {
                                     height: 14px;
                                     border-radius: 3px;
                                     border-width: 1px;
-                                    border-color: Theme.line-bright;
-                                    background: f.on ? Theme.teal : transparent;
+                                    border-color: f.on ? Theme.accent : Theme.line-bright;
+                                    background: f.on ? Theme.accent : transparent;
                                 }
                             }
                             VerticalLayout {
@@ -428,6 +520,53 @@ export component Inspector inherits Rectangle {
                                 Text { text: f.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
                             }
                         }
+                    }
+
+                    Section { text: @tr("COULEUR"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for m in [{ key: "white", label: @tr("Blanc (K)"), tip: @tr("Température de couleur en Kelvin et vert / magenta, comme sur un projecteur cinéma") }, { key: "hsi", label: @tr("Teinte"), tip: @tr("Teinte et saturation mélangées au blanc") }, { key: "rgb", label: @tr("RVB"), tip: @tr("Couleur RVB choisie dans la palette") }]: ToolButton { text: m.label; tip: m.tip; height: 26px; active: root.view.color-mode == m.key; clicked => { root.edit("color_mode", m.key); } }
+                    }
+                    if root.view.color-mode == "white": VerticalLayout {
+                        spacing: 4px;
+                        HSlider { label: @tr("Température"); value: root.view.kelvin; minimum: 1800; maximum: 10000; display-scale: 1; unit: " K"; committed(v) => { root.edit("kelvin", v); } }
+                        HSlider { label: @tr("Vert ↔ Magenta"); value: root.view.tint; minimum: -1; maximum: 1; display-scale: 100; committed(v) => { root.edit("tint", v); } }
+                    }
+                    if root.view.color-mode == "hsi": VerticalLayout {
+                        spacing: 4px;
+                        HSlider { label: @tr("Teinte"); value: root.view.hue; minimum: 0; maximum: 360; display-scale: 1; unit: " °"; committed(v) => { root.edit("hue", v); } }
+                        HSlider { label: @tr("Saturation"); value: root.view.sat; unit: " %"; committed(v) => { root.edit("sat", v); } }
+                        HSlider { label: @tr("Blanc de base"); value: root.view.kelvin; minimum: 1800; maximum: 10000; display-scale: 1; unit: " K"; committed(v) => { root.edit("kelvin", v); } }
+                    }
+                    if root.view.color-mode == "rgb": HorizontalLayout {
+                        spacing: 4px;
+                        for col[i] in Theme.cue-palette: Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 4px;
+                            background: col;
+                            border-width: root.view.color == col ? 2px : 1px;
+                            border-color: root.view.color == col ? Theme.accent : Theme.line;
+                            TouchArea { clicked => { root.edit("color", i); } }
+                        }
+                    }
+                    if root.view.tone-hint != "": Text { text: root.view.tone-hint; color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+
+                    HSlider { label: @tr("Intensité"); value: root.view.intensity; unit: " %"; committed(v) => { root.edit("intensity", v); } }
+
+                    Section { text: @tr("EFFET"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for e in [{ key: "static", label: @tr("Fixe") }, { key: "beat_flash", label: @tr("Flash") }, { key: "pulse", label: @tr("Mesure") }, { key: "strobe", label: @tr("Strobe") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
+                    }
+                    Section { text: @tr("RÉACTIVITÉ AU SON"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for a in [{ key: "none", label: @tr("Aucune") }, { key: "level", label: @tr("Niveau") }, { key: "bass", label: @tr("Basses") }, { key: "kick", label: @tr("Frappes") }]: ToolButton { text: a.label; height: 24px; active: root.view.audio == a.key; clicked => { root.edit("audio", a.key); } }
                     }
                     ToolButton { text: @tr("Patch, adresses DMX : page Lumière"); height: 26px; clicked => { root.edit("open_light_page", ""); } }
                 }

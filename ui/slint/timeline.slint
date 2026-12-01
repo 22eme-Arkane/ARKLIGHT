@@ -165,7 +165,7 @@ component TrackRow inherits Rectangle {
             }
             // dépôt d'un média du chutier : un clip à l'endroit lâché (aimanté au temps)
             DropArea {
-                enabled: root.accepts-media && !root.info.locked;
+                enabled: (root.accepts-media || root.light-lane) && !root.info.locked;
                 can-drop(e) => { return e.proposed-action; }
                 dropped(e) => {
                     root.drop-data(e.data, max(0, root.scroll + e.position.x / 1px / root.px-per-beat));

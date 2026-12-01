@@ -5,9 +5,9 @@
 use crate::commands::{self, Ctx};
 use crate::engine_link::EngineLink;
 use crate::show_view;
-use crate::{AppWindow, BinItem, EffectItem, InspEffect, InspFixture, InspectorView};
-use arklight_live_protocol::show::{Clip, ClipContent, CueEffect, Show, TrackKind, VIDEO_EFFECTS, VideoClip, VideoEffect};
-use slint::{Color, ModelRc, SharedString, VecModel};
+use crate::{AppWindow, BinItem, EffectItem, FixtureItem, InspEffect, InspFixture, InspectorView};
+use arklight_live_protocol::show::{Clip, ClipContent, ColorMode, CueEffect, LightCue, Show, TrackKind, VIDEO_EFFECTS, VideoClip, VideoEffect};
+use slint::{Color, Model, ModelRc, SharedString, VecModel};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -54,7 +54,92 @@ pub fn refresh(app: &AppWindow, show: &Show) {
     app.set_bin_items(ModelRc::from(Rc::new(VecModel::from(items))));
     let effects: Vec<EffectItem> = VIDEO_EFFECTS.iter().map(|(id, name, group, desc)| EffectItem { id: (*id).into(), name: (*name).into(), group: (*group).into(), description: (*desc).into() }).collect();
     app.set_effect_items(ModelRc::from(Rc::new(VecModel::from(effects))));
+    // projecteurs du show (panneau Projecteurs)
+    let lib = arklight_core::library();
+    let patched: Vec<FixtureItem> = show
+        .fixtures
+        .iter()
+        .map(|f| {
+            let kind = match f.fixture.strip_prefix("show:") {
+                Some(id) => show.fixture_types.iter().find(|t| t.id == id).map(|t| t.name.clone()).unwrap_or_else(|| id.to_string()),
+                None => lib.fixture(&f.fixture).map(|t| format!("{} {}", t.brand, t.name).trim().to_string()).unwrap_or_else(|| f.fixture.clone()),
+            };
+            FixtureItem { id: f.id.as_str().into(), name: f.name.as_str().into(), info: format!("univ. {} · adr. {} · {kind}", f.universe.unwrap_or(show.dmx.universe), f.address).into(), group: "".into() }
+        })
+        .collect();
+    app.set_fixture_patched(ModelRc::from(Rc::new(VecModel::from(patched))));
+    if app.get_fixture_library().row_count() == 0 {
+        fixture_search(app, "");
+    }
     inspect(app, show);
+}
+
+/// Bibliothèque d'ARKLIGHT filtrée (marque, modèle, catégorie), groupée par marque.
+pub fn fixture_search(app: &AppWindow, text: &str) {
+    let needle = text.trim().to_lowercase();
+    let mut items: Vec<FixtureItem> = arklight_core::library()
+        .fixtures
+        .iter()
+        .filter(|t| needle.is_empty() || format!("{} {} {} {}", t.brand, t.name, t.category, t.id).to_lowercase().contains(&needle))
+        .map(|t| {
+            let modes = t.dmx.modes.len();
+            FixtureItem { id: t.id.as_str().into(), name: t.name.as_str().into(), info: format!("{} · {} mode(s) DMX", t.category, modes).into(), group: t.brand.as_str().into() }
+        })
+        .collect();
+    items.sort_by(|a, b| (a.group.to_lowercase(), a.name.to_lowercase()).cmp(&(b.group.to_lowercase(), b.name.to_lowercase())));
+    app.set_fixture_library(ModelRc::from(Rc::new(VecModel::from(items))));
+}
+
+/// Panneau Projecteurs : ajouter un type de la bibliothèque au patch, créer une cue pour un
+/// projecteur, le retirer, ouvrir ses réglages.
+pub fn fixture_action(app: &AppWindow, link: &EngineLink, action: &str, id: &str) {
+    match action {
+        "add" => crate::lighting_view::add_from_library(app, link, id),
+        "remove" => show_view::edit_pub(app, link, |show| {
+            show.fixtures.retain(|f| f.id != id);
+            for t in &mut show.tracks {
+                for c in &mut t.clips {
+                    if let ClipContent::Light(q) = &mut c.content {
+                        q.fixtures.retain(|f| f != id);
+                    }
+                }
+            }
+        }),
+        "cue" => {
+            let track = show_view::current().and_then(|s| s.track(&app.get_selected_track()).filter(|t| t.kind == TrackKind::Light).map(|t| t.id.clone()).or_else(|| s.tracks.iter().find(|t| t.kind == TrackKind::Light).map(|t| t.id.clone())));
+            match track {
+                Some(track) => place_fixture_cue(app, link, &track, id, app.get_playhead() as f64),
+                None => app.set_engine_error("aucune piste lumière : clic droit sur un en-tête de piste pour en ajouter une".into()),
+            }
+        }
+        "open" => {
+            crate::lighting_view::edit(app, link, "select", id);
+            app.set_current_page("light".into());
+        }
+        _ => {}
+    }
+}
+
+/// Cue d'une mesure pour ce projecteur, posée à `beat` sur une piste lumière.
+pub fn place_fixture_cue(app: &AppWindow, link: &EngineLink, track: &str, fixture: &str, beat: f64) {
+    let mut new_id = String::new();
+    show_view::edit_pub(app, link, |show| {
+        let bar = show.beats_per_bar.max(1) as f64;
+        let id = show.fresh_id("q");
+        let Some(t) = show.track_mut(track).filter(|t| t.kind == TrackKind::Light && !t.lock) else { return };
+        t.clips.push(Clip {
+            id: id.clone(),
+            start: (beat.max(0.0) / bar).floor() * bar,
+            length: 4.0 * bar,
+            content: ClipContent::Light(LightCue { name: String::new(), fixtures: vec![fixture.to_string()], color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: arklight_live_protocol::show::CueTone { mode: ColorMode::White, ..Default::default() } }),
+        });
+        new_id = id;
+    });
+    if !new_id.is_empty() {
+        app.set_selected_track(track.into());
+        app.set_selected_clip(new_id.into());
+        show_view::with_current(|show| inspect(app, show));
+    }
 }
 
 /// Inspecteur du clip choisi.
@@ -113,6 +198,17 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                 .into();
                 v.audio = serde_json::to_value(q.fx.audio).ok().and_then(|x| x.as_str().map(str::to_string)).unwrap_or_else(|| "none".into()).into();
                 v.all_fixtures = q.fixtures.is_empty();
+                v.color_mode = match q.tone.mode {
+                    ColorMode::Rgb => "rgb",
+                    ColorMode::White => "white",
+                    ColorMode::Hsi => "hsi",
+                }
+                .into();
+                v.kelvin = q.tone.kelvin as f32;
+                v.tint = q.tone.tint as f32;
+                v.hue = q.tone.hue as f32;
+                v.sat = q.tone.sat as f32;
+                v.tone_hint = tone_hint(show, q).into();
                 let lib = arklight_core::library();
                 fixtures = show
                     .fixtures
@@ -211,11 +307,36 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
             },
             ClipContent::Light(q) => match (field, num) {
                 ("intensity", Some(x)) => q.intensity = x.clamp(0.0, 1.0),
+                ("color_mode", _) => {
+                    q.tone.mode = match value {
+                        "white" => ColorMode::White,
+                        "hsi" => ColorMode::Hsi,
+                        _ => ColorMode::Rgb,
+                    };
+                    q.color = tone_color(q);
+                }
+                ("kelvin", Some(x)) => {
+                    q.tone.kelvin = x.clamp(1800.0, 10000.0).round();
+                    q.color = tone_color(q);
+                }
+                ("tint", Some(x)) => {
+                    q.tone.tint = (x.clamp(-1.0, 1.0) * 100.0).round() / 100.0;
+                    q.color = tone_color(q);
+                }
+                ("hue", Some(x)) => {
+                    q.tone.hue = x.clamp(0.0, 360.0).round();
+                    q.color = tone_color(q);
+                }
+                ("sat", Some(x)) => {
+                    q.tone.sat = x.clamp(0.0, 1.0);
+                    q.color = tone_color(q);
+                }
                 ("fade_in", Some(x)) => q.fade_in = (x * 2.0).round() / 2.0,
                 ("fade_out", Some(x)) => q.fade_out = (x * 2.0).round() / 2.0,
                 ("color", Some(i)) => {
                     if let Some(c) = PALETTE.get(i as usize) {
                         q.color = *c;
+                        q.tone.mode = ColorMode::Rgb;
                     }
                 }
                 ("effect", _) => {
@@ -285,6 +406,13 @@ pub fn warn_not_hap(app: &AppWindow, paths: &[String]) {
 
 /// Médias déposés sur une piste vidéo, à `beat` (calé sur le temps), les uns après les autres.
 pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint::DataTransfer, beat: f64) {
+    // projecteur glissé du panneau Projecteurs sur une piste lumière : une cue pour lui
+    if let Ok(text) = data.plain_text()
+        && let Some(fixture) = text.strip_prefix("fixture:")
+    {
+        place_fixture_cue(app, link, track, fixture, beat);
+        return;
+    }
     let paths = dropped_paths(data);
     let mut at = beat;
     for path in &paths {
@@ -419,5 +547,50 @@ pub fn header_menu(app: &AppWindow, ctx: &Ctx, track: &str, action: &str) {
             }
         }
         _ => {}
+    }
+}
+
+/// Couleur RVB d'une cue en blanc ou en teinte (affichée sur la timeline, dans Live).
+fn tone_color(q: &LightCue) -> [f64; 3] {
+    use arklight_core::color::{cct_to_rgb, hs_to_rgb};
+    let t = q.tone;
+    let rgb = match t.mode {
+        ColorMode::Rgb => return q.color,
+        ColorMode::White => cct_to_rgb(t.kelvin, t.tint),
+        ColorMode::Hsi => hs_to_rgb(t.hue, t.sat, cct_to_rgb(t.kelvin, 0.0)),
+    };
+    let m = rgb.iter().cloned().fold(1e-9, f64::max);
+    rgb.map(|c| (c / m).clamp(0.0, 1.0))
+}
+
+/// Ce que les projecteurs visés savent faire de la couleur choisie (canal de température, de
+/// teinte, ou simple mélange de leurs LED), comme ARKLIGHT le calcule.
+fn tone_hint(show: &Show, q: &LightCue) -> String {
+    use arklight_core::engine::dmx::Func;
+    let lib = arklight_core::library();
+    let targets: Vec<_> = show.fixtures.iter().filter(|f| q.fixtures.is_empty() || q.fixtures.contains(&f.id)).collect();
+    let (mut cct, mut hue, mut rgb, mut dim) = (0, 0, 0, 0);
+    for f in &targets {
+        let Some(mode) = lib.fixture(&f.fixture).and_then(|t| t.mode(Some(&f.mode))) else { continue };
+        let c = mode.compiled();
+        if c.has(Func::Cct) {
+            cct += 1;
+        }
+        if c.has(Func::Hue) {
+            hue += 1;
+        }
+        if c.has(Func::Red) || c.has(Func::Green) || c.has(Func::Blue) {
+            rgb += 1;
+        }
+        if !c.slots.iter().any(|s| s.func().is_emitter() || matches!(s.func(), Func::Cct | Func::Hue)) {
+            dim += 1;
+        }
+    }
+    match q.tone.mode {
+        ColorMode::White if cct > 0 => format!("{cct} projecteur(s) avec canal de température : réglage exact."),
+        ColorMode::White if rgb > 0 => "Pas de canal de température : blanc obtenu en mélangeant les LED.".into(),
+        ColorMode::Hsi if hue > 0 => format!("{hue} projecteur(s) avec canaux teinte / saturation."),
+        _ if dim > 0 && dim == targets.len() => "Projecteur(s) sans couleur : seule l'intensité agit.".into(),
+        _ => String::new(),
     }
 }

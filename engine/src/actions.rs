@@ -288,7 +288,7 @@ mod tests {
 
     fn live_show() -> Show {
         use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, LiveSlot, Scene};
-        let cue = |name: &str, color: [f64; 3]| ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default() });
+        let cue = |name: &str, color: [f64; 3]| ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() });
         let mut show = Show::empty("live");
         show.scenes = vec![Scene { id: "s1".into(), name: "A".into() }, Scene { id: "s2".into(), name: "B".into() }];
         show.live = vec![

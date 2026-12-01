@@ -99,7 +99,7 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                             Some(t) => (format!("T · {}", t.text.replace('\n', " ")), None),
                             None => (file_name(&v.media), None),
                         },
-                        ClipContent::Light(q) => (q.name.clone(), Some(q.color)),
+                        ClipContent::Light(q) => (cue_label(&show, q), Some(q.color)),
                         ClipContent::Audio(a) => (file_name(&a.media), None),
                         ClipContent::Pattern(r) => {
                             let name = show.patterns.iter().find(|p| p.id == r.pattern).map(|p| p.name.clone()).unwrap_or_else(|| r.pattern.clone());
@@ -481,7 +481,7 @@ pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), St
                 id,
                 start: playhead.floor(),
                 length: bar,
-                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default() }),
+                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }),
             });
         }
     });
@@ -1005,10 +1005,24 @@ thread_local! {
     static LIVE: RefCell<arklight_live_protocol::LiveState> = RefCell::new(arklight_live_protocol::LiveState::default());
 }
 
+/// Libellé d'une cue : les projecteurs qu'elle vise (« Astera AX9 », « Face + Contre »,
+/// « Face + 3 autres », « Tous les projecteurs »), puis son nom s'il a été choisi (pas « Cue 7 »).
+pub fn cue_label(show: &Show, q: &LightCue) -> String {
+    let names: Vec<&str> = q.fixtures.iter().map(|id| show.fixtures.iter().find(|f| &f.id == id).map(|f| f.name.as_str()).unwrap_or(id.as_str())).collect();
+    let target = match names.as_slice() {
+        [] => "Tous les projecteurs".to_string(),
+        [one] => one.to_string(),
+        [a, b] => format!("{a} + {b}"),
+        [a, rest @ ..] => format!("{a} + {} autres", rest.len()),
+    };
+    let automatic = q.name.trim().is_empty() || q.name.strip_prefix("Cue ").is_some_and(|n| n.trim().parse::<u32>().is_ok());
+    if automatic { target } else { format!("{target} · {}", q.name) }
+}
+
 fn slot_label(show: &Show, content: &ClipContent) -> (String, &'static str, Option<[f64; 3]>) {
     match content {
         ClipContent::Video(v) => (file_name(&v.media), "video", None),
-        ClipContent::Light(q) => (q.name.clone(), "cue", Some(q.color)),
+        ClipContent::Light(q) => (cue_label(show, q), "cue", Some(q.color)),
         ClipContent::Pattern(r) => (show.patterns.iter().find(|p| p.id == r.pattern).map(|p| p.name.clone()).unwrap_or_else(|| r.pattern.clone()), "pattern", None),
         ClipContent::Audio(a) => (file_name(&a.media), "", None),
     }
@@ -1287,7 +1301,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         "cue" => {
             let n = CURRENT.with(|c| c.borrow().as_ref().map(|s| s.live.len()).unwrap_or(0));
             let color = CUE_COLORS[(n + 1) % CUE_COLORS.len()];
-            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default() })
+            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() })
         }
         "pattern" => {
             let Some(p) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.first().map(|p| p.id.clone()))) else { return Err("aucun pattern (page Séquenceur)".into()) };
@@ -1376,4 +1390,33 @@ pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &
         }
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod cue_label_tests {
+    use super::*;
+
+    fn show_with(names: &[&str]) -> Show {
+        let demo = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../shows/demo-morceau.json")).expect("démo");
+        let mut show: Show = serde_json::from_str(&demo).expect("show de démo");
+        show.fixtures.clear();
+        for (i, n) in names.iter().enumerate() {
+            show.fixtures.push(serde_json::from_value(serde_json::json!({"id": format!("f{i}"), "name": n, "fixture": "astera.ax9", "mode": "", "address": 1})).unwrap());
+        }
+        show
+    }
+
+    fn cue(name: &str, fixtures: &[&str]) -> LightCue {
+        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }
+    }
+
+    #[test]
+    fn cues_are_named_after_their_fixtures() {
+        let show = show_with(&["Face", "Contre", "Douche", "Latéral"]);
+        assert_eq!(cue_label(&show, &cue("Cue 3", &[])), "Tous les projecteurs");
+        assert_eq!(cue_label(&show, &cue("Cue 3", &["f0"])), "Face");
+        assert_eq!(cue_label(&show, &cue("", &["f0", "f1"])), "Face + Contre");
+        assert_eq!(cue_label(&show, &cue("Cue 12", &["f0", "f1", "f2", "f3"])), "Face + 3 autres");
+        assert_eq!(cue_label(&show, &cue("Intro bleue", &["f0"])), "Face · Intro bleue");
+    }
 }

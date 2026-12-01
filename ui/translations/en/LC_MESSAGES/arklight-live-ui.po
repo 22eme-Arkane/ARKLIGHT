@@ -1384,3 +1384,72 @@ msgstr "Inspector of the selected item (Ctrl+2)"
 
 msgid "Masters vidéo et lumière, crossfader, strobe, flash, noir (Ctrl+5)"
 msgstr "Video and light masters, crossfader, strobe, flash, blackout (Ctrl+5)"
+
+msgid "PROJECTEURS"
+msgstr "FIXTURES"
+
+msgid "La cue vise tous les projecteurs du patch"
+msgstr "The cue targets every fixture in the patch"
+
+msgid "Aucun projecteur : panneau Projecteurs ou page Lumière pour en ajouter."
+msgstr "No fixture: use the Fixtures panel or the Lighting page to add some."
+
+msgid "Blanc (K)"
+msgstr "White (K)"
+
+msgid "Teinte"
+msgstr "Hue"
+
+msgid "RVB"
+msgstr "RGB"
+
+msgid "Température de couleur en Kelvin et vert / magenta, comme sur un projecteur cinéma"
+msgstr "Colour temperature in Kelvin and green / magenta, as on a cinema fixture"
+
+msgid "Teinte et saturation mélangées au blanc"
+msgstr "Hue and saturation mixed with white"
+
+msgid "Couleur RVB choisie dans la palette"
+msgstr "RGB colour picked from the palette"
+
+msgid "Température"
+msgstr "Temperature"
+
+msgid "Vert ↔ Magenta"
+msgstr "Green ↔ Magenta"
+
+msgid "Saturation"
+msgstr "Saturation"
+
+msgid "Blanc de base"
+msgstr "Base white"
+
+msgid "Projecteurs"
+msgstr "Fixtures"
+
+msgid "DANS LE SHOW"
+msgstr "IN THE SHOW"
+
+msgid "Glisser sur une piste lumière : une cue pour ce projecteur."
+msgstr "Drag onto a light track: a cue for this fixture."
+
+msgid "Cue sur la piste lumière choisie"
+msgstr "Cue on the selected light track"
+
+msgid "Réglages et adresse (page Lumière)"
+msgstr "Settings and address (Lighting page)"
+
+msgid "Aucun projecteur : double-clic dans la bibliothèque ci-dessous."
+msgstr "No fixture: double-click in the library below."
+
+msgid "BIBLIOTHÈQUE D'ARKLIGHT"
+msgstr "ARKLIGHT LIBRARY"
+
+msgid "Rechercher (marque, modèle)"
+msgstr "Search (brand, model)"
+
+msgid "Ajouter au patch"
+msgstr "Add to patch"
+
+msgid "Double-clic : ajouter au patch (adresse libre suivante)."
+msgstr "Double-click: add to the patch (next free address)."

@@ -9,7 +9,7 @@ use crate::live::{LiveSnapshot, TrackMode, launch_fade};
 use crate::video::Clip;
 use crate::video::colors::VideoColors;
 use arklight_live_protocol::lighting::{AudioBand, ColorFrom, hue_rgb};
-use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, Pattern, Show, StepMode, TrackKind, fade_factor};
+use arklight_live_protocol::show::{ClipContent, ColorMode, CueEffect, CueTone, LightCue, Pattern, Show, StepMode, TrackKind, fade_factor};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -139,10 +139,12 @@ pub struct FixtureLook {
     pub moving: bool,
     /// pixels déjà colorés un par un (pixel mapping) ; sinon ils prennent `color`
     pub mapped: bool,
+    /// couleur en blanc (Kelvin) ou en teinte / saturation (cue) ; `color` en est l'équivalent RVB
+    pub tone: Option<CueTone>,
 }
 
 impl FixtureLook {
-    pub const OFF: FixtureLook = FixtureLook { level: 0.0, color: [1.0, 1.0, 1.0], pan: 0.5, tilt: 0.5, moving: false, mapped: false };
+    pub const OFF: FixtureLook = FixtureLook { level: 0.0, color: [1.0, 1.0, 1.0], pan: 0.5, tilt: 0.5, moving: false, mapped: false, tone: None };
 }
 
 /// Résoudre un chemin de média : absolu, ou relatif au dossier du show.
@@ -492,6 +494,7 @@ impl PreparedShow {
             if m.flash || m.strobe {
                 look.level = if m.flash { 1.0 } else { strobe };
                 look.color = [1.0, 1.0, 1.0];
+                look.tone = None;
                 look.mapped = false;
             }
         }
@@ -541,6 +544,20 @@ fn video_pattern_frame(p: &PlacedVideoPattern, beat: f64) -> Option<(Arc<Clip>, 
     })
 }
 
+/// Couleur RVB d'une cue : la sienne, ou celle du blanc / de la teinte réglés (simulateur,
+/// projecteurs définis dans le show, pixels).
+pub fn tone_rgb(cue: &LightCue) -> [f64; 3] {
+    use arklight_core::color::{cct_to_rgb, hs_to_rgb};
+    let t = cue.tone;
+    let rgb = match t.mode {
+        ColorMode::Rgb => return cue.color,
+        ColorMode::White => cct_to_rgb(t.kelvin.clamp(1000.0, 20000.0), t.tint.clamp(-1.0, 1.0)),
+        ColorMode::Hsi => hs_to_rgb(t.hue, t.sat.clamp(0.0, 1.0), cct_to_rgb(t.kelvin.clamp(1000.0, 20000.0), 0.0)),
+    };
+    let m = rgb.iter().cloned().fold(1e-9, f64::max);
+    rgb.map(|c| (c / m).clamp(0.0, 1.0))
+}
+
 fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64, ctx: &LightCtx, out: &mut [FixtureLook], pixels: &mut [[f64; 3]]) {
     let n = targets.len().max(1);
     let spread = if cue.fx.spread.is_finite() { cue.fx.spread.clamp(-4.0, 4.0) } else { 0.0 };
@@ -561,15 +578,23 @@ fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64
         look.level = look.level.max(level);
         look.mapped = false;
         match cue.fx.color_from {
-            ColorFrom::Fixed => look.color = cue.color,
+            ColorFrom::Fixed => {
+                look.tone = (cue.tone.mode != ColorMode::Rgb).then_some(cue.tone);
+                look.color = tone_rgb(cue);
+            }
             ColorFrom::Rainbow { beats } => {
                 let b = if beats.is_finite() && beats > 0.0 { beats } else { 4.0 };
                 look.color = hue_rgb((beat - start) / b + phase);
+                look.tone = None;
             }
-            ColorFrom::Palette { index } => look.color = ctx.video.palette[(index as usize).min(4)],
+            ColorFrom::Palette { index } => {
+                look.color = ctx.video.palette[(index as usize).min(4)];
+                look.tone = None;
+            }
             ColorFrom::Video => {
                 let Some(patch) = ctx.patches.get(i) else { continue };
                 look.color = ctx.video.average(patch.area);
+                look.tone = None;
                 if patch.pixels > 0 {
                     let o = ctx.offsets.get(i).copied().unwrap_or(0);
                     let (cols, rows) = (patch.cols.max(1) as usize, patch.rows.max(1) as usize);
@@ -611,6 +636,7 @@ fn apply_pattern(pattern: &Pattern, targets: &[Vec<usize>], local: f64, beats_pe
             if let Some(look) = out.get_mut(i) {
                 look.level = look.level.max(level);
                 look.color = row.color;
+                look.tone = None;
             }
         }
     }
@@ -670,8 +696,30 @@ mod tests {
             id: format!("q{start}"),
             start,
             length,
-            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default() }),
+            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }),
         }
+    }
+
+    /// Une cue en blanc à 3200 K : le projecteur garde le réglage (pour le DMX d'ARKLIGHT) et sa
+    /// couleur RVB équivalente est chaude ; la cue suivante en RVB l'efface (LTP).
+    #[test]
+    fn white_cue_reaches_the_fixture() {
+        let mut show = Show::empty("t");
+        let mut warm = cue(0.0, 4.0, [1.0, 1.0, 1.0], 1.0, CueEffect::Static, &[]);
+        if let ClipContent::Light(q) = &mut warm.content {
+            q.tone = CueTone { mode: ColorMode::White, kelvin: 3200.0, ..CueTone::default() };
+        }
+        show.tracks[4].clips.push(warm);
+        show.tracks[4].clips.push(cue(4.0, 4.0, [0.0, 0.0, 1.0], 1.0, CueEffect::Static, &[]));
+        let (p, _) = prepare(show, 1, None, None).unwrap();
+        let (mut out, mut px) = (Vec::new(), Vec::new());
+        p.light_at(1.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        let t = out[0].tone.expect("réglage en blanc transmis");
+        assert_eq!((t.mode, t.kelvin), (ColorMode::White, 3200.0));
+        assert!(out[0].color[0] > out[0].color[2], "3200 K : plus de rouge que de bleu {:?}", out[0].color);
+        p.light_at(5.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        assert_eq!(out[0].tone, None, "cue RVB suivante : plus de réglage en blanc");
+        assert_eq!(out[0].color, [0.0, 0.0, 1.0]);
     }
 
     #[test]

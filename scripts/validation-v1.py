@@ -85,6 +85,10 @@ while True:
     if time.perf_counter() - t_start > 120:
         log("ÉCHEC : le morceau n'a pas atteint la fin en 2 minutes")
         break
+# les trames qui suivent l'arrêt ne sont pas datables (le temps saute de la fin à 0 entre deux
+# états : l'interpolation leur donnait un temps au hasard, et une trame noire tombait parfois au
+# milieu d'une section contrôlée) ; la noire de fin est contrôlée à part, par l'heure
+t_stop = time.perf_counter()
 send({"cmd": "action", "action": {"type": "stop"}})
 read(0.3)
 stop = True
@@ -99,12 +103,16 @@ def beat_at(t):
             if prev is None:
                 return b
             t0, b0 = prev
+            # retour en arrière (arrêt, saut) : pas d'interpolation à travers, on garde le temps
+            # d'avant (sinon une trame de la fin prend un temps au hasard entre la fin et 0)
+            if b < b0:
+                return b0
             return b0 + (b - b0) * (t - t0) / max(ts - t0, 1e-9)
         prev = (ts, b)
     return states[-1][1] if states else 0.0
 
 
-samples = [(beat_at(t), d, r, g, b) for (t, d, r, g, b) in frames if t >= t_start]
+samples = [(beat_at(t), d, r, g, b) for (t, d, r, g, b) in frames if t_start <= t < t_stop]
 
 
 def section(a, b):

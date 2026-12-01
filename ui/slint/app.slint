@@ -13,7 +13,7 @@ import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip }
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
 import { LightingPage, FixtureRow, CueFxView } from "lighting.slint";
 import { ProjectsPage, ProjectCard } from "projects.slint";
-import { LeftPanel, Inspector, BinItem, EffectItem, InspFixture, InspectorView, InspEffect, MonitorRow } from "panels.slint";
+import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { OutputsPage } from "outputs.slint";
@@ -342,6 +342,11 @@ export component AppWindow inherits Window {
     /// chutier et effets (panneau de gauche), inspecteur (à droite)
     in property <[BinItem]> bin-items;
     in property <[EffectItem]> effect-items;
+    /// panneau Projecteurs : patch du show, bibliothèque d'ARKLIGHT (filtrée)
+    in property <[FixtureItem]> fixture-patched;
+    in property <[FixtureItem]> fixture-library;
+    callback fixture-search(string);
+    callback fixture-action(string, string);
     in-out property <string> left-tab: "media";
     in-out property <int> bin-selected: -1;
     in property <InspectorView> inspector-view;
@@ -806,6 +811,10 @@ export component AppWindow inherits Window {
                 if root.left-panel: LeftPanel {
                     items: root.bin-items;
                     effects: root.effect-items;
+                    patched: root.fixture-patched;
+                    library: root.fixture-library;
+                    fixture-search(t) => { root.fixture-search(t); }
+                    fixture-action(a, id) => { root.fixture-action(a, id); }
                     tab: "media";
                     selected <=> root.bin-selected;
                     drag-data(p) => { return root.media-drag-data(p); }
@@ -1045,6 +1054,10 @@ export component AppWindow inherits Window {
                 if root.left-panel: LeftPanel {
                     items: root.bin-items;
                     effects: root.effect-items;
+                    patched: root.fixture-patched;
+                    library: root.fixture-library;
+                    fixture-search(t) => { root.fixture-search(t); }
+                    fixture-action(a, id) => { root.fixture-action(a, id); }
                     tab <=> root.left-tab;
                     selected <=> root.bin-selected;
                     has-clip: root.inspector-view.kind == "video";

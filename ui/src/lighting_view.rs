@@ -227,6 +227,30 @@ fn fresh_id(show: &Show, prefix: &str) -> String {
 }
 
 /// Édition : (quoi, argument).
+/// Ajoute un projecteur de la bibliothèque d'ARKLIGHT au patch (premier mode DMX), à l'adresse
+/// libre suivante (univers suivant si celui-ci est plein).
+pub fn add_from_library(app: &AppWindow, link: &EngineLink, fixture: &str) {
+    let Some(ty) = arklight_core::library().fixture(fixture) else { return };
+    let Some(mode) = ty.dmx.modes.first() else { return };
+    let mut new_id = String::new();
+    show_view::edit_pub(app, link, |show| {
+        let id = fresh_id(show, "fx");
+        let n = show.fixtures.iter().filter(|f| f.fixture == ty.id).count() + 1;
+        let universe = show.dmx.universe;
+        let mut f = FixturePatch { id: id.clone(), name: format!("{} {n}", ty.name), fixture: ty.id.clone(), mode: mode.id.clone(), address: 1, ..Default::default() };
+        f.address = next_address(show, universe);
+        if f.address as usize + footprint(show, &f) > 513 {
+            f.universe = Some(universe + 1);
+            f.address = next_address(show, universe + 1);
+        }
+        f.position = Some([0.5, 0.5]);
+        show.fixtures.push(f);
+        new_id = id;
+    });
+    ST.with(|st| st.borrow_mut().selected = new_id);
+    show_view::with_current(|show| refresh(app, show));
+}
+
 pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
     let selected = ST.with(|st| st.borrow().selected.clone());
     let with_selected = |change: &dyn Fn(&mut FixturePatch, &mut Vec<FixtureDef>)| {

@@ -521,6 +521,51 @@ pub struct LightCue {
     /// réglages avancés : décalage entre projecteurs, couleur de la vidéo, mouvement des lyres
     #[serde(default)]
     pub fx: crate::lighting::CueFx,
+    /// façon de régler la couleur, comme dans ARKLIGHT : RVB (`color`), blanc (Kelvin et
+    /// vert / magenta) ou teinte / saturation
+    #[serde(default)]
+    pub tone: CueTone,
+}
+
+/// Façon de régler la couleur d'une cue (inspecteur d'ARKLIGHT : CCT, HSI, RVB).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ColorMode {
+    /// couleur RVB (`LightCue::color`)
+    #[default]
+    Rgb,
+    /// blanc : température (Kelvin) et vert / magenta
+    White,
+    /// teinte et saturation, mélangées au blanc de `kelvin`
+    Hsi,
+}
+
+/// Couleur d'une cue en blanc ou en teinte / saturation (le RVB reste dans `LightCue::color`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CueTone {
+    #[serde(default)]
+    pub mode: ColorMode,
+    /// température de couleur, en Kelvin
+    #[serde(default = "default_kelvin")]
+    pub kelvin: f64,
+    /// vert (−1) … magenta (+1)
+    #[serde(default)]
+    pub tint: f64,
+    /// teinte en degrés (0..360) et saturation (0..1)
+    #[serde(default)]
+    pub hue: f64,
+    #[serde(default = "one")]
+    pub sat: f64,
+}
+
+impl Default for CueTone {
+    fn default() -> Self {
+        CueTone { mode: ColorMode::Rgb, kelvin: default_kelvin(), tint: 0.0, hue: 0.0, sat: 1.0 }
+    }
+}
+
+fn default_kelvin() -> f64 {
+    5600.0
 }
 
 fn white() -> [f64; 3] {
@@ -692,7 +737,7 @@ impl Show {
                 id: "q1".into(),
                 start: 0.0,
                 length: LONG,
-                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default() }),
+                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }),
             });
         }
         show
@@ -933,7 +978,7 @@ mod tests {
     fn live_grid_validation() {
         let mut show = Show::empty("t");
         show.scenes.push(Scene { id: "s1".into(), name: "Intro".into() });
-        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default() });
+        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() });
         show.live.push(LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue.clone() });
         assert!(show.validate().is_empty(), "{:?}", show.validate());
         assert_eq!(show.fresh_id("g"), "g2");

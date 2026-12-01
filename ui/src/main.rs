@@ -512,6 +512,15 @@ fn main() -> Result<(), slint::PlatformError> {
     // panneaux de la page Timeline : chutier, effets, inspecteur, dépôts, clics droits
     app.on_media_drag_data(|path| inspector::drag_data(&path));
     {
+        let weak = app.as_weak();
+        app.on_fixture_search(move |t| {
+            if let Some(app) = weak.upgrade() {
+                inspector::fixture_search(&app, &t);
+            }
+        });
+    }
+    on_edit!(on_fixture_action, |a, l, action, id| inspector::fixture_action(&a, &l, &action, &id));
+    {
         let ctx = ctx.clone();
         let weak = app.as_weak();
         app.on_bin_menu(move |action, path| {

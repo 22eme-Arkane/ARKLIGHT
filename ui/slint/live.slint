@@ -4,7 +4,7 @@
 // timeline, une case de la grille ou rien ; « Retour à la timeline » lui rend la main.
 // Les masters (vidéo, lumière, strobe, flash, noir) restent visibles à droite.
 
-import { Theme, ToolButton, Keys, OsDrop } from "theme.slint";
+import { Theme, ToolButton, Keys, OsDrop, TipTimer } from "theme.slint";
 
 /// Une case de la grille.
 export struct LiveCell {
@@ -74,6 +74,8 @@ component Label inherits Text {
 
 /// Fader vertical (0..1) : glisser ou cliquer pour régler.
 export component Fader inherits Rectangle {
+    /// bulle d'aide au survol
+    in property <string> tip;
     in property <string> label;
     /// valeur reçue du moteur
     in property <float> value;
@@ -107,6 +109,7 @@ export component Fader inherits Rectangle {
                 border-radius: 2px;
                 background: Theme.accent;
             }
+            TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
             touch := TouchArea {
                 pointer-event(e) => {
                     if (e.kind == PointerEventKind.down) {
@@ -128,6 +131,8 @@ export component Fader inherits Rectangle {
 export component HoldButton inherits Rectangle {
     in property <string> text;
     in property <bool> on;
+    /// bulle d'aide au survol
+    in property <string> tip;
     callback hold(bool);
     height: 40px;
     border-radius: Theme.radius;
@@ -146,7 +151,8 @@ export component HoldButton inherits Rectangle {
     property <bool> latched;
     property <bool> ignore-up;
     property <duration> down-at;
-    TouchArea {
+    TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
+    touch := TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down) {
                 if (root.latched) {
@@ -176,6 +182,8 @@ export component HoldButton inherits Rectangle {
 /// Masters toujours visibles : vidéo, lumière, strobe, flash, noir.
 /// Crossfader horizontal des decks vidéo (A à gauche, B à droite).
 component Crossfader inherits Rectangle {
+    /// bulle d'aide au survol
+    in property <string> tip;
     in property <float> value;
     callback moved(float);
     height: 34px;
@@ -201,6 +209,7 @@ component Crossfader inherits Rectangle {
                 border-radius: 2px;
                 background: Theme.accent;
             }
+            TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
             touch := TouchArea {
                 pointer-event(e) => {
                     if (e.kind == PointerEventKind.down) {
@@ -241,13 +250,13 @@ export component MastersStrip inherits Rectangle {
             vertical-stretch: 1;
             spacing: 10px;
             alignment: center;
-            Fader { label: @tr("VIDÉO"); value: root.video; moved(v) => { root.set-master("video", v); } }
-            Fader { label: @tr("LUM."); value: root.light; moved(v) => { root.set-master("light", v); } }
+            Fader { tip: @tr("Master vidéo : opacité générale de toute la vidéo envoyée en sortie."); label: @tr("VIDÉO"); value: root.video; moved(v) => { root.set-master("video", v); } }
+            Fader { tip: @tr("Master lumière : intensité générale de tous les projecteurs."); label: @tr("LUM."); value: root.light; moved(v) => { root.set-master("light", v); } }
         }
-        Crossfader { value: root.crossfade; moved(v) => { root.set-master("crossfade", v); } }
-        HoldButton { text: @tr("STROBE"); on: root.strobe; hold(on) => { root.hold("strobe", on); } }
-        HoldButton { text: @tr("FLASH"); on: root.flash; hold(on) => { root.hold("flash", on); } }
-        ToolButton { height: 40px; text: @tr("NOIR"); active: root.blackout; enabled: root.enabled; clicked => { root.toggle-blackout(); } }
+        Crossfader { tip: @tr("Crossfader A / B : fondu entre les pistes vidéo du deck A et celles du deck B. Le bouton A/B en tête de chaque piste Live choisit son deck ; une piste sans deck n'est pas concernée."); value: root.crossfade; moved(v) => { root.set-master("crossfade", v); } }
+        HoldButton { tip: @tr("Strobe sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."); text: @tr("STROBE"); on: root.strobe; hold(on) => { root.hold("strobe", on); } }
+        HoldButton { tip: @tr("Flash plein feu sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."); text: @tr("FLASH"); on: root.flash; hold(on) => { root.hold("flash", on); } }
+        ToolButton { tip: @tr("Noir général : coupe la lumière et la vidéo en sortie (B)."); height: 40px; text: @tr("NOIR"); active: root.blackout; enabled: root.enabled; clicked => { root.toggle-blackout(); } }
     }
 }
 
@@ -418,11 +427,11 @@ export component LivePage inherits Rectangle {
                     { key: "four_bars", label: @tr("4 mesures") },
                 ]: VerticalLayout {
                     alignment: center;
-                    ToolButton { text: q.label; active: root.quantize == q.key; clicked => { root.live-action("quantize", q.key); } }
+                    ToolButton { tip: @tr("Quantification : moment où un lancement démarre (tout de suite, au prochain temps, à la prochaine mesure, toutes les 4 mesures)."); text: q.label; active: root.quantize == q.key; clicked => { root.live-action("quantize", q.key); } }
                 }
                 Rectangle { width: 16px; }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } } }
+                VerticalLayout { alignment: center; ToolButton { tip: @tr("Toutes les pistes reprennent la timeline là où elle en est."); text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } } }
+                VerticalLayout { alignment: center; ToolButton { tip: @tr("Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."); text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } } }
                 Rectangle { width: 16px; }
                 VerticalLayout {
                     alignment: center;
@@ -446,13 +455,13 @@ export component LivePage inherits Rectangle {
                 }
                 for n in [4, 8, 16]: VerticalLayout {
                     alignment: center;
-                    ToolButton { text: @tr("{} mes.", n); active: root.phrase-bars == n; clicked => { root.live-action("phrase", n); } }
+                    ToolButton { tip: @tr("Longueur des phrases du pilote automatique : il change de scène toutes les N mesures."); text: @tr("{} mes.", n); active: root.phrase-bars == n; clicked => { root.live-action("phrase", n); } }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Médias"); active: root.left-open; clicked => { root.left-open = !root.left-open; } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Inspecteur"); active: root.inspector-open; clicked => { root.inspector-open = !root.inspector-open; } } }
+                VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une piste vidéo (une colonne de la grille)."); text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } } }
+                VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une piste lumière (une colonne de la grille)."); text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } } }
+                VerticalLayout { alignment: center; ToolButton { tip: @tr("Afficher / masquer le chutier des médias."); text: @tr("Médias"); active: root.left-open; clicked => { root.left-open = !root.left-open; } } }
+                VerticalLayout { alignment: center; ToolButton { tip: @tr("Afficher / masquer l'inspecteur de la case choisie."); text: @tr("Inspecteur"); active: root.inspector-open; clicked => { root.inspector-open = !root.inspector-open; } } }
             }
 
             if root.scenes.length == 0: Text {
@@ -546,8 +555,8 @@ export component LivePage inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: 4px;
-                                    ToolButton { horizontal-stretch: 1; height: 24px; text: "■"; accessible-label: @tr("Arrêter la piste"); active: col.state == "stopped"; clicked => { root.live-action("stop_track", col.track); } }
-                                    ToolButton { horizontal-stretch: 1; height: 24px; text: @tr("TL"); accessible-label: @tr("Retour à la timeline"); active: col.state == "timeline"; clicked => { root.live-action("timeline", col.track); } }
+                                    ToolButton { tip: @tr("Arrêter la piste : elle ne joue plus rien."); horizontal-stretch: 1; height: 24px; text: "■"; accessible-label: @tr("Arrêter la piste"); active: col.state == "stopped"; clicked => { root.live-action("stop_track", col.track); } }
+                                    ToolButton { tip: @tr("Cette piste reprend la timeline."); horizontal-stretch: 1; height: 24px; text: @tr("TL"); accessible-label: @tr("Retour à la timeline"); active: col.state == "timeline"; clicked => { root.live-action("timeline", col.track); } }
                                 }
                             }
                         }
@@ -593,7 +602,7 @@ export component LivePage inherits Rectangle {
                                 double-clicked => { root.live-action("launch_scene", sc.id); }
                             }
                         }
-                        ToolButton { text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
+                        ToolButton { tip: @tr("Ajoute une scène (une ligne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
                     }
                 }
             }

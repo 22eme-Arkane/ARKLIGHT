@@ -1252,3 +1252,99 @@ msgstr "Show / hide the monitors"
 
 msgid "Ouvrir / fermer la sortie vidéo"
 msgstr "Open / close the video output"
+
+msgid "Afficher / masquer l'inspecteur de la case choisie."
+msgstr "Show / hide the inspector of the selected slot."
+
+msgid "Afficher / masquer le chutier des médias."
+msgstr "Show / hide the media pool."
+
+msgid "Ajoute une piste lumière (une colonne de la grille)."
+msgstr "Adds a light track (a column of the grid)."
+
+msgid "Ajoute une piste vidéo (une colonne de la grille)."
+msgstr "Adds a video track (a column of the grid)."
+
+msgid "Ajoute une scène (une ligne de cases lancées ensemble)."
+msgstr "Adds a scene (a row of slots launched together)."
+
+msgid "Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."
+msgstr "Stops every playing slot (tracks stay silent until the next launch)."
+
+msgid "Arrêter la piste : elle ne joue plus rien."
+msgstr "Stop the track: it plays nothing."
+
+msgid "Cette piste reprend la timeline."
+msgstr "This track goes back to the timeline."
+
+msgid "Crossfader A / B : fondu entre les pistes vidéo du deck A et celles du deck B. Le bouton A/B en tête de chaque piste Live choisit son deck ; une piste sans deck n'est pas concernée."
+msgstr "A / B crossfader: fades between the video tracks of deck A and those of deck B. The A/B button at the top of each Live track picks its deck; a track without a deck is not affected."
+
+msgid "Flash plein feu sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."
+msgstr "Full flash on every fixture. Short click: latched until the next click. Long press: only while pressed."
+
+msgid "Lecture / pause (Espace)"
+msgstr "Play / pause (Space)"
+
+msgid "Live : grille de cases à lancer en direct, comme Ableton ou Resolume"
+msgstr "Live: a grid of slots to launch live, like Ableton or Resolume"
+
+msgid "Longueur des phrases du pilote automatique : il change de scène toutes les N mesures."
+msgstr "Autopilot phrase length: it changes scene every N bars."
+
+msgid "Lumière : patch des projecteurs (univers, adresses DMX) et plan en direct"
+msgstr "Lighting: fixture patch (universes, DMX addresses) and live plot"
+
+msgid "Mapping : découper l'image et la déformer sur les surfaces projetées"
+msgstr "Mapping: slice the image and warp it onto the projected surfaces"
+
+msgid "Master lumière : intensité générale de tous les projecteurs."
+msgstr "Light master: overall intensity of every fixture."
+
+msgid "Master vidéo : opacité générale de toute la vidéo envoyée en sortie."
+msgstr "Video master: overall opacity of all the video sent to the output."
+
+msgid "Médias : parcourir le disque, chutier du show, médias optimisés (HAP)"
+msgstr "Media: browse the disk, the show's media pool, optimized media (HAP)"
+
+msgid "Noir général : coupe la lumière et la vidéo en sortie (B)"
+msgstr "Blackout: cuts light and video at the output (B)"
+
+msgid "Noir général : coupe la lumière et la vidéo en sortie (B)."
+msgstr "Blackout: cuts light and video at the output (B)."
+
+msgid "Projets : ouvrir, créer, renommer vos projets"
+msgstr "Projects: open, create, rename your projects"
+
+msgid "Quantification : moment où un lancement démarre (tout de suite, au prochain temps, à la prochaine mesure, toutes les 4 mesures)."
+msgstr "Quantize: when a launch starts (immediately, on the next beat, on the next bar, every 4 bars)."
+
+msgid "Simulateur : la scène en 3D, projecteurs pilotés par le DMX du moteur"
+msgstr "Simulator: the stage in 3D, fixtures driven by the engine's DMX"
+
+msgid "Source du tempo, à chaque clic : INT (horloge interne) → MIDI (horloge MIDI reçue d'une table ou d'un logiciel) → LINK (Ableton Link sur le réseau) → AUDIO (tempo détecté sur l'entrée audio choisie dans Réglages ; « ● » quand un tempo est détecté)."
+msgstr "Tempo source, on each click: INT (internal clock) → MIDI (MIDI clock from a mixer or software) → LINK (Ableton Link on the network) → AUDIO (tempo detected on the audio input chosen in Settings; “●” when a tempo is detected)."
+
+msgid "Stop : arrête et revient au début (Maj+Espace)"
+msgstr "Stop: stops and goes back to the start (Shift+Space)"
+
+msgid "Strobe sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."
+msgstr "Strobe on every fixture. Short click: latched until the next click. Long press: only while pressed."
+
+msgid "Séquenceur : patterns à pas (16, 32, 64) pour la lumière et la vidéo"
+msgstr "Sequencer: step patterns (16, 32, 64) for light and video"
+
+msgid "Tap tempo : tapez en rythme pour donner le tempo (T)"
+msgstr "Tap tempo: tap in rhythm to set the tempo (T)"
+
+msgid "Tempo : +1 BPM"
+msgstr "Tempo: +1 BPM"
+
+msgid "Tempo : −1 BPM"
+msgstr "Tempo: −1 BPM"
+
+msgid "Timeline : le show calé sur la musique (vidéo, titres, lumière)"
+msgstr "Timeline: the show locked to the music (video, titles, light)"
+
+msgid "Toutes les pistes reprennent la timeline là où elle en est."
+msgstr "Every track goes back to the timeline where it is now."

@@ -5,7 +5,7 @@
 // (timeline pour l'instant), barre d'état, puis barre de navigation EN BAS avec icônes,
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
-import { Theme, ToolButton, NavItem, Keys, OsDrop } from "theme.slint";
+import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip } from "theme.slint";
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
@@ -683,14 +683,14 @@ export component AppWindow inherits Window {
                     alignment: center;
                     HorizontalLayout {
                         spacing: 4px;
-                        ToolButton { icon: root.playing ? "pause" : "play"; accessible-label: root.playing ? @tr("Pause") : @tr("Lecture"); active: root.playing; enabled: root.engine-connected; clicked => { root.action("toggle_play"); } }
-                        ToolButton { icon: "stop"; accessible-label: @tr("Stop"); enabled: root.engine-connected; clicked => { root.action("stop"); } }
+                        ToolButton { tip: @tr("Lecture / pause (Espace)"); icon: root.playing ? "pause" : "play"; accessible-label: root.playing ? @tr("Pause") : @tr("Lecture"); active: root.playing; enabled: root.engine-connected; clicked => { root.action("toggle_play"); } }
+                        ToolButton { tip: @tr("Stop : arrête et revient au début (Maj+Espace)"); icon: "stop"; accessible-label: @tr("Stop"); enabled: root.engine-connected; clicked => { root.action("stop"); } }
                     }
                 }
                 Rectangle { width: 10px; }
                 VerticalLayout {
                     alignment: center;
-                    ToolButton { text: "−"; enabled: root.engine-connected; clicked => { root.nudge-bpm(-1); } }
+                    ToolButton { tip: @tr("Tempo : −1 BPM"); text: "−"; enabled: root.engine-connected; clicked => { root.nudge-bpm(-1); } }
                 }
                 // BPM modifiable : taper une valeur puis Entrée
                 VerticalLayout {
@@ -721,7 +721,7 @@ export component AppWindow inherits Window {
                 }
                 VerticalLayout {
                     alignment: center;
-                    ToolButton { text: "+"; enabled: root.engine-connected; clicked => { root.nudge-bpm(1); } }
+                    ToolButton { tip: @tr("Tempo : +1 BPM"); text: "+"; enabled: root.engine-connected; clicked => { root.nudge-bpm(1); } }
                 }
                 Text { text: "BPM"; color: Theme.muted; vertical-alignment: center; }
                 VerticalLayout {
@@ -731,6 +731,7 @@ export component AppWindow inherits Window {
                         active: root.midi-clock || root.link-clock || root.audio-clock;
                         enabled: root.engine-connected;
                         accessible-label: @tr("Source du tempo");
+                        tip: @tr("Source du tempo, à chaque clic : INT (horloge interne) → MIDI (horloge MIDI reçue d'une table ou d'un logiciel) → LINK (Ableton Link sur le réseau) → AUDIO (tempo détecté sur l'entrée audio choisie dans Réglages ; « ● » quand un tempo est détecté).");
                         clicked => { root.action("clock_source"); }
                     }
                 }
@@ -738,11 +739,11 @@ export component AppWindow inherits Window {
                 Text { text: root.position; color: Theme.text; font-family: Theme.mono; font-size: 14px; vertical-alignment: center; }
                 VerticalLayout {
                     alignment: center;
-                    ToolButton { text: "TAP"; enabled: root.engine-connected; clicked => { root.action("tap"); } }
+                    ToolButton { tip: @tr("Tap tempo : tapez en rythme pour donner le tempo (T)"); text: "TAP"; enabled: root.engine-connected; clicked => { root.action("tap"); } }
                 }
                 VerticalLayout {
                     alignment: center;
-                    ToolButton { text: @tr("NOIR"); active: root.blackout; enabled: root.engine-connected; clicked => { root.action("blackout"); } }
+                    ToolButton { tip: @tr("Noir général : coupe la lumière et la vidéo en sortie (B)"); text: @tr("NOIR"); active: root.blackout; enabled: root.engine-connected; clicked => { root.action("blackout"); } }
                 }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
@@ -1154,15 +1155,15 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
-                    NavItem { icon: "nav-projects"; label: @tr("Projets"); active: root.current-page == "projects"; clicked => { root.command("page.projects"); } }
-                    NavItem { icon: "nav-media"; label: @tr("Médias"); active: root.current-page == "media"; clicked => { root.command("page.media"); } }
-                    NavItem { icon: "nav-timeline"; label: @tr("Timeline"); active: root.current-page == "timeline"; clicked => { root.current-page = "timeline"; } }
-                    NavItem { icon: "nav-live"; label: @tr("Live"); active: root.current-page == "live"; clicked => { root.current-page = "live"; } }
-                    NavItem { icon: "nav-sequencer"; label: @tr("Séquenceur"); active: root.current-page == "sequencer"; clicked => { root.current-page = "sequencer"; } }
+                    NavItem { tip: @tr("Projets : ouvrir, créer, renommer vos projets"); icon: "nav-projects"; label: @tr("Projets"); active: root.current-page == "projects"; clicked => { root.command("page.projects"); } }
+                    NavItem { tip: @tr("Médias : parcourir le disque, chutier du show, médias optimisés (HAP)"); icon: "nav-media"; label: @tr("Médias"); active: root.current-page == "media"; clicked => { root.command("page.media"); } }
+                    NavItem { tip: @tr("Timeline : le show calé sur la musique (vidéo, titres, lumière)"); icon: "nav-timeline"; label: @tr("Timeline"); active: root.current-page == "timeline"; clicked => { root.current-page = "timeline"; } }
+                    NavItem { tip: @tr("Live : grille de cases à lancer en direct, comme Ableton ou Resolume"); icon: "nav-live"; label: @tr("Live"); active: root.current-page == "live"; clicked => { root.current-page = "live"; } }
+                    NavItem { tip: @tr("Séquenceur : patterns à pas (16, 32, 64) pour la lumière et la vidéo"); icon: "nav-sequencer"; label: @tr("Séquenceur"); active: root.current-page == "sequencer"; clicked => { root.current-page = "sequencer"; } }
                     VerticalLayout { alignment: center; padding-left: 6px; padding-right: 6px; Rectangle { width: 1px; height: 32px; background: Theme.line; } }
-                    NavItem { icon: "nav-lighting"; label: @tr("Lumière"); active: root.current-page == "light"; clicked => { root.current-page = "light"; } }
-                    NavItem { icon: "nav-mapping"; label: @tr("Mapping"); active: root.current-page == "mapping"; clicked => { root.current-page = "mapping"; } }
-                    NavItem { icon: "nav-simulator"; label: @tr("Simulateur"); active: root.current-page == "simulator"; clicked => { root.current-page = "simulator"; } }
+                    NavItem { tip: @tr("Lumière : patch des projecteurs (univers, adresses DMX) et plan en direct"); icon: "nav-lighting"; label: @tr("Lumière"); active: root.current-page == "light"; clicked => { root.current-page = "light"; } }
+                    NavItem { tip: @tr("Mapping : découper l'image et la déformer sur les surfaces projetées"); icon: "nav-mapping"; label: @tr("Mapping"); active: root.current-page == "mapping"; clicked => { root.current-page = "mapping"; } }
+                    NavItem { tip: @tr("Simulateur : la scène en 3D, projecteurs pilotés par le DMX du moteur"); icon: "nav-simulator"; label: @tr("Simulateur"); active: root.current-page == "simulator"; clicked => { root.current-page = "simulator"; } }
                     VerticalLayout { alignment: center; padding-left: 6px; padding-right: 6px; Rectangle { width: 1px; height: 32px; background: Theme.line; } }
                     NavItem { icon: "nav-outputs"; label: @tr("Sorties"); active: root.current-page == "outputs"; clicked => { root.current-page = "outputs"; } }
                 }
@@ -1180,6 +1181,28 @@ export component AppWindow inherits Window {
     // un champ de texte quitté garde le focus, et Espace ou les raccourcis partent dedans
     key-sink := FocusScope { width: 0; height: 0; }
     public function drop-text-focus() { key-sink.focus(); }
+
+    // bulle d'aide (voir `Tip`) : sous le bouton survolé, gardée dans la fenêtre
+    if Tip.shown: Rectangle {
+        property <length> w: min(460px, tip-probe.preferred-width + 20px);
+        x: max(4px, min(Tip.x, root.width - self.w - 8px));
+        y: Tip.y + self.height > root.height - 8px ? max(4px, Tip.y - self.height - 48px) : Tip.y;
+        width: self.w;
+        height: tip-layout.preferred-height;
+        background: Theme.panel-3;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line-bright;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: #00000080;
+        tip-probe := Text { visible: false; text: Tip.text; font-size: Theme.small; }
+        tip-layout := VerticalLayout {
+            padding: 8px;
+            padding-left: 10px;
+            padding-right: 10px;
+            Text { text: Tip.text; color: Theme.text; font-size: Theme.small; wrap: word-wrap; }
+        }
+    }
 
     if root.prompt-open: PromptDialog {
         width: root.width;

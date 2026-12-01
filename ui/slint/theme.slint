@@ -18,6 +18,41 @@ export global OsDrop {
     in-out property <bool> taken;
 }
 
+/// Bulle d'aide : un seul texte à la fois, dessiné par la fenêtre par-dessus tout (le `Tooltip`
+/// natif de Slint 1.18 ouvre une fenêtre vide sous Windows). Les boutons la remplissent après un
+/// court survol (`TipTimer`).
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <bool> shown;
+}
+
+/// Montre `tip` sous l'élément après 0,6 s de survol, le cache quand la souris s'en va.
+export component TipTimer {
+    in property <string> tip;
+    in property <bool> hover;
+    /// position de l'élément dans la fenêtre, et sa hauteur
+    in property <length> ax;
+    in property <length> ay;
+    in property <length> h;
+    Timer {
+        interval: 600ms;
+        running: root.hover && root.tip != "" && !(Tip.shown && Tip.text == root.tip);
+        triggered => {
+            Tip.text = root.tip;
+            Tip.x = root.ax;
+            Tip.y = root.ay + root.h + 6px;
+            Tip.shown = true;
+        }
+    }
+    changed hover => {
+        if (!root.hover && Tip.text == root.tip) {
+            Tip.shown = false;
+        }
+    }
+}
+
 export global Keys {
     in-out property <bool> typing;
     in-out property <string> capturing;
@@ -132,6 +167,8 @@ export component ToolButton inherits Rectangle {
     in property <string> icon;
     in property <bool> active;
     in property <bool> enabled: true;
+    /// bulle d'aide au survol (vide : aucune)
+    in property <string> tip;
     callback clicked;
     opacity: root.enabled ? 1 : 0.45;
     height: 28px;
@@ -165,6 +202,7 @@ export component ToolButton inherits Rectangle {
             horizontal-alignment: center;
         }
     }
+    TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
     touch := TouchArea {
         enabled: root.enabled;
         clicked => { root.clicked(); }
@@ -177,6 +215,8 @@ export component NavItem inherits Rectangle {
     in property <string> icon;
     in property <string> label;
     in property <bool> active;
+    /// bulle d'aide au survol (vide : aucune)
+    in property <string> tip;
     callback clicked;
     width: 72px;
     height: 54px;
@@ -203,6 +243,7 @@ export component NavItem inherits Rectangle {
             color: root.active ? Theme.accent : (touch.has-hover ? Theme.text : Theme.muted);
         }
     }
+    TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
     touch := TouchArea {
         clicked => { root.clicked(); }
     }

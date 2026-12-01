@@ -101,8 +101,8 @@ msgstr "Light studio"
 msgid "MISES À JOUR"
 msgstr "UPDATES"
 
-msgid "ARKLIGHT LIVE version {}"
-msgstr "ARKLIGHT LIVE version {}"
+msgid "ArkLight version {}"
+msgstr "ArkLight version {}"
 
 msgid "Recherche d'une mise à jour…"
 msgstr "Checking for updates…"
@@ -773,8 +773,8 @@ msgstr "No fixture patched: add them in the Lighting page."
 msgid "À PROPOS"
 msgstr "ABOUT"
 
-msgid "ARKLIGHT LIVE — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."
-msgstr "ARKLIGHT LIVE — 22eme ARKANE — Apache 2.0 license (LICENSE and NOTICE files)."
+msgid "ArkLight — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."
+msgstr "ArkLight — 22eme ARKANE — Apache 2.0 license (LICENSE and NOTICE files)."
 
 msgid "Made with Slint — interface sous licence Slint Royalty-free. Modules lumière et 3D d'ARKLIGHT. Ableton Link : protocole implémenté par ARKLIGHT (« Ableton » et « Link » sont des marques d'Ableton AG)."
 msgstr "Made with Slint — interface under the Slint Royalty-free license. Lighting and 3D modules from ARKLIGHT. Ableton Link: protocol implemented by ARKLIGHT (“Ableton” and “Link” are trademarks of Ableton AG)."
@@ -989,8 +989,8 @@ msgstr "Generating…"
 msgid "Installer FFmpeg"
 msgstr "Install FFmpeg"
 
-msgid "FFmpeg est nécessaire pour convertir en HAP ({}). « Installer FFmpeg » ouvre une console (winget) ; ARKLIGHT LIVE le trouve dès la fin de l'installation."
-msgstr "FFmpeg is needed to convert to HAP ({}). “Install FFmpeg” opens a console (winget); ARKLIGHT LIVE finds it as soon as the installation ends."
+msgid "FFmpeg est nécessaire pour convertir en HAP ({}). « Installer FFmpeg » ouvre une console (winget) ; ArkLight le trouve dès la fin de l'installation."
+msgstr "FFmpeg is needed to convert to HAP ({}). “Install FFmpeg” opens a console (winget); ArkLight finds it as soon as the installation ends."
 
 msgid "Chutier · {} média(s)"
 msgstr "Media pool · {} item(s)"

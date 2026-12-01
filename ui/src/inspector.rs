@@ -393,7 +393,7 @@ pub fn header_menu(app: &AppWindow, ctx: &Ctx, track: &str, action: &str) {
             let has_clips = show_view::current().and_then(|s| s.track(track).map(|t| !t.clips.is_empty())).unwrap_or(false);
             let ok = !has_clips
                 || rfd::MessageDialog::new()
-                    .set_title("ARKLIGHT LIVE")
+                    .set_title("ArkLight")
                     .set_description("Cette piste contient des clips. La supprimer quand même ? (Annuler : Ctrl+Z)")
                     .set_buttons(rfd::MessageButtons::YesNo)
                     .show()

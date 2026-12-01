@@ -254,7 +254,7 @@ pub fn confirm_discard(app: &AppWindow, ctx: &Ctx) -> bool {
         return true;
     }
     let answer = rfd::MessageDialog::new()
-        .set_title("ARKLIGHT LIVE")
+        .set_title("ArkLight")
         .set_description("Le show a été modifié. L'enregistrer avant de continuer ?")
         .set_buttons(rfd::MessageButtons::YesNoCancel)
         .set_level(rfd::MessageLevel::Warning)

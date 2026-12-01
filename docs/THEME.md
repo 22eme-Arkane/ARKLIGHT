@@ -23,7 +23,7 @@ Code : `ui/slint/theme.slint` (global `Theme`, propriété `light`).
 | Texte | `#e6ecf5` | `#12152a` | `text` |
 | Texte secondaire | `#989898` | `#3a4068` | `muted` |
 | Texte éteint | `#4b4b4b` | `#5e6898` | `dim` |
-| Accent (tête de lecture, actif, sélection) | `#ff8c42` | `#c06018` | `accent` |
+| Accent vert émeraude (tête de lecture, actif, sélection, masters) | `#10b981` | `#047857` | `accent` |
 | Erreur, muet, masque | `#ff4f6a` | `#cc2840` | `accent-2` |
 | En attente | `#4ecdc4` | `#2fa89f` | `teal` |
 | Bouton principal | `#7c6bff` | `#5e4edc` | `violet` |

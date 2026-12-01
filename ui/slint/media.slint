@@ -202,7 +202,7 @@ export component MediaPage inherits Rectangle {
                             if !root.ffmpeg: ToolButton { text: @tr("Installer FFmpeg"); clicked => { root.install-ffmpeg(); } }
                         }
                         if !root.ffmpeg && !root.sel.hap && !root.sel.missing: Text {
-                            text: @tr("FFmpeg est nécessaire pour convertir en HAP ({}). « Installer FFmpeg » ouvre une console (winget) ; ARKLIGHT LIVE le trouve dès la fin de l'installation.", root.ffmpeg-problem);
+                            text: @tr("FFmpeg est nécessaire pour convertir en HAP ({}). « Installer FFmpeg » ouvre une console (winget) ; ArkLight le trouve dès la fin de l'installation.", root.ffmpeg-problem);
                             color: Theme.muted;
                             font-size: Theme.tiny;
                             wrap: word-wrap;

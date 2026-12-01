@@ -259,7 +259,7 @@ component SettingsPage inherits Rectangle {
         VerticalLayout {
             spacing: 8px;
             SectionTitle { text: @tr("MISES À JOUR"); }
-            Text { text: @tr("ARKLIGHT LIVE version {}", root.app-version); color: Theme.text; }
+            Text { text: @tr("ArkLight version {}", root.app-version); color: Theme.text; }
             Text {
                 color: root.update-state == 4 || root.update-state == 7 ? Theme.accent-2 : root.update-state == 5 ? Theme.accent : Theme.muted;
                 wrap: word-wrap;
@@ -289,7 +289,7 @@ component SettingsPage inherits Rectangle {
         VerticalLayout {
             spacing: 6px;
             SectionTitle { text: @tr("À PROPOS"); }
-            Text { text: @tr("ARKLIGHT LIVE — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."); color: Theme.text; font-size: Theme.small; }
+            Text { text: @tr("ArkLight — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."); color: Theme.text; font-size: Theme.small; }
             Text { text: @tr("Made with Slint — interface sous licence Slint Royalty-free. Modules lumière et 3D d'ARKLIGHT. Ableton Link : protocole implémenté par ARKLIGHT (« Ableton » et « Link » sont des marques d'Ableton AG)."); color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
         }
     }
@@ -297,7 +297,8 @@ component SettingsPage inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "ARKLIGHT LIVE";
+    // nom du projet dans la barre de titre de Windows
+    title: root.show-name != "" ? root.show-name + " — ArkLight" : "ArkLight";
     icon: @image-url("logo.png");
     preferred-width: 1440px;
     preferred-height: 900px;
@@ -676,14 +677,6 @@ export component AppWindow inherits Window {
                     alignment: center;
                     Image { source: @image-url("logo.png"); width: 24px; height: 24px; }
                 }
-                Text {
-                    text: "ARKLIGHT LIVE";
-                    color: Theme.accent;
-                    font-weight: 700;
-                    letter-spacing: 1px;
-                    vertical-alignment: center;
-                }
-                Text { text: root.show-name; color: Theme.muted; vertical-alignment: center; overflow: elide; max-width: 260px; }
                 Rectangle { horizontal-stretch: 1; }
                 // Transport : l'état affiché est toujours celui du moteur
                 VerticalLayout {
@@ -1155,20 +1148,8 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 padding-left: 14px;
                 padding-right: 14px;
-                // Langue
-                HorizontalLayout {
-                    width: 180px;
-                    spacing: 6px;
-                    alignment: start;
-                    VerticalLayout {
-                        alignment: center;
-                        ToolButton { text: "FR"; active: root.language == "fr"; clicked => { root.language = "fr"; root.set-language("fr"); } }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        ToolButton { text: "EN"; active: root.language == "en"; clicked => { root.language = "en"; root.set-language("en"); } }
-                    }
-                }
+                // (la langue se choisit dans Réglages) : place gardée pour centrer les pages
+                Rectangle { width: 180px; }
                 // Pages, par groupes séparés d'un trait
                 HorizontalLayout {
                     horizontal-stretch: 1;

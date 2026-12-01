@@ -33,6 +33,13 @@ export struct TrackInfo {
     solo: bool,
     locked: bool,
     clips: [ClipView],
+    /// jeu live : case qui joue sur cette piste (vide : la piste suit la timeline), depuis quel
+    /// temps ; passages déjà joués (à garder dans la timeline ou à effacer)
+    live: string,
+    live-from: float,
+    /// la grille a arrêté la piste (scène sans case pour elle) : elle ne joue rien
+    live-stopped: bool,
+    ghosts: [ClipView],
 }
 
 /// Largeur des en-têtes de pistes.
@@ -98,6 +105,7 @@ component TrackRow inherits Rectangle {
     in property <length> row-height: 32px;
     in property <float> px-per-beat;
     in property <float> scroll;
+    in property <float> playhead;
     callback toggle(string);
     height: root.row-height;
     HorizontalLayout {
@@ -131,6 +139,10 @@ component TrackRow inherits Rectangle {
                     overflow: elide;
                     color: root.info.muted ? Theme.muted : Theme.text;
                     vertical-alignment: center;
+                }
+                if root.info.live != "" || root.info.live-stopped: VerticalLayout {
+                    alignment: center;
+                    TrackToggle { text: "↩"; label: @tr("Retour à la timeline : la piste reprend la timeline"); on: true; on-color: Theme.green; clicked => { root.header-menu("back_to_timeline"); } }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -336,6 +348,34 @@ component TrackRow inherits Rectangle {
                     overflow: elide;
                 }
             }
+            // piste reprise par la grille : la timeline est grisée, la case jouée s'écrit en direct
+            if root.info.live != "" || root.info.live-stopped: Rectangle {
+                background: Theme.bg.with-alpha(0.6);
+                if root.info.live-stopped: Text { x: 8px; text: @tr("■ arrêtée par la grille live"); color: Theme.muted; font-size: Theme.tiny; vertical-alignment: center; }
+            }
+            // jeu live : passages déjà joués sur cette piste (à garder dans la timeline)
+            for g in root.info.ghosts: Rectangle {
+                x: (g.start - root.scroll) * root.px-per-beat * 1px;
+                width: max(3px, g.length * root.px-per-beat * 1px);
+                y: 3px;
+                height: parent.height - 6px;
+                border-radius: Theme.radius;
+                background: Theme.green.with-alpha(0.16);
+                border-width: 1px;
+                border-color: Theme.green;
+                Text { x: 6px; width: max(0px, parent.width - 10px); text: g.label; color: Theme.green; font-size: Theme.tiny; vertical-alignment: center; overflow: elide; }
+            }
+            if root.info.live != "": Rectangle {
+                x: (root.info.live-from - root.scroll) * root.px-per-beat * 1px;
+                width: max(3px, (root.playhead - root.info.live-from) * root.px-per-beat * 1px);
+                y: 3px;
+                height: parent.height - 6px;
+                border-radius: Theme.radius;
+                background: Theme.green.with-alpha(0.28);
+                border-width: 1px;
+                border-color: Theme.green;
+                Text { x: 6px; width: max(0px, min(parent.width - 10px, 600px)); text: "LIVE · " + root.info.live; color: Theme.text; font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; overflow: elide; }
+            }
         }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
@@ -425,6 +465,12 @@ export component Timeline inherits Rectangle {
     }
     /// la vue suit la tête de lecture pendant la lecture (page par page, comme FilmCraft)
     in-out property <bool> follow: true;
+    /// toutes les pistes sont sur la grille live : la timeline attend (l'horloge tourne)
+    in property <bool> live-mode;
+    /// passages live notés (à garder dans la timeline)
+    in property <int> live-takes;
+    callback live-keep;
+    callback live-forget;
     out property <float> visible-beats: (root.width - TimelineMetrics.header-width) / 1px / root.px-per-beat;
     callback seek(float);
     callback track-toggle(string, string);
@@ -451,7 +497,7 @@ export component Timeline inherits Rectangle {
     // pendant la lecture, la vue suit la tête de lecture page par page ; à l'arrêt, on se promène
     // librement sans déplacer la tête de lecture
     changed playhead => {
-        if (root.playing && root.follow && (root.playhead > root.scroll + root.visible-beats * 0.97 || root.playhead < root.scroll)) {
+        if (root.playing && root.follow && !root.live-mode && (root.playhead > root.scroll + root.visible-beats * 0.97 || root.playhead < root.scroll)) {
             root.scroll = max(0, root.playhead - root.visible-beats * 0.03);
         }
     }
@@ -489,6 +535,9 @@ export component Timeline inherits Rectangle {
                 spacing: 6px;
                 // clic droit sur les en-têtes ou les couloirs : ajouter pistes, clips, titres, cues
                 Text { text: root.follow ? "" : @tr("Suivi de la lecture coupé"); color: Theme.accent-2; font-size: Theme.tiny; vertical-alignment: center; }
+                if root.live-mode: Text { text: @tr("● MODE LIVE : la grille joue, la timeline attend"); color: Theme.green; font-size: Theme.small; font-weight: 700; vertical-alignment: center; }
+                if root.live-takes > 0: VerticalLayout { alignment: center; ToolButton { text: @tr("Garder le live ({})", root.live-takes); height: 24px; active: true; tip: @tr("Écrit dans la timeline ce qui a été joué sur la grille (passages en vert), en remplaçant ce qui s'y trouvait"); clicked => { root.live-keep(); } } }
+                if root.live-takes > 0: VerticalLayout { alignment: center; ToolButton { text: @tr("Effacer"); height: 24px; tip: @tr("Oublie les passages joués sur la grille, sans toucher à la timeline"); clicked => { root.live-forget(); } } }
                 Rectangle { horizontal-stretch: 1; }
                 // zoom : tirette (comme dans Resolve), échelle logarithmique de 1,5 à 400 points par temps ;
                 // tout le show : Maj+Z
@@ -562,6 +611,7 @@ export component Timeline inherits Rectangle {
                     clip-text: Theme.video-clip-text;
                     px-per-beat: root.px-per-beat;
                     scroll: root.scroll;
+                    playhead: root.playhead;
                     toggle(what) => { root.track-toggle(t.code, what); }
                     touched => { sink.focus(); }
                 }
@@ -582,6 +632,7 @@ export component Timeline inherits Rectangle {
                     clip-text: Theme.light-clip-text;
                     px-per-beat: root.px-per-beat;
                     scroll: root.scroll;
+                    playhead: root.playhead;
                     toggle(what) => { root.track-toggle(t.code, what); }
                     touched => { sink.focus(); }
                 }
@@ -602,6 +653,7 @@ export component Timeline inherits Rectangle {
                     row-height: 44px;
                     px-per-beat: root.px-per-beat;
                     scroll: root.scroll;
+                    playhead: root.playhead;
                     toggle(what) => { root.track-toggle(t.code, what); }
                     touched => { sink.focus(); }
                 }

@@ -704,6 +704,83 @@ impl Show {
     }
 
     /// Identifiant libre de la forme `<prefix><n>` (clips, cases, scènes, patterns).
+    /// Efface la plage [a, b[ d'une piste : les blocs sont retirés, raccourcis ou coupés en deux.
+    pub fn clear_range(&mut self, track: usize, a: f64, b: f64) {
+            let show = self;
+        let mut extra = Vec::new();
+        let Some(t) = show.tracks.get(track) else { return };
+        let mut clips = t.clips.clone();
+        clips.retain_mut(|c| {
+            let (s, e) = (c.start, c.end());
+            if e <= a || s >= b {
+                return true;
+            }
+            if s >= a && e <= b {
+                return false;
+            }
+            if s < a && e > b {
+                // coupé en deux : la fin devient un nouveau bloc
+                let mut tail = c.clone();
+                shift_start(&mut tail, b);
+                extra.push(tail);
+                c.length = a - s;
+                return true;
+            }
+            if s < a {
+                c.length = a - s;
+            } else {
+                shift_start(c, b);
+            }
+            true
+        });
+        for mut tail in extra {
+            tail.id = show.fresh_id("r");
+            // fresh_id ne voit pas encore les autres moitiés : on les distingue
+            while clips.iter().any(|c| c.id == tail.id) {
+                tail.id.push('b');
+            }
+            clips.push(tail);
+        }
+        clips.sort_by(|x, y| x.start.total_cmp(&y.start));
+        if let Some(t) = show.tracks.get_mut(track) {
+            t.clips = clips;
+        }
+    }
+
+    /// Pose sur la piste `track` le contenu de la case n° `slot` (lancée au temps `slot_start`),
+    /// de `a` à `b`, en écrasant la plage : la vidéo reprend là où elle en était au début du
+    /// bloc (enregistrement live, « Garder » de la timeline). Faux si la case n'existe pas.
+    pub fn place_live_block(&mut self, track: usize, slot: usize, slot_start: f64, a: f64, b: f64) -> bool {
+        let Some(content) = self.live.get(slot).map(|s| s.content.clone()) else { return false };
+        if b <= a || track >= self.tracks.len() {
+            return false;
+        }
+        self.clear_range(track, a, b);
+        let id = self.fresh_id("r");
+        let content = match content {
+            ClipContent::Video(mut v) => {
+                v.offset += (a - slot_start).max(0.0);
+                if a > slot_start {
+                    v.fade_in = 0.0;
+                }
+                v.fade_out = 0.0;
+                ClipContent::Video(v)
+            }
+            ClipContent::Light(mut q) => {
+                if a > slot_start {
+                    q.fade_in = 0.0;
+                }
+                q.fade_out = 0.0;
+                ClipContent::Light(q)
+            }
+            other => other,
+        };
+        let t = &mut self.tracks[track];
+        t.clips.push(Clip { id, start: a, length: b - a, content });
+        t.clips.sort_by(|x, y| x.start.total_cmp(&y.start));
+        true
+    }
+
     pub fn fresh_id(&self, prefix: &str) -> String {
         let used = |id: &str| {
             self.tracks.iter().flat_map(|t| &t.clips).any(|c| c.id == id)
@@ -999,5 +1076,23 @@ mod tests {
         assert_eq!(show.beats_per_bar, 4);
         assert!(matches!(&show.tracks[0].clips[0].content, ClipContent::Light(c) if c.intensity == 1.0 && c.effect == CueEffect::Static));
         assert_eq!(show.length(), 8.0);
+    }
+}
+
+/// Avance le début d'un bloc à `to` sans déplacer son contenu dans le temps.
+fn shift_start(c: &mut Clip, to: f64) {
+    let delta = to - c.start;
+    if delta <= 0.0 {
+        return;
+    }
+    c.start = to;
+    c.length -= delta;
+    match &mut c.content {
+        ClipContent::Video(v) => {
+            v.offset += delta;
+            v.fade_in = 0.0;
+        }
+        ClipContent::Light(q) => q.fade_in = 0.0,
+        _ => {}
     }
 }

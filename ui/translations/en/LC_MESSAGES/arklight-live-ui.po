@@ -1486,3 +1486,21 @@ msgstr "LAYERS  ·  SCENES →"
 
 msgid "Ajoute une scène (une colonne de cases lancées ensemble)."
 msgstr "Adds a scene (a column of slots launched together)."
+
+msgid "■ arrêtée par la grille live"
+msgstr "■ stopped by the live grid"
+
+msgid "Retour à la timeline : la piste reprend la timeline"
+msgstr "Back to the timeline: the track follows the timeline again"
+
+msgid "● MODE LIVE : la grille joue, la timeline attend"
+msgstr "● LIVE MODE: the grid plays, the timeline waits"
+
+msgid "Garder le live ({})"
+msgstr "Keep the live take ({})"
+
+msgid "Écrit dans la timeline ce qui a été joué sur la grille (passages en vert), en remplaçant ce qui s'y trouvait"
+msgstr "Writes what was played on the grid (green passes) into the timeline, replacing what was there"
+
+msgid "Oublie les passages joués sur la grille, sans toucher à la timeline"
+msgstr "Forgets the passes played on the grid, without touching the timeline"

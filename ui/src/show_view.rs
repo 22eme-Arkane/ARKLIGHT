@@ -121,6 +121,32 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                     }
                 })
                 .collect();
+            // jeu live : case qui joue sur la piste, passages déjà joués
+            let (live, live_from, live_stopped) = LIVE.with(|l| {
+                l.borrow()
+                    .tracks
+                    .iter()
+                    .find(|x| x.track == t.id)
+                    .and_then(|x| match &x.playing {
+                        arklight_live_protocol::TrackPlay::Slot { slot } => show.live.iter().find(|s| &s.id == slot).map(|s| (slot_label(show, &s.content).0, x.since, false)),
+                        arklight_live_protocol::TrackPlay::Stopped => Some((String::new(), 0.0, true)),
+                        _ => None,
+                    })
+                    .unwrap_or_default()
+            });
+            let ghosts: Vec<ClipView> = GHOSTS.with(|g| {
+                g.borrow()
+                    .iter()
+                    .filter(|g| g.track == t.id)
+                    .map(|g| ClipView {
+                        id: "".into(),
+                        start: g.a as f32,
+                        length: (g.b - g.a) as f32,
+                        label: show.live.iter().find(|s| s.id == g.slot).map(|s| slot_label(show, &s.content).0).unwrap_or_default().into(),
+                        ..Default::default()
+                    })
+                    .collect()
+            });
             TrackInfo {
                 code: t.id.as_str().into(),
                 name: t.name.as_str().into(),
@@ -128,6 +154,10 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                 solo: t.solo,
                 locked: t.lock,
                 clips: ModelRc::from(Rc::new(VecModel::from(clips))),
+                live: live.into(),
+                live_from: live_from as f32,
+                live_stopped,
+                ghosts: ModelRc::from(Rc::new(VecModel::from(ghosts))),
             }
         })
         .collect();
@@ -1165,16 +1195,109 @@ pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
     let changed = LIVE.with(|l| {
         let mut l = l.borrow_mut();
         let changed = l.tracks != state.tracks;
+        if changed {
+            if std::env::var_os("ARKLIGHT_LIVE_TRACE").is_some() {
+                let short = |v: &[arklight_live_protocol::LiveTrack]| v.iter().map(|t| format!("{}={:?}@{}", t.track, t.playing, t.since)).collect::<Vec<_>>().join(" ");
+                eprintln!("[live] {:.2} : {} -> {}", app.get_playhead(), short(&l.tracks), short(&state.tracks));
+            }
+            note_passes(&l.tracks, &state.tracks, app.get_playhead() as f64);
+        }
         *l = state.clone();
         changed
     });
     if changed {
+        // toutes les pistes sur la grille (au moins une case qui joue) : la timeline attend
+        let on_grid = state.tracks.iter().all(|t| !matches!(t.playing, arklight_live_protocol::TrackPlay::Timeline));
+        let any_slot = state.tracks.iter().any(|t| matches!(t.playing, arklight_live_protocol::TrackPlay::Slot { .. }));
+        app.set_live_mode(!state.tracks.is_empty() && on_grid && any_slot);
         CURRENT.with(|c| {
             if let Some(show) = c.borrow().as_ref() {
                 refresh_live(app, show);
+                app.set_video_tracks(tracks(show, TrackKind::Video));
+                app.set_light_tracks(tracks(show, TrackKind::Light));
             }
         });
+        app.set_live_takes(takes() as i32);
     }
+}
+
+/// Passage d'une case sur une piste (jeu live), noté pour la timeline.
+#[derive(Debug, Clone)]
+struct LivePass {
+    track: String,
+    slot: String,
+    /// temps où la case est partie (la vidéo reprend de là), début et fin du passage
+    since: f64,
+    a: f64,
+    b: f64,
+}
+
+thread_local! {
+    static GHOSTS: RefCell<Vec<LivePass>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Une piste quitte une case : son passage est noté (jusqu'au départ de la suivante, sinon
+/// jusqu'à la tête de lecture).
+fn note_passes(before: &[arklight_live_protocol::LiveTrack], after: &[arklight_live_protocol::LiveTrack], now: f64) {
+    use arklight_live_protocol::TrackPlay;
+    for old in before {
+        let TrackPlay::Slot { slot } = &old.playing else { continue };
+        let new = after.iter().find(|t| t.track == old.track);
+        let same = new.is_some_and(|n| n.playing == old.playing && n.since == old.since);
+        if same {
+            continue;
+        }
+        let end = match new {
+            Some(n) if matches!(n.playing, TrackPlay::Slot { .. }) && n.since > old.since => n.since,
+            _ => now,
+        };
+        if end > old.since + 1e-6 {
+            GHOSTS.with(|g| g.borrow_mut().push(LivePass { track: old.track.clone(), slot: slot.clone(), since: old.since, a: old.since, b: end }));
+        }
+    }
+}
+
+/// Passages à garder : ceux notés, et ceux qui jouent encore (jusqu'à la tête de lecture).
+fn takes() -> usize {
+    let playing = LIVE.with(|l| l.borrow().tracks.iter().filter(|t| matches!(t.playing, arklight_live_protocol::TrackPlay::Slot { .. })).count());
+    GHOSTS.with(|g| g.borrow().len()) + playing
+}
+
+/// « Garder le live » : chaque passage devient un bloc de la timeline (la plage est écrasée,
+/// comme l'enregistrement du moteur) ; les cases qui jouent encore sont gardées jusqu'à la tête
+/// de lecture.
+pub fn live_keep(app: &AppWindow, link: &EngineLink) {
+    let now = app.get_playhead() as f64;
+    let mut passes: Vec<LivePass> = GHOSTS.with(|g| std::mem::take(&mut *g.borrow_mut()));
+    LIVE.with(|l| {
+        for t in &l.borrow().tracks {
+            if let arklight_live_protocol::TrackPlay::Slot { slot } = &t.playing
+                && now > t.since
+            {
+                passes.push(LivePass { track: t.track.clone(), slot: slot.clone(), since: t.since, a: t.since, b: now });
+            }
+        }
+    });
+    if passes.is_empty() {
+        return;
+    }
+    edit(app, link, |show| {
+        for p in &passes {
+            let (Some(track), Some(slot)) = (show.tracks.iter().position(|t| t.id == p.track), show.live.iter().position(|s| s.id == p.slot)) else { continue };
+            show.place_live_block(track, slot, p.since, p.a, p.b);
+        }
+    });
+    app.set_live_takes(takes() as i32);
+}
+
+/// « Effacer » : les passages notés sont oubliés (la timeline n'est pas touchée).
+pub fn live_forget(app: &AppWindow) {
+    GHOSTS.with(|g| g.borrow_mut().clear());
+    with_current(|show| {
+        app.set_video_tracks(tracks(show, TrackKind::Video));
+        app.set_light_tracks(tracks(show, TrackKind::Light));
+    });
+    app.set_live_takes(takes() as i32);
 }
 
 /// Modifie une case de la grille.
@@ -1419,5 +1542,37 @@ mod cue_label_tests {
         assert_eq!(cue_label(&show, &cue("", &["f0", "f1"])), "Face + Contre");
         assert_eq!(cue_label(&show, &cue("Cue 12", &["f0", "f1", "f2", "f3"])), "Face + 3 autres");
         assert_eq!(cue_label(&show, &cue("Intro bleue", &["f0"])), "Face · Intro bleue");
+    }
+}
+
+#[cfg(test)]
+mod live_pass_tests {
+    use super::*;
+    use arklight_live_protocol::{LiveTrack, TrackPlay};
+
+    fn t(track: &str, slot: Option<&str>, since: f64, next: Option<&str>) -> LiveTrack {
+        LiveTrack {
+            track: track.into(),
+            playing: slot.map(|s| TrackPlay::Slot { slot: s.into() }).unwrap_or(TrackPlay::Timeline),
+            since,
+            next: next.map(|s| TrackPlay::Slot { slot: s.into() }),
+            next_at: 0.0,
+        }
+    }
+
+    #[test]
+    fn a_finished_pass_is_noted() {
+        GHOSTS.with(|g| g.borrow_mut().clear());
+        let timeline = vec![t("V1", None, 0.0, None)];
+        let drop = vec![t("V1", Some("g9"), 29.0, None)];
+        let queued = vec![t("V1", Some("g9"), 29.0, Some("g5"))];
+        let montee = vec![t("V1", Some("g5"), 37.0, None)];
+        note_passes(&timeline, &drop, 29.0);
+        note_passes(&drop, &queued, 35.0);
+        assert_eq!(GHOSTS.with(|g| g.borrow().len()), 0, "rien tant que la case joue");
+        note_passes(&queued, &montee, 37.2);
+        let g = GHOSTS.with(|g| g.borrow().clone());
+        assert_eq!(g.len(), 1);
+        assert_eq!((g[0].slot.as_str(), g[0].a, g[0].b), ("g9", 29.0, 37.0));
     }
 }

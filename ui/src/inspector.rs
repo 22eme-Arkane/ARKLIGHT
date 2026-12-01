@@ -518,6 +518,7 @@ pub fn header_menu(app: &AppWindow, ctx: &Ctx, track: &str, action: &str) {
         "add_video_track" => show_view::add_track(app, &ctx.link, TrackKind::Video),
         "add_light_track" => show_view::add_track(app, &ctx.link, TrackKind::Light),
         "add_title_track" => show_view::add_title_track(app, &ctx.link),
+        "back_to_timeline" => ctx.link.action(arklight_live_protocol::Action::ReturnToTimeline { track: Some(track.to_string()) }),
         // clic droit sur le couloir : « lane_video:12.5 » = ajouter au temps 12,5
         a if a.starts_with("lane_") => {
             let (what, beat) = a.split_once(':').unwrap_or((a, "-1"));

@@ -8,7 +8,7 @@
 //! pistes par leur rang dans `Show::tracks` ; à chaque nouveau show, les rangs sont recalculés
 //! d'après les identifiants (voir [`LiveRuntime::remap`]).
 
-use arklight_live_protocol::show::{Clip, ClipContent, Show, TrackKind, fade_factor};
+use arklight_live_protocol::show::{Show, TrackKind, fade_factor};
 use arklight_live_protocol::{LiveTrack, Masters, TrackPlay};
 
 /// Juste avant une bascule appliquée (en temps), on voit encore ce qui jouait : au-delà (retour
@@ -215,33 +215,9 @@ pub fn write_recording(show: &mut Show, rec: &Recording, end: f64) -> usize {
         for (mode, a, b) in segments {
             match mode {
                 TrackMode::Timeline => {}
-                TrackMode::Stopped => clear_range(show, track, a, b),
+                TrackMode::Stopped => show.clear_range(track, a, b),
                 TrackMode::Slot { slot, start } => {
-                    let Some(content) = show.live.get(slot as usize).map(|s| s.content.clone()) else { continue };
-                    clear_range(show, track, a, b);
-                    let id = show.fresh_id("r");
-                    let content = match content {
-                        // la vidéo reprend là où elle en était au début du bloc
-                        ClipContent::Video(mut v) => {
-                            v.offset += (a - start).max(0.0);
-                            if a > start {
-                                v.fade_in = 0.0;
-                            }
-                            v.fade_out = 0.0;
-                            ClipContent::Video(v)
-                        }
-                        ClipContent::Light(mut q) => {
-                            if a > start {
-                                q.fade_in = 0.0;
-                            }
-                            q.fade_out = 0.0;
-                            ClipContent::Light(q)
-                        }
-                        other => other,
-                    };
-                    if let Some(t) = show.tracks.get_mut(track) {
-                        t.clips.push(Clip { id, start: a, length: b - a, content });
-                        t.clips.sort_by(|x, y| x.start.total_cmp(&y.start));
+                    if show.place_live_block(track, slot as usize, start, a, b) {
                         placed += 1;
                     }
                 }
@@ -249,66 +225,6 @@ pub fn write_recording(show: &mut Show, rec: &Recording, end: f64) -> usize {
         }
     }
     placed
-}
-
-/// Efface la plage [a, b[ d'une piste : les blocs sont retirés, raccourcis ou coupés en deux.
-pub fn clear_range(show: &mut Show, track: usize, a: f64, b: f64) {
-    let mut extra = Vec::new();
-    let Some(t) = show.tracks.get(track) else { return };
-    let mut clips = t.clips.clone();
-    clips.retain_mut(|c| {
-        let (s, e) = (c.start, c.end());
-        if e <= a || s >= b {
-            return true;
-        }
-        if s >= a && e <= b {
-            return false;
-        }
-        if s < a && e > b {
-            // coupé en deux : la fin devient un nouveau bloc
-            let mut tail = c.clone();
-            shift_start(&mut tail, b);
-            extra.push(tail);
-            c.length = a - s;
-            return true;
-        }
-        if s < a {
-            c.length = a - s;
-        } else {
-            shift_start(c, b);
-        }
-        true
-    });
-    for mut tail in extra {
-        tail.id = show.fresh_id("r");
-        // fresh_id ne voit pas encore les autres moitiés : on les distingue
-        while clips.iter().any(|c| c.id == tail.id) {
-            tail.id.push('b');
-        }
-        clips.push(tail);
-    }
-    clips.sort_by(|x, y| x.start.total_cmp(&y.start));
-    if let Some(t) = show.tracks.get_mut(track) {
-        t.clips = clips;
-    }
-}
-
-/// Avance le début d'un bloc à `to` sans déplacer son contenu dans le temps.
-fn shift_start(c: &mut Clip, to: f64) {
-    let delta = to - c.start;
-    if delta <= 0.0 {
-        return;
-    }
-    c.start = to;
-    c.length -= delta;
-    match &mut c.content {
-        ClipContent::Video(v) => {
-            v.offset += delta;
-            v.fade_in = 0.0;
-        }
-        ClipContent::Light(q) => q.fade_in = 0.0,
-        _ => {}
-    }
 }
 
 /// Fondu d'entrée d'une case lancée au temps `start` (pas de fondu de sortie : la fin n'est
@@ -320,6 +236,7 @@ pub fn launch_fade(beat: f64, start: f64, fade_in: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arklight_live_protocol::show::{Clip, ClipContent};
     use arklight_live_protocol::show::{CueEffect, LightCue, LiveSlot, Scene};
 
     fn cue(name: &str) -> ClipContent {
@@ -405,7 +322,7 @@ mod tests {
         let mut s = Show::empty("t");
         let v = arklight_live_protocol::show::VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 2.0, fade_out: 0.0, title: None, effects: Vec::new() };
         s.tracks[3].clips.push(Clip { id: "c1".into(), start: 0.0, length: 32.0, content: ClipContent::Video(v) });
-        clear_range(&mut s, 3, 8.0, 16.0);
+        s.clear_range(3, 8.0, 16.0);
         let c = &s.tracks[3].clips;
         assert_eq!(c.len(), 2);
         assert_eq!((c[0].start, c[0].length), (0.0, 8.0));

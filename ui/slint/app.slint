@@ -313,6 +313,9 @@ export component AppWindow inherits Window {
     in-out property <float> tl-zoom: 24;
     /// la timeline suit la tête de lecture (actif par défaut ; raccourci « Suivre la lecture »)
     in-out property <bool> tl-follow: true;
+    /// jeu live vu de la timeline : toutes les pistes sur la grille, passages notés
+    in property <bool> live-mode;
+    in property <int> live-takes;
     in-out property <float> tl-scroll: 0;
     in property <float> tl-fit-beats: 64;
     in property <int> tl-fit-request;
@@ -1127,6 +1130,10 @@ export component AppWindow inherits Window {
                     beats-per-bar: root.beats-per-bar;
                     px-per-beat <=> root.tl-zoom;
                     follow <=> root.tl-follow;
+                    live-mode: root.live-mode;
+                    live-takes: root.live-takes;
+                    live-keep => { root.command("live.keep"); }
+                    live-forget => { root.command("live.forget"); }
                     scroll <=> root.tl-scroll;
                     fit-beats: root.tl-fit-beats;
                     fit-request: root.tl-fit-request;

@@ -164,6 +164,9 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         "view.inspector" => app.set_inspector_open(!app.get_inspector_open()),
         "view.monitors" => app.set_monitors_open(!app.get_monitors_open()),
         "view.follow" => app.set_tl_follow(!app.get_tl_follow()),
+        // jeu live : écrire dans la timeline ce qui a été joué sur la grille, ou l'oublier
+        "live.keep" => show_view::live_keep(app, link),
+        "live.forget" => show_view::live_forget(app),
         "view.masters" => app.set_masters_open(!app.get_masters_open()),
         // boutons Médias / Effets : ouvrent le panneau sur cet onglet, ou le ferment s'il y est déjà
         "view.media" | "view.effects" => {

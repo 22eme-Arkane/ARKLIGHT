@@ -1471,3 +1471,12 @@ msgstr "Back one bar (J)"
 
 msgid "Avancer d'une mesure (L)"
 msgstr "Forward one bar (L)"
+
+msgid "Sorties et liaisons"
+msgstr "Outputs and links"
+
+msgid "Sorties et liaisons (Réglages)"
+msgstr "Outputs and links (Settings)"
+
+msgid "ABLETON LINK"
+msgstr "ABLETON LINK"

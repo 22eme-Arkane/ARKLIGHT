@@ -16,7 +16,7 @@ import { ProjectsPage, ProjectCard } from "projects.slint";
 import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
-import { OutputsPage } from "outputs.slint";
+import { OutputsSections, Card } from "outputs.slint";
 export { Theme, Keys, OsDrop }
 
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
@@ -28,8 +28,8 @@ export struct MidiRow {
 
 /// Titre de section de la page Réglages.
 component SectionTitle inherits Text {
-    color: Theme.muted;
-    font-size: Theme.tiny;
+    color: Theme.accent;
+    font-size: Theme.small;
     font-weight: 700;
     letter-spacing: 1px;
 }
@@ -93,16 +93,19 @@ component SettingsPage inherits Rectangle {
     background: Theme.bg;
 
     // défilement quand la page dépasse la hauteur de la fenêtre
+    // colonne centrée (760 points au plus), défilement quand elle dépasse la fenêtre
     Flickable {
         content-height: max(self.height, content.preferred-height);
         content := VerticalLayout {
-        padding: 32px;
-        spacing: 22px;
+        padding-top: 32px;
+        padding-bottom: 32px;
+        padding-left: max(32px, (root.width - 760px) / 2);
+        padding-right: max(32px, (root.width - 760px) / 2);
+        spacing: 16px;
         alignment: start;
-        Text { text: @tr("Réglages"); color: Theme.text; font-size: 20px; font-weight: 700; }
+        Text { text: @tr("Réglages"); color: Theme.text; font-size: 22px; font-weight: 700; }
 
-        VerticalLayout {
-            spacing: 8px;
+        Card {
             SectionTitle { text: @tr("LANGUE"); }
             HorizontalLayout {
                 spacing: 6px;
@@ -112,8 +115,7 @@ component SettingsPage inherits Rectangle {
             }
         }
 
-        VerticalLayout {
-            spacing: 8px;
+        Card {
             SectionTitle { text: @tr("APPARENCE"); }
             HorizontalLayout {
                 spacing: 6px;
@@ -123,8 +125,7 @@ component SettingsPage inherits Rectangle {
             }
         }
 
-        VerticalLayout {
-            spacing: 6px;
+        Card {
             SectionTitle { text: @tr("CONTRÔLEUR MIDI"); }
             Text {
                 text: root.midi-devices == "" ? @tr("Aucune entrée MIDI branchée.") : @tr("Entrées : {}", root.midi-devices);
@@ -168,8 +169,7 @@ component SettingsPage inherits Rectangle {
             }
         }
 
-        VerticalLayout {
-            spacing: 6px;
+        Card {
             SectionTitle { text: @tr("ENTRÉE AUDIO"); }
             Text {
                 text: @tr("Écoute une entrée de l'ordinateur (micro, carte son, sortie de la table de mixage) : niveau, basses, médiums, aigus et tempo détecté, pour les cues réactives au son et l'horloge AUDIO.");
@@ -234,8 +234,7 @@ component SettingsPage inherits Rectangle {
             if root.audio-error != "": Text { text: root.audio-error; color: Theme.accent-2; font-size: Theme.small; wrap: word-wrap; }
         }
 
-        VerticalLayout {
-            spacing: 6px;
+        Card {
             SectionTitle { text: @tr("TABLETTE ET OSC"); }
             Text {
                 text: root.remote-urls == "" ? @tr("Interface tablette désactivée.") : @tr("Sur la tablette (même réseau), ouvrir : {}", root.remote-urls);
@@ -256,8 +255,10 @@ component SettingsPage inherits Rectangle {
             if root.remote-error != "": Text { text: root.remote-error; color: Theme.accent-2; font-size: Theme.small; wrap: word-wrap; }
         }
 
-        VerticalLayout {
-            spacing: 8px;
+        // sorties et liaisons (ancienne page Sorties)
+        @children
+
+        Card {
             SectionTitle { text: @tr("MISES À JOUR"); }
             Text { text: @tr("ArkLight version {}", root.app-version); color: Theme.text; }
             Text {
@@ -286,8 +287,7 @@ component SettingsPage inherits Rectangle {
             }
         }
 
-        VerticalLayout {
-            spacing: 6px;
+        Card {
             SectionTitle { text: @tr("À PROPOS"); }
             Text { text: @tr("ArkLight — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."); color: Theme.text; font-size: Theme.small; }
             Text { text: @tr("Made with Slint — interface sous licence Slint Royalty-free. Modules lumière et 3D d'ARKLIGHT. Ableton Link : protocole implémenté par ARKLIGHT (« Ableton » et « Link » sont des marques d'Ableton AG)."); color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
@@ -459,7 +459,7 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Lumière"); activated => { root.command("page.light"); } }
             MenuItem { title: @tr("Mapping"); activated => { root.command("page.mapping"); } }
             MenuItem { title: @tr("Simulateur"); activated => { root.command("page.simulator"); } }
-            MenuItem { title: @tr("Sorties"); activated => { root.command("page.outputs"); } }
+            MenuItem { title: @tr("Sorties et liaisons (Réglages)"); activated => { root.command("page.outputs"); } }
             MenuItem { title: @tr("Réglages"); activated => { root.command("page.settings"); } }
         }
     }
@@ -1031,8 +1031,8 @@ export component AppWindow inherits Window {
                 audio-crowd: root.audio-crowd;
                 audio-filter-set(on) => { root.audio-filter-set(on); }
                 audio-input(on, d) => { root.audio-input(on, d); }
-            }
-            if root.current-page == "outputs": OutputsPage {
+                // sorties et liaisons (ancienne page Sorties), au milieu des réglages
+                OutputsSections {
                 video-running: root.video-running;
                 video-output: root.video-output;
                 video-fps: root.video-fps;
@@ -1056,6 +1056,7 @@ export component AppWindow inherits Window {
                 remove-osc(i) => { root.net-edit("remove_osc", i); }
                 add-artnet(t) => { root.net-edit("add_artnet", t); }
                 remove-artnet(i) => { root.net-edit("remove_artnet", i); }
+                }
             }
             sim-page := SimulatorPage {
                 visible: root.current-page == "simulator";
@@ -1261,7 +1262,6 @@ export component AppWindow inherits Window {
                     NavItem { tip: @tr("Mapping : découper l'image et la déformer sur les surfaces projetées"); icon: "nav-mapping"; label: @tr("Mapping"); active: root.current-page == "mapping"; clicked => { root.current-page = "mapping"; } }
                     NavItem { tip: @tr("Simulateur : la scène en 3D, projecteurs pilotés par le DMX du moteur"); icon: "nav-simulator"; label: @tr("Simulateur"); active: root.current-page == "simulator"; clicked => { root.current-page = "simulator"; } }
                     VerticalLayout { alignment: center; padding-left: 6px; padding-right: 6px; Rectangle { width: 1px; height: 32px; background: Theme.line; } }
-                    NavItem { icon: "nav-outputs"; label: @tr("Sorties"); active: root.current-page == "outputs"; clicked => { root.current-page = "outputs"; } }
                 }
                 // Apparence (Resolve sombre / Studio clair) et réglages
                 HorizontalLayout {

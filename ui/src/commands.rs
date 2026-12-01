@@ -195,7 +195,7 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
                 "light" => "light",
                 "mapping" => "mapping",
                 "simulator" => "simulator",
-                "outputs" => "outputs",
+                "outputs" => "settings",
                 "settings" => "settings",
                 _ => return false,
             };

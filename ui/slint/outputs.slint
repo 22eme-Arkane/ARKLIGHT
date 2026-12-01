@@ -5,8 +5,8 @@
 import { Theme, ToolButton, Keys } from "theme.slint";
 
 component SectionTitle inherits Text {
-    color: Theme.muted;
-    font-size: Theme.tiny;
+    color: Theme.accent;
+    font-size: Theme.small;
     font-weight: 700;
     letter-spacing: 1px;
 }
@@ -50,7 +50,21 @@ component AddField inherits HorizontalLayout {
     ToolButton { text: @tr("Ajouter"); clicked => { root.add(input.text); input.text = ""; } }
 }
 
-export component OutputsPage inherits Rectangle {
+/// Section d'une page de réglages : carte encadrée, titre en couleur.
+export component Card inherits Rectangle {
+    background: Theme.panel;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        @children
+    }
+}
+
+/// Sorties et liaisons (vidéo, Art-Net, OSC, Link) : cartes insérées dans la page Réglages.
+export component OutputsSections inherits VerticalLayout {
     // vidéo
     in property <bool> video-running;
     in property <string> video-output;
@@ -77,18 +91,14 @@ export component OutputsPage inherits Rectangle {
     callback remove-osc(int);
     callback add-artnet(string);
     callback remove-artnet(int);
-    background: Theme.bg;
+    spacing: 16px;
+    alignment: start;
+    Text { text: @tr("Sorties et liaisons"); color: Theme.text; font-size: 16px; font-weight: 700; }
+    VerticalLayout {
+        spacing: 16px;
+        alignment: start;
 
-    Flickable {
-        content-height: max(self.height, content.preferred-height);
-        content := VerticalLayout {
-            padding: 32px;
-            spacing: 22px;
-            alignment: start;
-            Text { text: @tr("Sorties"); color: Theme.text; font-size: 20px; font-weight: 700; }
-
-            VerticalLayout {
-                spacing: 6px;
+            Card {
                 SectionTitle { text: @tr("VIDÉO"); }
                 Info {
                     text: root.video-running ? @tr("{} · {} i/s · {} images en retard", root.video-output, root.video-fps, root.video-late) : @tr("Sortie vidéo arrêtée.");
@@ -98,15 +108,13 @@ export component OutputsPage inherits Rectangle {
                 Info { text: @tr("Écrans, surfaces et masques : page Mapping."); color: Theme.muted; }
             }
 
-            VerticalLayout {
-                spacing: 6px;
+            Card {
                 SectionTitle { text: @tr("LUMIÈRE (ART-NET)"); }
                 Info { text: @tr("Vers {} · univers {} · {} trames/s", root.dmx-target, root.dmx-universes, root.dmx-rate); }
                 Info { text: @tr("Trames en retard : {} · erreurs d'envoi : {}", root.dmx-late, root.dmx-errors); color: Theme.muted; }
             }
 
-            VerticalLayout {
-                spacing: 6px;
+            Card {
                 SectionTitle { text: @tr("SORTIE OSC (AUTRES LOGICIELS)"); }
                 Info {
                     text: @tr("Envoyés à chaque temps : /arklight/beat, /arklight/bar, /arklight/bpm, et /arklight/scene/N à chaque scène lancée. Un deuxième ARKLIGHT qui reçoit ces messages lance les mêmes scènes.");
@@ -123,8 +131,7 @@ export component OutputsPage inherits Rectangle {
                 Info { text: @tr("Messages envoyés : {}", root.osc-sent); color: Theme.muted; }
             }
 
-            VerticalLayout {
-                spacing: 6px;
+            Card {
                 SectionTitle { text: @tr("ENTRÉE ART-NET (FUSIONNÉE)"); }
                 Info {
                     text: @tr("Univers envoyés par un autre logiciel lumière, fusionnés avec ceux d'ARKLIGHT (le plus fort l'emporte) puis renvoyés aux projecteurs.");
@@ -143,15 +150,11 @@ export component OutputsPage inherits Rectangle {
 
             if root.network-error != "": Text { text: root.network-error; color: Theme.accent-2; font-size: Theme.small; wrap: word-wrap; }
 
-            VerticalLayout {
-                spacing: 6px;
-                SectionTitle { text: @tr("ABLETON LINK, TABLETTE, OSC REÇU"); }
+            Card {
+                SectionTitle { text: @tr("ABLETON LINK"); }
                 Info {
                     text: root.link-clock ? @tr("Link : {} participant(s) dans la session.", root.link-peers) : @tr("Link inactif (bouton d'horloge : LINK).");
                 }
-                Info { text: root.remote-urls == "" ? @tr("Interface tablette désactivée.") : @tr("Tablette : {}", root.remote-urls); color: Theme.muted; }
-                Info { text: root.remote-osc == "" ? @tr("OSC reçu : désactivé.") : @tr("OSC reçu : {}", root.remote-osc); color: Theme.muted; }
             }
         }
-    }
 }

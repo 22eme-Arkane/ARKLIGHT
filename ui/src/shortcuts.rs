@@ -83,7 +83,7 @@ pub const ACTIONS: &[ActionDef] = &[
     a("page.light", "Pages", "Lumière", &["shift+6"]),
     a("page.mapping", "Pages", "Mapping", &["shift+7"]),
     a("page.simulator", "Pages", "Simulateur", &["shift+8"]),
-    a("page.outputs", "Pages", "Sorties", &["shift+9"]),
+    a("page.outputs", "Pages", "Sorties et liaisons (Réglages)", &["shift+9"]),
     a("page.settings", "Pages", "Réglages", &["ctrl+,"]),
 ];
 

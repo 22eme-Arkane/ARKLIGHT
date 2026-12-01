@@ -4,7 +4,8 @@
 // timeline, une case de la grille ou rien ; « Retour à la timeline » lui rend la main.
 // Les masters (vidéo, lumière, strobe, flash, noir) restent visibles à droite.
 
-import { Theme, ToolButton, Keys, OsDrop, TipTimer } from "theme.slint";
+import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
 
 /// Une case de la grille.
 export struct LiveCell {
@@ -402,10 +403,12 @@ export component LivePage inherits Rectangle {
         triggered => { root.blink = !root.blink; }
     }
 
-    // largeur des colonnes : la grille tient dans la page (entre 96 et 170 px par colonne)
-    property <length> scene-width: 150px;
-    property <length> inspector-width: root.inspector-open ? 250px : 0px;
-    property <length> cell-width: max(96px, min(170px, (root.available-width - root.inspector-width - 36px - root.scene-width - 6px * root.columns.length) / max(1, root.columns.length)));
+    // en-tête des couches et cases de largeur fixe : la grille défile quand elle dépasse
+    property <length> layer-width: 190px;
+    property <length> cell-width: 140px;
+    /// largeur de l'inspecteur (poignée) ; mémorisée avec les autres panneaux
+    in-out property <length> inspector-width: 260px;
+    callback panels-changed;
 
     HorizontalLayout {
         // ── grille ──
@@ -467,111 +470,30 @@ export component LivePage inherits Rectangle {
                 color: Theme.muted;
             }
 
-            Flickable {
+            // grille façon Resolume : une ligne par couche (la couche du dessus en haut), une
+            // colonne par scène ; défilement dans les deux sens quand elle dépasse
+            // barres de défilement visibles (horizontale quand les scènes dépassent, verticale
+            // quand il y a beaucoup de couches)
+            ScrollView {
                 vertical-stretch: 1;
-                content-height: max(self.height, grid.preferred-height);
-                content-width: max(self.width, grid.preferred-width);
-                grid := HorizontalLayout {
-                    spacing: 6px;
+                content-height: max(self.visible-height, grid.preferred-height);
+                content-width: max(self.visible-width, grid.preferred-width);
+                grid := VerticalLayout {
+                    spacing: 4px;
                     alignment: start;
-                    for col in root.columns: VerticalLayout {
-                        width: root.cell-width;
-                        spacing: 4px;
+                    // en-tête : une colonne par scène (lancée d'un coup), puis « + Scène »
+                    HorizontalLayout {
+                        spacing: 6px;
                         alignment: start;
-                        // en-tête de colonne
+                        height: 40px;
                         Rectangle {
-                            height: 34px;
+                            width: root.layer-width;
                             border-radius: Theme.radius;
                             background: Theme.panel;
-                            Rectangle { x: 0; width: 4px; border-radius: 2px; background: col.kind == "video" ? Theme.video-clip : Theme.light-clip; }
-                            ContextMenuArea {
-                                Menu {
-                                    MenuItem { title: @tr("Renommer la piste…"); activated => { root.live-action("rename_track", col.track); } }
-                                    MenuItem { title: @tr("Arrêter la piste"); activated => { root.live-action("stop_track", col.track); } }
-                                    MenuItem { title: @tr("Retour à la timeline"); activated => { root.live-action("timeline", col.track); } }
-                                    MenuSeparator {}
-                                    MenuItem { title: @tr("Supprimer la piste"); activated => { root.live-action("delete_track", col.track); } }
-                                }
-                            }
-                            HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 6px;
-                                spacing: 6px;
-                                Text { text: col.track; color: Theme.text; font-weight: 700; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
-                                Text { text: col.name; color: Theme.muted; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
-                                if col.kind == "video": VerticalLayout {
-                                    alignment: center;
-                                    ToolButton {
-                                        height: 22px;
-                                        text: col.deck == "" ? "A/B" : col.deck;
-                                        active: col.deck != "";
-                                        accessible-label: @tr("Deck du crossfader");
-                                        clicked => { root.live-action("deck", col.track); }
-                                    }
-                                }
-                            }
-                        }
-                        for cell[i] in col.cells: Cell {
-                            cell: cell;
-                            column-kind: col.kind;
-                            blink: root.blink;
-                            selected: root.sel-track == col.track && i < root.scenes.length && root.sel-scene == root.scenes[i].id;
-                            launch => { root.live-action("launch_slot", cell.slot); }
-                            select => { root.sel-track = col.track; root.sel-scene = root.scenes[i].id; }
-                            stop-track => { root.live-action("stop_track", col.track); }
-                            dropped(d) => { root.drop-media(col.track, root.scenes[i].id, d); }
-                            menu(a) => {
-                                root.sel-track = col.track;
-                                root.sel-scene = root.scenes[i].id;
-                                if (a == "new_cue") {
-                                    root.new-slot(col.track, root.scenes[i].id, "cue");
-                                } else if (a == "new_video") {
-                                    root.new-slot(col.track, root.scenes[i].id, "video");
-                                } else {
-                                    root.live-edit(a, cell.slot, "");
-                                }
-                            }
-                        }
-                        // pied de colonne : ce que suit la piste, arrêt, retour à la timeline
-                        Rectangle {
-                            height: 54px;
-                            border-radius: Theme.radius;
-                            background: Theme.panel;
-                            VerticalLayout {
-                                padding: 4px;
-                                spacing: 4px;
-                                Text {
-                                    horizontal-alignment: center;
-                                    font-size: Theme.tiny;
-                                    color: col.next != "" && root.blink ? Theme.accent : Theme.muted;
-                                    text: col.next == "timeline" ? @tr("→ timeline")
-                                        : col.next == "stopped" ? @tr("→ arrêt")
-                                        : col.next == "slot" ? @tr("→ case")
-                                        : col.state == "timeline" ? @tr("suit la timeline")
-                                        : col.state == "stopped" ? @tr("arrêtée")
-                                        : @tr("joue la grille");
-                                }
-                                HorizontalLayout {
-                                    spacing: 4px;
-                                    ToolButton { tip: @tr("Arrêter la piste : elle ne joue plus rien."); horizontal-stretch: 1; height: 24px; text: "■"; accessible-label: @tr("Arrêter la piste"); active: col.state == "stopped"; clicked => { root.live-action("stop_track", col.track); } }
-                                    ToolButton { tip: @tr("Cette piste reprend la timeline."); horizontal-stretch: 1; height: 24px; text: @tr("TL"); accessible-label: @tr("Retour à la timeline"); active: col.state == "timeline"; clicked => { root.live-action("timeline", col.track); } }
-                                }
-                            }
-                        }
-                    }
-                    // colonne des scènes (lancement d'une ligne entière)
-                    VerticalLayout {
-                        width: root.scene-width;
-                        spacing: 4px;
-                        alignment: start;
-                        Rectangle {
-                            height: 34px;
-                            border-radius: Theme.radius;
-                            background: Theme.panel;
-                            Text { text: @tr("SCÈNES"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+                            Text { text: @tr("COUCHES  ·  SCÈNES →"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
                         }
                         for sc in root.scenes: Rectangle {
-                            height: 44px;
+                            width: root.cell-width;
                             border-radius: Theme.radius;
                             border-width: root.sel-scene == sc.id && root.sel-track == "" ? 2px : 1px;
                             border-color: root.sel-scene == sc.id && root.sel-track == "" ? Theme.accent : sc.playing ? Theme.green : (sc.queued && root.blink ? Theme.teal : Theme.line);
@@ -600,13 +522,98 @@ export component LivePage inherits Rectangle {
                                 double-clicked => { root.live-action("launch_scene", sc.id); }
                             }
                         }
-                        ToolButton { tip: @tr("Ajoute une scène (une ligne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
+                        VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une scène (une colonne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } } }
+                    }
+                    // une ligne par couche
+                    for col in root.columns: HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        height: 52px;
+                        // en-tête de la couche : nom, deck, ce qu'elle suit, arrêt, retour à la timeline
+                        Rectangle {
+                            width: root.layer-width;
+                            border-radius: Theme.radius;
+                            background: Theme.panel;
+                            Rectangle { x: 0; width: 4px; border-radius: 2px; background: col.kind == "video" ? Theme.video-clip : Theme.light-clip; }
+                            ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: @tr("Renommer la piste…"); activated => { root.live-action("rename_track", col.track); } }
+                                    MenuItem { title: @tr("Arrêter la piste"); activated => { root.live-action("stop_track", col.track); } }
+                                    MenuItem { title: @tr("Retour à la timeline"); activated => { root.live-action("timeline", col.track); } }
+                                    MenuSeparator {}
+                                    MenuItem { title: @tr("Supprimer la piste"); activated => { root.live-action("delete_track", col.track); } }
+                                }
+                            }
+                            VerticalLayout {
+                                padding-left: 10px;
+                                padding-right: 6px;
+                                padding-top: 3px;
+                                padding-bottom: 3px;
+                                spacing: 2px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: col.track; color: Theme.text; font-weight: 700; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
+                                    Text { text: col.name; color: Theme.muted; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                                    if col.kind == "video": ToolButton {
+                                        height: 20px;
+                                        text: col.deck == "" ? "A/B" : col.deck;
+                                        active: col.deck != "";
+                                        accessible-label: @tr("Deck du crossfader");
+                                        clicked => { root.live-action("deck", col.track); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        vertical-alignment: center;
+                                        font-size: Theme.tiny;
+                                        color: col.next != "" && root.blink ? Theme.accent : Theme.muted;
+                                        text: col.next == "timeline" ? @tr("→ timeline")
+                                            : col.next == "stopped" ? @tr("→ arrêt")
+                                            : col.next == "slot" ? @tr("→ case")
+                                            : col.state == "timeline" ? @tr("suit la timeline")
+                                            : col.state == "stopped" ? @tr("arrêtée")
+                                            : @tr("joue la grille");
+                                    }
+                                    ToolButton { tip: @tr("Arrêter la piste : elle ne joue plus rien."); height: 20px; text: "■"; accessible-label: @tr("Arrêter la piste"); active: col.state == "stopped"; clicked => { root.live-action("stop_track", col.track); } }
+                                    ToolButton { tip: @tr("Cette piste reprend la timeline."); height: 20px; text: @tr("TL"); accessible-label: @tr("Retour à la timeline"); active: col.state == "timeline"; clicked => { root.live-action("timeline", col.track); } }
+                                }
+                            }
+                        }
+                        for cell[i] in col.cells: Cell {
+                            width: root.cell-width;
+                            height: 52px;
+                            cell: cell;
+                            column-kind: col.kind;
+                            blink: root.blink;
+                            selected: root.sel-track == col.track && i < root.scenes.length && root.sel-scene == root.scenes[i].id;
+                            launch => { root.live-action("launch_slot", cell.slot); }
+                            select => { root.sel-track = col.track; root.sel-scene = root.scenes[i].id; }
+                            stop-track => { root.live-action("stop_track", col.track); }
+                            dropped(d) => { root.drop-media(col.track, root.scenes[i].id, d); }
+                            menu(a) => {
+                                root.sel-track = col.track;
+                                root.sel-scene = root.scenes[i].id;
+                                if (a == "new_cue") {
+                                    root.new-slot(col.track, root.scenes[i].id, "cue");
+                                } else if (a == "new_video") {
+                                    root.new-slot(col.track, root.scenes[i].id, "video");
+                                } else {
+                                    root.live-edit(a, cell.slot, "");
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // ── inspecteur (repliable) ──
+        // ── inspecteur (repliable, poignée à gauche) ──
+        if root.inspector-open: Splitter {
+            moved(d) => { root.inspector-width = clamp(root.inspector-width - d, 220px, 600px); }
+            released => { root.panels-changed(); }
+        }
         if root.inspector-open: Rectangle {
             width: root.inspector-width;
             background: Theme.panel;

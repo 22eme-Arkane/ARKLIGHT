@@ -862,6 +862,8 @@ export component AppWindow inherits Window {
                 available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px);
                 left-open <=> root.left-panel;
                 inspector-open <=> root.inspector-open;
+                inspector-width <=> root.insp-width;
+                panels-changed => { root.panels-changed(); }
                 drop-media(t, sc, d) => { root.live-drop(t, sc, d); }
                 columns: root.live-columns;
                 scenes: root.live-scenes;

@@ -1036,11 +1036,12 @@ fn play_key(p: &arklight_live_protocol::TrackPlay) -> &'static str {
     }
 }
 
-/// Grille live : colonnes (pistes vidéo de V1 à V4, puis lumière), scènes et inspecteur.
+/// Grille live, façon Resolume : une ligne par couche (vidéo du dessus en haut, comme sur la
+/// timeline, puis lumière), une colonne par scène, et l'inspecteur.
 fn refresh_live(app: &AppWindow, show: &Show) {
     let live = LIVE.with(|l| l.borrow().clone());
     let is_slot = |p: &Option<arklight_live_protocol::TrackPlay>, id: &str| matches!(p, Some(arklight_live_protocol::TrackPlay::Slot { slot }) if slot == id);
-    let mut tracks: Vec<&arklight_live_protocol::show::Track> = show.tracks.iter().filter(|t| t.kind == TrackKind::Video).rev().collect();
+    let mut tracks: Vec<&arklight_live_protocol::show::Track> = show.tracks.iter().filter(|t| t.kind == TrackKind::Video).collect();
     tracks.extend(show.tracks.iter().filter(|t| t.kind == TrackKind::Light));
     let columns: Vec<LiveColumn> = tracks
         .iter()

@@ -1480,3 +1480,9 @@ msgstr "Outputs and links (Settings)"
 
 msgid "ABLETON LINK"
 msgstr "ABLETON LINK"
+
+msgid "COUCHES  ·  SCÈNES →"
+msgstr "LAYERS  ·  SCENES →"
+
+msgid "Ajoute une scène (une colonne de cases lancées ensemble)."
+msgstr "Adds a scene (a column of slots launched together)."

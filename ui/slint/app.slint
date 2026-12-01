@@ -1192,6 +1192,11 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // focus clavier rendu à la fenêtre à chaque clic (le champ cliqué le reprend aussitôt) : sinon
+    // un champ de texte quitté garde le focus, et Espace ou les raccourcis partent dedans
+    key-sink := FocusScope { width: 0; height: 0; }
+    public function drop-text-focus() { key-sink.focus(); }
+
     if root.prompt-open: PromptDialog {
         width: root.width;
         height: root.height;

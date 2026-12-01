@@ -644,6 +644,15 @@ fn install_keyboard(app: &AppWindow, ctx: &commands::Ctx) {
         let winit::event::WindowEvent::KeyboardInput { event: key, .. } = event else {
             match event {
                 winit::event::WindowEvent::ModifiersChanged(m) => mods = m.state(),
+                // clic : le focus clavier quitte le champ de texte (le champ cliqué le reprend)
+                winit::event::WindowEvent::MouseInput { state: winit::event::ElementState::Pressed, .. } => {
+                    if let Some(app) = weak.upgrade()
+                        && app.get_prompt_open() == false
+                        && app.global::<Keys>().get_capturing().is_empty()
+                    {
+                        app.invoke_drop_text_focus();
+                    }
+                }
                 // fichiers glissés depuis l'explorateur
                 winit::event::WindowEvent::DroppedFile(path) => {
                     if let Some(app) = weak.upgrade() {
@@ -659,6 +668,10 @@ fn install_keyboard(app: &AppWindow, ctx: &commands::Ctx) {
         }
         let Some(app) = weak.upgrade() else { return EventResult::Propagate };
         let Some(chord) = shortcuts::chord(key, mods) else { return EventResult::Propagate };
+        // ARKLIGHT_KEYS_TRACE : chaque combinaison reconnue, et ce qui l'empêche d'agir (essais)
+        if std::env::var_os("ARKLIGHT_KEYS_TRACE").is_some() {
+            eprintln!("[touches] {chord} (saisie : {}, dialogue : {})", app.global::<Keys>().get_typing(), app.get_prompt_open());
+        }
         // page Raccourcis : la combinaison va à l'action en cours de réglage
         let capturing = app.global::<Keys>().get_capturing();
         if !capturing.is_empty() {

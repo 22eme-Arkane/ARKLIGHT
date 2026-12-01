@@ -142,12 +142,31 @@ export component HoldButton inherits Rectangle {
         font-size: Theme.small;
         font-weight: 700;
     }
+    // clic court : verrouillé (allumé jusqu'au clic suivant) ; appui long : momentané
+    property <bool> latched;
+    property <bool> ignore-up;
+    property <duration> down-at;
     TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down) {
-                root.hold(true);
+                if (root.latched) {
+                    root.latched = false;
+                    root.ignore-up = true;
+                    root.hold(false);
+                } else {
+                    root.ignore-up = false;
+                    root.down-at = animation-tick();
+                    root.hold(true);
+                }
             }
-            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+            if (e.kind == PointerEventKind.up && !root.ignore-up) {
+                if (animation-tick() - root.down-at < 300ms) {
+                    root.latched = true;
+                } else {
+                    root.hold(false);
+                }
+            }
+            if (e.kind == PointerEventKind.cancel && !root.latched) {
                 root.hold(false);
             }
         }

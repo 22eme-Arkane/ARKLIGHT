@@ -4,7 +4,7 @@
 // timeline, une case de la grille ou rien ; « Retour à la timeline » lui rend la main.
 // Les masters (vidéo, lumière, strobe, flash, noir) restent visibles à droite.
 
-import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter } from "theme.slint";
+import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter, MidiLearn, LearnArea, MidiTag } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
 
 /// Une case de la grille.
@@ -80,7 +80,11 @@ export component Fader inherits Rectangle {
     in property <string> label;
     /// valeur reçue du moteur
     in property <float> value;
+    /// commande MIDI de ce fader (« master_video », « track_level:V1 ») : clic droit pour l'apprendre
+    in property <string> learn-key;
     callback moved(float);
+    /// valeur au relâché (réglages enregistrés dans le show)
+    callback committed(float);
     width: 44px;
     property <float> shown: touch.pressed ? root.dragged : root.value;
     property <float> dragged;
@@ -94,8 +98,8 @@ export component Fader inherits Rectangle {
             vertical-stretch: 1;
             border-radius: Theme.radius;
             background: Theme.panel-2;
-            border-width: 1px;
-            border-color: Theme.line;
+            border-width: root.learn-key != "" && MidiLearn.learning == root.learn-key ? 2px : 1px;
+            border-color: root.learn-key != "" && MidiLearn.learning == root.learn-key ? Theme.accent : Theme.line;
             Rectangle {
                 y: parent.height * (1 - root.shown);
                 height: parent.height * root.shown;
@@ -122,9 +126,16 @@ export component Fader inherits Rectangle {
                     root.dragged = clamp(1 - self.mouse-y / self.height, 0, 1);
                     root.moved(root.dragged);
                 }
+                changed pressed => {
+                    if (!self.pressed) {
+                        root.committed(root.dragged);
+                    }
+                }
             }
+            if root.learn-key != "": LearnArea { key: root.learn-key; what: @tr("ce fader"); }
         }
         Text { text: round(root.shown * 100) + " %"; color: Theme.text; font-family: Theme.mono; font-size: Theme.tiny; horizontal-alignment: center; }
+        if root.learn-key != "": MidiTag { key: root.learn-key; }
     }
 }
 
@@ -132,6 +143,8 @@ export component Fader inherits Rectangle {
 export component HoldButton inherits Rectangle {
     in property <string> text;
     in property <bool> on;
+    /// commande MIDI (clic droit pour l'apprendre)
+    in property <string> learn-key;
     /// bulle d'aide au survol
     in property <string> tip;
     callback hold(bool);
@@ -155,6 +168,9 @@ export component HoldButton inherits Rectangle {
     TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
     touch := TouchArea {
         pointer-event(e) => {
+            if (e.button != PointerEventButton.left) {
+                return;
+            }
             if (e.kind == PointerEventKind.down) {
                 if (root.latched) {
                     root.latched = false;
@@ -178,6 +194,8 @@ export component HoldButton inherits Rectangle {
             }
         }
     }
+    if root.learn-key != "": LearnArea { key: root.learn-key; what: @tr("ce bouton"); }
+    if root.learn-key != "": MidiTag { key: root.learn-key; x: parent.width - self.width - 4px; y: 2px; }
 }
 
 /// Masters toujours visibles : vidéo, lumière, strobe, flash, noir.
@@ -186,6 +204,7 @@ component Crossfader inherits Rectangle {
     /// bulle d'aide au survol
     in property <string> tip;
     in property <float> value;
+    in property <string> learn-key: "crossfade";
     callback moved(float);
     height: 34px;
     property <float> shown: touch.pressed ? root.dragged : root.value;
@@ -224,6 +243,8 @@ component Crossfader inherits Rectangle {
                 }
                 double-clicked => { root.moved(0.5); }
             }
+            LearnArea { key: root.learn-key; what: @tr("le crossfader"); }
+            MidiTag { key: root.learn-key; y: 1px; x: parent.width - self.width - 4px; }
         }
         Text { text: "B"; color: Theme.muted; font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; }
     }
@@ -251,13 +272,18 @@ export component MastersStrip inherits Rectangle {
             vertical-stretch: 1;
             spacing: 10px;
             alignment: center;
-            Fader { tip: @tr("Master vidéo : opacité générale de toute la vidéo envoyée en sortie."); label: @tr("VIDÉO"); value: root.video; moved(v) => { root.set-master("video", v); } }
-            Fader { tip: @tr("Master lumière : intensité générale de tous les projecteurs."); label: @tr("LUM."); value: root.light; moved(v) => { root.set-master("light", v); } }
+            Fader { tip: @tr("Master vidéo : opacité générale de toute la vidéo envoyée en sortie. Clic droit : apprendre un fader MIDI."); label: @tr("VIDÉO"); value: root.video; learn-key: "master_video"; moved(v) => { root.set-master("video", v); } }
+            Fader { tip: @tr("Master lumière : intensité générale de tous les projecteurs. Clic droit : apprendre un fader MIDI."); label: @tr("LUM."); value: root.light; learn-key: "master_light"; moved(v) => { root.set-master("light", v); } }
         }
         Crossfader { tip: @tr("Crossfader A / B : fondu entre les pistes vidéo du deck A et celles du deck B. Le bouton A/B en tête de chaque piste Live choisit son deck ; une piste sans deck n'est pas concernée."); value: root.crossfade; moved(v) => { root.set-master("crossfade", v); } }
-        HoldButton { tip: @tr("Strobe sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."); text: @tr("STROBE"); on: root.strobe; hold(on) => { root.hold("strobe", on); } }
-        HoldButton { tip: @tr("Flash plein feu sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."); text: @tr("FLASH"); on: root.flash; hold(on) => { root.hold("flash", on); } }
-        ToolButton { tip: @tr("Noir général : coupe la lumière et la vidéo en sortie (B)."); height: 40px; text: @tr("NOIR"); active: root.blackout; enabled: root.enabled; clicked => { root.toggle-blackout(); } }
+        HoldButton { tip: @tr("Strobe sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."); text: @tr("STROBE"); learn-key: "strobe"; on: root.strobe; hold(on) => { root.hold("strobe", on); } }
+        HoldButton { tip: @tr("Flash plein feu sur tous les projecteurs. Clic court : verrouillé jusqu'au clic suivant. Appui long : seulement pendant l'appui."); text: @tr("FLASH"); learn-key: "flash"; on: root.flash; hold(on) => { root.hold("flash", on); } }
+        Rectangle {
+            height: 40px;
+            ToolButton { tip: @tr("Noir général : coupe la lumière et la vidéo en sortie (B). Clic droit : apprendre un bouton MIDI."); height: 40px; text: @tr("NOIR"); active: root.blackout; enabled: root.enabled; clicked => { root.toggle-blackout(); } }
+            LearnArea { key: "blackout"; what: @tr("le noir"); }
+            MidiTag { key: "blackout"; x: parent.width - self.width - 4px; y: 2px; }
+        }
     }
 }
 
@@ -362,8 +388,12 @@ component Cell inherits Rectangle {
             MenuItem { title: @tr("Nouveau clip vidéo…"); enabled: root.cell.slot == "" && root.column-kind == "video"; activated => { root.menu("new_video"); } }
             MenuSeparator {}
             MenuItem { title: @tr("Supprimer la case"); enabled: root.cell.slot != ""; activated => { root.menu("delete_slot"); } }
+            MenuSeparator {}
+            MenuItem { title: MidiLearn.learning == "launch_slot:" + root.cell.slot ? @tr("Annuler l'apprentissage MIDI") : @tr("Apprendre MIDI pour lancer la case…"); enabled: root.cell.slot != ""; activated => { MidiLearn.learn("launch_slot:" + root.cell.slot); } }
+            MenuItem { title: @tr("Oublier le MIDI ({})", MidiLearn.label("launch_slot:" + root.cell.slot, MidiLearn.rev)); enabled: root.cell.slot != "" && MidiLearn.label("launch_slot:" + root.cell.slot, MidiLearn.rev) != ""; activated => { MidiLearn.forget("launch_slot:" + root.cell.slot); } }
         }
     }
+    if root.cell.slot != "": MidiTag { key: "launch_slot:" + root.cell.slot; x: parent.width - self.width - 4px; y: 2px; }
 }
 
 export component LivePage inherits Rectangle {
@@ -521,6 +551,8 @@ export component LivePage inherits Rectangle {
                                 clicked => { root.sel-track = ""; root.sel-scene = sc.id; }
                                 double-clicked => { root.live-action("launch_scene", sc.id); }
                             }
+                            LearnArea { key: "launch_scene:" + sc.id; what: @tr("lancer la scène"); }
+                            MidiTag { key: "launch_scene:" + sc.id; x: parent.width - self.width - 4px; y: 2px; }
                         }
                         VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une scène (une colonne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } } }
                     }
@@ -540,6 +572,10 @@ export component LivePage inherits Rectangle {
                                     MenuItem { title: @tr("Renommer la piste…"); activated => { root.live-action("rename_track", col.track); } }
                                     MenuItem { title: @tr("Arrêter la piste"); activated => { root.live-action("stop_track", col.track); } }
                                     MenuItem { title: @tr("Retour à la timeline"); activated => { root.live-action("timeline", col.track); } }
+                                    MenuSeparator {}
+                                    MenuItem { title: @tr("Apprendre MIDI : arrêter la piste…"); activated => { MidiLearn.learn("stop_track:" + col.track); } }
+                                    MenuItem { title: @tr("Apprendre MIDI : retour à la timeline…"); activated => { MidiLearn.learn("track_timeline:" + col.track); } }
+                                    MenuItem { title: @tr("Apprendre MIDI : niveau de la piste (fader)…"); activated => { MidiLearn.learn("track_level:" + col.track); } }
                                     MenuSeparator {}
                                     MenuItem { title: @tr("Supprimer la piste"); activated => { root.live-action("delete_track", col.track); } }
                                 }

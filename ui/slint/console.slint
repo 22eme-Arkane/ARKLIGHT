@@ -1,0 +1,113 @@
+// Console : une tranche (fader) par piste — opacité des pistes vidéo, intensité des pistes
+// lumière —, puis les réglages de l'élément choisi (opacité, effets, intensité), comme la
+// table de mixage de Resolve. Chaque fader s'apprend en MIDI par clic droit.
+
+import { Theme, MidiLearn } from "theme.slint";
+import { Fader } from "live.slint";
+import { InspectorView } from "panels.slint";
+
+export struct ConsoleStrip {
+    /// code de la piste (« V1 », « L2 »)
+    track: string,
+    name: string,
+    /// « video » ou « light »
+    kind: string,
+    level: float,
+}
+
+/// Une tranche : fader, couleur de la famille, nom.
+component Strip inherits VerticalLayout {
+    in property <ConsoleStrip> strip;
+    callback moved(float);
+    spacing: 4px;
+    width: 52px;
+    Rectangle { height: 3px; border-radius: 1px; background: root.strip.kind == "video" ? Theme.video-clip : Theme.light-clip; }
+    Fader {
+        vertical-stretch: 1;
+        width: 52px;
+        label: root.strip.track;
+        value: root.strip.level;
+        learn-key: "track_level:" + root.strip.track;
+        tip: root.strip.kind == "video" ? @tr("Opacité de la piste {} ({}). Clic droit : apprendre un fader MIDI.", root.strip.track, root.strip.name) : @tr("Intensité de la piste {} ({}). Clic droit : apprendre un fader MIDI.", root.strip.track, root.strip.name);
+        moved(v) => { root.moved(v); }
+    }
+    Text { text: root.strip.name; color: Theme.muted; font-size: Theme.tiny; horizontal-alignment: center; overflow: elide; }
+}
+
+export component ConsolePanel inherits Rectangle {
+    in property <[ConsoleStrip]> strips;
+    /// élément choisi (clip, cue) : ses réglages en faders
+    in property <InspectorView> selection;
+    callback level(string, float);
+    /// réglage de l'élément choisi (même champ que l'inspecteur), envoyé au relâché
+    callback sel-edit(string, string);
+    callback close;
+    property <bool> has-selection: root.selection.kind == "video" || root.selection.kind == "title" || root.selection.kind == "light";
+    property <length> strips-width: root.strips.length * 58px;
+    property <length> sel-width: !root.has-selection ? 0px : (root.selection.kind == "light" ? 66px : (1 + root.selection.effects.length) * 58px + 8px);
+    width: min(720px, root.strips-width + root.sel-width + 34px);
+    background: Theme.panel;
+    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: @tr("CONSOLE"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
+            Text { text: MidiLearn.learning != "" ? @tr("MIDI : touchez un bouton ou bougez un fader…") : ""; color: Theme.accent; font-size: Theme.tiny; vertical-alignment: center; }
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: Theme.radius;
+                background: close-touch.has-hover ? Theme.panel-3 : transparent;
+                Text { text: "×"; color: Theme.muted; horizontal-alignment: center; vertical-alignment: center; }
+                close-touch := TouchArea { clicked => { root.close(); } }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            content-width: max(self.width, row.preferred-width);
+            row := HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for s in root.strips: Strip {
+                    strip: s;
+                    moved(v) => { root.level(s.track, v); }
+                }
+                if root.strips.length == 0: Text { text: @tr("Pas de piste."); color: Theme.dim; font-size: Theme.small; vertical-alignment: center; }
+                // réglages de l'élément choisi
+                if root.has-selection: Rectangle { width: 1px; background: Theme.line; }
+                if root.has-selection: VerticalLayout {
+                    spacing: 4px;
+                    Text { text: @tr("SÉLECTION"); color: Theme.accent; font-size: Theme.tiny; font-weight: 700; horizontal-alignment: center; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        vertical-stretch: 1;
+                        if root.selection.kind != "light": Fader {
+                            width: 52px;
+                            label: @tr("OPAC.");
+                            value: root.selection.opacity;
+                            tip: @tr("Opacité du clip choisi ({})", root.selection.name);
+                            committed(v) => { root.sel-edit("opacity", v); }
+                        }
+                        if root.selection.kind == "light": Fader {
+                            width: 52px;
+                            label: @tr("INT.");
+                            value: root.selection.intensity;
+                            tip: @tr("Intensité de la cue choisie ({})", root.selection.name);
+                            committed(v) => { root.sel-edit("intensity", v); }
+                        }
+                        for e[i] in root.selection.effects: Fader {
+                            width: 52px;
+                            label: e.name;
+                            value: e.amount;
+                            tip: @tr("Réglage de l'effet « {} » du clip choisi", e.name);
+                            committed(v) => { root.sel-edit("effect_amount_" + i, v); }
+                        }
+                    }
+                    Text { text: root.selection.name; color: Theme.muted; font-size: Theme.tiny; horizontal-alignment: center; overflow: elide; }
+                }
+            }
+        }
+    }
+}

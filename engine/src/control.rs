@@ -116,10 +116,10 @@ fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &
         Command::Action { action } => actions::apply(shared, &action),
         Command::GetState => send(stream, &Message::State(shared.state()))?,
         Command::MidiLearn { action } => {
-            lock(&shared.midi).learning = action;
-            if let Some(a) = action {
-                println!("[midi] apprentissage : touche un bouton pour « {} »", a.key());
+            if let Some(a) = &action {
+                println!("[midi] apprentissage : touche un bouton ou bouge un fader pour « {} »", a.key());
             }
+            lock(&shared.midi).learning = action;
         }
         Command::MidiForget { action } => {
             if let Err(e) = shared.edit_show(|show| show.midi_map.retain(|m| m.action != action)) {

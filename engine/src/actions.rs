@@ -7,8 +7,31 @@ use arklight_live_protocol::show::{ControlAction, TrackKind};
 use arklight_live_protocol::{Action, ClockSource, Master};
 use std::time::Instant;
 
-/// Bouton de contrôleur → action du moteur.
-pub fn control(shared: &Shared, action: ControlAction) {
+/// Ce que fait un contrôleur sur une commande apprise : un fader prend la valeur (0..1) ; un
+/// bouton agit quand il est pressé (`Some(true)`), et un bouton tenu (flash, strobe) cesse
+/// quand il est relâché (`Some(false)`).
+pub fn control(shared: &Shared, action: &ControlAction, value: f64, edge: Option<bool>) {
+    let v = if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 };
+    if action.is_fader() {
+        let a = match action {
+            ControlAction::MasterVideo => Action::SetMaster { master: Master::Video, value: v },
+            ControlAction::MasterLight => Action::SetMaster { master: Master::Light, value: v },
+            ControlAction::Crossfade => Action::SetMaster { master: Master::Crossfade, value: v },
+            ControlAction::TrackLevel { track } => Action::SetTrackLevel { track: track.clone(), value: v },
+            // 0..127 → 60..187 BPM, au BPM entier
+            _ => Action::SetBpm { bpm: 60.0 + (v * 127.0).round() },
+        };
+        apply(shared, &a);
+        return;
+    }
+    let Some(pressed) = edge else { return };
+    if action.is_held() {
+        apply(shared, &if *action == ControlAction::Flash { Action::SetFlash { on: pressed } } else { Action::SetStrobe { on: pressed } });
+        return;
+    }
+    if !pressed {
+        return;
+    }
     let t = shared.transport();
     let markers: Vec<f64> = shared.prepared().show.markers.iter().map(|m| m.beat).collect();
     let a = match action {
@@ -27,6 +50,15 @@ pub fn control(shared: &Shared, action: ControlAction) {
             Some(beat) => Action::Seek { beat },
             None => Action::Seek { beat: 0.0 },
         },
+        ControlAction::StopAll => Action::StopAll,
+        ControlAction::AllToTimeline => Action::ReturnToTimeline { track: None },
+        ControlAction::Record => Action::SetRecord { on: !lock(&shared.live).recording.is_some() },
+        ControlAction::LaunchScene { scene } => Action::LaunchScene { scene: scene.clone() },
+        ControlAction::LaunchSlot { slot } => Action::LaunchSlot { slot: slot.clone() },
+        ControlAction::StopTrack { track } => Action::StopTrack { track: track.clone() },
+        ControlAction::TrackTimeline { track } => Action::ReturnToTimeline { track: Some(track.clone()) },
+        // faders et boutons tenus : traités plus haut
+        _ => return,
     };
     apply(shared, &a);
 }
@@ -140,6 +172,12 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
                 Master::Video => live.snap.masters.video = v,
                 Master::Light => live.snap.masters.light = v,
                 Master::Crossfade => live.snap.masters.crossfade = v,
+            }
+        }
+        Action::SetTrackLevel { track, value } => {
+            let v = if value.is_finite() { value.clamp(0.0, 1.0) } else { 1.0 };
+            if let Some(i) = shared.prepared().show.tracks.iter().position(|t| &t.id == track).filter(|i| *i < crate::live::MAX_TRACKS) {
+                lock(&shared.live).snap.tracks[i].level = v;
             }
         }
         Action::SetStrobe { on } => lock(&shared.live).snap.masters.strobe = *on,
@@ -274,15 +312,15 @@ mod tests {
             show.markers = vec![Marker { beat: 0.0, name: "A".into() }, Marker { beat: 32.0, name: "B".into() }, Marker { beat: 64.0, name: "C".into() }];
         })
         .unwrap();
-        control(&s, ControlAction::NextMarker);
+        control(&s, &ControlAction::NextMarker, 1.0, Some(true));
         assert_eq!(s.transport().beats, 32.0);
-        control(&s, ControlAction::NextMarker);
+        control(&s, &ControlAction::NextMarker, 1.0, Some(true));
         assert_eq!(s.transport().beats, 64.0);
-        control(&s, ControlAction::PrevMarker);
+        control(&s, &ControlAction::PrevMarker, 1.0, Some(true));
         assert_eq!(s.transport().beats, 32.0);
-        control(&s, ControlAction::Blackout);
+        control(&s, &ControlAction::Blackout, 1.0, Some(true));
         assert!(s.transport().blackout);
-        control(&s, ControlAction::BpmUp);
+        control(&s, &ControlAction::BpmUp, 1.0, Some(true));
         assert_eq!(s.transport().bpm, 125.0);
     }
 
@@ -319,6 +357,41 @@ mod tests {
         assert_eq!(l2.next, Some(arklight_live_protocol::TrackPlay::Stopped));
         assert_eq!(l2.next_at, 8.0);
         assert_eq!(state.live.tracks.len(), 6, "pas de colonne pour l'audio");
+    }
+
+    /// Console et MIDI : niveau d'une piste (gardé quand le show change), faders et boutons appris.
+    #[test]
+    fn track_level_and_learned_controls() {
+        let s = Shared::new(120.0);
+        s.edit_show(|show| *show = live_show()).unwrap();
+        apply(&s, &Action::SetQuantize { quantize: arklight_live_protocol::show::Quantize::None });
+        apply(&s, &Action::LaunchSlot { slot: "g2".into() });
+        let track = s.prepared().show.live.iter().find(|x| x.id == "g2").map(|x| x.track.clone()).unwrap();
+        let level = |s: &Shared| {
+            let (mut out, mut px) = (Vec::new(), Vec::new());
+            s.prepared().light_at(s.transport().beats + 0.01, &s.live(), &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
+            out[0].level
+        };
+        assert_eq!(level(&s), 1.0);
+        apply(&s, &Action::SetTrackLevel { track: track.clone(), value: 0.5 });
+        assert!((level(&s) - 0.5).abs() < 1e-9);
+        s.edit_show(|show| show.name = "renommé".into()).unwrap();
+        assert!((level(&s) - 0.5).abs() < 1e-9, "niveau gardé quand le show change");
+        assert!(s.state().live.tracks.iter().any(|t| t.track == track && (t.level - 0.5).abs() < 1e-9), "niveau dans l'état");
+        // fader appris
+        control(&s, &ControlAction::TrackLevel { track: track.clone() }, 0.2, None);
+        assert!((level(&s) - 0.2).abs() < 1e-9);
+        control(&s, &ControlAction::Bpm, 60.0 / 127.0, None);
+        assert_eq!(s.transport().bpm, 120.0);
+        // bouton tenu : flash pendant l'appui seulement ; un bouton n'agit qu'au front
+        control(&s, &ControlAction::Flash, 1.0, Some(true));
+        assert_eq!(level(&s), 1.0);
+        control(&s, &ControlAction::Flash, 0.0, Some(false));
+        assert!((level(&s) - 0.2).abs() < 1e-9);
+        control(&s, &ControlAction::StopTrack { track: track.clone() }, 1.0, None);
+        assert!((level(&s) - 0.2).abs() < 1e-9, "pas de front : rien");
+        control(&s, &ControlAction::StopTrack { track }, 1.0, Some(true));
+        assert_eq!(level(&s), 0.0, "piste arrêtée");
     }
 
     #[test]

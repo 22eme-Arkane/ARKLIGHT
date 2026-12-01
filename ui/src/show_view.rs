@@ -174,15 +174,29 @@ fn refresh(app: &AppWindow, show: &Show) {
     app.set_markers(ModelRc::from(Rc::new(VecModel::from(markers))));
     app.set_patterns(patterns_model(show));
     app.set_media_rows(media_rows(show));
-    // une ligne par action pilotable, avec le bouton appris
-    let rows: Vec<MidiRow> = arklight_live_protocol::show::ControlAction::ALL
+    // une ligne par commande générale, puis celles apprises sur un élément (scène, case, piste)
+    use arklight_live_protocol::show::ControlAction;
+    let mut actions: Vec<ControlAction> = ControlAction::ALL.to_vec();
+    actions.push(ControlAction::Bpm);
+    for m in &show.midi_map {
+        if !actions.contains(&m.action) {
+            actions.push(m.action.clone());
+        }
+    }
+    let rows: Vec<MidiRow> = actions
         .iter()
         .map(|a| MidiRow {
             key: a.key().into(),
+            label: a.label(show).into(),
             source: show.midi_map.iter().find(|m| m.action == *a).map(|m| m.source.label()).unwrap_or_default().into(),
         })
         .collect();
     app.set_midi_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+    // étiquettes MIDI sous les faders et boutons (global MidiLearn)
+    MIDI_LABELS.with(|m| *m.borrow_mut() = show.midi_map.iter().map(|m| (m.action.key(), m.source.short())).collect());
+    let midi = slint::ComponentHandle::global::<crate::MidiLearn>(app);
+    midi.set_rev(midi.get_rev().wrapping_add(1));
+    console_strips(app, show);
     refresh_live(app, show);
     crate::mapping_view::refresh(app, show);
     crate::lighting_view::refresh(app, show);
@@ -1219,9 +1233,15 @@ pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
     app.set_master_light(state.masters.light as f32);
     app.set_master_strobe(state.masters.strobe);
     app.set_master_flash(state.masters.flash);
+    // niveaux des pistes (console) : seules les tranches sont redessinées
+    let levels_changed = LIVE.with(|l| {
+        let l = l.borrow();
+        l.tracks.len() != state.tracks.len() || l.tracks.iter().zip(&state.tracks).any(|(a, b)| a.level != b.level)
+    });
     let changed = LIVE.with(|l| {
         let mut l = l.borrow_mut();
-        let changed = l.tracks != state.tracks;
+        let same_but_level = l.tracks.len() == state.tracks.len() && l.tracks.iter().zip(&state.tracks).all(|(a, b)| arklight_live_protocol::LiveTrack { level: b.level, ..a.clone() } == *b);
+        let changed = !same_but_level;
         if changed {
             if std::env::var_os("ARKLIGHT_LIVE_TRACE").is_some() {
                 let short = |v: &[arklight_live_protocol::LiveTrack]| v.iter().map(|t| format!("{}={:?}@{}", t.track, t.playing, t.since)).collect::<Vec<_>>().join(" ");
@@ -1246,6 +1266,35 @@ pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
         });
         app.set_live_takes(takes() as i32);
     }
+    if levels_changed && !changed {
+        with_current(|show| console_strips(app, show));
+    }
+}
+
+thread_local! {
+    /// bouton ou fader MIDI appris, par clé de commande (« CC7 »…)
+    static MIDI_LABELS: RefCell<std::collections::HashMap<String, String>> = RefCell::new(std::collections::HashMap::new());
+}
+
+/// Étiquette MIDI d'une commande (global MidiLearn).
+pub fn midi_label(key: &str) -> String {
+    MIDI_LABELS.with(|m| m.borrow().get(key).cloned().unwrap_or_default())
+}
+
+/// Console : une tranche par piste vidéo puis lumière, au niveau reçu du moteur.
+pub fn console_strips(app: &AppWindow, show: &Show) {
+    let level = |id: &str| LIVE.with(|l| l.borrow().tracks.iter().find(|t| t.track == id).map(|t| t.level).unwrap_or(1.0));
+    let strips: Vec<crate::ConsoleStrip> = [TrackKind::Video, TrackKind::Light]
+        .iter()
+        .flat_map(|k| show.tracks.iter().filter(move |t| t.kind == *k))
+        .map(|t| crate::ConsoleStrip {
+            track: t.id.as_str().into(),
+            name: t.name.as_str().into(),
+            kind: if t.kind == TrackKind::Video { "video" } else { "light" }.into(),
+            level: level(&t.id) as f32,
+        })
+        .collect();
+    app.set_console_strips(ModelRc::from(Rc::new(VecModel::from(strips))));
 }
 
 /// Passage d'une case sur une piste (jeu live), noté pour la timeline.

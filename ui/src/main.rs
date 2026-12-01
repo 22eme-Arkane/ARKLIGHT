@@ -218,22 +218,38 @@ fn main() -> Result<(), slint::PlatformError> {
             a.set_selected_title(t.into());
         }
     });
-    // MIDI learn : le moteur attend le prochain bouton ; recliquer annule
+    // MIDI learn (page Réglages, ou clic droit sur n'importe quel fader / bouton) : le moteur
+    // attend le prochain bouton ou fader ; redemander la même commande annule
     {
-        let link = link.clone();
-        let weak = app.as_weak();
-        app.on_midi_learn(move |key| {
-            let same = weak.upgrade().is_some_and(|a| a.get_midi_learning() == key);
-            let action = if same { None } else { arklight_live_protocol::show::ControlAction::from_key(&key) };
-            link.send(arklight_live_protocol::Command::MidiLearn { action });
-        });
-    }
-    {
-        let link = link.clone();
-        app.on_midi_forget(move |key| {
-            if let Some(action) = arklight_live_protocol::show::ControlAction::from_key(&key) {
-                link.send(arklight_live_protocol::Command::MidiForget { action });
+        let learn = {
+            let link = link.clone();
+            let weak = app.as_weak();
+            move |key: slint::SharedString| {
+                let same = weak.upgrade().is_some_and(|a| a.get_midi_learning() == key);
+                let action = if same { None } else { arklight_live_protocol::show::ControlAction::from_key(&key) };
+                link.send(arklight_live_protocol::Command::MidiLearn { action });
             }
+        };
+        let forget = {
+            let link = link.clone();
+            move |key: slint::SharedString| {
+                if let Some(action) = arklight_live_protocol::show::ControlAction::from_key(&key) {
+                    link.send(arklight_live_protocol::Command::MidiForget { action });
+                }
+            }
+        };
+        app.on_midi_learn(learn.clone());
+        app.on_midi_forget(forget.clone());
+        let midi = app.global::<MidiLearn>();
+        midi.on_learn(learn);
+        midi.on_forget(forget);
+        midi.on_label(|key: slint::SharedString, _rev: i32| show_view::midi_label(key.as_str()).into());
+    }
+    // console : niveau d'une piste (action du moteur, comme les masters)
+    {
+        let link = link.clone();
+        app.on_track_level(move |track, value| {
+            link.action(arklight_live_protocol::Action::SetTrackLevel { track: track.to_string(), value: value as f64 });
         });
     }
     // page Médias

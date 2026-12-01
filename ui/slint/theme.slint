@@ -245,6 +245,48 @@ export component ToolButton inherits Rectangle {
 
 /// Bouton d'un panneau (barre du haut, comme dans Resolve) : icône et libellé, allumé quand le
 /// panneau est ouvert.
+/// MIDI learn depuis n'importe quel élément (clic droit) : clé de la commande apprise
+/// (« track_level:V1 », « launch_scene:s2 »…). `rev` change quand les correspondances changent.
+export global MidiLearn {
+    in-out property <string> learning;
+    in-out property <int> rev;
+    callback learn(string);
+    callback forget(string);
+    /// bouton ou fader appris pour cette clé (« CC7 », « N36 »), vide sinon
+    pure callback label(string, int) -> string;
+}
+
+/// Clic droit « Apprendre MIDI » sur un élément (à placer en dernier, par-dessus).
+export component LearnArea inherits Rectangle {
+    in property <string> key;
+    /// libellé de ce qui est appris (« ce fader », « cette scène »…)
+    in property <string> what: @tr("cet élément");
+    ContextMenuArea {
+        Menu {
+            MenuItem {
+                title: MidiLearn.learning == root.key ? @tr("Annuler l'apprentissage MIDI") : @tr("Apprendre MIDI pour {}…", root.what);
+                activated => { MidiLearn.learn(root.key); }
+            }
+            MenuItem {
+                title: @tr("Oublier le MIDI ({})", MidiLearn.label(root.key, MidiLearn.rev));
+                enabled: MidiLearn.label(root.key, MidiLearn.rev) != "";
+                activated => { MidiLearn.forget(root.key); }
+            }
+        }
+    }
+}
+
+/// Petite étiquette du bouton MIDI appris (ou « MIDI ? » pendant l'apprentissage).
+export component MidiTag inherits Text {
+    in property <string> key;
+    property <string> learned: MidiLearn.label(root.key, MidiLearn.rev);
+    text: root.key != "" && MidiLearn.learning == root.key ? "MIDI ?" : root.learned;
+    color: MidiLearn.learning == root.key ? Theme.accent : Theme.teal;
+    font-family: Theme.mono;
+    font-size: 9px;
+    horizontal-alignment: center;
+}
+
 export component PanelButton inherits Rectangle {
     in property <string> icon;
     in property <string> text;

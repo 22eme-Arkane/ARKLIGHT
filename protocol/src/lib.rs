@@ -66,6 +66,9 @@ pub enum Action {
     // ── masters ──
     /// master vidéo (opacité générale) ou lumière (intensité générale), 0..1
     SetMaster { master: Master, value: f64 },
+    /// niveau d'une piste (console) : opacité d'une piste vidéo, intensité d'une piste lumière,
+    /// 0..1 (1 par défaut ; pas enregistré dans le show, comme les masters)
+    SetTrackLevel { track: String, value: f64 },
     /// strobe général, tant qu'il est maintenu
     SetStrobe { on: bool },
     /// flash général (plein feu blanc), tant qu'il est maintenu
@@ -367,6 +370,13 @@ pub struct LiveTrack {
     /// lancement en attente de la quantification, et quand il partira (en temps)
     pub next: Option<TrackPlay>,
     pub next_at: f64,
+    /// niveau de la piste (console) : opacité ou intensité, 0..1
+    #[serde(default = "full")]
+    pub level: f64,
+}
+
+fn full() -> f64 {
+    1.0
 }
 
 /// Ce que suit une piste.

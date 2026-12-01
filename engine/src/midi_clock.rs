@@ -10,7 +10,7 @@
 //! fil de WinMM, qui réveille ce fil ; l'heure d'arrivée est notée aussitôt.
 
 use crate::shared::{Shared, lock};
-use arklight_live_protocol::show::{ControlAction, MidiMapping, MidiSource};
+use arklight_live_protocol::show::{MidiMapping, MidiSource};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::mpsc::{RecvTimeoutError, sync_channel};
@@ -121,6 +121,8 @@ pub fn run(shared: &Arc<Shared>) {
     lock(&shared.midi).devices = names;
 
     let mut follower = ClockFollower::default();
+    // dernier état (appuyé ou non) de chaque note et CC, pour n'agir qu'au front
+    let mut buttons: std::collections::HashMap<MidiSource, bool> = std::collections::HashMap::new();
     let mut last_refresh = Instant::now();
     let mut was_lost = true;
     while !shared.quitting() {
@@ -131,26 +133,32 @@ pub fn run(shared: &Arc<Shared>) {
         let now = Instant::now();
         let following = lock(&shared.transport).source == arklight_live_protocol::ClockSource::MidiClock;
         for msg in inputs.poll() {
-            // boutons : apprentissage (MIDI learn) ou action apprise
-            if let Some(source) = MidiSource::pressed(&msg.data) {
-                let learning = lock(&shared.midi).learning.take();
-                match learning {
-                    Some(action) => {
+            // notes et CC : apprentissage (MIDI learn) ou commandes apprises
+            if let Some((source, value)) = MidiSource::read(&msg.data) {
+                let learning = lock(&shared.midi).learning.clone();
+                if let Some(action) = learning {
+                    if MidiSource::learned(&msg.data).is_some() {
+                        lock(&shared.midi).learning = None;
+                        let a = action.clone();
                         let learned = shared.edit_show(|show| {
-                            show.midi_map.retain(|m| m.source != source && m.action != action);
-                            show.midi_map.push(MidiMapping { source, action });
+                            show.midi_map.retain(|m| m.source != source && m.action != a);
+                            show.midi_map.push(MidiMapping { source, action: a });
                         });
                         match learned {
                             Ok(()) => println!("[midi] {} → {}", source.label(), action.key()),
                             Err(e) => eprintln!("[midi] apprentissage refusé : {}", e.join(" ; ")),
                         }
+                        // ce message ne déclenche rien de plus (pas d'ancien bouton appris)
+                        buttons.insert(source, value >= 0.5);
                     }
-                    None => {
-                        let actions: Vec<ControlAction> = shared.prepared().show.midi_map.iter().filter(|m| m.source == source).map(|m| m.action).collect();
-                        for a in actions {
-                            crate::actions::control(shared, a);
-                        }
-                    }
+                    continue;
+                }
+                // front d'un bouton : une note jouée / relâchée, un CC qui passe la moitié
+                let now_on = value >= 0.5;
+                let edge = (buttons.insert(source, now_on) != Some(now_on)).then_some(now_on);
+                let show = shared.prepared();
+                for m in show.show.midi_map.iter().filter(|m| m.source == source) {
+                    crate::actions::control(shared, &m.action, value, edge);
                 }
                 continue;
             }

@@ -17,6 +17,7 @@
 //! | `/arklight/timeline`, `/arklight/timeline/PISTE` | | retour à la timeline |
 //! | `/arklight/quantize/none|beat|bar|four_bars` | | quantification |
 //! | `/arklight/master/video`, `/arklight/master/light` | 0..1 | masters |
+//! | `/arklight/level/PISTE` | 0..1 | niveau d'une piste (console) |
 //! | `/arklight/strobe`, `/arklight/flash` | 1 / 0 | maintenus |
 //! | `/arklight/record` | 1 / 0 | enregistrement vers la timeline |
 
@@ -213,6 +214,7 @@ pub fn to_actions(show: &Show, m: &OscMessage, blackout: bool) -> Vec<Action> {
         ["master", "video"] => value.map(|value| vec![Action::SetMaster { master: Master::Video, value }]).unwrap_or_default(),
         ["master", "light"] => value.map(|value| vec![Action::SetMaster { master: Master::Light, value }]).unwrap_or_default(),
         ["master", "crossfade"] | ["crossfade"] => value.map(|value| vec![Action::SetMaster { master: Master::Crossfade, value }]).unwrap_or_default(),
+        ["level", track] => value.map(|value| vec![Action::SetTrackLevel { track: track.to_string(), value }]).unwrap_or_default(),
         ["strobe"] => vec![Action::SetStrobe { on: pressed }],
         ["flash"] => vec![Action::SetFlash { on: pressed }],
         ["record"] => vec![Action::SetRecord { on: pressed }],

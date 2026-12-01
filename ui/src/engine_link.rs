@@ -294,7 +294,9 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     crate::show_view::live_state(app, &s.live);
     app.set_midi_clock_present(s.midi.clock_present);
     app.set_midi_devices(s.midi.devices.join(", ").into());
-    app.set_midi_learning(s.midi.learning.map(|a| a.key()).unwrap_or("").into());
+    let learning = s.midi.learning.as_ref().map(|a| a.key()).unwrap_or_default();
+    slint::ComponentHandle::global::<crate::MidiLearn>(app).set_learning(learning.as_str().into());
+    app.set_midi_learning(learning.into());
     app.set_dmx_target(s.dmx.target.clone().into());
     app.set_dmx_universe(s.dmx.universe as i32);
     app.set_dmx_rate(format!("{:.0}", s.dmx.rate).into());

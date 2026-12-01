@@ -29,7 +29,7 @@ pub enum TrackMode {
     Stopped,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrackLive {
     pub mode: TrackMode,
     /// bascule en attente : nouveau mode et instant (en temps)
@@ -38,6 +38,14 @@ pub struct TrackLive {
     /// regardent parfois un instant juste avant la bascule (quelques ms) : ils doivent y
     /// trouver ce qui jouait alors, même si la bascule vient d'être appliquée.
     pub prev: Option<(TrackMode, f64)>,
+    /// niveau de la piste (console) : opacité ou intensité, 0..1
+    pub level: f64,
+}
+
+impl Default for TrackLive {
+    fn default() -> Self {
+        Self { mode: TrackMode::Timeline, next: None, prev: None, level: 1.0 }
+    }
 }
 
 impl TrackLive {
@@ -75,6 +83,14 @@ impl LiveSnapshot {
             return TrackMode::Timeline;
         }
         self.tracks.get(track).map(|t| t.at(beat)).unwrap_or_default()
+    }
+
+    /// Niveau de la piste `track` (console), 0..1.
+    pub fn level(&self, track: usize) -> f64 {
+        match self.tracks.get(track).map(|t| t.level) {
+            Some(l) if l.is_finite() => l.clamp(0.0, 1.0),
+            _ => 1.0,
+        }
     }
 }
 
@@ -147,7 +163,7 @@ impl LiveRuntime {
             let mut tracks = [TrackLive::default(); MAX_TRACKS];
             for (i, t) in self.snap.tracks.iter().enumerate() {
                 if let Some(n) = track_of(i).filter(|n| *n < MAX_TRACKS) {
-                    tracks[n] = TrackLive { mode: mode_of(t.mode), next: t.next.map(|(m, at)| (mode_of(m), at)), prev: t.prev.map(|(m, at)| (mode_of(m), at)) };
+                    tracks[n] = TrackLive { mode: mode_of(t.mode), next: t.next.map(|(m, at)| (mode_of(m), at)), prev: t.prev.map(|(m, at)| (mode_of(m), at)), level: t.level };
                 }
             }
             self.snap.tracks = tracks;
@@ -185,7 +201,7 @@ impl LiveRuntime {
                     TrackMode::Slot { start, .. } => start,
                     _ => 0.0,
                 };
-                LiveTrack { track: t.id.clone(), playing: play(tl.mode), since, next: tl.next.map(|(m, _)| play(m)), next_at: tl.next.map(|(_, at)| at).unwrap_or(0.0) }
+                LiveTrack { track: t.id.clone(), playing: play(tl.mode), since, next: tl.next.map(|(m, _)| play(m)), next_at: tl.next.map(|(_, at)| at).unwrap_or(0.0), level: tl.level }
             })
             .collect()
     }

@@ -5,7 +5,9 @@
 // (timeline pour l'instant), barre d'état, puis barre de navigation EN BAS avec icônes,
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
-import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton } from "theme.slint";
+import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton, MidiLearn, LearnArea, MidiTag } from "theme.slint";
+import { ConsolePanel, ConsoleStrip } from "console.slint";
+export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
@@ -22,6 +24,8 @@ export { Theme, Keys, OsDrop }
 /// Une action pilotable au contrôleur MIDI et le bouton qui la déclenche.
 export struct MidiRow {
     key: string,
+    /// nom lisible (« Scène « Drop » », « Niveau V2 Fonds »)
+    label: string,
     /// bouton appris (« note 36 · canal 1 »), vide sinon
     source: string,
 }
@@ -140,15 +144,7 @@ component SettingsPage inherits Rectangle {
                     width: 190px;
                     vertical-alignment: center;
                     color: Theme.text;
-                    text: row.key == "toggle_play" ? @tr("Lecture / pause")
-                        : row.key == "stop" ? @tr("Stop")
-                        : row.key == "tap" ? @tr("Tap tempo")
-                        : row.key == "blackout" ? @tr("Noir général")
-                        : row.key == "bpm_up" ? @tr("Tempo +1")
-                        : row.key == "bpm_down" ? @tr("Tempo −1")
-                        : row.key == "next_marker" ? @tr("Marqueur suivant")
-                        : row.key == "prev_marker" ? @tr("Marqueur précédent")
-                        : row.key;
+                    text: row.label;
                 }
                 Text {
                     width: 210px;
@@ -333,6 +329,10 @@ export component AppWindow inherits Window {
     in-out property <length> left-width: 280px;
     in-out property <length> insp-width: 320px;
     in-out property <bool> masters-open: true;
+    /// console : une tranche par piste, réglages de l'élément choisi
+    in-out property <bool> console-open: false;
+    in property <[ConsoleStrip]> console-strips;
+    callback track-level(string, float);
     callback panels-changed;
     in-out property <string> monitor-left: "program";
     in-out property <string> monitor-right: "output";
@@ -718,8 +718,16 @@ export component AppWindow inherits Window {
                     alignment: center;
                     HorizontalLayout {
                         spacing: 4px;
-                        ToolButton { tip: @tr("Lecture / pause (Espace)"); icon: root.playing ? "pause" : "play"; accessible-label: root.playing ? @tr("Pause") : @tr("Lecture"); active: root.playing; enabled: root.engine-connected; clicked => { root.action("toggle_play"); } }
-                        ToolButton { tip: @tr("Stop : arrête et revient au début (Maj+Espace)"); icon: "stop"; accessible-label: @tr("Stop"); enabled: root.engine-connected; clicked => { root.action("stop"); } }
+                        Rectangle {
+                            width: play-btn.preferred-width;
+                            play-btn := ToolButton { tip: @tr("Lecture / pause (Espace) ; clic droit : apprendre un bouton MIDI"); icon: root.playing ? "pause" : "play"; accessible-label: root.playing ? @tr("Pause") : @tr("Lecture"); active: root.playing; enabled: root.engine-connected; clicked => { root.action("toggle_play"); } }
+                            LearnArea { key: "toggle_play"; what: @tr("lecture / pause"); }
+                        }
+                        Rectangle {
+                            width: stop-btn.preferred-width;
+                            stop-btn := ToolButton { tip: @tr("Stop : arrête et revient au début (Maj+Espace) ; clic droit : apprendre un bouton MIDI"); icon: "stop"; accessible-label: @tr("Stop"); enabled: root.engine-connected; clicked => { root.action("stop"); } }
+                            LearnArea { key: "stop"; what: @tr("stop"); }
+                        }
                     }
                 }
                 Rectangle { width: 10px; }
@@ -774,16 +782,28 @@ export component AppWindow inherits Window {
                 Text { text: root.position; color: Theme.text; font-family: Theme.mono; font-size: 14px; vertical-alignment: center; }
                 VerticalLayout {
                     alignment: center;
-                    ToolButton { tip: @tr("Tap tempo : tapez en rythme pour donner le tempo (T)"); text: "TAP"; enabled: root.engine-connected; clicked => { root.action("tap"); } }
+                    Rectangle {
+                        width: tap-btn.preferred-width;
+                        tap-btn := ToolButton { tip: @tr("Tap tempo : tapez en rythme pour donner le tempo (T) ; clic droit : apprendre un bouton MIDI"); text: "TAP"; enabled: root.engine-connected; clicked => { root.action("tap"); } }
+                        LearnArea { key: "tap"; what: @tr("le tap tempo"); }
+                    }
                 }
                 VerticalLayout {
                     alignment: center;
-                    ToolButton { tip: @tr("Noir général : coupe la lumière et la vidéo en sortie (B)"); text: @tr("NOIR"); active: root.blackout; enabled: root.engine-connected; clicked => { root.action("blackout"); } }
+                    Rectangle {
+                        width: noir-btn.preferred-width;
+                        noir-btn := ToolButton { tip: @tr("Noir général : coupe la lumière et la vidéo en sortie (B) ; clic droit : apprendre un bouton MIDI"); text: @tr("NOIR"); active: root.blackout; enabled: root.engine-connected; clicked => { root.action("blackout"); } }
+                        LearnArea { key: "blackout"; what: @tr("le noir"); }
+                    }
                 }
                 if root.current-page == "timeline" || root.current-page == "live": Rectangle { width: 1px; background: Theme.line; }
                 if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
                     alignment: center;
                     PanelButton { icon: "exposure"; text: @tr("Inspecteur"); active: root.inspector-open; tip: @tr("Inspecteur de l'élément choisi (Ctrl+2)"); clicked => { root.command("view.inspector"); } }
+                }
+                if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
+                    alignment: center;
+                    PanelButton { icon: "bpm"; text: @tr("Console"); active: root.console-open; tip: @tr("Console : un fader par piste (opacité, intensité) et les réglages de l'élément choisi ; clic droit sur un fader pour l'apprendre en MIDI (Ctrl+6)"); clicked => { root.command("view.console"); } }
                 }
                 if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
                     alignment: center;
@@ -862,7 +882,7 @@ export component AppWindow inherits Window {
             LivePage {
                 vertical-stretch: 1;
                 // largeur de la fenêtre moins le chutier et les masters (la grille en dépend)
-                available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px);
+                available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px) - (root.console-open ? console.width : 0px);
                 left-open <=> root.left-panel;
                 inspector-open <=> root.inspector-open;
                 inspector-width <=> root.insp-width;
@@ -1165,6 +1185,16 @@ export component AppWindow inherits Window {
                 }
                 // panneaux repliés : petits onglets pour les rouvrir
             }
+        }
+        // console (pages Timeline et Live)
+        console := ConsolePanel {
+            visible: root.console-open && (root.current-page == "timeline" || root.current-page == "live");
+            width: self.visible ? self.preferred-width : 0px;
+            strips: root.console-strips;
+            selection: root.inspector-view;
+            level(t, v) => { root.track-level(t, v); }
+            sel-edit(f, v) => { root.insp-edit(f, v); }
+            close => { root.command("view.console"); }
         }
         // masters toujours visibles pendant le jeu (pages Timeline et Live)
         if root.masters-open && (root.current-page == "timeline" || root.current-page == "live"): MastersStrip {

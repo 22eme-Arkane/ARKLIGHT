@@ -239,10 +239,14 @@ pub struct PatternRef {
     pub pattern: String,
 }
 
-/// Ce qu'un bouton de contrôleur peut déclencher (toujours une action du moteur).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Ce qu'un bouton ou un fader de contrôleur commande (toujours une action du moteur).
+///
+/// Enregistré dans le show : `"tap"` pour une commande simple, `{"launch_scene":{"scene":"s1"}}`
+/// pour une commande qui vise un élément (les shows d'avant restent lisibles).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ControlAction {
+    // ── boutons ──
     TogglePlay,
     Stop,
     Tap,
@@ -251,10 +255,33 @@ pub enum ControlAction {
     BpmDown,
     NextMarker,
     PrevMarker,
+    /// flash et strobe généraux, tant que le bouton est tenu
+    Flash,
+    Strobe,
+    /// arrête toutes les pistes
+    StopAll,
+    /// rend toutes les pistes à la timeline
+    AllToTimeline,
+    /// enregistrement du live vers la timeline (marche / arrêt)
+    Record,
+    LaunchScene { scene: String },
+    LaunchSlot { slot: String },
+    StopTrack { track: String },
+    /// rend une piste à la timeline
+    TrackTimeline { track: String },
+    // ── faders (CC 0..127) ──
+    MasterVideo,
+    MasterLight,
+    Crossfade,
+    /// niveau d'une piste : opacité (vidéo) ou intensité (lumière)
+    TrackLevel { track: String },
+    /// tempo de 60 à 187 BPM
+    Bpm,
 }
 
 impl ControlAction {
-    pub const ALL: [ControlAction; 8] = [
+    /// Commandes générales (sans élément visé), dans l'ordre de la page Réglages.
+    pub const ALL: [ControlAction; 16] = [
         ControlAction::TogglePlay,
         ControlAction::Stop,
         ControlAction::Tap,
@@ -263,28 +290,109 @@ impl ControlAction {
         ControlAction::BpmDown,
         ControlAction::NextMarker,
         ControlAction::PrevMarker,
+        ControlAction::Flash,
+        ControlAction::Strobe,
+        ControlAction::StopAll,
+        ControlAction::AllToTimeline,
+        ControlAction::Record,
+        ControlAction::MasterVideo,
+        ControlAction::MasterLight,
+        ControlAction::Crossfade,
     ];
 
-    pub fn key(self) -> &'static str {
+    /// Identifiant texte (« tap », « launch_scene:s1 », « track_level:V2 »…).
+    pub fn key(&self) -> String {
+        let simple = |s: &str| s.to_string();
         match self {
-            ControlAction::TogglePlay => "toggle_play",
-            ControlAction::Stop => "stop",
-            ControlAction::Tap => "tap",
-            ControlAction::Blackout => "blackout",
-            ControlAction::BpmUp => "bpm_up",
-            ControlAction::BpmDown => "bpm_down",
-            ControlAction::NextMarker => "next_marker",
-            ControlAction::PrevMarker => "prev_marker",
+            ControlAction::TogglePlay => simple("toggle_play"),
+            ControlAction::Stop => simple("stop"),
+            ControlAction::Tap => simple("tap"),
+            ControlAction::Blackout => simple("blackout"),
+            ControlAction::BpmUp => simple("bpm_up"),
+            ControlAction::BpmDown => simple("bpm_down"),
+            ControlAction::NextMarker => simple("next_marker"),
+            ControlAction::PrevMarker => simple("prev_marker"),
+            ControlAction::Flash => simple("flash"),
+            ControlAction::Strobe => simple("strobe"),
+            ControlAction::StopAll => simple("stop_all"),
+            ControlAction::AllToTimeline => simple("all_to_timeline"),
+            ControlAction::Record => simple("record"),
+            ControlAction::MasterVideo => simple("master_video"),
+            ControlAction::MasterLight => simple("master_light"),
+            ControlAction::Crossfade => simple("crossfade"),
+            ControlAction::Bpm => simple("bpm"),
+            ControlAction::LaunchScene { scene } => format!("launch_scene:{scene}"),
+            ControlAction::LaunchSlot { slot } => format!("launch_slot:{slot}"),
+            ControlAction::StopTrack { track } => format!("stop_track:{track}"),
+            ControlAction::TrackTimeline { track } => format!("track_timeline:{track}"),
+            ControlAction::TrackLevel { track } => format!("track_level:{track}"),
         }
     }
 
     pub fn from_key(key: &str) -> Option<ControlAction> {
+        if let Some((kind, id)) = key.split_once(':') {
+            let id = id.to_string();
+            return match kind {
+                _ if id.is_empty() => None,
+                "launch_scene" => Some(ControlAction::LaunchScene { scene: id }),
+                "launch_slot" => Some(ControlAction::LaunchSlot { slot: id }),
+                "stop_track" => Some(ControlAction::StopTrack { track: id }),
+                "track_timeline" => Some(ControlAction::TrackTimeline { track: id }),
+                "track_level" => Some(ControlAction::TrackLevel { track: id }),
+                _ => None,
+            };
+        }
+        if key == "bpm" {
+            return Some(ControlAction::Bpm);
+        }
         ControlAction::ALL.into_iter().find(|a| a.key() == key)
+    }
+
+    /// Commande continue (fader, potard) plutôt qu'un bouton.
+    pub fn is_fader(&self) -> bool {
+        matches!(self, ControlAction::MasterVideo | ControlAction::MasterLight | ControlAction::Crossfade | ControlAction::TrackLevel { .. } | ControlAction::Bpm)
+    }
+
+    /// Bouton qui agit tant qu'il est tenu (relâché : l'effet cesse).
+    pub fn is_held(&self) -> bool {
+        matches!(self, ControlAction::Flash | ControlAction::Strobe)
+    }
+
+    /// Nom lisible, avec le nom de l'élément visé pris dans le show.
+    pub fn label(&self, show: &Show) -> String {
+        let track = |id: &str| show.tracks.iter().find(|t| t.id == id).map(|t| format!("{id} {}", t.name)).unwrap_or_else(|| id.to_string());
+        match self {
+            ControlAction::TogglePlay => "Lecture / pause".into(),
+            ControlAction::Stop => "Stop".into(),
+            ControlAction::Tap => "Tap tempo".into(),
+            ControlAction::Blackout => "Noir général".into(),
+            ControlAction::BpmUp => "Tempo +1".into(),
+            ControlAction::BpmDown => "Tempo −1".into(),
+            ControlAction::NextMarker => "Marqueur suivant".into(),
+            ControlAction::PrevMarker => "Marqueur précédent".into(),
+            ControlAction::Flash => "Flash (tenu)".into(),
+            ControlAction::Strobe => "Strobe (tenu)".into(),
+            ControlAction::StopAll => "Arrêter toutes les pistes".into(),
+            ControlAction::AllToTimeline => "Tout revenir à la timeline".into(),
+            ControlAction::Record => "Enregistrer le live".into(),
+            ControlAction::MasterVideo => "Master vidéo (fader)".into(),
+            ControlAction::MasterLight => "Master lumière (fader)".into(),
+            ControlAction::Crossfade => "Crossfader A / B".into(),
+            ControlAction::Bpm => "Tempo (fader)".into(),
+            ControlAction::LaunchScene { scene } => format!("Scène « {} »", show.scenes.iter().find(|s| &s.id == scene).map(|s| s.name.as_str()).unwrap_or(scene)),
+            ControlAction::LaunchSlot { slot } => match show.live.iter().find(|s| &s.id == slot) {
+                Some(s) => format!("Case {} · {}", s.track, show.scenes.iter().find(|c| c.id == s.scene).map(|c| c.name.as_str()).unwrap_or(&s.scene)),
+                None => format!("Case {slot}"),
+            },
+            ControlAction::StopTrack { track: t } => format!("Arrêter {}", track(t)),
+            ControlAction::TrackTimeline { track: t } => format!("{} → timeline", track(t)),
+            ControlAction::TrackLevel { track: t } => format!("Niveau {}", track(t)),
+        }
     }
 }
 
 /// Un bouton MIDI : note ou contrôleur (CC), canal 1..16.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum MidiSource {
     Note { channel: u8, note: u8 },
@@ -294,11 +402,30 @@ pub enum MidiSource {
 impl MidiSource {
     /// Bouton pressé dans ce message (note jouée, ou CC qui passe au-dessus de la moitié).
     pub fn pressed(data: &[u8]) -> Option<MidiSource> {
+        match MidiSource::read(data)? {
+            (s, v) if v >= 0.5 => Some(s),
+            _ => None,
+        }
+    }
+
+    /// Note ou CC de ce message et sa valeur 0..1 (note jouée : 1, relâchée : 0 ; CC : v / 127).
+    pub fn read(data: &[u8]) -> Option<(MidiSource, f64)> {
         let (&status, rest) = data.split_first()?;
         let channel = (status & 0x0f) + 1;
         match (status & 0xf0, rest) {
-            (0x90, [note, vel, ..]) if *vel > 0 => Some(MidiSource::Note { channel, note: *note & 0x7f }),
-            (0xb0, [cc, value, ..]) if *value >= 64 => Some(MidiSource::Cc { channel, cc: *cc & 0x7f }),
+            (0x90, [note, vel, ..]) => Some((MidiSource::Note { channel, note: *note & 0x7f }, if *vel > 0 { 1.0 } else { 0.0 })),
+            (0x80, [note, ..]) => Some((MidiSource::Note { channel, note: *note & 0x7f }, 0.0)),
+            (0xb0, [cc, value, ..]) => Some((MidiSource::Cc { channel, cc: *cc & 0x7f }, (*value & 0x7f) as f64 / 127.0)),
+            _ => None,
+        }
+    }
+
+    /// Ce qu'un apprentissage retient : une note jouée ou n'importe quel mouvement de CC (un
+    /// fader qu'on bouge), pas une note relâchée.
+    pub fn learned(data: &[u8]) -> Option<MidiSource> {
+        match MidiSource::read(data)? {
+            (s @ MidiSource::Note { .. }, v) if v > 0.0 => Some(s),
+            (s @ MidiSource::Cc { .. }, _) => Some(s),
             _ => None,
         }
     }
@@ -307,6 +434,16 @@ impl MidiSource {
         match self {
             MidiSource::Note { channel, note } => format!("note {note} · canal {channel}"),
             MidiSource::Cc { channel, cc } => format!("CC {cc} · canal {channel}"),
+        }
+    }
+
+    /// Libellé court sous un fader ou un bouton (« CC 7 », « N 36 », canal si ce n'est pas 1).
+    pub fn short(self) -> String {
+        match self {
+            MidiSource::Note { channel: 1, note } => format!("N{note}"),
+            MidiSource::Note { channel, note } => format!("N{note}/{channel}"),
+            MidiSource::Cc { channel: 1, cc } => format!("CC{cc}"),
+            MidiSource::Cc { channel, cc } => format!("CC{cc}/{channel}"),
         }
     }
 }
@@ -1038,6 +1175,35 @@ mod tests {
         let m = MidiMapping { source: MidiSource::Note { channel: 1, note: 60 }, action: ControlAction::Tap };
         let json = serde_json::to_string(&m).unwrap();
         assert_eq!(json, r#"{"source":{"type":"note","channel":1,"note":60},"action":"tap"}"#);
+    }
+
+    /// Tout s'apprend : commandes qui visent un élément et faders ; les shows d'avant se relisent.
+    #[test]
+    fn midi_learn_of_everything() {
+        for a in ControlAction::ALL.iter().cloned().chain([
+            ControlAction::Bpm,
+            ControlAction::LaunchScene { scene: "s2".into() },
+            ControlAction::LaunchSlot { slot: "k1".into() },
+            ControlAction::StopTrack { track: "V1".into() },
+            ControlAction::TrackTimeline { track: "L1".into() },
+            ControlAction::TrackLevel { track: "V3".into() },
+        ]) {
+            assert_eq!(ControlAction::from_key(&a.key()), Some(a.clone()), "{}", a.key());
+            let json = serde_json::to_string(&a).unwrap();
+            assert_eq!(serde_json::from_str::<ControlAction>(&json).unwrap(), a);
+        }
+        assert_eq!(serde_json::to_string(&ControlAction::TrackLevel { track: "V3".into() }).unwrap(), r#"{"track_level":{"track":"V3"}}"#);
+        assert_eq!(ControlAction::from_key("launch_scene:"), None);
+        assert!(ControlAction::TrackLevel { track: "V1".into() }.is_fader() && !ControlAction::Tap.is_fader());
+        assert!(ControlAction::Flash.is_held());
+        // faders : CC et sa valeur ; notes relâchées ; apprentissage
+        assert_eq!(MidiSource::read(&[0xb1, 7, 127]), Some((MidiSource::Cc { channel: 2, cc: 7 }, 1.0)));
+        assert_eq!(MidiSource::read(&[0x80, 36, 0]), Some((MidiSource::Note { channel: 1, note: 36 }, 0.0)));
+        assert_eq!(MidiSource::learned(&[0xb0, 7, 3]), Some(MidiSource::Cc { channel: 1, cc: 7 }), "un fader bougé, même en bas");
+        assert_eq!(MidiSource::learned(&[0x90, 36, 0]), None);
+        assert_eq!(MidiSource::Cc { channel: 1, cc: 7 }.short(), "CC7");
+        let show = Show::demo(None, 120.0);
+        assert!(ControlAction::TrackLevel { track: "V1".into() }.label(&show).starts_with("Niveau V1"));
     }
 
     #[test]

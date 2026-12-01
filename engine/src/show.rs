@@ -397,7 +397,7 @@ impl PreparedShow {
                 TrackMode::Stopped => None,
             };
             if let Some((clip, local, opacity, effects)) = frame {
-                let opacity = opacity * master * live.masters.deck_gain(layer.deck);
+                let opacity = opacity * master * live.masters.deck_gain(layer.deck) * live.level(layer.track);
                 if opacity > 0.0 {
                     out.push(LayerFrame { slot, clip, local, opacity, effects });
                 }
@@ -470,21 +470,21 @@ impl PreparedShow {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
-            let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out);
+            let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out) * live.level(p.track);
             apply_cue(&p.cue, &p.targets, beat, p.start, fade, &ctx, out, pixels);
         }
         for p in &self.patterns {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
-            apply_pattern(&p.pattern, &p.targets, beat - p.start, self.beats_per_bar, out);
+            apply_pattern(&p.pattern, &p.targets, beat - p.start, self.beats_per_bar, live.level(p.track), out);
         }
         // pistes lancées depuis la grille : par-dessus la timeline (LTP)
         for &track in &self.light_tracks {
             let TrackMode::Slot { slot, start } = live.mode(self.rev, track, beat) else { continue };
             match self.slots.get(slot as usize) {
-                Some(PreparedSlot::Cue { cue, targets }) => apply_cue(cue, targets, beat, start, launch_fade(beat, start, cue.fade_in), &ctx, out, pixels),
-                Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, out),
+                Some(PreparedSlot::Cue { cue, targets }) => apply_cue(cue, targets, beat, start, launch_fade(beat, start, cue.fade_in) * live.level(track), &ctx, out, pixels),
+                Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, live.level(track), out),
                 _ => {}
             }
         }
@@ -623,7 +623,7 @@ fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64
 
 /// Un pattern à `local` temps de son début : chaque pas actif allume sa ligne (HTP), la couleur
 /// du pas l'emporte (LTP).
-fn apply_pattern(pattern: &Pattern, targets: &[Vec<usize>], local: f64, beats_per_bar: u32, out: &mut [FixtureLook]) {
+fn apply_pattern(pattern: &Pattern, targets: &[Vec<usize>], local: f64, beats_per_bar: u32, gain: f64, out: &mut [FixtureLook]) {
     let (index, phase) = pattern.step_at(local, beats_per_bar);
     for (row, targets) in pattern.rows.iter().zip(targets) {
         let v = row.steps.get(index).copied().unwrap_or(0.0);
@@ -634,7 +634,7 @@ fn apply_pattern(pattern: &Pattern, targets: &[Vec<usize>], local: f64, beats_pe
             StepMode::Gate => 1.0,
             StepMode::Trigger => (-phase * 4.0).exp(),
         };
-        let level = (v.min(1.0) * env).clamp(0.0, 1.0);
+        let level = (v.min(1.0) * env * gain).clamp(0.0, 1.0);
         for &i in targets {
             if let Some(look) = out.get_mut(i) {
                 look.level = look.level.max(level);
@@ -690,7 +690,7 @@ mod tests {
 
     const NOLIVE: LiveSnapshot = LiveSnapshot {
         rev: 0,
-        tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None, prev: None }; crate::live::MAX_TRACKS],
+        tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None, prev: None, level: 1.0 }; crate::live::MAX_TRACKS],
         masters: arklight_live_protocol::Masters { video: 1.0, light: 1.0, strobe: false, flash: false, crossfade: 0.5 },
     };
 

@@ -90,6 +90,8 @@ component TrackRow inherits Rectangle {
     callback touched;
     /// média déposé depuis le chutier, au temps donné
     in property <bool> accepts-media;
+    /// piste lumière (clic droit sur le couloir : « Ajouter une cue lumière »)
+    in property <bool> light-lane;
     callback drop-data(data-transfer, float);
     in property <color> kind-color;
     in property <color> clip-text;
@@ -111,6 +113,7 @@ component TrackRow inherits Rectangle {
                     MenuItem { title: root.info.locked ? @tr("Déverrouiller") : @tr("Verrouiller"); activated => { root.toggle("lock"); } }
                     MenuSeparator {}
                     MenuItem { title: @tr("Ajouter une piste vidéo"); activated => { root.header-menu("add_video_track"); } }
+                    MenuItem { title: @tr("Ajouter une piste titre"); activated => { root.header-menu("add_title_track"); } }
                     MenuItem { title: @tr("Ajouter une piste lumière"); activated => { root.header-menu("add_light_track"); } }
                     MenuSeparator {}
                     MenuItem { title: @tr("Supprimer la piste"); activated => { root.header-menu("delete_track"); } }
@@ -147,8 +150,19 @@ component TrackRow inherits Rectangle {
             background: Theme.bg;
             clip: true;
             opacity: root.info.muted ? 0.35 : 1;
-            // clic dans le vide du couloir : rien de choisi (comme dans Resolve)
-            TouchArea { clicked => { root.touched(); root.select-track(); } }
+            // clic dans le vide du couloir : rien de choisi (comme dans Resolve) ; clic droit :
+            // ajouter un clip, un titre ou une cue à l'endroit cliqué
+            // (la position de la souris reste celle du clic droit pendant que le menu est ouvert)
+            lane-touch := TouchArea {
+                clicked => { root.touched(); root.select-track(); }
+            }
+            if !root.info.locked && (root.accepts-media || root.light-lane): ContextMenuArea {
+                Menu {
+                    if root.accepts-media: MenuItem { title: @tr("Ajouter un clip vidéo…"); activated => { root.header-menu("lane_video:" + max(0, root.scroll + lane-touch.mouse-x / 1px / root.px-per-beat)); } }
+                    if root.accepts-media: MenuItem { title: @tr("Ajouter un titre"); activated => { root.header-menu("lane_title:" + max(0, root.scroll + lane-touch.mouse-x / 1px / root.px-per-beat)); } }
+                    if root.light-lane: MenuItem { title: @tr("Ajouter une cue lumière"); activated => { root.header-menu("lane_cue:" + max(0, root.scroll + lane-touch.mouse-x / 1px / root.px-per-beat)); } }
+                }
+            }
             // dépôt d'un média du chutier : un clip à l'endroit lâché (aimanté au temps)
             DropArea {
                 enabled: root.accepts-media && !root.info.locked;
@@ -473,14 +487,37 @@ export component Timeline inherits Rectangle {
                 padding-left: 8px;
                 padding-right: 8px;
                 spacing: 6px;
-                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Clip vidéo"); height: 24px; clicked => { root.add-video(root.selected-track); } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Titre"); height: 24px; clicked => { root.add-title(root.selected-track); } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("+ Cue lumière"); height: 24px; clicked => { root.add-cue(root.selected-track); } } }
+                // clic droit sur les en-têtes ou les couloirs : ajouter pistes, clips, titres, cues
+                Text { text: root.follow ? "" : @tr("Suivi de la lecture coupé"); color: Theme.accent-2; font-size: Theme.tiny; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Suivre la lecture"); height: 24px; active: root.follow; clicked => { root.follow = !root.follow; } } }
-                VerticalLayout { alignment: center; ToolButton { text: "−"; height: 24px; accessible-label: @tr("Zoom arrière"); clicked => { root.px-per-beat = max(1.5, root.px-per-beat / 1.25); } } }
-                VerticalLayout { alignment: center; ToolButton { text: "+"; height: 24px; accessible-label: @tr("Zoom avant"); clicked => { root.px-per-beat = min(400, root.px-per-beat * 1.25); } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Ajuster"); height: 24px; clicked => { root.px-per-beat = clamp((root.width - TimelineMetrics.header-width) / 1px / max(8, root.fit-beats * 1.04), 1.5, 400); root.scroll = 0; } } }
+                // zoom : tirette (comme dans Resolve), échelle logarithmique de 1,5 à 400 points par temps ;
+                // tout le show : Maj+Z
+                VerticalLayout {
+                    alignment: center;
+                    zoom-bar := Rectangle {
+                        width: 160px;
+                        height: 18px;
+                        property <float> t: (Math.log(root.px-per-beat, 10) - Math.log(1.5, 10)) / (Math.log(400, 10) - Math.log(1.5, 10));
+                        Rectangle { y: (parent.height - 4px) / 2; height: 4px; border-radius: 2px; background: Theme.panel-3; }
+                        Rectangle { x: 0; y: (parent.height - 4px) / 2; width: parent.width * clamp(parent.t, 0, 1); height: 4px; border-radius: 2px; background: Theme.accent; }
+                        Rectangle {
+                            x: (parent.width - self.width) * clamp(parent.t, 0, 1);
+                            width: 10px;
+                            height: 14px;
+                            y: 2px;
+                            border-radius: 3px;
+                            background: zoom-touch.pressed ? Theme.accent : Theme.text;
+                        }
+                        zoom-touch := TouchArea {
+                            mouse-cursor: ew-resize;
+                            function apply() {
+                                root.px-per-beat = clamp(Math.pow(10, Math.log(1.5, 10) + clamp(self.mouse-x / self.width, 0, 1) * (Math.log(400, 10) - Math.log(1.5, 10))), 1.5, 400);
+                            }
+                            pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.apply(); } }
+                            moved => { if (self.pressed) { self.apply(); } }
+                        }
+                    }
+                }
             }
         }
         HorizontalLayout {
@@ -541,6 +578,7 @@ export component Timeline inherits Rectangle {
                     clip-menu(a, id) => { root.clip-menu(t.code, id, a); }
                     header-menu(a) => { root.header-menu(t.code, a); }
                     kind-color: Theme.light-clip;
+                    light-lane: true;
                     clip-text: Theme.light-clip-text;
                     px-per-beat: root.px-per-beat;
                     scroll: root.scroll;

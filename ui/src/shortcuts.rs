@@ -68,6 +68,7 @@ pub const ACTIONS: &[ActionDef] = &[
     r("view.zoom_in", "Affichage", "Zoom avant", &["ctrl+num+", "ctrl+=", "ctrl++"]),
     r("view.zoom_out", "Affichage", "Zoom arrière", &["ctrl+num-", "ctrl+-"]),
     a("view.zoom_fit", "Affichage", "Ajuster le zoom au show", &["shift+z"]),
+    a("view.follow", "Affichage", "Suivre la lecture (activer / couper)", &["ctrl+shift+f"]),
     a("view.left_panel", "Affichage", "Panneau Médias / Effets", &["ctrl+1"]),
     a("view.inspector", "Affichage", "Inspecteur", &["ctrl+2"]),
     a("view.monitors", "Affichage", "Moniteurs (aperçu, sortie)", &["ctrl+3"]),

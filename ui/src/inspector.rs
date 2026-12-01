@@ -389,6 +389,22 @@ pub fn header_menu(app: &AppWindow, ctx: &Ctx, track: &str, action: &str) {
         }
         "add_video_track" => show_view::add_track(app, &ctx.link, TrackKind::Video),
         "add_light_track" => show_view::add_track(app, &ctx.link, TrackKind::Light),
+        "add_title_track" => show_view::add_title_track(app, &ctx.link),
+        // clic droit sur le couloir : « lane_video:12.5 » = ajouter au temps 12,5
+        a if a.starts_with("lane_") => {
+            let (what, beat) = a.split_once(':').unwrap_or((a, "-1"));
+            show_view::set_insert_at(beat.trim().parse::<f64>().ok().filter(|b| *b >= 0.0));
+            let result = match what {
+                "lane_video" => show_view::add_video(app, &ctx.link, track),
+                "lane_title" => show_view::add_title(app, &ctx.link, track),
+                "lane_cue" => show_view::add_cue(app, &ctx.link, track),
+                _ => Ok(()),
+            };
+            show_view::set_insert_at(None);
+            if let Err(e) = result {
+                app.set_engine_error(e.into());
+            }
+        }
         "delete_track" => {
             let has_clips = show_view::current().and_then(|s| s.track(track).map(|t| !t.clips.is_empty())).unwrap_or(false);
             let ok = !has_clips

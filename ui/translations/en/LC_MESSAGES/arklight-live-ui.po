@@ -1348,3 +1348,18 @@ msgstr "Timeline: the show locked to the music (video, titles, light)"
 
 msgid "Toutes les pistes reprennent la timeline là où elle en est."
 msgstr "Every track goes back to the timeline where it is now."
+
+msgid "Ajouter un clip vidéo…"
+msgstr "Add a video clip…"
+
+msgid "Ajouter un titre"
+msgstr "Add a title"
+
+msgid "Ajouter une cue lumière"
+msgstr "Add a light cue"
+
+msgid "Ajouter une piste titre"
+msgstr "Add a title track"
+
+msgid "Suivi de la lecture coupé"
+msgstr "Playback follow off"

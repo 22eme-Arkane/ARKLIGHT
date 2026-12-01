@@ -418,7 +418,27 @@ fn locked(show: &Show, track: &str) -> bool {
     show.tracks.iter().any(|t| t.id == track && t.lock)
 }
 
-/// Ajoute un clip vidéo (fichier HAP choisi) à la tête de lecture, calé sur la mesure.
+thread_local! {
+    /// point d'insertion choisi par un clic droit sur un couloir (sinon : la tête de lecture)
+    static INSERT_AT: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Point d'insertion des prochains ajouts (`None` : la tête de lecture).
+pub fn set_insert_at(beat: Option<f64>) {
+    INSERT_AT.with(|c| c.set(beat));
+}
+
+fn insert_point(app: &AppWindow) -> f64 {
+    INSERT_AT.with(|c| c.get()).unwrap_or_else(|| app.get_playhead() as f64)
+}
+
+/// Nouvelle piste vidéo nommée « Titres » (les titres sont des clips de piste vidéo).
+pub fn add_title_track(app: &AppWindow, link: &EngineLink) {
+    add_track_named(app, link, TrackKind::Video, Some("Titres"));
+}
+
+/// Ajoute un clip vidéo (fichier choisi) au point d'insertion (tête de lecture ou temps
+/// cliqué), calé sur la mesure.
 pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), String> {
     let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, track, TrackKind::Video))) else {
         return Err("aucune piste vidéo".into());
@@ -427,7 +447,7 @@ pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
         return Err(format!("piste {target} verrouillée"));
     }
     let Some(file) = rfd::FileDialog::new().add_filter("Vidéos", crate::os_drop::VIDEO_EXTENSIONS).set_title("Ajouter un clip vidéo").pick_file() else { return Ok(()) };
-    let playhead = app.get_playhead() as f64;
+    let playhead = insert_point(app);
     edit(app, link, |show| {
         let bar = show.beats_per_bar.max(1) as f64;
         let id = next_id(show, "c");
@@ -451,7 +471,7 @@ pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), St
     if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
         return Err(format!("piste {target} verrouillée"));
     }
-    let playhead = app.get_playhead() as f64;
+    let playhead = insert_point(app);
     edit(app, link, |show| {
         let bar = show.beats_per_bar.max(1) as f64;
         let id = next_id(show, "q");
@@ -663,7 +683,7 @@ pub fn add_title(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
     if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
         return Err(format!("piste {target} verrouillée"));
     }
-    let playhead = app.get_playhead() as f64;
+    let playhead = insert_point(app);
     edit(app, link, |show| {
         let bar = show.beats_per_bar.max(1) as f64;
         let id = next_id(show, "c");
@@ -1297,6 +1317,11 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
 
 /// Nouvelle piste : vidéo en haut des pistes vidéo (comme dans Resolve), lumière après la dernière.
 pub fn add_track(app: &AppWindow, link: &EngineLink, kind: TrackKind) {
+    add_track_named(app, link, kind, None);
+}
+
+/// Nouvelle piste ; `name` : son nom (sinon « Vidéo 3 », « Lumière 2 »…).
+pub fn add_track_named(app: &AppWindow, link: &EngineLink, kind: TrackKind, name: Option<&str>) {
     edit(app, link, |show| {
         let (prefix, label) = match kind {
             TrackKind::Video => ("V", "Vidéo"),
@@ -1304,7 +1329,7 @@ pub fn add_track(app: &AppWindow, link: &EngineLink, kind: TrackKind) {
             TrackKind::Audio => ("A", "Audio"),
         };
         let n = (1..).find(|n| !show.tracks.iter().any(|t| t.id == format!("{prefix}{n}"))).unwrap_or(1);
-        let track = arklight_live_protocol::show::Track { id: format!("{prefix}{n}"), kind, name: format!("{label} {n}"), mute: false, solo: false, lock: false, deck: None, clips: Vec::new() };
+        let track = arklight_live_protocol::show::Track { id: format!("{prefix}{n}"), kind, name: name.map(str::to_string).unwrap_or_else(|| format!("{label} {n}")), mute: false, solo: false, lock: false, deck: None, clips: Vec::new() };
         let at = match kind {
             TrackKind::Video => show.tracks.iter().position(|t| t.kind == TrackKind::Video).unwrap_or(0),
             _ => show.tracks.iter().rposition(|t| t.kind == kind).map(|i| i + 1).unwrap_or(show.tracks.len()),

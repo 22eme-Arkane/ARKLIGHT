@@ -1791,6 +1791,26 @@ pub fn delete_track(app: &AppWindow, link: &EngineLink, id: &str) {
 /// Renommer (fenêtre de saisie) : piste, ligne du séquenceur, scène, pattern.
 pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &str) {
     let name = name.to_string();
+    // nouveau profil de projecteur : un gradateur pour commencer, choisi dans l'éditeur
+    if kind == "new_profile" {
+        let mut new_id = String::new();
+        edit(app, link, |show| {
+            new_id = crate::lighting_view::fresh_profile_id(show);
+            show.fixture_types.push(arklight_live_protocol::lighting::FixtureDef {
+                id: new_id.clone(),
+                name,
+                channels: vec![arklight_live_protocol::lighting::Channel { kind: arklight_live_protocol::lighting::ChannelKind::Dimmer, value: 0 }],
+                pixel_channels: Vec::new(),
+                cols: 1,
+                rows: 1,
+                pan_degrees: 540.0,
+                tilt_degrees: 270.0,
+            });
+        });
+        app.set_light_profile_sel(new_id.into());
+        with_current(|show| crate::lighting_view::refresh(app, show));
+        return;
+    }
     // nouvelle macro : créée vide, ouverte pour ajouter ses pas
     if kind == "new_macro" {
         let mut new_id = String::new();
@@ -1803,6 +1823,11 @@ pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &
         return;
     }
     edit(app, link, |show| match kind {
+        "profile" => {
+            if let Some(t) = show.fixture_types.iter_mut().find(|t| t.id == arg) {
+                t.name = name;
+            }
+        }
         "macro" => {
             if let Some(m) = show.macros.iter_mut().find(|m| m.id == arg) {
                 m.name = name;

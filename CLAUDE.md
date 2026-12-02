@@ -280,6 +280,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   MACROS de la Console (lancer, MIDI par clic droit, pas), `run_macro`, OSC `/arklight/macro/N`.
 - Brouillard : canaux `haze` / `fan` (`FixtureDef::hazer`, « + Brouillard » page Lumière) et effet
   `CueEffect::Timer { on, every }` (en temps, réglé en mesures dans l'inspecteur).
+- Éditeur de profils (page Lumière, vue « Profils », `lighting_view::edit_profile`) : types définis dans le show
+  (`Show::fixture_types`), canaux, valeur au repos, pixels, course pan / tilt, patcher.
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

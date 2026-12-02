@@ -726,6 +726,7 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
+    on_edit!(on_light_profile, |a, l, what, arg| lighting_view::profile(&a, &l, &what, &arg));
     on_edit!(on_console_macro, |a, l, what, id, arg| show_view::macro_edit(&a, &l, &what, &id, &arg));
     on_edit!(on_sim_underlay, |a, l, what| show_view::underlay_edit(&a, &l, &what));
     on_edit!(on_light_command, |a, l, text| lighting_view::run_command(&a, &l, &text));

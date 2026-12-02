@@ -13,7 +13,7 @@ import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
-import { GroupRow, LightingPage, FixtureRow, CueFxView, PositionChip } from "lighting.slint";
+import { GroupRow, LightingPage, FixtureRow, CueFxView, PositionChip, ProfileRow, ProfileChannelRow, ProfileInfo } from "lighting.slint";
 import { ProjectsPage, ProjectCard } from "projects.slint";
 import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
@@ -691,6 +691,13 @@ export component AppWindow inherits Window {
     in property <[color]> light-palette;
     in property <[color]> light-harmonies;
     in property <[PositionChip]> light-positions;
+    /// éditeur de profils (page Lumière)
+    in-out property <bool> profile-view;
+    in-out property <string> light-profile-sel;
+    in property <[ProfileRow]> light-profiles;
+    in property <[ProfileChannelRow]> light-profile-channels;
+    in property <ProfileInfo> light-profile-info;
+    callback light-profile(string, string);
     callback light-edit(string, string);
     callback light-plan-press(float, float);
     callback light-plan-move(float, float);
@@ -966,6 +973,11 @@ export component AppWindow inherits Window {
                 positions: root.light-positions;
                 light-edit(w, a) => { root.light-edit(w, a); }
                 dmx-view <=> root.dmx-view;
+                profile-view <=> root.profile-view;
+                profiles: root.light-profiles;
+                profile-channels: root.light-profile-channels;
+                profile-info: root.light-profile-info;
+                profile(w, a) => { root.light-profile(w, a); }
                 dmx-universes: root.mon-universes;
                 dmx-universe <=> root.mon-universe;
                 dmx-values: root.dmx-values;

@@ -2,8 +2,8 @@
 
 use crate::engine_link::EngineLink;
 use crate::show_view;
-use crate::{AppWindow, CueFxView, FixtureRow, PositionChip};
-use arklight_live_protocol::lighting::{AudioBand, ColorFrom, FixtureDef, Movement, harmonies};
+use crate::{AppWindow, CueFxView, FixtureRow, PositionChip, ProfileChannelRow, ProfileInfo, ProfileRow};
+use arklight_live_protocol::lighting::{AudioBand, Channel, ChannelKind, ColorFrom, FixtureDef, Movement, harmonies};
 use arklight_live_protocol::show::{ClipContent, CueEffect, FixturePatch, LightCue, Show};
 use arklight_live_protocol::FixtureView;
 use slint::{Color, ModelRc, VecModel};
@@ -470,6 +470,7 @@ pub fn refresh(app: &AppWindow, show: &Show) {
         .collect();
     app.set_light_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
     refresh_cue(app, show);
+    refresh_profiles(app, show);
 }
 
 /// État du moteur : couleurs des projecteurs et palette.
@@ -584,6 +585,209 @@ fn edit_cue(app: &AppWindow, link: &EngineLink, change: impl Fn(&mut LightCue, u
             change(q, bar);
         }
     });
+}
+
+/// Nom français d'un type de canal.
+fn kind_label(kind: ChannelKind) -> &'static str {
+    match kind {
+        ChannelKind::Dimmer => "Gradateur",
+        ChannelKind::Red => "Rouge",
+        ChannelKind::Green => "Vert",
+        ChannelKind::Blue => "Bleu",
+        ChannelKind::White => "Blanc",
+        ChannelKind::Amber => "Ambre",
+        ChannelKind::Uv => "UV",
+        ChannelKind::Pan => "Pan",
+        ChannelKind::PanFine => "Pan fin",
+        ChannelKind::Tilt => "Tilt",
+        ChannelKind::TiltFine => "Tilt fin",
+        ChannelKind::Strobe => "Strobe",
+        ChannelKind::Zoom => "Zoom",
+        ChannelKind::Focus => "Focus",
+        ChannelKind::ColorWheel => "Roue de couleurs",
+        ChannelKind::Gobo => "Gobo",
+        ChannelKind::Speed => "Vitesse",
+        ChannelKind::Fixed => "Valeur fixe",
+        ChannelKind::Haze => "Brouillard (débit)",
+        ChannelKind::Fan => "Ventilateur",
+    }
+}
+
+/// Éditeur de profils : liste des profils du show, canaux et réglages de celui choisi.
+fn refresh_profiles(app: &AppWindow, show: &Show) {
+    let mut sel = app.get_light_profile_sel().to_string();
+    if !show.fixture_types.iter().any(|t| t.id == sel) {
+        sel = show.fixture_types.first().map(|t| t.id.clone()).unwrap_or_default();
+        app.set_light_profile_sel(sel.as_str().into());
+    }
+    let used = |id: &str| show.fixtures.iter().filter(|f| f.fixture.strip_prefix("show:") == Some(id)).count();
+    let rows: Vec<ProfileRow> = show
+        .fixture_types
+        .iter()
+        .map(|t| ProfileRow { id: t.id.as_str().into(), name: t.name.as_str().into(), info: format!("{} canaux · {} patché(s)", t.footprint(), used(&t.id)).into(), selected: t.id == sel })
+        .collect();
+    app.set_light_profiles(ModelRc::from(Rc::new(VecModel::from(rows))));
+    let Some(t) = show.fixture_types.iter().find(|t| t.id == sel) else {
+        app.set_light_profile_info(ProfileInfo::default());
+        app.set_light_profile_channels(ModelRc::default());
+        return;
+    };
+    let mut channels: Vec<ProfileChannelRow> = t
+        .channels
+        .iter()
+        .enumerate()
+        .map(|(i, c)| ProfileChannelRow { key: format!("c:{i}").into(), label: format!("{} · {}", i + 1, kind_label(c.kind)).into(), value: c.value as i32 })
+        .collect();
+    channels.extend(t.pixel_channels.iter().enumerate().map(|(i, c)| ProfileChannelRow { key: format!("p:{i}").into(), label: format!("pixel +{} · {}", i + 1, kind_label(c.kind)).into(), value: c.value as i32 }));
+    app.set_light_profile_channels(ModelRc::from(Rc::new(VecModel::from(channels))));
+    app.set_light_profile_info(ProfileInfo {
+        exists: true,
+        name: t.name.as_str().into(),
+        cols: t.cols as i32,
+        rows: t.rows as i32,
+        pan: t.pan_degrees.round() as i32,
+        tilt: t.tilt_degrees.round() as i32,
+        footprint: t.footprint() as i32,
+        used: used(&t.id) as i32,
+    });
+}
+
+/// Nombre de canaux d'un profil, au plus (un univers).
+const MAX_PROFILE_CHANNELS: usize = 512;
+
+/// Modifie un profil du show (`id`) : canaux, pixels, course ; « c:3 » / « p:1 » désignent un
+/// canal du projecteur entier ou d'un pixel.
+pub fn edit_profile(def: &mut FixtureDef, what: &str, arg: &str) {
+    let channel = |key: &str| -> Option<(bool, usize)> {
+        let (list, i) = key.split_once(':')?;
+        Some((list == "p", i.parse().ok()?))
+    };
+    match what {
+        "add" | "add_pixel" => {
+            let Some(kind) = ChannelKind::from_key(arg) else { return };
+            let list = if what == "add" { &mut def.channels } else { &mut def.pixel_channels };
+            list.push(Channel { kind, value: 0 });
+        }
+        "remove" | "up" => {
+            let Some((pixel, i)) = channel(arg) else { return };
+            let list = if pixel { &mut def.pixel_channels } else { &mut def.channels };
+            if i < list.len() {
+                if what == "remove" {
+                    list.remove(i);
+                } else if i > 0 {
+                    list.swap(i, i - 1);
+                }
+            }
+        }
+        // valeur saisie (« c:3:255 »)
+        "set" => {
+            let mut it = arg.rsplitn(2, ':');
+            let (Some(v), Some(key)) = (it.next(), it.next()) else { return };
+            let (Some((pixel, i)), Ok(v)) = (channel(key), v.trim().parse::<i64>()) else { return };
+            let list = if pixel { &mut def.pixel_channels } else { &mut def.channels };
+            if let Some(c) = list.get_mut(i) {
+                c.value = v.clamp(0, 255) as u8;
+            }
+        }
+        "value" => {
+            let mut it = arg.rsplitn(2, ':');
+            let (Some(d), Some(key)) = (it.next(), it.next()) else { return };
+            let (Some((pixel, i)), Ok(d)) = (channel(key), d.parse::<i32>()) else { return };
+            let list = if pixel { &mut def.pixel_channels } else { &mut def.channels };
+            if let Some(c) = list.get_mut(i) {
+                c.value = (c.value as i32 + d).clamp(0, 255) as u8;
+            }
+        }
+        "cols" | "rows" => {
+            let d: i64 = arg.parse().unwrap_or(0);
+            let v = if what == "cols" { &mut def.cols } else { &mut def.rows };
+            *v = (*v as i64 + d).clamp(1, 170) as u32;
+        }
+        // courses usuelles, en boucle
+        "pan" => def.pan_degrees = match def.pan_degrees.round() as i32 { 360 => 540.0, 540 => 630.0, _ => 360.0 },
+        "tilt" => def.tilt_degrees = match def.tilt_degrees.round() as i32 { 180 => 270.0, 270 => 300.0, _ => 180.0 },
+        _ => {}
+    }
+    // un profil tient dans un univers
+    while def.footprint() > MAX_PROFILE_CHANNELS && def.rows > 1 {
+        def.rows -= 1;
+    }
+    while def.footprint() > MAX_PROFILE_CHANNELS && def.cols > 1 {
+        def.cols -= 1;
+    }
+    def.channels.truncate(MAX_PROFILE_CHANNELS);
+}
+
+/// Éditeur de profils : (quoi, argument).
+pub fn profile(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
+    let sel = app.get_light_profile_sel().to_string();
+    match what {
+        "select" => {
+            app.set_light_profile_sel(arg.into());
+            show_view::with_current(|show| refresh_profiles(app, show));
+        }
+        "new" => crate::ask_name(app, "new_profile", "", &"Nom du profil".into(), "Projecteur"),
+        "rename" => {
+            let name = show_view::current().and_then(|s| s.fixture_types.iter().find(|t| t.id == arg).map(|t| t.name.clone())).unwrap_or_default();
+            crate::ask_name(app, "profile", arg, &"Nom du profil".into(), &name);
+        }
+        "duplicate" => {
+            let mut new_id = String::new();
+            show_view::edit_pub(app, link, |show| {
+                let Some(mut t) = show.fixture_types.iter().find(|t| t.id == arg).cloned() else { return };
+                new_id = fresh_profile_id(show);
+                t.id = new_id.clone();
+                t.name = format!("{} (copie)", t.name);
+                show.fixture_types.push(t);
+            });
+            if !new_id.is_empty() {
+                app.set_light_profile_sel(new_id.into());
+                show_view::with_current(|show| refresh_profiles(app, show));
+            }
+        }
+        "delete" => {
+            let used = show_view::current().is_some_and(|s| s.fixtures.iter().any(|f| f.fixture.strip_prefix("show:") == Some(arg)));
+            if used {
+                app.set_light_command_result("⚠ ce profil est patché : retire d'abord ses projecteurs".into());
+                return;
+            }
+            show_view::edit_pub(app, link, |show| show.fixture_types.retain(|t| t.id != arg));
+        }
+        "patch" => {
+            let id = if arg.is_empty() { sel } else { arg.to_string() };
+            let mut new_id = String::new();
+            show_view::edit_pub(app, link, |show| {
+                let Some(t) = show.fixture_types.iter().find(|t| t.id == id) else { return };
+                let base = t.name.clone();
+                let n = show.fixtures.iter().filter(|f| f.fixture == format!("show:{id}")).count() + 1;
+                let fid = fresh_id(show, &id);
+                let universe = show.dmx.universe;
+                let mut f = FixturePatch { id: fid.clone(), name: format!("{base} {n}"), fixture: format!("show:{id}"), address: 1, ..Default::default() };
+                f.address = next_address(show, universe);
+                if f.address as usize + footprint(show, &f) > 513 {
+                    f.universe = Some(universe + 1);
+                    f.address = next_address(show, universe + 1);
+                }
+                f.position = Some([0.5, 0.5]);
+                show.fixtures.push(f);
+                new_id = fid;
+            });
+            if !new_id.is_empty() {
+                ST.with(|st| st.borrow_mut().selected = new_id);
+                show_view::with_current(|show| refresh(app, show));
+            }
+        }
+        _ => show_view::edit_pub(app, link, |show| {
+            if let Some(t) = show.fixture_types.iter_mut().find(|t| t.id == sel) {
+                edit_profile(t, what, arg);
+            }
+        }),
+    }
+}
+
+/// Identifiant libre pour un nouveau profil.
+pub fn fresh_profile_id(show: &Show) -> String {
+    (1..).map(|n| format!("profil{n}")).find(|id| !show.fixture_types.iter().any(|t| &t.id == id)).unwrap_or_else(|| "profil".into())
 }
 
 fn next_address(show: &Show, universe: u16) -> u16 {
@@ -900,6 +1104,40 @@ mod tests {
         assert!(parse_command("99 @ 50", &show).unwrap_err().contains("n° 99"));
         assert!(parse_command("Arrière @ 50", &show).unwrap_err().contains("arrière"));
         assert!(parse_command("1 @", &show).is_err());
+    }
+
+    /// Éditeur de profils : ajouter, monter, régler, retirer des canaux ; pixels bornés à un univers.
+    #[test]
+    fn profile_editing() {
+        let mut d = FixtureDef { id: "p".into(), name: "P".into(), channels: vec![Channel { kind: ChannelKind::Dimmer, value: 0 }], pixel_channels: Vec::new(), cols: 1, rows: 1, pan_degrees: 540.0, tilt_degrees: 270.0 };
+        edit_profile(&mut d, "add", "red");
+        edit_profile(&mut d, "add", "fixed");
+        edit_profile(&mut d, "up", "c:2");
+        assert_eq!(d.channels.iter().map(|c| c.kind).collect::<Vec<_>>(), vec![ChannelKind::Dimmer, ChannelKind::Fixed, ChannelKind::Red]);
+        edit_profile(&mut d, "value", "c:1:10");
+        edit_profile(&mut d, "value", "c:1:-1");
+        assert_eq!(d.channels[1].value, 9);
+        edit_profile(&mut d, "value", "c:1:-100");
+        assert_eq!(d.channels[1].value, 0, "borné à 0");
+        edit_profile(&mut d, "set", "c:1:300");
+        assert_eq!(d.channels[1].value, 255, "saisie bornée à 255");
+        edit_profile(&mut d, "set", "c:1:abc");
+        assert_eq!(d.channels[1].value, 255, "saisie illisible ignorée");
+        edit_profile(&mut d, "remove", "c:0");
+        assert_eq!(d.channels.len(), 2);
+        edit_profile(&mut d, "add", "inconnu");
+        assert_eq!(d.channels.len(), 2);
+        for k in ["red", "green", "blue"] {
+            edit_profile(&mut d, "add_pixel", k);
+        }
+        for _ in 0..300 {
+            edit_profile(&mut d, "cols", "1");
+        }
+        assert!(d.footprint() <= 512, "{}", d.footprint());
+        edit_profile(&mut d, "pan", "");
+        assert_eq!(d.pan_degrees, 630.0);
+        edit_profile(&mut d, "tilt", "");
+        assert_eq!(d.tilt_degrees, 300.0);
     }
 
     /// Patch en série : copies à la suite avec l'écart demandé, sans conflit, dans les groupes.

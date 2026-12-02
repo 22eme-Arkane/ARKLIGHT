@@ -25,8 +25,8 @@ et propositions sont à confirmer en les regardant).
 | Machine à brouillard liée aux looks | Link looks and automate hazer timings | — | ✅ fait : machine à brouillard (« + Brouillard », canaux débit / ventilateur) et effet de cue « Minuterie » (N mesures toutes les M mesures, calé sur la musique, décalable entre machines) |
 | Niveaux très bas | Getting extremely low light levels | courbes 16 bits d'ARKLIGHT | à vérifier avec de vrais projecteurs |
 | LivePlot (plan de feu pour toutes les consoles) | LivePlot walkthrough, 2 ways to select | « Plan 2D » du simulateur (ARKLIGHT) | ✅ fait : plan, choisir / déplacer, exports |
-| Profils de projecteurs personnalisés, multicellule | Custom Fixture Profiles 1–2, Multicell | types définis dans le show (lyres, matrices) + bibliothèque d'ARKLIGHT | proposé : éditeur de profil dans la page Lumière |
-| Dépannage en 5 minutes | Troubleshooting | état DMX / vidéo dans la barre d'état | proposé : moniteur DMX (inventaire ARKLIGHT) |
+| Profils de projecteurs personnalisés, multicellule | Custom Fixture Profiles 1–2, Multicell | types définis dans le show (lyres, matrices) + bibliothèque d'ARKLIGHT | ✅ fait : éditeur de profils (page Lumière, « Profils ») : canaux dans l'ordre, valeur au repos, canaux de pixel, colonnes × lignes, course pan / tilt, patcher, dupliquer |
+| Dépannage en 5 minutes | Troubleshooting | état DMX / vidéo dans la barre d'état | ✅ fait : moniteur DMX et conflits d'adresses (page Lumière) |
 
 ## Propositions, par ordre d'intérêt pour le live
 
@@ -34,4 +34,4 @@ et propositions sont à confirmer en les regardant).
 2. Patch en série avec décalage et écart.
 3. Ligne de commande lumière (« 1 thru 4 @ 50 »), pour ceux qui viennent des consoles.
 4. MIDI timecode en entrée (caler la timeline sur une régie son).
-5. Moniteur DMX, éditeur de profils, macros, piste effets spéciaux.
+5. Moniteur DMX, éditeur de profils, macros, piste effets spéciaux. — Les cinq sont faits (02/12/2026) ; reste proposé : profil Stream Deck, fader « priorité » HTP / LTP.

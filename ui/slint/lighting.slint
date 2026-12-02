@@ -5,6 +5,34 @@
 
 import { Theme, ToolButton, Keys } from "theme.slint";
 
+/// Profil de projecteur défini dans le show (éditeur de profils).
+export struct ProfileRow {
+    id: string,
+    name: string,
+    /// « 11 canaux · 4 patchés »
+    info: string,
+    selected: bool,
+}
+
+/// Canal du profil choisi : « c:3 » (projecteur entier) ou « p:1 » (répété par pixel).
+export struct ProfileChannelRow {
+    key: string,
+    label: string,
+    value: int,
+}
+
+/// Réglages du profil choisi.
+export struct ProfileInfo {
+    exists: bool,
+    name: string,
+    cols: int,
+    rows: int,
+    pan: int,
+    tilt: int,
+    footprint: int,
+    used: int,
+}
+
 /// Palette de position des lyres (favori).
 export struct PositionChip {
     id: string,
@@ -120,6 +148,163 @@ component Section inherits Text {
     letter-spacing: 1px;
 }
 
+/// Types de canal proposés (même ordre que `ChannelKind::ALL`).
+component ProfileKindMenu inherits ContextMenuArea {
+    callback picked(string);
+    Menu {
+        for k in [
+            { key: "dimmer", label: @tr("Gradateur") }, { key: "red", label: @tr("Rouge") }, { key: "green", label: @tr("Vert") },
+            { key: "blue", label: @tr("Bleu") }, { key: "white", label: @tr("Blanc") }, { key: "amber", label: @tr("Ambre") },
+            { key: "uv", label: @tr("UV") }, { key: "pan", label: @tr("Pan") }, { key: "pan_fine", label: @tr("Pan fin") },
+            { key: "tilt", label: @tr("Tilt") }, { key: "tilt_fine", label: @tr("Tilt fin") }, { key: "strobe", label: @tr("Strobe") },
+            { key: "zoom", label: @tr("Zoom") }, { key: "focus", label: @tr("Focus") }, { key: "color_wheel", label: @tr("Roue de couleurs") },
+            { key: "gobo", label: @tr("Gobo") }, { key: "speed", label: @tr("Vitesse") }, { key: "fixed", label: @tr("Valeur fixe") },
+            { key: "haze", label: @tr("Brouillard (débit)") }, { key: "fan", label: @tr("Ventilateur") }]: MenuItem {
+            title: k.label;
+            activated => { root.picked(k.key); }
+        }
+    }
+}
+
+/// Éditeur de profils façon Blackout : la liste des profils du show et les canaux de celui choisi.
+component ProfileEditor inherits Rectangle {
+    in property <[ProfileRow]> profiles;
+    in property <[ProfileChannelRow]> channels;
+    in property <ProfileInfo> info;
+    callback profile(string, string);
+    min-height: 360px;
+    vertical-stretch: 1;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        // profils du show
+        VerticalLayout {
+            width: 200px;
+            spacing: 3px;
+            alignment: start;
+            Text { text: @tr("PROFILS DU SHOW"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; }
+            for p in root.profiles: Rectangle {
+                height: 36px;
+                border-radius: Theme.radius;
+                background: p.selected ? Theme.panel-3 : (prof-touch.has-hover ? Theme.panel-2 : transparent);
+                VerticalLayout {
+                    padding-left: 8px;
+                    alignment: center;
+                    Text { text: p.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                    Text { text: p.info; color: Theme.dim; font-size: Theme.tiny; overflow: elide; }
+                }
+                prof-touch := TouchArea { clicked => { root.profile("select", p.id); } }
+                ContextMenuArea {
+                    Menu {
+                        MenuItem { title: @tr("Renommer…"); activated => { root.profile("rename", p.id); } }
+                        MenuItem { title: @tr("Dupliquer"); activated => { root.profile("duplicate", p.id); } }
+                        MenuItem { title: @tr("Patcher un projecteur de ce profil"); activated => { root.profile("patch", p.id); } }
+                        MenuSeparator {}
+                        MenuItem { title: @tr("Supprimer le profil"); activated => { root.profile("delete", p.id); } }
+                    }
+                }
+            }
+            if root.profiles.length == 0: Text { text: @tr("Aucun profil : « + Profil », ou « + Lyre », « + Matrice », « + Brouillard »."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+            ToolButton { text: @tr("+ Profil"); tip: @tr("Nouveau profil de projecteur (un gradateur pour commencer)"); clicked => { root.profile("new", ""); } }
+            Text { text: @tr("Les projecteurs de la bibliothèque d'ARKLIGHT gardent leur profil."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+        // profil choisi
+        if !root.info.exists: Text { text: @tr("Choisis un profil."); color: Theme.muted; font-size: Theme.small; horizontal-stretch: 1; }
+        if root.info.exists: VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: root.info.name; color: Theme.text; font-size: 15px; font-weight: 700; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                Text { text: @tr("{} canaux · {} patché(s)", root.info.footprint, root.info.used); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                ToolButton { text: @tr("Patcher"); tip: @tr("Ajoute un projecteur de ce profil au patch, à l'adresse libre suivante"); clicked => { root.profile("patch", ""); } }
+            }
+            Flickable {
+                vertical-stretch: 1;
+                content-height: ch-list.preferred-height;
+                ch-list := VerticalLayout {
+                    spacing: 2px;
+                    alignment: start;
+                    for c in root.channels: Rectangle {
+                        height: 28px;
+                        border-radius: 3px;
+                        background: Theme.panel-2;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 4px;
+                            spacing: 3px;
+                            Text { text: c.label; color: Theme.text; font-size: Theme.small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            // valeur au repos (et valeur des canaux fixes), 0..255, saisie au clavier
+                            Rectangle {
+                                width: 46px;
+                                height: 22px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 3px;
+                                border-width: 1px;
+                                border-color: val-input.has-focus ? Theme.accent : Theme.line-bright;
+                                background: Theme.panel;
+                                val-input := TextInput {
+                                    x: 4px;
+                                    width: parent.width - 8px;
+                                    text: c.value;
+                                    color: Theme.accent;
+                                    font-family: Theme.mono;
+                                    font-size: Theme.small;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: right;
+                                    input-type: number;
+                                    changed has-focus => { Keys.typing = self.has-focus; }
+                                    accepted => { root.profile("set", c.key + ":" + self.text); }
+                                }
+                            }
+                            ToolButton { text: "↑"; height: 24px; min-width: 24px; tip: @tr("Monter ce canal d'un rang"); clicked => { root.profile("up", c.key); } }
+                            ToolButton { text: "×"; height: 24px; min-width: 24px; tip: @tr("Retirer ce canal"); clicked => { root.profile("remove", c.key); } }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                ToolButton {
+                    text: @tr("+ Canal…");
+                    tip: @tr("Ajoute un canal au projecteur entier");
+                    clicked => { ch-menu.show({ x: 0, y: self.height }); }
+                    ch-menu := ProfileKindMenu { picked(k) => { root.profile("add", k); } }
+                }
+                ToolButton {
+                    text: @tr("+ Canal de pixel…");
+                    tip: @tr("Ajoute un canal répété pour chaque pixel (matrices, barres à pixels)");
+                    clicked => { px-menu.show({ x: 0, y: self.height }); }
+                    px-menu := ProfileKindMenu { picked(k) => { root.profile("add_pixel", k); } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                Label { text: @tr("Pixels {} × {}", root.info.cols, root.info.rows); width: 90px; }
+                ToolButton { text: @tr("col. −"); height: 24px; tip: @tr("Une colonne de pixels de moins"); clicked => { root.profile("cols", "-1"); } }
+                ToolButton { text: @tr("col. +"); height: 24px; tip: @tr("Une colonne de pixels de plus"); clicked => { root.profile("cols", "1"); } }
+                ToolButton { text: @tr("lig. −"); height: 24px; tip: @tr("Une ligne de pixels de moins"); clicked => { root.profile("rows", "-1"); } }
+                ToolButton { text: @tr("lig. +"); height: 24px; tip: @tr("Une ligne de pixels de plus"); clicked => { root.profile("rows", "1"); } }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                Label { text: @tr("Course pan {}°", root.info.pan); width: 90px; }
+                ToolButton { text: @tr("Changer"); height: 24px; tip: @tr("Course du pan : 360°, 540° ou 630°"); clicked => { root.profile("pan", ""); } }
+                Rectangle { width: 12px; }
+                Label { text: @tr("tilt {}°", root.info.tilt); }
+                ToolButton { text: @tr("Changer"); height: 24px; tip: @tr("Course du tilt : 180°, 270° ou 300°"); clicked => { root.profile("tilt", ""); } }
+            }
+        }
+    }
+}
+
 export component LightingPage inherits Rectangle {
     in property <[FixtureRow]> fixtures;
     /// groupes du show (`on` : le projecteur choisi en fait partie) : nom, nombre
@@ -135,6 +320,12 @@ export component LightingPage inherits Rectangle {
     /// moniteur DMX : univers affiché, ses 512 valeurs, le projecteur de chaque canal (−1 : libre,
     /// −2 : plusieurs projecteurs = conflit), et l'alerte de conflits d'adresses du patch
     in-out property <bool> dmx-view;
+    /// éditeur de profils (types de projecteurs définis dans le show)
+    in-out property <bool> profile-view;
+    in property <[ProfileRow]> profiles;
+    in property <[ProfileChannelRow]> profile-channels;
+    in property <ProfileInfo> profile-info;
+    callback profile(string, string);
     in property <[int]> dmx-universes;
     in-out property <int> dmx-universe;
     in property <[int]> dmx-values;
@@ -269,9 +460,10 @@ export component LightingPage inherits Rectangle {
                 spacing: 8px;
                 alignment: start;
                 Text { text: @tr("Lumière"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Plan"); active: !root.dmx-view; tip: @tr("Plan de scène, vu de face : les projecteurs en direct"); clicked => { root.dmx-view = false; } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Moniteur DMX"); active: root.dmx-view; tip: @tr("Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"); clicked => { root.dmx-view = true; } } }
-                Label { text: root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Plan"); active: !root.dmx-view && !root.profile-view; tip: @tr("Plan de scène, vu de face : les projecteurs en direct"); clicked => { root.dmx-view = false; root.profile-view = false; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Moniteur DMX"); active: root.dmx-view; tip: @tr("Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"); clicked => { root.dmx-view = true; root.profile-view = false; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Profils"); active: root.profile-view; tip: @tr("Éditeur de profils : les projecteurs définis dans le show (canaux dans l'ordre, pixels, course des lyres)"); clicked => { root.profile-view = true; root.dmx-view = false; } } }
+                Label { text: root.profile-view ? @tr("Canaux dans l'ordre de l'adresse DMX.") : root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
             }
             // ligne de commande, comme sur une console
             HorizontalLayout {
@@ -341,9 +533,15 @@ export component LightingPage inherits Rectangle {
                     }
                 }
             }
+            if root.profile-view: ProfileEditor {
+                profiles: root.profiles;
+                channels: root.profile-channels;
+                info: root.profile-info;
+                profile(w, a) => { root.profile(w, a); }
+            }
             plan := Rectangle {
-                visible: !root.dmx-view;
-                height: self.width * 9 / 16;
+                visible: !root.dmx-view && !root.profile-view;
+                height: root.profile-view ? 0px : self.width * 9 / 16;
                 background: Theme.output-bg;
                 border-width: 1px;
                 border-color: Theme.line;

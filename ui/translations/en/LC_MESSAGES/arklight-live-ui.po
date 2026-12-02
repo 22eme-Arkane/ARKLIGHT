@@ -2194,3 +2194,159 @@ msgstr "Period one bar shorter"
 
 msgid "Période plus longue d'une mesure"
 msgstr "Period one bar longer"
+
+msgid "Gradateur"
+msgstr "Dimmer"
+
+msgid "Rouge"
+msgstr "Red"
+
+msgid "Vert"
+msgstr "Green"
+
+msgid "Bleu"
+msgstr "Blue"
+
+msgid "Blanc"
+msgstr "White"
+
+msgid "Ambre"
+msgstr "Amber"
+
+msgid "UV"
+msgstr "UV"
+
+msgid "Pan"
+msgstr "Pan"
+
+msgid "Pan fin"
+msgstr "Pan fine"
+
+msgid "Tilt"
+msgstr "Tilt"
+
+msgid "Tilt fin"
+msgstr "Tilt fine"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Focus"
+msgstr "Focus"
+
+msgid "Roue de couleurs"
+msgstr "Colour wheel"
+
+msgid "Gobo"
+msgstr "Gobo"
+
+msgid "Valeur fixe"
+msgstr "Fixed value"
+
+msgid "Brouillard (débit)"
+msgstr "Haze (output)"
+
+msgid "Ventilateur"
+msgstr "Fan"
+
+msgid "PROFILS DU SHOW"
+msgstr "SHOW PROFILES"
+
+msgid "Patcher un projecteur de ce profil"
+msgstr "Patch a fixture of this profile"
+
+msgid "Supprimer le profil"
+msgstr "Delete profile"
+
+msgid "Aucun profil : « + Profil », ou « + Lyre », « + Matrice », « + Brouillard »."
+msgstr "No profiles: “+ Profile”, or “+ Moving head”, “+ Matrix”, “+ Hazer”."
+
+msgid "+ Profil"
+msgstr "+ Profile"
+
+msgid "Nouveau profil de projecteur (un gradateur pour commencer)"
+msgstr "New fixture profile (one dimmer to start with)"
+
+msgid "Les projecteurs de la bibliothèque d'ARKLIGHT gardent leur profil."
+msgstr "ARKLIGHT library fixtures keep their own profile."
+
+msgid "Choisis un profil."
+msgstr "Choose a profile."
+
+msgid "{} canaux · {} patché(s)"
+msgstr "{} channels · {} patched"
+
+msgid "Patcher"
+msgstr "Patch"
+
+msgid "Ajoute un projecteur de ce profil au patch, à l'adresse libre suivante"
+msgstr "Adds a fixture of this profile to the patch, at the next free address"
+
+msgid "Monter ce canal d'un rang"
+msgstr "Move this channel up one slot"
+
+msgid "Retirer ce canal"
+msgstr "Remove this channel"
+
+msgid "+ Canal…"
+msgstr "+ Channel…"
+
+msgid "Ajoute un canal au projecteur entier"
+msgstr "Adds a channel to the whole fixture"
+
+msgid "+ Canal de pixel…"
+msgstr "+ Pixel channel…"
+
+msgid "Ajoute un canal répété pour chaque pixel (matrices, barres à pixels)"
+msgstr "Adds a channel repeated for each pixel (matrices, pixel bars)"
+
+msgid "Pixels {} × {}"
+msgstr "Pixels {} × {}"
+
+msgid "col. −"
+msgstr "col. −"
+
+msgid "Une colonne de pixels de moins"
+msgstr "One pixel column less"
+
+msgid "col. +"
+msgstr "col. +"
+
+msgid "Une colonne de pixels de plus"
+msgstr "One pixel column more"
+
+msgid "lig. −"
+msgstr "row −"
+
+msgid "Une ligne de pixels de moins"
+msgstr "One pixel row less"
+
+msgid "lig. +"
+msgstr "row +"
+
+msgid "Une ligne de pixels de plus"
+msgstr "One pixel row more"
+
+msgid "Course pan {}°"
+msgstr "Pan range {}°"
+
+msgid "Changer"
+msgstr "Change"
+
+msgid "Course du pan : 360°, 540° ou 630°"
+msgstr "Pan range: 360°, 540° or 630°"
+
+msgid "tilt {}°"
+msgstr "tilt {}°"
+
+msgid "Course du tilt : 180°, 270° ou 300°"
+msgstr "Tilt range: 180°, 270° or 300°"
+
+msgid "Profils"
+msgstr "Profiles"
+
+msgid "Éditeur de profils : les projecteurs définis dans le show (canaux dans l'ordre, pixels, course des lyres)"
+msgstr "Profile editor: fixtures defined in the show (channels in order, pixels, moving-head range)"
+
+msgid "Canaux dans l'ordre de l'adresse DMX."
+msgstr "Channels in DMX address order."

@@ -725,6 +725,7 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
+    on_edit!(on_sim_underlay, |a, l, what| show_view::underlay_edit(&a, &l, &what));
     {
         let weak = app.as_weak();
         app.on_sim_export(move |what| {

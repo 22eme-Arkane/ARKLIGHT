@@ -534,6 +534,8 @@ export component AppWindow inherits Window {
     callback sim-plan-pan(float, float);
     callback sim-plan-zoom(float, length, length);
     callback sim-export(string);
+    in property <bool> sim-has-underlay;
+    callback sim-underlay(string);
     out property <length> sim-height: sim-page.view-height;
     callback sim-orbit(float, float);
     callback sim-pan(float, float, float);
@@ -1160,6 +1162,8 @@ export component AppWindow inherits Window {
                 plan-pan(dx, dy) => { root.sim-plan-pan(dx, dy); }
                 plan-zoom(st, x, y) => { root.sim-plan-zoom(st, x, y); }
                 export(w) => { root.sim-export(w); }
+                has-underlay: root.sim-has-underlay;
+                underlay(w) => { root.sim-underlay(w); }
             }
             if root.current-page == "timeline": HorizontalLayout {
                 if root.left-panel: LeftPanel {

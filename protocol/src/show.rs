@@ -27,6 +27,9 @@ pub struct Show {
     /// palettes (favoris) : couleurs enregistrées, reprises par les cues
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub palettes: Vec<Palette>,
+    /// image de fond du plan de feu (plan de la salle), comme dans ARKLIGHT
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub underlay: Option<Underlay>,
     /// projecteurs définis dans le show (lyres, matrices…), patchés comme `show:<id>`
     #[serde(default)]
     pub fixture_types: Vec<crate::lighting::FixtureDef>,
@@ -895,6 +898,27 @@ impl LightCue {
     }
 }
 
+/// Image de fond du plan de feu : posée au sol, centrée en (x, z) mètres, `width` mètres de large.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Underlay {
+    /// fichier de l'image (PNG, JPEG, WebP)
+    pub path: String,
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub z: f64,
+    pub width: f64,
+    /// degrés
+    #[serde(default)]
+    pub rotation: f64,
+    #[serde(default = "underlay_opacity")]
+    pub opacity: f64,
+}
+
+fn underlay_opacity() -> f64 {
+    0.6
+}
+
 /// Groupe de projecteurs, visé par les cues.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FixtureGroup {
@@ -1092,6 +1116,7 @@ impl Show {
             fixtures: vec![FixturePatch { id: "par1".into(), name: "PAR face".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 1, ..Default::default() }],
             groups: Vec::new(),
             palettes: Vec::new(),
+            underlay: None,
             fixture_types: Vec::new(),
             markers: Vec::new(),
             patterns: Vec::new(),

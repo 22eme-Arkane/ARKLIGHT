@@ -33,7 +33,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | Liste Scène : groupes, recherche, tri, conflits de patch (`scene_panel.rs`) | 🔧 onglet Projecteurs (patch + bibliothèque, recherche) ; ✅ alerte de conflits d'adresses (page Lumière) ; ✅ groupes de projecteurs (visés par les cues) | groupes de projecteurs (utiles aux cues) et alerte de conflit d'adresses |
 | Inspecteur du projecteur, face avant simulée (`inspector.rs`, `onboard_panel.rs`) | 🔧 inspecteur des cues (couleur, canaux propres) ; pas de face avant | face avant des Astera (`arklight-onboard`) |
 | Console canal par canal (`console_panel.rs`) | 🔧 « Réglages du projecteur » des cues (8 canaux imposés) ; la Console d'ArkLight règle les pistes | — |
-| Plan 2D : outils de dessin, image de fond, cartouche (`plot_view.rs`) | 🔧 plan, choisir / déplacer, exports ; pas d'outils de dessin ni d'image de fond | image de fond (plan de salle) |
+| Plan 2D : outils de dessin, image de fond, cartouche (`plot_view.rs`) | 🔧 plan, choisir / déplacer, exports, ✅ image de fond (« Fond de plan… », aussi dans les exports) ; pas d'outils de dessin | — |
 | Séquences et plans (`plans.slint`) | ⏳ (un show = une scène) | à voir avec la fusion : un plan par morceau ? |
 | Objets de scène : grip, décor, personnages, véhicules | ⏳ (fond de scène et écran seulement) | décor simple (praticables, écrans) |
 | Assistant IA (`ai_panel.rs`, `arklight-ai`) | ⏳ | « Générer une loop » (PANDORA) et aide à la programmation |

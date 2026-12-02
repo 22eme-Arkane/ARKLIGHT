@@ -199,6 +199,7 @@ fn refresh(app: &AppWindow, show: &Show) {
         })
         .collect();
     app.set_midi_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+    app.set_sim_has_underlay(show.underlay.is_some());
     // étiquettes MIDI sous les faders et boutons (global MidiLearn)
     MIDI_LABELS.with(|m| *m.borrow_mut() = show.midi_map.iter().map(|m| (m.action.key(), m.source.short())).collect());
     let midi = slint::ComponentHandle::global::<crate::MidiLearn>(app);
@@ -1029,6 +1030,33 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
         })
         .collect();
     ModelRc::from(Rc::new(VecModel::from(rows)))
+}
+
+/// Image de fond du plan de feu (simulateur, Plan 2D) : choisir, élargir, tourner, retirer.
+pub fn underlay_edit(app: &AppWindow, link: &EngineLink, what: &str) {
+    use arklight_live_protocol::show::Underlay;
+    if what == "choose" {
+        let Some(file) = rfd::FileDialog::new().add_filter("Image", &["png", "jpg", "jpeg", "webp"]).set_title("Image de fond du plan").pick_file() else { return };
+        let path = file.to_string_lossy().into_owned();
+        edit(app, link, |show| {
+            let keep = show.underlay.take();
+            show.underlay = Some(match keep {
+                Some(u) => Underlay { path, ..u },
+                None => Underlay { path, x: 0.0, z: 0.0, width: 14.0, rotation: 0.0, opacity: 0.6 },
+            });
+        });
+    } else {
+        edit(app, link, |show| {
+            match (what, show.underlay.as_mut()) {
+                ("wider", Some(u)) => u.width = (u.width + 1.0).min(200.0),
+                ("narrower", Some(u)) => u.width = (u.width - 1.0).max(1.0),
+                ("rotate", Some(u)) => u.rotation = (u.rotation + 90.0).rem_euclid(360.0),
+                ("remove", _) => show.underlay = None,
+                _ => {}
+            }
+        });
+    }
+    app.set_sim_has_underlay(current().is_some_and(|s| s.underlay.is_some()));
 }
 
 /// Ouvre le rythme d'un clip (son pattern) dans le séquenceur ; `find` le retrouve dans le show

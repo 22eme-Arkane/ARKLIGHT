@@ -2083,3 +2083,27 @@ msgstr "Delete the palette"
 
 msgid "Enregistre la couleur de cette cue comme palette (favori)"
 msgstr "Saves this cue's colour as a palette (favourite)"
+
+msgid "Fond ▾"
+msgstr "Background ▾"
+
+msgid "Fond de plan…"
+msgstr "Plan background…"
+
+msgid "Image de fond du plan de feu (plan de la salle, PNG ou JPEG), sous les projecteurs et dans les exports"
+msgstr "Background image of the lighting plot (venue plan, PNG or JPEG), under the fixtures and in the exports"
+
+msgid "Changer l'image…"
+msgstr "Change the image…"
+
+msgid "Plus large (+1 m)"
+msgstr "Wider (+1 m)"
+
+msgid "Moins large (−1 m)"
+msgstr "Narrower (−1 m)"
+
+msgid "Tourner de 90°"
+msgstr "Rotate 90°"
+
+msgid "Retirer le fond"
+msgstr "Remove the background"

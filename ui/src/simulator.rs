@@ -180,7 +180,7 @@ fn unplace(p: [f64; 3]) -> ([f64; 2], f64) {
 
 /// Nouveau show (ou patch changé) : projet ARKLIGHT refait.
 pub fn show_changed(show: &Show) {
-    let key = serde_json::to_string(&(&show.fixtures, &show.fixture_types, show.dmx.universe)).unwrap_or_default();
+    let key = serde_json::to_string(&(&show.fixtures, &show.fixture_types, show.dmx.universe, &show.underlay)).unwrap_or_default();
     SIM.with_borrow_mut(|sim| {
         if sim.show_key == key {
             return;
@@ -220,7 +220,24 @@ pub fn show_changed(show: &Show) {
                 sim.customs.push(Custom { id: f.id.clone(), position: Vec3::new(pos[0] as f32, pos[1] as f32, pos[2] as f32), kind, tilt: rest_tilt(pos[1]) });
             }
         }
+        // image de fond du plan (plan de la salle) : lue une fois, intégrée en data URL
+        let underlay = show.underlay.as_ref().and_then(|u| {
+            let bytes = std::fs::read(&u.path).ok()?;
+            let mime = match std::path::Path::new(&u.path).extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
+                Some("png") => "image/png",
+                Some("webp") => "image/webp",
+                _ => "image/jpeg",
+            };
+            let size = arklight_live_media::ffmpeg::probe_cached(std::path::Path::new(&u.path)).ok().map(|p| (p.width, p.height));
+            let aspect = size.filter(|(w, h)| *w > 0 && *h > 0).map(|(w, h)| w as f64 / h as f64).unwrap_or(1.5);
+            Some(serde_json::json!({
+                "url": arklight_plot::data_url(mime, &bytes),
+                "x": u.x, "z": u.z, "width": u.width.max(0.5), "aspect": aspect,
+                "rotation": u.rotation, "opacity": u.opacity.clamp(0.05, 1.0),
+            }))
+        });
         let project = serde_json::json!({
+            "plot": { "underlay": underlay },
             "name": show.name,
             "environment": { "floor": true, "cyc": false, "stands": false, "haze": HAZE, "ambient": 0.18, "exposure": 0.5 },
             "fixtures": fixtures,
@@ -730,6 +747,23 @@ mod tests {
         assert!(patch.lines().count() > 1, "{patch}");
         let mvr = arklight_plot::build_mvr(&project, &arklight_plot::MvrOptions::default());
         assert!(mvr.fixtures > 0 && mvr.bytes.starts_with(b"PK"));
+    }
+
+    /// Image de fond du plan : intégrée au projet d'ARKLIGHT et dessinée sous le plan.
+    #[test]
+    fn underlay_is_drawn_under_the_plan() {
+        let dir = std::env::temp_dir().join(format!("arklight-fond-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let png = dir.join("salle.png");
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#336699"/></svg>"##;
+        std::fs::write(&png, arklight_plot::svg_to_png(svg, 40, 20).unwrap()).unwrap();
+        let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        show.underlay = Some(arklight_live_protocol::show::Underlay { path: png.to_string_lossy().into_owned(), x: 0.0, z: 0.0, width: 12.0, rotation: 0.0, opacity: 0.6 });
+        show_changed(&show);
+        let project = SIM.with_borrow(|sim| sim.project.clone());
+        let svg = arklight_plot::render_plot(&project, &arklight_plot::View { cx: 0.0, cz: 0.0, s: 40.0, w: 800.0, h: 600.0 }, &arklight_plot::RenderOptions::default());
+        assert!(svg.contains("data:image/png;base64"), "image de fond absente du plan");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Une position de la scène redonne la même position une fois écrite dans le show.

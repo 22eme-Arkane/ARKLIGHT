@@ -31,6 +31,9 @@ export component SimulatorPage inherits Rectangle {
     callback plan-zoom(float, length, length);
     /// exports du plan (« pdf », « png », « svg », « equipment », « patch », « mvr »)
     callback export(string);
+    /// image de fond du plan : « choose », « wider », « narrower », « rotate », « remove »
+    in property <bool> has-underlay;
+    callback underlay(string);
     background: Theme.bg;
 
     VerticalLayout {
@@ -48,6 +51,27 @@ export component SimulatorPage inherits Rectangle {
             if !root.plan: ToolButton { tip: @tr("Vue de dessus"); text: @tr("Dessus"); clicked => { root.preset("top"); } }
             if !root.plan: ToolButton { tip: @tr("Vue de côté"); text: @tr("Côté"); clicked => { root.preset("side"); } }
             Rectangle { width: 8px; }
+            if root.plan: ToolButton {
+                text: root.has-underlay ? @tr("Fond ▾") : @tr("Fond de plan…");
+                tip: @tr("Image de fond du plan de feu (plan de la salle, PNG ou JPEG), sous les projecteurs et dans les exports");
+                clicked => {
+                    if (root.has-underlay) {
+                        underlay-menu.show({ x: 0, y: self.height });
+                    } else {
+                        root.underlay("choose");
+                    }
+                }
+                underlay-menu := ContextMenuArea {
+                    Menu {
+                        MenuItem { title: @tr("Changer l'image…"); activated => { root.underlay("choose"); } }
+                        MenuItem { title: @tr("Plus large (+1 m)"); activated => { root.underlay("wider"); } }
+                        MenuItem { title: @tr("Moins large (−1 m)"); activated => { root.underlay("narrower"); } }
+                        MenuItem { title: @tr("Tourner de 90°"); activated => { root.underlay("rotate"); } }
+                        MenuSeparator {}
+                        MenuItem { title: @tr("Retirer le fond"); activated => { root.underlay("remove"); } }
+                    }
+                }
+            }
             export-button := ToolButton {
                 text: @tr("Exporter…");
                 tip: @tr("Plan de feu (PDF, PNG, SVG), liste du matériel, patch DMX, scène MVR : les exports d'ARKLIGHT");

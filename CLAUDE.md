@@ -257,6 +257,9 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Clips vidéo façon FilmCraft : transformation, cadrage, fusion (une pipeline par mode dans
   `video/output.rs`), vitesse et lecture à l'envers (`VideoClip`, inspecteur) ; vignettes dans la
   timeline (`ui/src/thumbs.rs`) ; fantôme du dépôt sur les pistes.
+- Chutiers : vues Liste / Vignettes avec images, sélection clic / Ctrl / Maj / lasso partagée par
+  le panneau Médias et la page Médias (`ui/src/bin_select.rs`, lignes mises à jour sur place pour
+  ne pas couper un glisser) ; effets glissés sur un clip ou dans l'inspecteur (`effect:<genre>`).
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

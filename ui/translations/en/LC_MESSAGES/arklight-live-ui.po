@@ -1714,3 +1714,27 @@ msgstr "Plays the clip backwards"
 
 msgid "Déposer ici · temps {}"
 msgstr "Drop here · beat {}"
+
+msgid "Vignettes"
+msgstr "Thumbnails"
+
+msgid "Liste"
+msgstr "List"
+
+msgid "Liste détaillée"
+msgstr "Detailed list"
+
+msgid "Vignettes : une image de chaque vidéo"
+msgstr "Thumbnails: one frame of each video"
+
+msgid "Ctrl, Maj, lasso : plusieurs"
+msgstr "Ctrl, Shift, lasso: several"
+
+msgid "Aucun média : « Importer… » ou glisse des fichiers dans la fenêtre."
+msgstr "No media: \"Import…\" or drag files into the window."
+
+msgid "Double-clic : ajouter au clip vidéo choisi ; ou glisser l'effet sur un clip ou dans l'inspecteur"
+msgstr "Double-click: add to the selected video clip; or drag the effect onto a clip or into the inspector"
+
+msgid "Glisse un effet sur un clip de la timeline, ou choisis un clip puis double-clique sur l'effet."
+msgstr "Drag an effect onto a timeline clip, or select a clip then double-click the effect."

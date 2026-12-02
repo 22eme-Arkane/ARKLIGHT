@@ -361,7 +361,14 @@ export component AppWindow inherits Window {
     in property <[InspFixture]> insp-fixtures;
     pure callback media-drag-data(string) -> data-transfer;
     callback bin-menu(string, string);
+    /// chutiers : sélection multiple (clic, Ctrl, Maj, lasso), effets glissés
+    callback bin-click(int, bool, bool);
+    callback bin-lasso(string, length, length, length, length, bool, bool, length);
+    pure callback effect-drag-data(string) -> data-transfer;
+    in-out property <bool> bin-grid;
+    in-out property <bool> media-list;
     callback insp-edit(string, string);
+    callback insp-drop(data-transfer);
     callback clip-menu(string, string, string);
     callback header-menu(string, string);
     callback drop-data(string, data-transfer, float);
@@ -845,6 +852,10 @@ export component AppWindow inherits Window {
                     fixture-action(a, id) => { root.fixture-action(a, id); }
                     tab: "media";
                     selected <=> root.bin-selected;
+                    grid <=> root.bin-grid;
+                    bin-click(i, c, s) => { root.bin-click(i, c, s); }
+                    bin-lasso(x0, y0, x1, y1, add, grid, w) => { root.bin-lasso(grid ? "panel-grid" : "panel-list", x0, y0, x1, y1, add, grid, w); }
+                    effect-drag-data(id) => { return root.effect-drag-data(id); }
                     drag-data(p) => { return root.media-drag-data(p); }
                     import => { root.command("file.import"); }
                     item-menu(a, p) => { root.bin-menu(a, p); }
@@ -948,6 +959,9 @@ export component AppWindow inherits Window {
                 preview-play(p) => { root.media-preview-play(p); }
                 rows: root.media-rows;
                 selected <=> root.selected-media;
+                list <=> root.media-list;
+                bin-click(i, c, s) => { root.bin-click(i, c, s); }
+                bin-lasso(x0, y0, x1, y1, add, list, w) => { root.bin-lasso(list ? "page-list" : "page-grid", x0, y0, x1, y1, add, list, w); }
                 ffmpeg: root.ffmpeg;
                 ffmpeg-problem: root.ffmpeg-problem;
                 optimizing: root.optimizing;
@@ -1103,6 +1117,10 @@ export component AppWindow inherits Window {
                     fixture-action(a, id) => { root.fixture-action(a, id); }
                     tab <=> root.left-tab;
                     selected <=> root.bin-selected;
+                    grid <=> root.bin-grid;
+                    bin-click(i, c, s) => { root.bin-click(i, c, s); }
+                    bin-lasso(x0, y0, x1, y1, add, grid, w) => { root.bin-lasso(grid ? "panel-grid" : "panel-list", x0, y0, x1, y1, add, grid, w); }
+                    effect-drag-data(id) => { return root.effect-drag-data(id); }
                     has-clip: root.inspector-view.kind == "video";
                     drag-data(p) => { return root.media-drag-data(p); }
                     import => { root.command("file.import"); }
@@ -1181,6 +1199,7 @@ export component AppWindow inherits Window {
                     view: root.inspector-view;
                     fixtures: root.insp-fixtures;
                     edit(f, v) => { root.insp-edit(f, v); }
+                    drop-data(d) => { root.insp-drop(d); }
                     close => { root.command("view.inspector"); }
                 }
                 // panneaux repliés : petits onglets pour les rouvrir

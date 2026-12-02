@@ -37,23 +37,48 @@ fn place(show: &Show, c: &Clip) -> String {
 
 /// Chutier, effets et inspecteur, d'après le show et la sélection.
 pub fn refresh(app: &AppWindow, show: &Show) {
-    // chutier : les médias du show (vidéos, pas les titres)
+    refresh_bin(app, show);
+    let effects: Vec<EffectItem> = VIDEO_EFFECTS.iter().map(|(id, name, group, desc)| EffectItem { id: (*id).into(), name: (*name).into(), group: (*group).into(), description: (*desc).into() }).collect();
+    app.set_effect_items(ModelRc::from(Rc::new(VecModel::from(effects))));
+    refresh_rest(app, show);
+}
+
+/// Chutier du panneau Médias : les médias du show (vidéos, pas les titres), choisis ou non.
+pub fn refresh_bin(app: &AppWindow, show: &Show) {
     let items: Vec<BinItem> = show
         .media
         .iter()
         .map(|path| {
             let info = arklight_live_media::probe(Path::new(path)).ok();
+            let thumb = crate::thumbs::get(path);
             BinItem {
                 name: file_name(path).into(),
                 path: path.as_str().into(),
                 info: info.as_ref().map(|i| format!("{} · {}×{} · {:.1} s", i.codec, i.width, i.height, i.duration)).unwrap_or_default().into(),
                 missing: info.is_none(),
+                selected: crate::bin_select::is_selected(path),
+                drag: crate::bin_select::drag_text(path).into(),
+                thumb: thumb.clone().unwrap_or_default(),
+                has_thumb: thumb.is_some(),
             }
         })
         .collect();
-    app.set_bin_items(ModelRc::from(Rc::new(VecModel::from(items))));
-    let effects: Vec<EffectItem> = VIDEO_EFFECTS.iter().map(|(id, name, group, desc)| EffectItem { id: (*id).into(), name: (*name).into(), group: (*group).into(), description: (*desc).into() }).collect();
-    app.set_effect_items(ModelRc::from(Rc::new(VecModel::from(effects))));
+    // sur place si les médias n'ont pas changé (un glisser peut commencer pendant l'appui)
+    use slint::Model;
+    let rows = app.get_bin_items();
+    if rows.row_count() == items.len() && items.iter().enumerate().all(|(i, it)| rows.row_data(i).is_some_and(|r| r.path == it.path)) {
+        for (i, it) in items.into_iter().enumerate() {
+            if rows.row_data(i).as_ref() != Some(&it) {
+                rows.set_row_data(i, it);
+            }
+        }
+    } else {
+        app.set_bin_items(ModelRc::from(Rc::new(VecModel::from(items))));
+    }
+}
+
+/// Projecteurs et inspecteur.
+fn refresh_rest(app: &AppWindow, show: &Show) {
     // projecteurs du show (panneau Projecteurs)
     let lib = arklight_core::library();
     let patched: Vec<FixtureItem> = show
@@ -402,13 +427,46 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
 
 /// Données glissées depuis le chutier : le chemin du média.
 pub fn drag_data(path: &str) -> slint::DataTransfer {
-    slint::DataTransfer::from(SharedString::from(path))
+    slint::DataTransfer::from(SharedString::from(crate::bin_select::drag_text(path)))
+}
+
+/// Effet glissé depuis le panneau Effets (« effect:<genre> »).
+pub fn effect_drag_data(id: &str) -> slint::DataTransfer {
+    slint::DataTransfer::from(SharedString::from(format!("effect:{id}")))
+}
+
+/// Effet déposé sur un clip vidéo (piste et temps visés) : ajouté au clip, qui devient le clip
+/// choisi. Faux si les données ne sont pas un effet.
+fn drop_effect(app: &AppWindow, link: &EngineLink, track: &str, text: &str, beat: f64) -> bool {
+    let Some(kind) = text.strip_prefix("effect:") else { return false };
+    if !VIDEO_EFFECTS.iter().any(|e| e.0 == kind) {
+        return true;
+    }
+    let clip = show_view::current().and_then(|s| s.track(track).and_then(|t| t.clips.iter().find(|c| beat >= c.start && beat < c.start + c.length && matches!(c.content, ClipContent::Video(_))).map(|c| c.id.clone())));
+    let Some(id) = clip else {
+        app.set_engine_error("effet : lâchez-le sur un clip vidéo".into());
+        return true;
+    };
+    app.set_selected_track(track.into());
+    app.set_selected_clip(id.as_str().into());
+    edit(app, link, "add_effect", kind);
+    true
+}
+
+/// Données lâchées dans l'inspecteur : un effet s'ajoute au clip choisi.
+pub fn inspector_drop(app: &AppWindow, link: &EngineLink, data: &slint::DataTransfer) {
+    if let Ok(text) = data.plain_text()
+        && let Some(kind) = text.strip_prefix("effect:")
+    {
+        edit(app, link, "add_effect", kind);
+    }
 }
 
 /// Chemins des médias glissés : un média du chutier (texte) ou des fichiers de l'explorateur.
 pub fn dropped_paths(data: &slint::DataTransfer) -> Vec<String> {
     match data.plain_text() {
-        Ok(p) if !p.is_empty() => vec![p.to_string()],
+        // un ou plusieurs médias du chutier, un par ligne
+        Ok(p) if !p.is_empty() => p.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect(),
         _ => data.file_paths().map(|f| f.map(|p| p.to_string_lossy().into_owned()).collect()).unwrap_or_default(),
     }
 }
@@ -420,6 +478,12 @@ pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint:
         && let Some(fixture) = text.strip_prefix("fixture:")
     {
         place_fixture_cue(app, link, track, fixture, beat);
+        return;
+    }
+    // effet glissé du panneau Effets sur un clip
+    if let Ok(text) = data.plain_text()
+        && drop_effect(app, link, track, &text, beat)
+    {
         return;
     }
     let paths = dropped_paths(data);

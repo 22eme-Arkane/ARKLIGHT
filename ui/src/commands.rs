@@ -246,10 +246,19 @@ fn delete(app: &AppWindow, link: &EngineLink, page: &str) -> bool {
             }
         }
         "media" => {
-            let i = app.get_selected_media();
-            let Some(path) = show_view::current().and_then(|s| usize::try_from(i).ok().and_then(|i| s.media.get(i).cloned())) else { return false };
-            show_view::media_remove(app, link, &path);
-            app.set_selected_media(-1);
+            // tous les médias choisis (Ctrl, Maj, lasso), sinon le média courant
+            let mut paths = crate::bin_select::selected();
+            if paths.is_empty() {
+                let i = app.get_selected_media();
+                paths.extend(show_view::current().and_then(|s| usize::try_from(i).ok().and_then(|i| s.media.get(i).cloned())));
+            }
+            if paths.is_empty() {
+                return false;
+            }
+            for path in &paths {
+                show_view::media_remove(app, link, path);
+            }
+            crate::bin_select::click(app, -1, false, false);
         }
         "sequencer" => {
             let row = app.get_seq_selected_row();

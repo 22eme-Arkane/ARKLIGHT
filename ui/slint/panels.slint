@@ -10,6 +10,13 @@ export struct BinItem {
     /// « Hap Q · 1920×1080 · 30 i/s · 8 temps »
     info: string,
     missing: bool,
+    /// choisi (sélection multiple : clic, Ctrl, Maj, lasso)
+    selected: bool,
+    /// ce qu'emporte un glisser depuis ce média (toute la sélection s'il en fait partie)
+    drag: string,
+    /// image de la vidéo
+    thumb: image,
+    has-thumb: bool,
 }
 
 /// Un projecteur : du patch (id du patch) ou de la bibliothèque d'ARKLIGHT (id du type).
@@ -165,6 +172,51 @@ component PanelHeader inherits Rectangle {
     }
 }
 
+
+/// Lasso d'un chutier : glisser depuis un endroit vide trace un rectangle ; au relâché, les
+/// médias touchés sont choisis (Ctrl : ajoutés). Placé sous les médias.
+export component BinLasso inherits Rectangle {
+    callback lasso(length, length, length, length, bool);
+    callback clear;
+    property <length> x0;
+    property <length> y0;
+    property <bool> dragging;
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.button != PointerEventButton.left) {
+                return;
+            }
+            if (e.kind == PointerEventKind.down) {
+                root.x0 = self.mouse-x;
+                root.y0 = self.mouse-y;
+                root.dragging = false;
+            }
+            if (e.kind == PointerEventKind.up) {
+                if (root.dragging) {
+                    root.lasso(min(root.x0, self.mouse-x), min(root.y0, self.mouse-y), max(root.x0, self.mouse-x), max(root.y0, self.mouse-y), e.modifiers.control);
+                } else if (!e.modifiers.control) {
+                    root.clear();
+                }
+                root.dragging = false;
+            }
+        }
+        moved => {
+            if (self.pressed && (abs(self.mouse-x - root.x0) > 4px || abs(self.mouse-y - root.y0) > 4px)) {
+                root.dragging = true;
+            }
+        }
+    }
+    if root.dragging: Rectangle {
+        x: min(root.x0, touch.mouse-x);
+        y: min(root.y0, touch.mouse-y);
+        width: abs(touch.mouse-x - root.x0);
+        height: abs(touch.mouse-y - root.y0);
+        background: Theme.accent.with-alpha(0.12);
+        border-width: 1px;
+        border-color: Theme.accent;
+    }
+}
+
 /// Panneau de gauche : onglets Médias (chutier) et Effets.
 export component LeftPanel inherits Rectangle {
     in property <[BinItem]> items;
@@ -177,6 +229,14 @@ export component LeftPanel inherits Rectangle {
     in-out property <string> tab: "media";
     in-out property <int> selected: -1;
     in property <bool> has-clip;
+    /// chutier : vue en vignettes (sinon liste détaillée)
+    in-out property <bool> grid;
+    /// clic sur un média (n°, Ctrl, Maj) ; lasso (rectangle dans la liste, Ctrl, vue, largeur)
+    callback bin-click(int, bool, bool);
+    callback bin-lasso(length, length, length, length, bool, bool, length);
+    /// effet choisi dans la liste (mis en valeur, glissable)
+    in-out property <string> selected-effect;
+    pure callback effect-drag-data(string) -> data-transfer;
     pure callback drag-data(string) -> data-transfer;
     callback import;
     callback item-menu(string, string);
@@ -209,38 +269,68 @@ export component LeftPanel inherits Rectangle {
                 Text { text: @tr("Glisser sur la timeline ou la grille live"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
                 ToolButton { text: @tr("Importer…"); height: 24px; clicked => { root.import(); } }
             }
-            Flickable {
+            HorizontalLayout {
+                spacing: 3px;
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Liste"); height: 22px; active: !root.grid; tip: @tr("Liste détaillée"); clicked => { root.grid = false; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Vignettes"); height: 22px; active: root.grid; tip: @tr("Vignettes : une image de chaque vidéo"); clicked => { root.grid = true; } } }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: @tr("Ctrl, Maj, lasso : plusieurs"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
+            }
+            bin-flick := Flickable {
                 vertical-stretch: 1;
-                content-height: bin-list.preferred-height;
-                bin-list := VerticalLayout {
-                    spacing: 4px;
-                    alignment: start;
+                // liste : une ligne de 50 points par média ; vignettes : cases de 128 × 104 points
+                property <int> columns: max(1, floor(self.width / 128px));
+                content-height: max(self.height, root.grid ? ceil(root.items.length / self.columns) * 104px : root.items.length * 50px);
+                bin-area := Rectangle {
+                    x: 0;
+                    y: 0;
+                    width: bin-flick.width;
+                    height: max(bin-flick.height, root.grid ? ceil(root.items.length / bin-flick.columns) * 104px : root.items.length * 50px);
+                    BinLasso {
+                        lasso(x0, y0, x1, y1, add) => { root.bin-lasso(x0, y0, x1, y1, add, root.grid, bin-area.width); }
+                        clear => { root.bin-click(-1, false, false); }
+                    }
                     for m[i] in root.items: Rectangle {
-                        height: 46px;
+                        x: root.grid ? mod(i, bin-flick.columns) * 128px : 0;
+                        y: root.grid ? floor(i / bin-flick.columns) * 104px : i * 50px;
+                        width: root.grid ? 120px : bin-area.width;
+                        height: root.grid ? 96px : 46px;
                         border-radius: Theme.radius;
-                        background: root.selected == i ? Theme.panel-3 : (row-touch.has-hover ? Theme.panel-2 : transparent);
-                        border-width: root.selected == i ? 1px : 0px;
+                        background: m.selected ? Theme.panel-3 : (row-touch.has-hover ? Theme.panel-2 : transparent);
+                        border-width: m.selected ? 1px : 0px;
                         border-color: Theme.accent;
                         DragArea {
                             allow-copy: true;
-                            data: root.drag-data(m.path);
+                            data: root.drag-data(m.drag);
                             row-touch := TouchArea {
-                                clicked => { root.selected = i; }
+                                pointer-event(e) => {
+                                    // appui sur un média déjà choisi : la sélection reste (pour la glisser) ;
+                                    // clic sans glisser : lui seul
+                                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && !(m.selected && !e.modifiers.control && !e.modifiers.shift)) {
+                                        root.bin-click(i, e.modifiers.control, e.modifiers.shift);
+                                    }
+                                    if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left && m.selected && !e.modifiers.control && !e.modifiers.shift && self.mouse-x == self.pressed-x && self.mouse-y == self.pressed-y) {
+                                        root.bin-click(i, false, false);
+                                    }
+                                }
                                 double-clicked => { root.item-menu("add_to_timeline", m.path); }
                             }
                         }
-                        HorizontalLayout {
-                            padding-left: 8px;
+                        // liste détaillée : image, nom, infos
+                        if !root.grid: HorizontalLayout {
+                            padding-left: 6px;
                             padding-right: 8px;
                             spacing: 8px;
                             VerticalLayout {
                                 alignment: center;
                                 Rectangle {
-                                    width: 44px;
-                                    height: 28px;
+                                    width: 56px;
+                                    height: 32px;
                                     border-radius: 3px;
+                                    clip: true;
                                     background: m.missing ? Theme.accent-2.with-alpha(0.25) : Theme.video-clip;
-                                    Icon { width: 18px; height: 18px; name: "video-clip"; }
+                                    if m.has-thumb: Image { width: parent.width; height: parent.height; source: m.thumb; image-fit: cover; }
+                                    if !m.has-thumb: Icon { width: 18px; height: 18px; name: "video-clip"; }
                                 }
                             }
                             VerticalLayout {
@@ -248,6 +338,20 @@ export component LeftPanel inherits Rectangle {
                                 Text { text: m.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
                                 Text { text: m.missing ? @tr("introuvable") : m.info; color: m.missing ? Theme.accent-2 : Theme.muted; font-size: Theme.tiny; overflow: elide; }
                             }
+                        }
+                        // vignettes : grande image, nom dessous
+                        if root.grid: VerticalLayout {
+                            padding: 4px;
+                            spacing: 3px;
+                            Rectangle {
+                                height: 66px;
+                                border-radius: 3px;
+                                clip: true;
+                                background: m.missing ? Theme.accent-2.with-alpha(0.25) : Theme.output-bg;
+                                if m.has-thumb: Image { width: parent.width; height: parent.height; source: m.thumb; image-fit: cover; }
+                                if !m.has-thumb: Icon { width: 22px; height: 22px; name: "video-clip"; opacity: 0.5; }
+                            }
+                            Text { text: m.name; color: Theme.text; font-size: Theme.tiny; overflow: elide; horizontal-alignment: center; }
                         }
                         ContextMenuArea {
                             Menu {
@@ -259,7 +363,10 @@ export component LeftPanel inherits Rectangle {
                         }
                     }
                     if root.items.length == 0: Text {
-                        text: @tr("Aucun média : « Importer… » ou glisse des fichiers .mov dans la fenêtre.");
+                        x: 4px;
+                        y: 4px;
+                        width: parent.width - 8px;
+                        text: @tr("Aucun média : « Importer… » ou glisse des fichiers dans la fenêtre.");
                         color: Theme.muted;
                         font-size: Theme.small;
                         wrap: word-wrap;
@@ -353,7 +460,7 @@ export component LeftPanel inherits Rectangle {
             padding: 8px;
             spacing: 6px;
             Text {
-                text: root.has-clip ? @tr("Double-clic : ajouter au clip vidéo choisi") : @tr("Choisis un clip vidéo sur la timeline, puis double-clique sur un effet.");
+                text: root.has-clip ? @tr("Double-clic : ajouter au clip vidéo choisi ; ou glisser l'effet sur un clip ou dans l'inspecteur") : @tr("Glisse un effet sur un clip de la timeline, ou choisis un clip puis double-clique sur l'effet.");
                 color: Theme.dim;
                 font-size: Theme.tiny;
                 wrap: word-wrap;
@@ -377,8 +484,17 @@ export component LeftPanel inherits Rectangle {
                         Rectangle {
                             height: 40px;
                             border-radius: Theme.radius;
-                            background: fx-touch.has-hover ? Theme.panel-2 : transparent;
-                            fx-touch := TouchArea { double-clicked => { root.add-effect(e.id); } }
+                            background: root.selected-effect == e.id ? Theme.panel-3 : (fx-touch.has-hover ? Theme.panel-2 : transparent);
+                            border-width: root.selected-effect == e.id ? 1px : 0px;
+                            border-color: Theme.accent;
+                            DragArea {
+                                allow-copy: true;
+                                data: root.effect-drag-data(e.id);
+                                fx-touch := TouchArea {
+                                    clicked => { root.selected-effect = e.id; }
+                                    double-clicked => { root.add-effect(e.id); }
+                                }
+                            }
                             VerticalLayout {
                                 padding-left: 8px;
                                 alignment: center;
@@ -404,6 +520,8 @@ export component Inspector inherits Rectangle {
     in property <[InspFixture]> fixtures;
     callback edit(string, string);
     callback close;
+    /// données lâchées (un effet du panneau Effets)
+    callback drop-data(data-transfer);
     in property <length> panel-width: 320px;
     width: root.panel-width;
     background: Theme.panel;
@@ -411,6 +529,17 @@ export component Inspector inherits Rectangle {
     // clic dans le vide de l'inspecteur : le champ de texte rend le clavier (et applique le texte)
     TouchArea { clicked => { sink.focus(); } }
     sink := FocusScope { width: 0; height: 0; }
+    // effet glissé du panneau Effets : ajouté au clip choisi
+    insp-drop := DropArea {
+        enabled: root.view.kind == "video";
+        can-drop(e) => { return e.proposed-action; }
+        dropped(e) => { root.drop-data(e.data); return e.proposed-action; }
+    }
+    if insp-drop.has-drag: Rectangle {
+        border-width: 2px;
+        border-color: Theme.teal;
+        background: Theme.teal.with-alpha(0.08);
+    }
     VerticalLayout {
         PanelHeader { title: @tr("Inspecteur"); close => { root.close(); } }
         if root.view.kind == "none": VerticalLayout {
@@ -587,7 +716,7 @@ export component Inspector inherits Rectangle {
                 if root.view.kind == "video": VerticalLayout {
                     spacing: 8px;
                     Section { text: @tr("MÉDIA"); }
-                    Text { text: root.view.media; color: Theme.text; font-size: Theme.small; wrap: word-wrap; }
+                    Text { text: root.view.media; color: Theme.text; font-size: Theme.small; wrap: char-wrap; }
                     Section { text: @tr("FUSION"); }
                     HSlider { label: @tr("Opacité"); value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
                     HorizontalLayout {

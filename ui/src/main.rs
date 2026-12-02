@@ -13,6 +13,7 @@ mod inspector;
 mod lighting_view;
 mod mapping_view;
 mod media_view;
+mod bin_select;
 mod optimize;
 mod thumbs;
 mod monitors;
@@ -535,6 +536,24 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     // panneaux de la page Timeline : chutier, effets, inspecteur, dépôts, clics droits
     app.on_media_drag_data(|path| inspector::drag_data(&path));
+    app.on_effect_drag_data(|id| inspector::effect_drag_data(&id));
+    {
+        let weak = app.as_weak();
+        app.on_bin_click(move |i, ctrl, shift| {
+            if let Some(app) = weak.upgrade() {
+                bin_select::click(&app, i, ctrl, shift);
+            }
+        });
+    }
+    {
+        let weak = app.as_weak();
+        app.on_bin_lasso(move |view, x0, y0, x1, y1, add, _grid, width| {
+            if let Some(app) = weak.upgrade() {
+                bin_select::lasso(&app, &view, [x0, y0, x1, y1], add, width);
+            }
+        });
+    }
+    on_edit!(on_insp_drop, |a, l, data| inspector::inspector_drop(&a, &l, &data));
     on_edit!(on_media_preview_play, |a, l, playing| monitors::preview_play(&a, &l, playing));
     {
         let weak = app.as_weak();

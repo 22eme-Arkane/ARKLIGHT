@@ -1011,15 +1011,49 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
                 }
                 None => (String::new(), false, true),
             };
-            MediaRow { path: path.as_str().into(), name: file_name(path).into(), info: text.into(), hap, missing }
+            let thumb = crate::thumbs::get(path);
+            MediaRow {
+                path: path.as_str().into(),
+                name: file_name(path).into(),
+                info: text.into(),
+                hap,
+                missing,
+                chosen: crate::bin_select::is_selected(path),
+                drag: crate::bin_select::drag_text(path).into(),
+                has_thumb: thumb.is_some(),
+                thumb: thumb.unwrap_or_default(),
+            }
         })
         .collect();
     ModelRc::from(Rc::new(VecModel::from(rows)))
 }
 
-/// Pistes vidéo redessinées (vignette arrivée).
+/// Pistes vidéo et chutiers redessinés (vignette arrivée).
 pub fn refresh_tracks(app: &AppWindow) {
-    with_current(|show| app.set_video_tracks(tracks(show, TrackKind::Video)));
+    with_current(|show| {
+        app.set_video_tracks(tracks(show, TrackKind::Video));
+        refresh_bins(app, show);
+    });
+}
+
+/// Chutiers redessinés (sélection, vignettes). Les lignes sont mises à jour sur place quand les
+/// médias n'ont pas changé : recréer la liste pendant un appui couperait le glisser qui commence.
+pub fn refresh_bins(app: &AppWindow, show: &Show) {
+    use slint::Model;
+    let rows = app.get_media_rows();
+    let fresh = media_rows(show);
+    if rows.row_count() == fresh.row_count() && (0..rows.row_count()).all(|i| rows.row_data(i).map(|r| r.path) == fresh.row_data(i).map(|r| r.path)) {
+        for i in 0..rows.row_count() {
+            if let Some(r) = fresh.row_data(i)
+                && rows.row_data(i).as_ref() != Some(&r)
+            {
+                rows.set_row_data(i, r);
+            }
+        }
+    } else {
+        app.set_media_rows(fresh);
+    }
+    crate::inspector::refresh_bin(app, show);
 }
 
 /// Oublie les infos lues d'un média (relues au prochain affichage, après une conversion).

@@ -5,6 +5,7 @@
 // ui/src/media_view.rs.
 
 import { Theme, ToolButton, Icon } from "theme.slint";
+import { BinLasso } from "panels.slint";
 
 export struct MediaRow {
     path: string,
@@ -15,6 +16,13 @@ export struct MediaRow {
     hap: bool,
     /// fichier introuvable ou illisible
     missing: bool,
+    /// choisi (sélection multiple : clic, Ctrl, Maj, lasso)
+    chosen: bool,
+    /// ce qu'emporte un glisser depuis ce média (toute la sélection s'il en fait partie)
+    drag: string,
+    /// image de la vidéo
+    thumb: image,
+    has-thumb: bool,
 }
 
 /// Une entrée du stockage : dossier ou vidéo.
@@ -55,6 +63,11 @@ export component MediaPage inherits Rectangle {
     callback optimize(string);
     callback install-ffmpeg;
     callback item-menu(string, string);
+    /// chutier : clic (rang, Ctrl, Maj), lasso (rectangle, Ctrl, vue en liste, largeur)
+    callback bin-click(int, bool, bool);
+    callback bin-lasso(length, length, length, length, bool, bool, length);
+    /// chutier en liste détaillée (sinon vignettes)
+    in-out property <bool> list;
     background: Theme.bg;
 
     property <bool> has-selection: root.selected >= 0 && root.selected < root.rows.length;
@@ -205,7 +218,7 @@ export component MediaPage inherits Rectangle {
                         alignment: start;
                         Text { text: root.sel.name; color: Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
                         Text { text: root.sel.missing ? @tr("Fichier introuvable ou illisible") : root.sel.info; color: root.sel.missing ? Theme.accent-2 : Theme.muted; font-family: Theme.mono; font-size: Theme.small; }
-                        Text { text: root.sel.path; color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+                        Text { text: root.sel.path; color: Theme.dim; font-size: Theme.tiny; wrap: char-wrap; }
                         if !root.sel.missing: Text {
                             text: root.sel.hap ? @tr("● HAP : lecture la plus légère pour le direct") : @tr("● Pas en HAP : lu directement par FFmpeg ; le média optimisé (Hap Q) se prépare en tâche de fond");
                             color: root.sel.hap ? Theme.green : Theme.accent;
@@ -246,6 +259,9 @@ export component MediaPage inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 10px;
                             Text { text: @tr("Chutier · {} média(s)", root.rows.length); color: Theme.text; font-weight: 700; font-size: Theme.small; vertical-alignment: center; }
+                            Rectangle { width: 12px; }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Vignettes"); height: 22px; active: !root.list; clicked => { root.list = false; } } }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Liste"); height: 22px; active: root.list; clicked => { root.list = true; } } }
                             Rectangle { horizontal-stretch: 1; }
                             Text { text: root.optimizing != "" ? @tr("Génération du média optimisé : {}…", root.optimizing) : @tr("Suppr : retirer · clic droit : actions"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
                             Rectangle { width: 10px; }
@@ -259,29 +275,67 @@ export component MediaPage inherits Rectangle {
                             y: 0;
                             width: parent.width;
                             property <int> columns: max(1, floor((self.width - 16px) / 196px));
-                            height: ceil(root.rows.length / self.columns) * 150px + 24px;
+                            // vignettes : cases de 184 × 138 ; liste : lignes de 40 points
+                            height: max(parent.height, root.list ? root.rows.length * 42px + 24px : ceil(root.rows.length / self.columns) * 150px + 24px);
+                            BinLasso {
+                                lasso(x0, y0, x1, y1, add) => { root.bin-lasso(x0, y0, x1, y1, add, root.list, pool.width); }
+                                clear => { root.bin-click(-1, false, false); }
+                            }
                             for row[i] in root.rows: Rectangle {
-                                x: 12px + mod(i, pool.columns) * 196px;
-                                y: 12px + floor(i / pool.columns) * 150px;
-                                width: 184px;
-                                height: 138px;
+                                x: root.list ? 12px : 12px + mod(i, pool.columns) * 196px;
+                                y: root.list ? 12px + i * 42px : 12px + floor(i / pool.columns) * 150px;
+                                width: root.list ? pool.width - 24px : 184px;
+                                height: root.list ? 40px : 138px;
                                 border-radius: 6px;
-                                background: root.selected == i ? Theme.panel-3 : (card-touch.has-hover ? Theme.panel-2 : Theme.panel);
-                                border-width: root.selected == i ? 2px : 1px;
-                                border-color: root.selected == i ? Theme.accent : Theme.line;
+                                background: row.chosen ? Theme.panel-3 : (card-touch.has-hover ? Theme.panel-2 : Theme.panel);
+                                border-width: row.chosen ? 2px : 1px;
+                                border-color: row.chosen ? Theme.accent : Theme.line;
                                 DragArea {
                                     allow-copy: true;
-                                    data: root.drag-data(row.path);
-                                    card-touch := TouchArea { clicked => { root.selected = i; } }
+                                    data: root.drag-data(row.drag);
+                                    card-touch := TouchArea {
+                                        pointer-event(e) => {
+                                            // appui sur un média déjà choisi : la sélection reste (pour la glisser) ;
+                                            // clic sans glisser : lui seul
+                                            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && !(row.chosen && !e.modifiers.control && !e.modifiers.shift)) {
+                                                root.bin-click(i, e.modifiers.control, e.modifiers.shift);
+                                            }
+                                            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left && row.chosen && !e.modifiers.control && !e.modifiers.shift && self.mouse-x == self.pressed-x && self.mouse-y == self.pressed-y) {
+                                                root.bin-click(i, false, false);
+                                            }
+                                        }
+                                    }
                                 }
-                                VerticalLayout {
+                                // liste détaillée : image, nom, format, état
+                                if root.list: HorizontalLayout {
+                                    padding-left: 6px;
+                                    padding-right: 10px;
+                                    spacing: 10px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 56px;
+                                            height: 32px;
+                                            border-radius: 3px;
+                                            clip: true;
+                                            background: row.missing ? Theme.accent-2.with-alpha(0.2) : Theme.output-bg;
+                                            if row.has-thumb: Image { width: parent.width; height: parent.height; source: row.thumb; image-fit: cover; }
+                                        }
+                                    }
+                                    Text { text: row.name; color: Theme.text; font-size: Theme.small; overflow: elide; vertical-alignment: center; width: 30%; }
+                                    Text { text: row.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: row.missing ? @tr("introuvable") : (row.hap ? "HAP" : @tr("à optimiser")); color: row.missing ? Theme.accent-2 : (row.hap ? Theme.green : Theme.accent); font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; }
+                                }
+                                if !root.list: VerticalLayout {
                                     padding: 8px;
                                     spacing: 4px;
                                     Rectangle {
                                         height: 84px;
                                         border-radius: 4px;
+                                        clip: true;
                                         background: row.missing ? Theme.accent-2.with-alpha(0.2) : Theme.output-bg;
-                                        Icon { width: 28px; height: 28px; name: "video-clip"; opacity: 0.45; }
+                                        if row.has-thumb: Image { width: parent.width; height: parent.height; source: row.thumb; image-fit: cover; }
+                                        if !row.has-thumb: Icon { width: 28px; height: 28px; name: "video-clip"; opacity: 0.45; }
                                         Rectangle {
                                             x: parent.width - self.width - 4px;
                                             y: 4px;

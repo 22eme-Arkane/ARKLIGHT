@@ -294,6 +294,9 @@ fn edit(app: &AppWindow, link: &EngineLink, change: impl FnOnce(&mut Show)) {
         let mut c = c.borrow_mut();
         let show = c.as_mut()?;
         change(show);
+        // un pattern par clip (décision du 02/12) : chaque clip vidéo, cue et case reçoit son
+        // rythme, modifiable dans le séquenceur ; un clip supprimé emporte le sien
+        show.ensure_rhythms();
         Some(show.clone())
     });
     if let Some(show) = show {
@@ -534,7 +537,7 @@ pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), St
                 id,
                 start: playhead.floor(),
                 length: bar,
-                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }),
+                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }),
             });
         }
     });
@@ -1028,6 +1031,20 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
     ModelRc::from(Rc::new(VecModel::from(rows)))
 }
 
+/// Ouvre le rythme d'un clip (son pattern) dans le séquenceur ; `find` le retrouve dans le show
+/// (il est créé s'il n'existe pas encore : show ouvert sans modification depuis).
+pub fn open_rhythm(app: &AppWindow, link: &EngineLink, find: impl Fn(&Show) -> Option<String>) {
+    if current().and_then(|s| find(&s)).is_none() {
+        edit(app, link, |_| {});
+    }
+    let Some(i) = current().and_then(|s| find(&s).and_then(|id| s.patterns.iter().position(|p| p.id == id))) else {
+        app.set_engine_error("ce clip n'a pas de rythme".into());
+        return;
+    };
+    app.set_selected_pattern(i as i32);
+    app.set_current_page("sequencer".into());
+}
+
 /// Pistes vidéo et chutiers redessinés (vignette arrivée).
 pub fn refresh_tracks(app: &AppWindow) {
     with_current(|show| {
@@ -1439,6 +1456,17 @@ fn edit_slot(app: &AppWindow, link: &EngineLink, id: &str, change: impl FnOnce(&
 
 /// Édition de la grille : (quoi, identifiant, argument).
 pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: &str) {
+    // rythme de la case : ouvert dans le séquenceur
+    if what == "clip:open_rhythm" || what == "open_rhythm" {
+        open_rhythm(app, link, |s| {
+            s.live.iter().find(|x| x.id == id).and_then(|x| match &x.content {
+                ClipContent::Video(v) => v.rhythm.clone(),
+                ClipContent::Light(q) => q.rhythm.clone(),
+                _ => None,
+            })
+        });
+        return;
+    }
     // réglages FilmCraft d'une case vidéo (mêmes champs que l'inspecteur de la timeline)
     if let Some(field) = what.strip_prefix("clip:") {
         let field = field.to_string();
@@ -1562,7 +1590,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         "cue" => {
             let n = CURRENT.with(|c| c.borrow().as_ref().map(|s| s.live.len()).unwrap_or(0));
             let color = CUE_COLORS[(n + 1) % CUE_COLORS.len()];
-            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() })
+            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None })
         }
         "pattern" => {
             let Some(p) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.first().map(|p| p.id.clone()))) else { return Err("aucun pattern (page Séquenceur)".into()) };
@@ -1668,7 +1696,7 @@ mod cue_label_tests {
     }
 
     fn cue(name: &str, fixtures: &[&str]) -> LightCue {
-        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }
+        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }
     }
 
     #[test]

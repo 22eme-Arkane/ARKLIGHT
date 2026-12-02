@@ -2020,3 +2020,15 @@ msgstr "DMX patch (CSV)…"
 
 msgid "Scène MVR (GrandMA, Vectorworks, Capture…)…"
 msgstr "MVR scene (GrandMA, Vectorworks, Capture…)…"
+
+msgid "Ouvrir le rythme dans le séquenceur"
+msgstr "Open the rhythm in the sequencer"
+
+msgid "RYTHME"
+msgstr "RHYTHM"
+
+msgid "Chaque clip a son pattern de pas : son opacité suit les pas allumés (tous allumés : il joue tel quel)"
+msgstr "Each clip has its own step pattern: its opacity follows the lit steps (all lit: it plays as is)"
+
+msgid "Chaque cue a son pattern de pas : son intensité suit les pas allumés (tous allumés : elle joue telle quelle)"
+msgstr "Each cue has its own step pattern: its intensity follows the lit steps (all lit: it plays as is)"

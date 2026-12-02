@@ -57,9 +57,20 @@ struct VideoLayer {
 enum PreparedSlot {
     /// média illisible, piste muette… : la case ne joue rien
     Nothing,
-    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip>, effects: Effects, place: Placement, rate: f64 },
-    Cue { cue: LightCue, targets: Vec<usize> },
+    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip>, effects: Effects, place: Placement, rate: f64, rhythm: Option<Pattern> },
+    Cue { cue: LightCue, targets: Vec<usize>, rhythm: Option<Pattern> },
     Pattern { pattern: Pattern, targets: Vec<Vec<usize>> },
+}
+
+/// Rythme propre d'un clip (pattern du show), s'il en a un.
+fn rhythm_of(show: &Show, id: &Option<String>) -> Option<Pattern> {
+    let id = id.as_ref()?;
+    show.patterns.iter().find(|p| &p.id == id).cloned()
+}
+
+/// Valeur d'un rythme à `local` temps du début du clip (1 sans rythme).
+fn rhythm_gain(rhythm: &Option<Pattern>, local: f64, beats_per_bar: u32) -> f64 {
+    rhythm.as_ref().map_or(1.0, |p| p.rhythm_at(local, beats_per_bar))
 }
 
 /// Effets vidéo d'un clip pour le rendu : (numéro du genre, réglage) × 4, numéro 0 : aucun.
@@ -112,6 +123,8 @@ fn effects_of(list: &[arklight_live_protocol::show::VideoEffect]) -> Effects {
 }
 
 struct PlacedVideo {
+    /// rythme propre (pattern) : l'opacité suit ses pas
+    rhythm: Option<Pattern>,
     effects: Effects,
     place: Placement,
     /// vitesse de lecture (négative à l'envers)
@@ -152,6 +165,8 @@ struct PlacedCue {
     cue: LightCue,
     /// projecteurs visés (indices dans `patches`)
     targets: Vec<usize>,
+    /// rythme propre (pattern) : l'intensité suit ses pas
+    rhythm: Option<Pattern>,
 }
 
 /// Nombre de couches vidéo composées (les 4 pistes vidéo de la V1).
@@ -297,7 +312,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                         match &c.content {
                             ClipContent::Video(v) => {
                                 if let Some(clip) = open(v, &track.id, &mut warnings) {
-                                    clips.push(PlacedVideo { effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
+                                    clips.push(PlacedVideo { rhythm: rhythm_of(&show, &v.rhythm), effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                                 }
                             }
                             // pattern à lignes vidéo : chaque ligne allume son média sur ses pas
@@ -326,7 +341,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                 light_tracks.push(ti);
                 for c in &track.clips {
                     match &c.content {
-                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: targets_of(&cue.fixtures) }),
+                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: targets_of(&cue.fixtures), rhythm: rhythm_of(&show, &cue.rhythm) }),
                         ClipContent::Pattern(r) => {
                             if let Some(p) = show.patterns.iter().find(|p| p.id == r.pattern) {
                                 let targets = p.rows.iter().map(|row| targets_of(&row.fixtures)).collect();
@@ -351,10 +366,10 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         let slot = match &s.content {
             _ if !audible => PreparedSlot::Nothing,
             ClipContent::Video(v) => match open(v, &s.track, &mut warnings) {
-                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate() },
+                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), rhythm: rhythm_of(&show, &v.rhythm) },
                 None => PreparedSlot::Nothing,
             },
-            ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: targets_of(&cue.fixtures) },
+            ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: targets_of(&cue.fixtures), rhythm: rhythm_of(&show, &cue.rhythm) },
             ClipContent::Pattern(r) => match show.patterns.iter().find(|p| p.id == r.pattern) {
                 Some(p) => PreparedSlot::Pattern { pattern: p.clone(), targets: p.rows.iter().map(|row| targets_of(&row.fixtures)).collect() },
                 None => PreparedSlot::Nothing,
@@ -440,12 +455,18 @@ impl PreparedShow {
                     .iter()
                     .find(|p| beat >= p.start && beat < p.end)
                     .map(|p| {
-                        let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
+                        let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out) * rhythm_gain(&p.rhythm, beat - p.start, self.beats_per_bar);
                         (p.clip.clone(), (beat - p.start) * p.rate + p.offset, opacity, p.effects, p.place)
                     })
                     .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat)).map(|(c, l, o)| (c, l, o, [[0.0; 2]; 4], Placement::default()))),
                 TrackMode::Slot { slot: s, start } => match self.slots.get(s as usize) {
-                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip, effects, place, rate }) => Some((clip.clone(), (beat - start).max(0.0) * rate + offset, clamp(*opacity) * launch_fade(beat, start, *fade_in), *effects, *place)),
+                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip, effects, place, rate, rhythm }) => Some((
+                        clip.clone(),
+                        (beat - start).max(0.0) * rate + offset,
+                        clamp(*opacity) * launch_fade(beat, start, *fade_in) * rhythm_gain(rhythm, (beat - start).max(0.0), self.beats_per_bar),
+                        *effects,
+                        *place,
+                    )),
                     _ => None,
                 },
                 TrackMode::Stopped => None,
@@ -524,7 +545,7 @@ impl PreparedShow {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
-            let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out) * live.level(p.track);
+            let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out) * live.level(p.track) * rhythm_gain(&p.rhythm, beat - p.start, self.beats_per_bar);
             apply_cue(&p.cue, &p.targets, beat, p.start, fade, &ctx, out, pixels);
         }
         for p in &self.patterns {
@@ -537,7 +558,10 @@ impl PreparedShow {
         for &track in &self.light_tracks {
             let TrackMode::Slot { slot, start } = live.mode(self.rev, track, beat) else { continue };
             match self.slots.get(slot as usize) {
-                Some(PreparedSlot::Cue { cue, targets }) => apply_cue(cue, targets, beat, start, launch_fade(beat, start, cue.fade_in) * live.level(track), &ctx, out, pixels),
+                Some(PreparedSlot::Cue { cue, targets, rhythm }) => {
+                    let gain = launch_fade(beat, start, cue.fade_in) * live.level(track) * rhythm_gain(rhythm, (beat - start).max(0.0), self.beats_per_bar);
+                    apply_cue(cue, targets, beat, start, gain, &ctx, out, pixels)
+                }
                 Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, live.level(track), out),
                 _ => {}
             }
@@ -756,7 +780,7 @@ mod tests {
             id: format!("q{start}"),
             start,
             length,
-            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }),
+            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }),
         }
     }
 
@@ -1027,6 +1051,31 @@ mod tests {
         prep.video_edges(0.9, 1.6, &NOLIVE, &mut edges);
         assert!(edges.iter().any(|e| (e - 1.0).abs() < 1e-9) && edges.iter().any(|e| (e - 1.25).abs() < 1e-9), "{edges:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Rythme propre d'une cue : un pas éteint du séquenceur éteint la cue pendant ce pas.
+    #[test]
+    fn cue_follows_its_own_rhythm() {
+        let mut show = Show::empty("t");
+        show.tracks[4].clips.push(cue(0.0, 16.0, [1.0, 1.0, 1.0], 1.0, CueEffect::Static, &[]));
+        assert!(show.ensure_rhythms());
+        let id = match &show.tracks[4].clips[0].content {
+            ClipContent::Light(q) => q.rhythm.clone().expect("rythme créé"),
+            _ => unreachable!(),
+        };
+        // pas 2 sur 16 (0,25 à 0,5 temps) éteint
+        if let Some(p) = show.patterns.iter_mut().find(|p| p.id == id) {
+            p.rows[0].steps[1] = 0.0;
+        }
+        let (p, _) = prepare(show, 1, None, None).unwrap();
+        let mut out = Vec::new();
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        p.light_at(0.1, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        assert_eq!(out[0].level, 1.0);
+        p.light_at(0.3, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        assert_eq!(out[0].level, 0.0, "pas éteint");
+        p.light_at(4.3, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        assert_eq!(out[0].level, 0.0, "le motif se répète à chaque mesure");
     }
 
     #[test]

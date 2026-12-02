@@ -534,6 +534,8 @@ export component VideoClipSettings inherits VerticalLayout {
     in property <InspectorView> view;
     callback edit(string, string);
     spacing: 8px;
+    Section { text: @tr("RYTHME"); }
+    ToolButton { text: @tr("Ouvrir le rythme dans le séquenceur"); height: 26px; tip: @tr("Chaque clip a son pattern de pas : son opacité suit les pas allumés (tous allumés : il joue tel quel)"); clicked => { root.edit("open_rhythm", ""); } }
                     Section { text: @tr("FUSION"); }
                     HSlider { label: @tr("Opacité"); value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
                     HorizontalLayout {
@@ -762,6 +764,8 @@ export component Inspector inherits Rectangle {
                         spacing: 3px;
                         for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
                     }
+                    Section { text: @tr("RYTHME"); }
+                    ToolButton { text: @tr("Ouvrir le rythme dans le séquenceur"); height: 26px; tip: @tr("Chaque cue a son pattern de pas : son intensité suit les pas allumés (tous allumés : elle joue telle quelle)"); clicked => { root.edit("open_rhythm", ""); } }
                     Section { text: @tr("RÉGLAGES DU PROJECTEUR"); }
                     Text { text: root.view.channels-hint; color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
                     for c in root.view.channels: HorizontalLayout {

@@ -454,6 +454,19 @@ pub struct MidiMapping {
     pub action: ControlAction,
 }
 
+/// Nom court d'un contenu (rythmes) : fichier du média, nom de la cue.
+fn clip_name(show: &Show, content: &ClipContent) -> String {
+    match content {
+        ClipContent::Video(v) => std::path::Path::new(&v.media).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| v.media.clone()),
+        ClipContent::Light(q) if !q.name.is_empty() => q.name.clone(),
+        ClipContent::Light(q) => match q.fixtures.first().and_then(|id| show.fixtures.iter().find(|f| &f.id == id)) {
+            Some(f) => f.name.clone(),
+            None => "cue".into(),
+        },
+        _ => String::new(),
+    }
+}
+
 /// Longueurs proposées, comme dans le cahier des charges.
 pub const PATTERN_STEPS: [u32; 3] = [16, 32, 64];
 pub const PATTERN_BARS: [u32; 3] = [1, 2, 4];
@@ -467,6 +480,10 @@ pub struct Pattern {
     pub bars: u32,
     #[serde(default)]
     pub rows: Vec<PatternRow>,
+    /// rythme propre d'un clip ou d'une cue (créé avec lui, supprimé avec lui) : ce qu'il suit
+    /// (« V1 · test.mov », « Live L1 · Intro »)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
 }
 
 /// Une ligne du pattern : une cible lumière et ses pas.
@@ -500,7 +517,32 @@ pub enum StepMode {
 impl Pattern {
     /// Pattern vide de `steps` pas sur `bars` mesures, avec une ligne « Flash » blanche.
     pub fn new(id: &str, name: &str, steps: u32, bars: u32) -> Pattern {
-        Pattern { id: id.into(), name: name.into(), steps, bars, rows: vec![PatternRow::new("Flash", steps as usize)] }
+        Pattern { id: id.into(), name: name.into(), steps, bars, rows: vec![PatternRow::new("Flash", steps as usize)], owner: None }
+    }
+
+    /// Rythme propre d'un clip ou d'une cue : 16 pas sur une mesure, tous allumés et maintenus
+    /// (le clip joue tel quel tant qu'on n'a pas éteint de pas).
+    pub fn rhythm(id: &str, owner: &str) -> Pattern {
+        let mut row = PatternRow::new("Rythme", 16);
+        row.steps = vec![1.0; 16];
+        row.mode = StepMode::Gate;
+        Pattern { id: id.into(), name: format!("♪ {owner}"), steps: 16, bars: 1, rows: vec![row], owner: Some(owner.into()) }
+    }
+
+    /// Valeur du rythme à `local` temps du début du clip (0..1) : première ligne, pas allumé
+    /// (vélocité), maintenu ou déclenché (éclair qui décroît).
+    pub fn rhythm_at(&self, local: f64, beats_per_bar: u32) -> f64 {
+        let Some(row) = self.rows.first() else { return 1.0 };
+        let (index, phase) = self.step_at(local, beats_per_bar);
+        let v = row.steps.get(index).copied().unwrap_or(0.0);
+        if !(v.is_finite() && v > 0.0) {
+            return 0.0;
+        }
+        let env = match row.mode {
+            StepMode::Gate => 1.0,
+            StepMode::Trigger => (-phase * 4.0).exp(),
+        };
+        (v.min(1.0) * env).clamp(0.0, 1.0)
     }
 
     /// Durée d'un tour du pattern, en temps.
@@ -579,6 +621,9 @@ pub struct VideoClip {
     /// lecture à l'envers
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reverse: bool,
+    /// rythme propre (identifiant d'un pattern) : l'opacité suit ses pas
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rhythm: Option<String>,
 }
 
 impl Default for VideoClip {
@@ -597,6 +642,7 @@ impl Default for VideoClip {
             blend: Blend::Normal,
             speed: 1.0,
             reverse: false,
+            rhythm: None,
         }
     }
 }
@@ -817,6 +863,9 @@ pub struct LightCue {
     /// tant que la cue joue, par-dessus la couleur calculée (8 au plus)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<RawChannel>,
+    /// rythme propre (identifiant d'un pattern) : l'intensité suit ses pas
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rhythm: Option<String>,
 }
 
 /// Un canal du mode DMX d'un projecteur de la bibliothèque, imposé par une cue.
@@ -1090,6 +1139,69 @@ impl Show {
         true
     }
 
+    /// Un rythme propre (pattern) pour chaque clip vidéo, cue et case du Live qui n'en a pas ; un
+    /// clip copié reçoit le sien ; les rythmes dont le clip a disparu sont retirés. Vrai si le
+    /// show a changé.
+    pub fn ensure_rhythms(&mut self) -> bool {
+        let before = (self.patterns.len(), self.patterns.iter().map(|p| p.id.clone()).collect::<Vec<_>>());
+        let mut used: Vec<String> = Vec::new();
+        let mut wanted: Vec<(String, Pattern)> = Vec::new();
+        let mut changed = false;
+        let fresh = |show: &Show, wanted: &[(String, Pattern)], n: usize| -> String {
+            let mut k = n;
+            loop {
+                let id = format!("r{k}");
+                if !show.patterns.iter().any(|p| p.id == id) && !wanted.iter().any(|w| w.0 == id) {
+                    return id;
+                }
+                k += 1;
+            }
+        };
+        let mut counter = self.patterns.len() + 1;
+        // (piste, clip) ou case : contenu à rythmer et ce qu'il suit
+        let mut visit = |content: &mut ClipContent, owner: String, show: &Show, wanted: &mut Vec<(String, Pattern)>, used: &mut Vec<String>, changed: &mut bool| {
+            let slot = match content {
+                ClipContent::Video(v) if v.title.is_none() => &mut v.rhythm,
+                ClipContent::Light(q) => &mut q.rhythm,
+                _ => return,
+            };
+            let ok = slot.as_ref().is_some_and(|id| !used.contains(id) && (show.patterns.iter().any(|p| &p.id == id) || wanted.iter().any(|w| &w.0 == id)));
+            if ok {
+                if let Some(id) = slot.as_ref() {
+                    used.push(id.clone());
+                }
+                return;
+            }
+            // copie d'un clip : son rythme est dupliqué ; sinon un rythme neuf
+            let id = fresh(show, wanted, counter);
+            counter += 1;
+            let mut p = slot.as_ref().and_then(|old| show.patterns.iter().find(|p| &p.id == old).cloned()).unwrap_or_else(|| Pattern::rhythm(&id, &owner));
+            p.id = id.clone();
+            p.owner = Some(owner.clone());
+            p.name = format!("♪ {owner}");
+            *slot = Some(id.clone());
+            used.push(id.clone());
+            wanted.push((id, p));
+            *changed = true;
+        };
+        let snapshot = self.clone();
+        for t in &mut self.tracks {
+            for c in &mut t.clips {
+                let name = clip_name(&snapshot, &c.content);
+                visit(&mut c.content, format!("{} · {}", t.id, name), &snapshot, &mut wanted, &mut used, &mut changed);
+            }
+        }
+        for s in &mut self.live {
+            let name = clip_name(&snapshot, &s.content);
+            let scene = snapshot.scenes.iter().find(|x| x.id == s.scene).map(|x| x.name.clone()).unwrap_or_default();
+            visit(&mut s.content, format!("Live {} · {} · {}", s.track, scene, name), &snapshot, &mut wanted, &mut used, &mut changed);
+        }
+        self.patterns.extend(wanted.into_iter().map(|w| w.1));
+        // rythmes orphelins (clip supprimé)
+        self.patterns.retain(|p| p.owner.is_none() || used.contains(&p.id));
+        changed || before.1 != self.patterns.iter().map(|p| p.id.clone()).collect::<Vec<_>>()
+    }
+
     pub fn fresh_id(&self, prefix: &str) -> String {
         let used = |id: &str| {
             self.tracks.iter().flat_map(|t| &t.clips).any(|c| c.id == id)
@@ -1123,7 +1235,7 @@ impl Show {
                 id: "q1".into(),
                 start: 0.0,
                 length: LONG,
-                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }),
+                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }),
             });
         }
         show
@@ -1373,6 +1485,41 @@ mod tests {
         assert_eq!(Fit::from_key("stretch"), Some(Fit::Stretch));
     }
 
+    /// Un pattern par clip : créé avec lui, dupliqué pour une copie, retiré avec lui ; il règle
+    /// l'opacité ou l'intensité (tous les pas allumés : aucun effet).
+    #[test]
+    fn one_rhythm_per_clip() {
+        let mut show = Show::demo(Some("a.mov"), 120.0);
+        let before = show.patterns.len();
+        assert!(show.ensure_rhythms());
+        let clips: Vec<String> = show.tracks.iter().flat_map(|t| t.clips.iter()).filter_map(|c| match &c.content {
+            ClipContent::Video(v) => v.rhythm.clone(),
+            ClipContent::Light(q) => q.rhythm.clone(),
+            _ => None,
+        }).collect();
+        assert!(!clips.is_empty());
+        assert_eq!(show.patterns.len(), before + clips.len());
+        assert!(!show.ensure_rhythms(), "rien de neuf");
+        // copie d'un clip : un rythme à lui
+        let t = show.tracks.iter().position(|t| t.clips.iter().any(|c| matches!(&c.content, ClipContent::Video(v) if v.title.is_none()))).expect("piste avec un clip");
+        let copy = show.tracks[t].clips[0].clone();
+        show.tracks[t].clips.push(Clip { id: "copie".into(), start: 100.0, ..copy });
+        assert!(show.ensure_rhythms());
+        let ids: Vec<Option<String>> = show.tracks[t].clips.iter().map(|c| match &c.content { ClipContent::Video(v) => v.rhythm.clone(), ClipContent::Light(q) => q.rhythm.clone(), _ => None }).collect();
+        assert_ne!(ids[0], ids[ids.len() - 1]);
+        // clip supprimé : son rythme part avec lui
+        let n = show.patterns.len();
+        show.tracks[t].clips.pop();
+        assert!(show.ensure_rhythms());
+        assert_eq!(show.patterns.len(), n - 1);
+        // valeur : plein, puis un pas éteint
+        let mut p = Pattern::rhythm("r", "V1 · a.mov");
+        assert_eq!(p.rhythm_at(0.1, 4), 1.0);
+        p.rows[0].steps[1] = 0.0;
+        assert_eq!(p.rhythm_at(0.3, 4), 0.0, "pas 2 (0,25..0,5 temps) éteint");
+        assert_eq!(p.rhythm_at(0.6, 4), 1.0);
+    }
+
     #[test]
     fn midi_learn_of_everything() {
         for a in ControlAction::ALL.iter().cloned().chain([
@@ -1416,7 +1563,7 @@ mod tests {
     fn live_grid_validation() {
         let mut show = Show::empty("t");
         show.scenes.push(Scene { id: "s1".into(), name: "Intro".into() });
-        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() });
+        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None });
         show.live.push(LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue.clone() });
         assert!(show.validate().is_empty(), "{:?}", show.validate());
         assert_eq!(show.fresh_id("g"), "g2");

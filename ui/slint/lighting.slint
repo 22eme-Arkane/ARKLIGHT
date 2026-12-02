@@ -5,6 +5,13 @@
 
 import { Theme, ToolButton } from "theme.slint";
 
+export struct GroupRow {
+    id: string,
+    name: string,
+    count: int,
+    on: bool,
+}
+
 export struct FixtureRow {
     id: string,
     name: string,
@@ -52,6 +59,8 @@ component Section inherits Text {
 
 export component LightingPage inherits Rectangle {
     in property <[FixtureRow]> fixtures;
+    /// groupes du show (`on` : le projecteur choisi en fait partie) : nom, nombre
+    in property <[GroupRow]> groups;
     in property <string> sel-info;
     in property <bool> has-selection;
     in property <CueFxView> cue;
@@ -128,6 +137,17 @@ export component LightingPage inherits Rectangle {
                         spacing: 6px;
                         Rectangle { height: 6px; }
                         Section { text: @tr("PROJECTEUR CHOISI"); }
+                        Label { text: @tr("Groupes (clic : il en fait partie ou non)"); }
+                        Flickable {
+                            height: 28px;
+                            content-width: groups-row.preferred-width;
+                            groups-row := HorizontalLayout {
+                                spacing: 3px;
+                                for g in root.groups: ToolButton { text: g.name + " (" + g.count + ")"; height: 24px; active: g.on; clicked => { root.light-edit("group_toggle", g.id); } }
+                                ToolButton { text: @tr("+ Groupe…"); height: 24px; tip: @tr("Nouveau groupe avec ce projecteur (« Face », « Contre »…) : les cues peuvent viser le groupe"); clicked => { root.light-edit("group_new", ""); } }
+                            }
+                        }
+                        ToolButton { text: @tr("Patch en série…"); tip: @tr("Copies de ce projecteur à la suite (nombre et écart entre les adresses), comme le « offset & gap » de Blackout"); clicked => { root.light-edit("series", ""); } }
                         Text { text: root.sel-info; color: Theme.text; font-size: Theme.small; wrap: word-wrap; }
                         HorizontalLayout {
                             spacing: 4px;

@@ -49,6 +49,61 @@ pub fn owners(show: &Show, universe: u16) -> Vec<i32> {
     out
 }
 
+/// Patch en série (« offset & gap » de Blackout) : `spec` = « nombre écart » ; les copies du
+/// projecteur `id` sont posées à la suite, `écart` canaux libres entre deux, sans sortir de
+/// l'univers ; elles rejoignent les groupes du modèle.
+pub fn patch_series(show: &mut Show, id: &str, spec: &str) {
+    let mut it = spec.split_whitespace().filter_map(|x| x.parse::<usize>().ok());
+    let (count, gap) = (it.next().unwrap_or(0).min(64), it.next().unwrap_or(0).min(256));
+    let Some(model) = show.fixtures.iter().find(|f| f.id == id).cloned() else { return };
+    let width = footprint(show, &model);
+    let base = model.name.trim_end_matches(|c: char| c.is_ascii_digit() || c == ' ').to_string();
+    // numérotation à la suite des projecteurs de même nom (« Lyre 5 » après « Lyre 4 »)
+    let mut number = show.fixtures.iter().filter_map(|f| f.name.strip_prefix(base.as_str()).and_then(|r| r.trim().parse::<usize>().ok())).max().unwrap_or(1);
+    let universe = model.universe.unwrap_or(show.dmx.universe);
+    // canaux déjà pris dans l'univers : les copies se posent à côté, jamais dessus
+    let mut taken: Vec<(usize, usize)> = show
+        .fixtures
+        .iter()
+        .filter(|f| f.universe.unwrap_or(show.dmx.universe) == universe)
+        .map(|f| (f.address as usize, f.address as usize + footprint(show, f) - 1))
+        .collect();
+    let mut address = model.address as usize;
+    let mut added = Vec::new();
+    for _ in 0..count {
+        address += width + gap;
+        while let Some(&(_, end)) = taken.iter().find(|(a, b)| address <= *b && *a <= address + width - 1) {
+            address = end + 1 + gap;
+        }
+        if address + width > 513 {
+            break;
+        }
+        taken.push((address, address + width - 1));
+        number += 1;
+        let k = number - 2;
+        let mut f = model.clone();
+        let mut n = show.fixtures.len() + added.len() + 1;
+        let new_id = loop {
+            let candidate = format!("{}-{n}", model.id);
+            if !show.fixtures.iter().any(|x| x.id == candidate) && !added.iter().any(|x: &FixturePatch| x.id == candidate) {
+                break candidate;
+            }
+            n += 1;
+        };
+        f.id = new_id;
+        f.name = format!("{base} {}", k + 2);
+        f.address = address as u16;
+        f.position = model.position.map(|[x, y]| [(x + 0.08 * (k + 1) as f64).min(1.0), y]);
+        added.push(f);
+    }
+    for g in &mut show.groups {
+        if g.fixtures.iter().any(|f| f == id) {
+            g.fixtures.extend(added.iter().map(|f| f.id.clone()));
+        }
+    }
+    show.fixtures.extend(added);
+}
+
 /// Conflits d'adresses du patch : projecteurs dont les canaux se chevauchent (texte de l'alerte,
 /// vide s'il n'y en a pas).
 pub fn conflicts(show: &Show) -> String {
@@ -199,6 +254,13 @@ pub fn refresh(app: &AppWindow, show: &Show) {
         app.set_light_palette(ModelRc::from(Rc::new(VecModel::from(palette))));
     });
     app.set_light_conflicts(conflicts(show).into());
+    let selected = ST.with(|st| st.borrow().selected.clone());
+    let groups: Vec<crate::GroupRow> = show
+        .groups
+        .iter()
+        .map(|g| crate::GroupRow { id: g.id.as_str().into(), name: g.name.as_str().into(), count: g.fixtures.len() as i32, on: g.fixtures.contains(&selected) })
+        .collect();
+    app.set_light_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
     refresh_cue(app, show);
 }
 
@@ -396,7 +458,26 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
             ST.with(|st| st.borrow_mut().selected = new_id);
             show_view::with_current(|show| refresh(app, show));
         }
-        "delete" => show_view::edit_pub(app, link, |show| show.fixtures.retain(|f| f.id != selected)),
+        "delete" => show_view::edit_pub(app, link, |show| {
+            show.fixtures.retain(|f| f.id != selected);
+            for g in &mut show.groups {
+                g.fixtures.retain(|f| *f != selected);
+            }
+        }),
+        "group_toggle" => {
+            let group = arg.to_string();
+            show_view::edit_pub(app, link, |show| {
+                if let Some(g) = show.groups.iter_mut().find(|g| g.id == group) {
+                    if let Some(i) = g.fixtures.iter().position(|f| *f == selected) {
+                        g.fixtures.remove(i);
+                    } else if !selected.is_empty() {
+                        g.fixtures.push(selected.clone());
+                    }
+                }
+            });
+        }
+        "group_new" => crate::ask_name(app, "new_group", &selected, &"Nom du groupe".into(), "Face"),
+        "series" if !selected.is_empty() => crate::ask_name(app, "series", &selected, &"Patch en série : nombre de copies, puis écart entre les adresses".into(), "4 0"),
         "address" => {
             let d: i32 = arg.parse().unwrap_or(0);
             with_selected(&|f, _| f.address = (f.address as i32 + d).clamp(1, 512) as u16);
@@ -547,6 +628,30 @@ pub fn dragging() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Patch en série : copies à la suite avec l'écart demandé, sans conflit, dans les groupes.
+    #[test]
+    fn series_patch_with_offset_and_gap() {
+        let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        let model = show.fixtures.iter().find(|f| f.id == "lyre1").cloned().expect("lyre1");
+        show.groups.push(arklight_live_protocol::show::FixtureGroup { id: "g".into(), name: "Lyres".into(), fixtures: vec!["lyre1".into()] });
+        show.fixtures.retain(|f| !f.id.starts_with("lyre") || f.id == "lyre1");
+        let n = show.fixtures.len();
+        patch_series(&mut show, "lyre1", "3 2");
+        assert_eq!(show.fixtures.len(), n + 3);
+        let w = footprint(&show, &model);
+        let added: Vec<u16> = show.fixtures[n..].iter().map(|f| f.address).collect();
+        assert_eq!(added, vec![model.address + (w + 2) as u16, model.address + 2 * (w + 2) as u16, model.address + 3 * (w + 2) as u16]);
+        assert_eq!(show.groups[0].fixtures.len(), 4, "les copies rejoignent le groupe");
+        assert_eq!(conflicts(&show), "");
+        // patch déjà occupé : les copies se posent à côté, numérotées à la suite
+        let mut full: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        let n = full.fixtures.len();
+        patch_series(&mut full, "lyre1", "2 0");
+        assert_eq!(conflicts(&full), "", "aucun conflit");
+        let names: Vec<&str> = full.fixtures[n..].iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, vec!["Lyre 5", "Lyre 6"]);
+    }
 
     /// Conflits : deux projecteurs sur les mêmes canaux du même univers, signalés et marqués.
     #[test]

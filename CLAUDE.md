@@ -268,6 +268,9 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   Entrée / Sortie sur les images du moteur, réglages précis de la tranche.
 - Un pattern par clip (décision du 02/12) : `VideoClip::rhythm`, `LightCue::rhythm`, `Pattern::owner`,
   `Show::ensure_rhythms` appelé à chaque modification ; le moteur multiplie opacité / intensité.
+- Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
+  patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
+  instance unique (`arkane-common::single`).
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

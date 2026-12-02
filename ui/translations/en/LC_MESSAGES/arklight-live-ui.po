@@ -2050,3 +2050,36 @@ msgstr "Values being sent right now. Click: the fixture of this channel."
 
 msgid "Tire un projecteur pour le placer."
 msgstr "Drag a fixture to place it."
+
+msgid "Groupes (clic : il en fait partie ou non)"
+msgstr "Groups (click: whether it belongs or not)"
+
+msgid "+ Groupe…"
+msgstr "+ Group…"
+
+msgid "Nouveau groupe avec ce projecteur (« Face », « Contre »…) : les cues peuvent viser le groupe"
+msgstr "New group with this fixture (\"Front\", \"Back\"…): cues can target the group"
+
+msgid "Patch en série…"
+msgstr "Patch in series…"
+
+msgid "Copies de ce projecteur à la suite (nombre et écart entre les adresses), comme le « offset & gap » de Blackout"
+msgstr "Copies of this fixture in a row (count and gap between addresses), like Blackout's \"offset & gap\""
+
+msgid "Groupes"
+msgstr "Groups"
+
+msgid "Groupe « {} » ({}) : visé ou non par la cue"
+msgstr "Group \"{}\" ({}): targeted by the cue or not"
+
+msgid "Palettes"
+msgstr "Palettes"
+
+msgid "Appliquer « {} »"
+msgstr "Apply \"{}\""
+
+msgid "Supprimer la palette"
+msgstr "Delete the palette"
+
+msgid "Enregistre la couleur de cette cue comme palette (favori)"
+msgstr "Saves this cue's colour as a palette (favourite)"

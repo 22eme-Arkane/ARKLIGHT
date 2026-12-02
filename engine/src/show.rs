@@ -266,6 +266,13 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
     let targets_of = |fixtures: &[String]| -> Vec<usize> {
         if fixtures.is_empty() { (0..patches.len()).collect() } else { fixtures.iter().filter_map(|id| patch_index.get(id).copied()).collect() }
     };
+    // cue : ses projecteurs et ceux de ses groupes (aucun : tous)
+    let cue_targets = |cue: &LightCue| -> Vec<usize> {
+        match cue.target_ids(&show) {
+            None => (0..patches.len()).collect(),
+            Some(ids) => ids.iter().filter_map(|id| patch_index.get(id).copied()).collect(),
+        }
+    };
     // ouvre un média (une seule fois par média et tempo d'origine)
     let canvas = show.mapping.canvas;
     let mut open = |v: &arklight_live_protocol::show::VideoClip, track: &str, warnings: &mut Vec<String>| -> Option<Arc<Clip>> {
@@ -341,7 +348,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                 light_tracks.push(ti);
                 for c in &track.clips {
                     match &c.content {
-                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: targets_of(&cue.fixtures), rhythm: rhythm_of(&show, &cue.rhythm) }),
+                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: cue_targets(cue), rhythm: rhythm_of(&show, &cue.rhythm) }),
                         ClipContent::Pattern(r) => {
                             if let Some(p) = show.patterns.iter().find(|p| p.id == r.pattern) {
                                 let targets = p.rows.iter().map(|row| targets_of(&row.fixtures)).collect();
@@ -369,7 +376,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                 Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), rhythm: rhythm_of(&show, &v.rhythm) },
                 None => PreparedSlot::Nothing,
             },
-            ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: targets_of(&cue.fixtures), rhythm: rhythm_of(&show, &cue.rhythm) },
+            ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: cue_targets(cue), rhythm: rhythm_of(&show, &cue.rhythm) },
             ClipContent::Pattern(r) => match show.patterns.iter().find(|p| p.id == r.pattern) {
                 Some(p) => PreparedSlot::Pattern { pattern: p.clone(), targets: p.rows.iter().map(|row| targets_of(&row.fixtures)).collect() },
                 None => PreparedSlot::Nothing,
@@ -780,7 +787,7 @@ mod tests {
             id: format!("q{start}"),
             start,
             length,
-            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }),
+            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }),
         }
     }
 

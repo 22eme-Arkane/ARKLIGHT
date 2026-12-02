@@ -13,9 +13,9 @@ import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
-import { LightingPage, FixtureRow, CueFxView } from "lighting.slint";
+import { GroupRow, LightingPage, FixtureRow, CueFxView } from "lighting.slint";
 import { ProjectsPage, ProjectCard } from "projects.slint";
-import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, MonitorRow } from "panels.slint";
+import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { OutputsSections, Card } from "outputs.slint";
@@ -359,6 +359,8 @@ export component AppWindow inherits Window {
     in-out property <int> bin-selected: -1;
     in property <InspectorView> inspector-view;
     in property <[InspFixture]> insp-fixtures;
+    in property <[InspFixture]> insp-groups;
+    in property <[InspPalette]> insp-palettes;
     pure callback media-drag-data(string) -> data-transfer;
     callback bin-menu(string, string);
     /// chutiers : sélection multiple (clic, Ctrl, Maj, lasso), effets glissés
@@ -704,6 +706,7 @@ export component AppWindow inherits Window {
     in property <[int]> dmx-owners;
     in property <string> dmx-hover;
     in property <string> light-conflicts;
+    in property <[GroupRow]> light-groups;
     callback dmx-pick(int);
     /// mapping : zone du canvas et fondus de bords de la tranche choisie
     in property <[float]> map-sel-src: [0, 0, 1, 1];
@@ -940,6 +943,7 @@ export component AppWindow inherits Window {
             }
             if root.current-page == "light": LightingPage {
                 fixtures: root.light-fixtures;
+                groups: root.light-groups;
                 sel-info: root.light-sel-info;
                 has-selection: root.light-has-selection;
                 cue: root.light-cue;
@@ -1248,6 +1252,8 @@ export component AppWindow inherits Window {
                     panel-width: root.insp-width;
                     view: root.inspector-view;
                     fixtures: root.insp-fixtures;
+                    groups: root.insp-groups;
+                    palettes: root.insp-palettes;
                     edit(f, v) => { root.insp-edit(f, v); }
                     drop-data(d) => { root.insp-drop(d); }
                     close => { root.command("view.inspector"); }

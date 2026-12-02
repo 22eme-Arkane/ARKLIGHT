@@ -21,6 +21,12 @@ pub struct Show {
     /// projecteurs patchés
     #[serde(default)]
     pub fixtures: Vec<FixturePatch>,
+    /// groupes de projecteurs (« Face », « Contre »…), visés par les cues comme Blackout
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<FixtureGroup>,
+    /// palettes (favoris) : couleurs enregistrées, reprises par les cues
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub palettes: Vec<Palette>,
     /// projecteurs définis dans le show (lyres, matrices…), patchés comme `show:<id>`
     #[serde(default)]
     pub fixture_types: Vec<crate::lighting::FixtureDef>,
@@ -866,6 +872,47 @@ pub struct LightCue {
     /// rythme propre (identifiant d'un pattern) : l'intensité suit ses pas
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rhythm: Option<String>,
+    /// groupes visés (en plus de `fixtures`)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
+}
+
+impl LightCue {
+    /// Projecteurs visés : ceux de la cue et ceux de ses groupes, sans doublon ; `None` : tous.
+    pub fn target_ids(&self, show: &Show) -> Option<Vec<String>> {
+        if self.fixtures.is_empty() && self.groups.is_empty() {
+            return None;
+        }
+        let mut ids = self.fixtures.clone();
+        for g in self.groups.iter().filter_map(|g| show.groups.iter().find(|x| &x.id == g)) {
+            for f in &g.fixtures {
+                if !ids.contains(f) {
+                    ids.push(f.clone());
+                }
+            }
+        }
+        Some(ids)
+    }
+}
+
+/// Groupe de projecteurs, visé par les cues.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FixtureGroup {
+    pub id: String,
+    pub name: String,
+    /// projecteurs du groupe (identifiants du patch)
+    #[serde(default)]
+    pub fixtures: Vec<String>,
+}
+
+/// Palette (favori) : une couleur enregistrée, appliquée d'un clic à une cue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Palette {
+    pub id: String,
+    pub name: String,
+    pub color: [f64; 3],
+    #[serde(default)]
+    pub tone: CueTone,
 }
 
 /// Un canal du mode DMX d'un projecteur de la bibliothèque, imposé par une cue.
@@ -1043,6 +1090,8 @@ impl Show {
                 track("A1", TrackKind::Audio, "Audio de référence"),
             ],
             fixtures: vec![FixturePatch { id: "par1".into(), name: "PAR face".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 1, ..Default::default() }],
+            groups: Vec::new(),
+            palettes: Vec::new(),
             fixture_types: Vec::new(),
             markers: Vec::new(),
             patterns: Vec::new(),
@@ -1235,7 +1284,7 @@ impl Show {
                 id: "q1".into(),
                 start: 0.0,
                 length: LONG,
-                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }),
+                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }),
             });
         }
         show
@@ -1487,6 +1536,21 @@ mod tests {
 
     /// Un pattern par clip : créé avec lui, dupliqué pour une copie, retiré avec lui ; il règle
     /// l'opacité ou l'intensité (tous les pas allumés : aucun effet).
+    /// Groupes : une cue vise ses projecteurs et ceux de ses groupes ; rien : tous.
+    #[test]
+    fn cue_targets_its_groups() {
+        let mut show = Show::empty("t");
+        show.groups.push(FixtureGroup { id: "g1".into(), name: "Face".into(), fixtures: vec!["a".into(), "b".into()] });
+        let mut q: LightCue = serde_json::from_str(r#"{"name":"q","color":[1,1,1],"intensity":1,"effect":{"type":"static"}}"#).unwrap();
+        assert_eq!(q.target_ids(&show), None, "tous");
+        q.groups.push("g1".into());
+        q.fixtures.push("b".into());
+        q.fixtures.push("c".into());
+        assert_eq!(q.target_ids(&show), Some(vec!["b".into(), "c".into(), "a".into()]));
+        let json = serde_json::to_string(&show).unwrap();
+        assert!(json.contains("\"groups\""));
+    }
+
     #[test]
     fn one_rhythm_per_clip() {
         let mut show = Show::demo(Some("a.mov"), 120.0);
@@ -1563,7 +1627,7 @@ mod tests {
     fn live_grid_validation() {
         let mut show = Show::empty("t");
         show.scenes.push(Scene { id: "s1".into(), name: "Intro".into() });
-        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None });
+        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() });
         show.live.push(LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue.clone() });
         assert!(show.validate().is_empty(), "{:?}", show.validate());
         assert_eq!(show.fresh_id("g"), "g2");

@@ -44,6 +44,13 @@ export struct InspFixture {
     on: bool,
 }
 
+/// Palette (favori) : une couleur enregistrée.
+export struct InspPalette {
+    id: string,
+    name: string,
+    color: color,
+}
+
 /// Un canal du mode DMX des projecteurs d'une cue (réglages propres : zoom, effet…).
 export struct InspChannel {
     index: int,
@@ -574,6 +581,9 @@ export component VideoClipSettings inherits VerticalLayout {
 export component Inspector inherits Rectangle {
     in property <InspectorView> view;
     in property <[InspFixture]> fixtures;
+    /// groupes du show (`on` : visé par la cue) et palettes (favoris)
+    in property <[InspFixture]> groups;
+    in property <[InspPalette]> palettes;
     callback edit(string, string);
     callback close;
     /// données lâchées (un effet du panneau Effets)
@@ -692,6 +702,15 @@ export component Inspector inherits Rectangle {
                         Rectangle { horizontal-stretch: 1; }
                         ToolButton { text: @tr("Tous"); height: 22px; active: root.view.all-fixtures; tip: @tr("La cue vise tous les projecteurs du patch"); clicked => { root.edit("all_fixtures", ""); } }
                     }
+                    if root.groups.length > 0: Text { text: @tr("Groupes"); color: Theme.muted; font-size: Theme.small; }
+                    if root.groups.length > 0: Flickable {
+                        height: 28px;
+                        content-width: group-row.preferred-width;
+                        group-row := HorizontalLayout {
+                            spacing: 3px;
+                            for g in root.groups: ToolButton { text: g.name; height: 24px; active: g.on; tip: @tr("Groupe « {} » ({}) : visé ou non par la cue", g.name, g.info); clicked => { root.edit("group", g.id); } }
+                        }
+                    }
                     if root.fixtures.length == 0: Text { text: @tr("Aucun projecteur : panneau Projecteurs ou page Lumière pour en ajouter."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
                     for f in root.fixtures: Rectangle {
                         height: 40px;
@@ -724,6 +743,28 @@ export component Inspector inherits Rectangle {
                     }
 
                     Section { text: @tr("COULEUR"); }
+                    // palettes (favoris) : un clic applique la couleur ; « + » enregistre celle de la cue
+                    HorizontalLayout {
+                        spacing: 4px;
+                        Text { text: @tr("Palettes"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                        for pal in root.palettes: Rectangle {
+                            width: 22px;
+                            height: 22px;
+                            border-radius: 3px;
+                            background: pal.color;
+                            border-width: 1px;
+                            border-color: Theme.line-bright;
+                            TouchArea { clicked => { root.edit("palette_apply", pal.id); } }
+                            ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: @tr("Appliquer « {} »", pal.name); activated => { root.edit("palette_apply", pal.id); } }
+                                    MenuItem { title: @tr("Supprimer la palette"); activated => { root.edit("palette_delete", pal.id); } }
+                                }
+                            }
+                        }
+                        ToolButton { text: "+"; height: 22px; tip: @tr("Enregistre la couleur de cette cue comme palette (favori)"); clicked => { root.edit("palette_save", ""); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
                     HorizontalLayout {
                         spacing: 3px;
                         for m in [{ key: "white", label: @tr("Blanc (K)"), tip: @tr("Température de couleur en Kelvin et vert / magenta, comme sur un projecteur cinéma") }, { key: "hsi", label: @tr("Teinte"), tip: @tr("Teinte et saturation mélangées au blanc") }, { key: "rgb", label: @tr("RVB"), tip: @tr("Couleur RVB choisie dans la palette") }]: ToolButton { text: m.label; tip: m.tip; height: 26px; active: root.view.color-mode == m.key; clicked => { root.edit("color_mode", m.key); } }

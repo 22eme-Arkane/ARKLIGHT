@@ -537,7 +537,7 @@ pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), St
                 id,
                 start: playhead.floor(),
                 length: bar,
-                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }),
+                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }),
             });
         }
     });
@@ -1590,7 +1590,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         "cue" => {
             let n = CURRENT.with(|c| c.borrow().as_ref().map(|s| s.live.len()).unwrap_or(0));
             let color = CUE_COLORS[(n + 1) % CUE_COLORS.len()];
-            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None })
+            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() })
         }
         "pattern" => {
             let Some(p) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.first().map(|p| p.id.clone()))) else { return Err("aucun pattern (page Séquenceur)".into()) };
@@ -1653,6 +1653,31 @@ pub fn delete_track(app: &AppWindow, link: &EngineLink, id: &str) {
 pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &str) {
     let name = name.to_string();
     edit(app, link, |show| match kind {
+        // palette : la couleur de la cue (« piste<tab>clip ») enregistrée sous ce nom
+        "new_palette" => {
+            let (track, clip) = arg.split_once('\t').unwrap_or((arg, ""));
+            let found = show.track(track).and_then(|t| t.clips.iter().find(|c| c.id == clip)).and_then(|c| match &c.content {
+                ClipContent::Light(q) => Some((q.color, q.tone)),
+                _ => None,
+            });
+            if let Some((color, tone)) = found {
+                let id = show.fresh_id("pal");
+                show.palettes.push(arklight_live_protocol::show::Palette { id, name, color, tone });
+            }
+        }
+        // groupe : créé avec le projecteur choisi (page Lumière)
+        "new_group" => {
+            let id = show.fresh_id("grp");
+            let fixtures = if arg.is_empty() { Vec::new() } else { vec![arg.to_string()] };
+            show.groups.push(arklight_live_protocol::show::FixtureGroup { id, name, fixtures });
+        }
+        "group" => {
+            if let Some(g) = show.groups.iter_mut().find(|g| g.id == arg) {
+                g.name = name;
+            }
+        }
+        // patch en série : « nombre écart » copies du projecteur choisi, à la suite
+        "series" => crate::lighting_view::patch_series(show, arg, &name),
         "track" => {
             if let Some(t) = show.track_mut(arg) {
                 t.name = name;
@@ -1696,7 +1721,7 @@ mod cue_label_tests {
     }
 
     fn cue(name: &str, fixtures: &[&str]) -> LightCue {
-        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None }
+        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }
     }
 
     #[test]

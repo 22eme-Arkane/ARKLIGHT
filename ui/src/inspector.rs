@@ -156,7 +156,7 @@ pub fn place_fixture_cue(app: &AppWindow, link: &EngineLink, track: &str, fixtur
             id: id.clone(),
             start: (beat.max(0.0) / bar).floor() * bar,
             length: 4.0 * bar,
-            content: ClipContent::Light(LightCue { name: String::new(), fixtures: vec![fixture.to_string()], color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: arklight_live_protocol::show::CueTone { mode: ColorMode::White, ..Default::default() }, channels: Vec::new(), rhythm: None }),
+            content: ClipContent::Light(LightCue { name: String::new(), fixtures: vec![fixture.to_string()], color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: arklight_live_protocol::show::CueTone { mode: ColorMode::White, ..Default::default() }, channels: Vec::new(), rhythm: None, groups: Vec::new() }),
         });
         new_id = id;
     });
@@ -321,7 +321,7 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                             id: f.id.as_str().into(),
                             name: f.name.as_str().into(),
                             info: format!("univ. {} · adr. {} · {kind}", f.universe.unwrap_or(show.dmx.universe), f.address).into(),
-                            on: q.fixtures.is_empty() || q.fixtures.contains(&f.id),
+                            on: q.target_ids(show).is_none_or(|ids| ids.contains(&f.id)),
                         }
                     })
                     .collect();
@@ -336,6 +336,19 @@ pub fn inspect(app: &AppWindow, show: &Show) {
             }
         }
     }
+    // groupes du show (visés ou non par la cue) et palettes
+    let cue = clip.and_then(|c| match &c.content {
+        ClipContent::Light(q) => Some(q),
+        _ => None,
+    });
+    let groups: Vec<InspFixture> = show
+        .groups
+        .iter()
+        .map(|g| InspFixture { id: g.id.as_str().into(), name: g.name.as_str().into(), info: format!("{} projecteur(s)", g.fixtures.len()).into(), on: cue.is_some_and(|q| q.groups.contains(&g.id)) })
+        .collect();
+    let palettes: Vec<crate::InspPalette> = show.palettes.iter().map(|p| crate::InspPalette { id: p.id.as_str().into(), name: p.name.as_str().into(), color: rgb(p.color) }).collect();
+    app.set_insp_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
+    app.set_insp_palettes(ModelRc::from(Rc::new(VecModel::from(palettes))));
     app.set_inspector_view(v);
     app.set_insp_fixtures(ModelRc::from(Rc::new(VecModel::from(fixtures))));
 }
@@ -360,6 +373,15 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
         return;
     }
     let (track, id) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
+    if field == "palette_save" {
+        crate::ask_name(app, "new_palette", &format!("{track}\t{id}"), &"Nom de la palette".into(), "Palette");
+        return;
+    }
+    if field == "palette_delete" {
+        let value = value.to_string();
+        show_view::edit_pub(app, link, |show| show.palettes.retain(|p| p.id != value));
+        return;
+    }
     if field == "open_rhythm" {
         show_view::open_rhythm(app, link, |s| {
             s.track(&track).and_then(|t| t.clips.iter().find(|c| c.id == id)).and_then(|c| match &c.content {
@@ -374,6 +396,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
     let bar = app.get_beats_per_bar().max(1) as f64;
     show_view::edit_pub(app, link, |show| {
         let fixture_ids: Vec<String> = show.fixtures.iter().map(|f| f.id.clone()).collect();
+        let palettes = show.palettes.clone();
         let Some(c) = show.track_mut(&track).and_then(|t| t.clips.iter_mut().find(|c| c.id == id)) else { return };
         match &mut c.content {
             ClipContent::Video(vc) => match (field, num) {
@@ -462,10 +485,26 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
                         q.fx.audio = band;
                     }
                 }
-                ("all_fixtures", _) => q.fixtures.clear(),
+                ("all_fixtures", _) => {
+                    q.fixtures.clear();
+                    q.groups.clear();
+                }
+                ("group", _) => {
+                    if let Some(i) = q.groups.iter().position(|g| g == value) {
+                        q.groups.remove(i);
+                    } else {
+                        q.groups.push(value.to_string());
+                    }
+                }
+                ("palette_apply", _) => {
+                    if let Some(p) = palettes.iter().find(|p| p.id == value) {
+                        q.color = p.color;
+                        q.tone = p.tone;
+                    }
+                }
                 ("fixture", _) => {
-                    // « tous » (liste vide) : on part de tous, puis on bascule celui-là
-                    let mut set: Vec<String> = if q.fixtures.is_empty() { fixture_ids.clone() } else { q.fixtures.clone() };
+                    // « tous » (rien de visé) : on part de tous, puis on bascule celui-là
+                    let mut set: Vec<String> = if q.fixtures.is_empty() && q.groups.is_empty() { fixture_ids.clone() } else { q.fixtures.clone() };
                     if let Some(i) = set.iter().position(|f| f == value) {
                         set.remove(i);
                     } else {

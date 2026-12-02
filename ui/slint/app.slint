@@ -713,6 +713,8 @@ export component AppWindow inherits Window {
     in property <string> light-conflicts;
     in property <[GroupRow]> light-groups;
     callback dmx-pick(int);
+    in property <string> light-command-result;
+    callback light-command(string);
     /// mapping : zone du canvas et fondus de bords de la tranche choisie
     in property <[float]> map-sel-src: [0, 0, 1, 1];
     in property <[float]> map-sel-blends: [0, 0, 0, 0];
@@ -963,6 +965,8 @@ export component AppWindow inherits Window {
                 dmx-hover: root.dmx-hover;
                 conflicts: root.light-conflicts;
                 dmx-pick(i) => { root.dmx-pick(i); }
+                command-result: root.light-command-result;
+                command(t) => { root.light-command(t); }
                 plan-press(x, y) => { root.light-plan-press(x, y); }
                 plan-move(x, y) => { root.light-plan-move(x, y); }
                 plan-release => { root.light-plan-release(); }

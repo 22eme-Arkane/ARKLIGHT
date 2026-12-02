@@ -271,6 +271,9 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).
+- Ligne de commande lumière façon Blackout (page Lumière, `lighting_view::parse_command`) : « 1 thru 4 @ 50 »,
+  groupes et projecteurs par leur nom, couleurs nommées ou `#hex`, « effacer », « enregistrer » (cue à la tête
+  de lecture) ; programmeur du moteur (`set_programmer` / `clear_programmer`, appliqué par `dmx.rs` après le show).
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

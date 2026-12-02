@@ -34,7 +34,17 @@ pub struct TransportSnapshot {
     pub blackout: bool,
 }
 
+/// Réglage du programmeur pour un projecteur (ligne de commande lumière).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProgEntry {
+    pub id: String,
+    pub level: Option<f64>,
+    pub color: Option<[f64; 3]>,
+}
+
 pub struct Shared {
+    /// programmeur : projecteurs réglés à la main, par-dessus le show
+    pub programmer: Mutex<Vec<ProgEntry>>,
     pub started: Instant,
     pub transport: Mutex<Transport>,
     pub dmx: Mutex<DmxState>,
@@ -85,6 +95,7 @@ impl Shared {
     pub fn new(bpm: f64) -> Self {
         Self {
             started: Instant::now(),
+            programmer: Mutex::new(Vec::new()),
             transport: Mutex::new(Transport { clock: Clock::new(bpm), tap: TapTempo::default(), blackout: false, source: ClockSource::Internal }),
             dmx: Mutex::new(DmxState::default()),
             video: Mutex::new(VideoState::default()),

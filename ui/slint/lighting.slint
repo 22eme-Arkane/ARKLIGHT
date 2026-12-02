@@ -3,7 +3,7 @@
 // réglages avancés du cue choisi (effets répartis, couleur de la vidéo, mouvements des lyres),
 // palette extraite de la vidéo et harmonies de couleurs.
 
-import { Theme, ToolButton } from "theme.slint";
+import { Theme, ToolButton, Keys } from "theme.slint";
 
 export struct GroupRow {
     id: string,
@@ -77,6 +77,9 @@ export component LightingPage inherits Rectangle {
     in property <string> dmx-hover;
     in property <string> conflicts;
     callback dmx-pick(int);
+    /// ligne de commande lumière (« 1 thru 4 @ 50 », « Face @ 80 rouge », « effacer », « enregistrer »)
+    in property <string> command-result;
+    callback command(string);
     callback plan-press(float, float);
     callback plan-move(float, float);
     callback plan-release();
@@ -204,6 +207,30 @@ export component LightingPage inherits Rectangle {
                 VerticalLayout { alignment: center; ToolButton { text: @tr("Moniteur DMX"); active: root.dmx-view; tip: @tr("Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"); clicked => { root.dmx-view = true; } } }
                 Label { text: root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
             }
+            // ligne de commande, comme sur une console
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "▶"; color: Theme.accent; vertical-alignment: center; }
+                Rectangle {
+                    height: 30px;
+                    horizontal-stretch: 1;
+                    border-radius: Theme.radius;
+                    border-width: 1px;
+                    border-color: cmd.has-focus ? Theme.accent : Theme.line-bright;
+                    background: Theme.panel-2;
+                    cmd := TextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                        font-family: Theme.mono;
+                        changed has-focus => { Keys.typing = self.has-focus; }
+                        accepted => { root.command(self.text); self.text = ""; }
+                    }
+                    if cmd.text == "" && !cmd.has-focus: Text { x: 8px; text: @tr("Commande : 1 thru 4 @ 50 · Face @ 80 rouge · tous @ 0 · effacer · enregistrer"); color: Theme.dim; font-size: Theme.small; vertical-alignment: center; }
+                }
+            }
+            if root.command-result != "": Text { text: root.command-result; color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
             // conflits d'adresses : deux projecteurs sur les mêmes canaux
             if root.conflicts != "": Rectangle {
                 border-radius: Theme.radius;

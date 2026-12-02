@@ -324,8 +324,10 @@ pub fn run(shared: &Arc<Shared>) {
             data.fill(0);
         }
         if !t.playing && t.beats == 0.0 {
-            // arrêt complet : noir
+            // arrêt complet : noir (état des projecteurs remis à zéro, sans réallouer)
             last_beat = None;
+            looks.clear();
+            looks.resize(show.patches.len(), FixtureLook::OFF);
         } else {
             // En lecture, la première trame d'un nouveau temps est calculée au début exact du
             // temps : un flash n'est jamais manqué. En pause, la position ne bouge pas : la
@@ -354,6 +356,37 @@ pub fn run(shared: &Arc<Shared>) {
             }
         }
 
+        // programmeur (ligne de commande lumière) : par-dessus le show, même à l'arrêt, comme
+        // sur une console ; le noir général l'emporte
+        if let Ok(prog) = shared.programmer.try_lock()
+            && !prog.is_empty()
+        {
+            let stopped = !t.playing && t.beats == 0.0;
+            for (i, patch) in show.patches.iter().enumerate() {
+                let Some(e) = prog.iter().find(|e| e.id == patch.id) else { continue };
+                let mut l = if stopped { FixtureLook::OFF } else { looks.get(i).copied().unwrap_or(FixtureLook::OFF) };
+                if let Some(v) = e.level {
+                    l.level = v;
+                }
+                if let Some(c) = e.color {
+                    l.color = c;
+                    l.tone = None;
+                    l.mapped = false;
+                }
+                if t.blackout {
+                    l.level = 0.0;
+                }
+                level = f64::max(level, l.level);
+                let px: &[[f64; 3]] = if stopped || e.color.is_some() { &[] } else { show.pixels_of(i, &pixels) };
+                if let Some((_, data)) = universes.iter_mut().find(|(u, _)| *u == patch.universe) {
+                    patch.write_look(&l, px, data);
+                }
+                // le plan et le simulateur montrent aussi le programmeur
+                if let Some(x) = looks.get_mut(i) {
+                    *x = l;
+                }
+            }
+        }
         // univers d'un autre logiciel (entrée Art-Net) : fusion HTP
         shared.merge_artnet_in(&mut universes);
         shared.store_dmx_frames(&universes);

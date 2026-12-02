@@ -174,6 +174,26 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
                 Master::Crossfade => live.snap.masters.crossfade = v,
             }
         }
+        Action::SetProgrammer { fixtures, level, color } => {
+            let clean = |v: f64| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+            let mut prog = lock(&shared.programmer);
+            for id in fixtures.iter().take(4096) {
+                let i = match prog.iter().position(|e| &e.id == id) {
+                    Some(i) => i,
+                    None => {
+                        prog.push(crate::shared::ProgEntry { id: id.clone(), level: None, color: None });
+                        prog.len() - 1
+                    }
+                };
+                if let Some(l) = level {
+                    prog[i].level = Some(clean(*l));
+                }
+                if let Some(c) = color {
+                    prog[i].color = Some(c.map(clean));
+                }
+            }
+        }
+        Action::ClearProgrammer => lock(&shared.programmer).clear(),
         Action::SetTrackLevel { track, value } => {
             let v = if value.is_finite() { value.clamp(0.0, 1.0) } else { 1.0 };
             if let Some(i) = shared.prepared().show.tracks.iter().position(|t| &t.id == track).filter(|i| *i < crate::live::MAX_TRACKS) {
@@ -360,6 +380,18 @@ mod tests {
     }
 
     /// Console et MIDI : niveau d'une piste (gardé quand le show change), faders et boutons appris.
+    /// Programmeur : niveau et couleur imposés par-dessus le show, puis rendus.
+    #[test]
+    fn programmer_overrides_then_clears() {
+        let s = Shared::new(120.0);
+        apply(&s, &Action::SetProgrammer { fixtures: vec!["par1".into()], level: Some(0.5), color: None });
+        apply(&s, &Action::SetProgrammer { fixtures: vec!["par1".into()], level: None, color: Some([1.0, 0.0, 0.0]) });
+        let prog = lock(&s.programmer).clone();
+        assert_eq!(prog, vec![crate::shared::ProgEntry { id: "par1".into(), level: Some(0.5), color: Some([1.0, 0.0, 0.0]) }]);
+        apply(&s, &Action::ClearProgrammer);
+        assert!(lock(&s.programmer).is_empty());
+    }
+
     #[test]
     fn track_level_and_learned_controls() {
         let s = Shared::new(120.0);

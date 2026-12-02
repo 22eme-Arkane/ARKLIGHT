@@ -49,6 +49,204 @@ pub fn owners(show: &Show, universe: u16) -> Vec<i32> {
     out
 }
 
+/// Ligne de commande lumière, comme sur une console (Blackout) : choisir des projecteurs, régler
+/// leur niveau et leur couleur par-dessus le show (programmeur), l'effacer ou l'enregistrer en cue.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LightCommand {
+    Set { fixtures: Vec<String>, level: Option<f64>, color: Option<[f64; 3]> },
+    Clear,
+    Record,
+}
+
+/// Couleurs nommées de la ligne de commande.
+const NAMED_COLORS: [(&str, [f64; 3]); 14] = [
+    ("rouge", [1.0, 0.0, 0.0]),
+    ("red", [1.0, 0.0, 0.0]),
+    ("vert", [0.0, 1.0, 0.0]),
+    ("green", [0.0, 1.0, 0.0]),
+    ("bleu", [0.0, 0.0, 1.0]),
+    ("blue", [0.0, 0.0, 1.0]),
+    ("blanc", [1.0, 1.0, 1.0]),
+    ("white", [1.0, 1.0, 1.0]),
+    ("ambre", [1.0, 0.55, 0.1]),
+    ("orange", [1.0, 0.4, 0.0]),
+    ("jaune", [1.0, 0.85, 0.0]),
+    ("cyan", [0.0, 1.0, 1.0]),
+    ("magenta", [1.0, 0.0, 1.0]),
+    ("violet", [0.5, 0.0, 1.0]),
+];
+
+/// Lit une commande : « 1 thru 4 @ 50 », « 1+3 @ plein rouge », « Face @ 80 », « tous @ 0 »,
+/// « 2 > 5 bleu », « effacer », « enregistrer ». Les numéros sont ceux du patch (1 : le premier) ;
+/// un mot est un groupe ou un projecteur (son nom).
+pub fn parse_command(text: &str, show: &Show) -> Result<LightCommand, String> {
+    let lower = text.trim().to_lowercase();
+    match lower.as_str() {
+        "" => return Err("commande vide".into()),
+        "effacer" | "clear" | "clr" => return Ok(LightCommand::Clear),
+        "enregistrer" | "record" | "rec" => return Ok(LightCommand::Record),
+        _ => {}
+    }
+    // séparateurs collés : « 1>4@50 » → « 1 > 4 @ 50 »
+    let spaced = lower.replace('@', " @ ").replace('>', " > ").replace('+', " + ").replace(" à ", " @ ");
+    let tokens: Vec<&str> = spaced.split_whitespace().collect();
+    let mut fixtures: Vec<String> = Vec::new();
+    let mut level = None;
+    let mut color = None;
+    let mut i = 0;
+    let add = |id: &String, list: &mut Vec<String>| {
+        if !list.contains(id) {
+            list.push(id.clone());
+        }
+    };
+    while i < tokens.len() {
+        let tok = tokens[i];
+        if tok == "@" {
+            let v = tokens.get(i + 1).ok_or("niveau manquant après @")?;
+            level = Some(match *v {
+                "plein" | "full" | "ff" => 1.0,
+                "zéro" | "zero" | "off" => 0.0,
+                n => n.trim_end_matches('%').replace(',', ".").parse::<f64>().map_err(|_| format!("niveau « {n} » illisible"))?.clamp(0.0, 100.0) / 100.0,
+            });
+            i += 2;
+            continue;
+        }
+        if tok == "+" {
+            i += 1;
+            continue;
+        }
+        if let Some(c) = NAMED_COLORS.iter().find(|c| c.0 == tok) {
+            color = Some(c.1);
+            i += 1;
+            continue;
+        }
+        if let Some(hex) = tok.strip_prefix('#').filter(|h| h.len() == 6)
+            && let Ok(v) = u32::from_str_radix(hex, 16)
+        {
+            color = Some([((v >> 16) & 255) as f64 / 255.0, ((v >> 8) & 255) as f64 / 255.0, (v & 255) as f64 / 255.0]);
+            i += 1;
+            continue;
+        }
+        if matches!(tok, "tous" | "all" | "tout") {
+            for f in &show.fixtures {
+                add(&f.id, &mut fixtures);
+            }
+            i += 1;
+            continue;
+        }
+        if let Ok(a) = tok.parse::<usize>() {
+            // plage « a thru b » / « a > b »
+            let b = match tokens.get(i + 1) {
+                Some(&"thru") | Some(&">") | Some(&"à") | Some(&"a") => {
+                    let b = tokens.get(i + 2).and_then(|b| b.parse::<usize>().ok()).ok_or("fin de plage manquante")?;
+                    i += 3;
+                    b
+                }
+                _ => {
+                    i += 1;
+                    a
+                }
+            };
+            let (lo, hi) = (a.min(b), a.max(b));
+            for n in lo..=hi {
+                let f = show.fixtures.get(n.wrapping_sub(1)).ok_or(format!("pas de projecteur n° {n} (le patch en a {})", show.fixtures.len()))?;
+                add(&f.id, &mut fixtures);
+            }
+            continue;
+        }
+        // un ou plusieurs mots : groupe ou projecteur, par son nom (le plus long qui existe, pour
+        // « Lyre 1 » comme pour « Face »)
+        let end = (i + 1..=tokens.len()).rev().find(|&j| {
+            let name = tokens[i..j].join(" ");
+            show.groups.iter().any(|g| g.name.to_lowercase() == name) || show.fixtures.iter().any(|f| f.name.to_lowercase() == name)
+        });
+        let Some(j) = end else {
+            return Err(format!("« {tok} » : ni un groupe, ni un projecteur, ni une couleur"));
+        };
+        let name = tokens[i..j].join(" ");
+        if let Some(g) = show.groups.iter().find(|g| g.name.to_lowercase() == name) {
+            for id in &g.fixtures {
+                add(id, &mut fixtures);
+            }
+        } else if let Some(f) = show.fixtures.iter().find(|f| f.name.to_lowercase() == name) {
+            add(&f.id, &mut fixtures);
+        }
+        i = j;
+    }
+    if fixtures.is_empty() {
+        return Err("aucun projecteur choisi (ex. « 1 thru 4 @ 50 »)".into());
+    }
+    if level.is_none() && color.is_none() {
+        level = Some(1.0);
+    }
+    Ok(LightCommand::Set { fixtures, level, color })
+}
+
+thread_local! {
+    /// ce que contient le programmeur (pour « enregistrer ») : projecteur → (niveau, couleur)
+    static PROGRAMMER: RefCell<Vec<(String, Option<f64>, Option<[f64; 3]>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Exécute une commande de la ligne de commande lumière ; texte de retour pour l'utilisateur.
+pub fn run_command(app: &AppWindow, link: &EngineLink, text: &str) {
+    let Some(show) = show_view::current() else { return };
+    let result = match parse_command(text, &show) {
+        Err(e) => format!("⚠ {e}"),
+        Ok(LightCommand::Clear) => {
+            link.action(arklight_live_protocol::Action::ClearProgrammer);
+            PROGRAMMER.with(|p| p.borrow_mut().clear());
+            "Programmeur effacé : les projecteurs suivent le show.".into()
+        }
+        Ok(LightCommand::Record) => record_programmer(app, link, &show),
+        Ok(LightCommand::Set { fixtures, level, color }) => {
+            PROGRAMMER.with(|p| {
+                let mut p = p.borrow_mut();
+                for id in &fixtures {
+                    match p.iter_mut().find(|e| &e.0 == id) {
+                        Some(e) => {
+                            e.1 = level.or(e.1);
+                            e.2 = color.or(e.2);
+                        }
+                        None => p.push((id.clone(), level, color)),
+                    }
+                }
+            });
+            let n = fixtures.len();
+            link.action(arklight_live_protocol::Action::SetProgrammer { fixtures, level, color });
+            format!("{n} projecteur(s) réglé(s) par-dessus le show — « effacer » pour les rendre, « enregistrer » pour en faire une cue.")
+        }
+    };
+    app.set_light_command_result(result.into());
+}
+
+/// « enregistrer » : le programmeur devient une cue à la tête de lecture (première piste
+/// lumière, une mesure), puis il est effacé.
+fn record_programmer(app: &AppWindow, link: &EngineLink, show: &Show) -> String {
+    let prog = PROGRAMMER.with(|p| p.borrow().clone());
+    if prog.is_empty() {
+        return "⚠ programmeur vide : rien à enregistrer".into();
+    }
+    let Some(track) = show.tracks.iter().find(|t| t.kind == arklight_live_protocol::show::TrackKind::Light).map(|t| t.id.clone()) else {
+        return "⚠ pas de piste lumière".into();
+    };
+    let level = prog.iter().filter_map(|e| e.1).fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v)))).unwrap_or(1.0);
+    let color = prog.iter().find_map(|e| e.2).unwrap_or([1.0, 1.0, 1.0]);
+    let fixtures: Vec<String> = prog.iter().map(|e| e.0.clone()).collect();
+    let at = (app.get_playhead() as f64).max(0.0).floor();
+    let bar = show.beats_per_bar.max(1) as f64;
+    show_view::edit_pub(app, link, |show| {
+        let id = show.fresh_id("c");
+        let cue = LightCue { name: String::new(), fixtures, color, intensity: level, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() };
+        if let Some(t) = show.track_mut(&track) {
+            t.clips.push(arklight_live_protocol::show::Clip { id, start: at, length: bar, content: ClipContent::Light(cue) });
+            t.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+        }
+    });
+    link.action(arklight_live_protocol::Action::ClearProgrammer);
+    PROGRAMMER.with(|p| p.borrow_mut().clear());
+    format!("Cue enregistrée sur {track} au temps {} ({} projecteur(s)).", at + 1.0, prog.len())
+}
+
 /// Patch en série (« offset & gap » de Blackout) : `spec` = « nombre écart » ; les copies du
 /// projecteur `id` sont posées à la suite, `écart` canaux libres entre deux, sans sortir de
 /// l'univers ; elles rejoignent les groupes du modèle.
@@ -628,6 +826,25 @@ pub fn dragging() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ligne de commande lumière : plages, groupes, noms, niveaux, couleurs, erreurs claires.
+    #[test]
+    fn light_command_line() {
+        let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        show.groups.push(arklight_live_protocol::show::FixtureGroup { id: "g".into(), name: "Face".into(), fixtures: vec![show.fixtures[0].id.clone()] });
+        let ids = |r: std::ops::RangeInclusive<usize>| r.map(|i| show.fixtures[i - 1].id.clone()).collect::<Vec<_>>();
+        assert_eq!(parse_command("1 thru 3 @ 50", &show), Ok(LightCommand::Set { fixtures: ids(1..=3), level: Some(0.5), color: None }));
+        assert_eq!(parse_command("2>4@plein rouge", &show), Ok(LightCommand::Set { fixtures: ids(2..=4), level: Some(1.0), color: Some([1.0, 0.0, 0.0]) }));
+        assert_eq!(parse_command("1+5 bleu", &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[0].id.clone(), show.fixtures[4].id.clone()], level: None, color: Some([0.0, 0.0, 1.0]) }));
+        assert_eq!(parse_command("Face @ 80", &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[0].id.clone()], level: Some(0.8), color: None }));
+        let name = show.fixtures[1].name.clone();
+        assert_eq!(parse_command(&format!("{name} #ff8000"), &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[1].id.clone()], level: None, color: Some([1.0, 128.0 / 255.0, 0.0]) }));
+        assert_eq!(parse_command("effacer", &show), Ok(LightCommand::Clear));
+        assert_eq!(parse_command("Enregistrer", &show), Ok(LightCommand::Record));
+        assert!(parse_command("99 @ 50", &show).unwrap_err().contains("n° 99"));
+        assert!(parse_command("Arrière @ 50", &show).unwrap_err().contains("arrière"));
+        assert!(parse_command("1 @", &show).is_err());
+    }
 
     /// Patch en série : copies à la suite avec l'écart demandé, sans conflit, dans les groupes.
     #[test]

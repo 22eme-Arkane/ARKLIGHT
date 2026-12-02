@@ -52,6 +52,8 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `set_quantize` | `quantize` | `none`, `beat`, `bar` ou `four_bars` (rangé dans le show) |
 | `set_master` | `master`, `value` | `video` (opacité générale), `light` (intensité générale) ou `crossfade` (crossfader des decks vidéo : 0 = A seul, 0,5 = les deux, 1 = B seul), 0 à 1 |
 | `set_autopilot` | `on`, `phrase_bars` (facultatif) | pilote automatique : une scène au début de chaque phrase de `phrase_bars` mesures (8 par défaut) |
+| `set_programmer` | `fixtures` (identifiants), `level?` 0..1, `color?` [r,g,b] 0..1 | programmeur (ligne de commande lumière) : ces projecteurs prennent ce niveau et / ou cette couleur par-dessus le show, même à l'arrêt ; s'ajoute aux réglages déjà faits ; le noir général l'emporte |
+| `clear_programmer` | — | rend tous les projecteurs au show |
 | `set_track_level` | `track`, `value` | niveau d'une piste (console), 0..1 : opacité (vidéo) ou intensité (lumière) ; pas enregistré dans le show ; repris dans `live.tracks[].level` |
 | `set_strobe` | `on` | strobe général blanc (4 éclairs par temps) tant que `on` |
 | `set_flash` | `on` | plein feu blanc tant que `on` (hors master lumière) |

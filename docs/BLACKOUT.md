@@ -9,7 +9,7 @@ et propositions sont à confirmer en les regardant).
 | Thème Blackout | Vidéos | Équivalent dans ArkLight | À reprendre ? |
 |---|---|---|---|
 | Installation, connexion du matériel, CRMX / ART7 / Cerise | Setup, Hardware Connection, ART7 + Cerise | Art-Net (moteur) ; ART7 / AsteraBox côté ARKLIGHT (`arklight-ble`) | avec la fusion (volet Astera) |
-| Syntaxe de commande (« 1 thru 4 @ 50 ») et syntaxe multicellule | Basic Syntax, Multicell Syntax | — | ✅ proposé : une ligne de commande lumière (choisir des projecteurs, régler, enregistrer une cue) |
+| Syntaxe de commande (« 1 thru 4 @ 50 ») et syntaxe multicellule | Basic Syntax, Multicell Syntax | — | ✅ fait : ligne de commande de la page Lumière (« 2 thru 5 @ 80 rouge », groupes par leur nom, « tous », « effacer », « enregistrer » une cue à la tête de lecture) ; programmeur du moteur par-dessus le show |
 | Patch, astuce décalage et écart | Patching, Patch Like a Pro : Offset & Gap | page Lumière (adresse ±1 / ±10) | ✅ fait : « Patch en série… » (nombre, écart ; à côté des canaux pris, numérotés à la suite) |
 | Groupes, numérotation des groupes | Groupes, Group numbering | cues « Tous » ou une liste de projecteurs | ✅ fait : groupes de projecteurs (page Lumière), visés par les cues |
 | Favoris (palettes de couleur, position…) | Favoris | palette de couleurs des cues | ✅ fait : palettes de couleur enregistrées (« + » dans l'inspecteur des cues) ; positions des lyres à faire |

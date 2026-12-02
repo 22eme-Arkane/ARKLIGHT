@@ -66,6 +66,17 @@ pub enum Action {
     // ── masters ──
     /// master vidéo (opacité générale) ou lumière (intensité générale), 0..1
     SetMaster { master: Master, value: f64 },
+    /// programmeur (ligne de commande lumière, comme sur une console) : ces projecteurs prennent
+    /// ce niveau et / ou cette couleur par-dessus le show, jusqu'à `clear_programmer`
+    SetProgrammer {
+        fixtures: Vec<String>,
+        #[serde(default)]
+        level: Option<f64>,
+        #[serde(default)]
+        color: Option<[f64; 3]>,
+    },
+    /// rend tous les projecteurs au show
+    ClearProgrammer,
     /// niveau d'une piste (console) : opacité d'une piste vidéo, intensité d'une piste lumière,
     /// 0..1 (1 par défaut ; pas enregistré dans le show, comme les masters)
     SetTrackLevel { track: String, value: f64 },

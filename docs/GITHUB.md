@@ -24,9 +24,9 @@ chez quelqu'un qui le clone seul, puisque les crates d'ARKLIGHT n'y sont plus.
    git -C "..\ARKLIGHT PC" branch ancienne-version main
    git -C "..\ARKLIGHT PC" push origin ancienne-version
    ```
-2. **Dépendances vers ARKLIGHT** (choix à faire, voir plus bas) : passer les chemins locaux du
-   `Cargo.toml` racine à la branche `ancienne-version` du dépôt (option A), ou intégrer les crates
-   (option B).
+2. **Dépendances vers ARKLIGHT** (option A choisie le 02/12/2026) : passer les chemins locaux du
+   `Cargo.toml` racine à la branche `ancienne-version` du dépôt, avec un `.cargo/config.toml` non
+   versionné (`[patch]`) qui garde les chemins locaux pour travailler.
 3. **Remplacer `main` sans réécrire l'historique** : depuis ce dossier, fusionner l'historique
    d'ARKLIGHT en gardant le contenu d'ArkLight (aucun `push --force` : l'historique des deux reste) :
    ```
@@ -41,7 +41,7 @@ chez quelqu'un qui le clone seul, puisque les crates d'ARKLIGHT n'y sont plus.
    réglages, nom des programmes, installeur).
 5. **README** : présenter ArkLight, renvoyer vers la branche `ancienne-version` pour l'ancienne.
 
-## Choix restant : les crates d'ARKLIGHT
+## Les crates d'ARKLIGHT : option A choisie (02/12/2026, version 2.0.0)
 
 - **A. Dépendance Git vers `ancienne-version` (recommandé pour l'instant)** : aucune copie (règle
   de `CLAUDE.md`), ARKLIGHT reste un projet à part ; Cargo va chercher les crates dans la branche.

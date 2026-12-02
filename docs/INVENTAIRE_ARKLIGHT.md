@@ -17,7 +17,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | `arklight-midi` | entrées MIDI | ✅ MIDI clock, MIDI learn de tout (console, boutons) |
 | `arklight-plot` | plan de feu 2D, exports | ✅ « Plan 2D » du simulateur, exports PDF / PNG / SVG / liste du matériel / patch / MVR |
 | `arklight-ai` | fournisseurs d'IA, assistant | ⏳ (utilisé seulement par la mise à jour, dans `common/`) |
-| `arklight-onboard` | faces avant simulées (Astera…), télécommandes IR | ✅ faces avant (page Lumière, vue « Face avant », `ui/src/onboard.rs`) ; ⏳ télécommandes IR |
+| `arklight-onboard` | faces avant simulées (Astera…), télécommandes IR | ✅ faces avant (page Lumière, vue « Face avant », `ui/src/onboard.rs`) ; ✅ télécommandes IR ARC1 / ARC3 (même vue) |
 | `arklight-ble` | Bluetooth LE (fausse AsteraBox) | ⏳ |
 
 ## Mécaniques de l'application (`arklight-desktop`)
@@ -39,7 +39,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | Assistant IA (`ai_panel.rs`, `arklight-ai`) | ⏳ | « Générer une loop » (PANDORA) et aide à la programmation |
 | Dictée et commande vocale par ORAKLE (`dictation.rs`, `voice.rs`) | ⏳ | à reprendre avec l'assistant |
 | Images importées, HEIC… (`picture.rs`) | ⏳ | avec l'image de fond du plan |
-| Télécommandes IR Astera (`remote.rs`) | ⏳ | avec la face avant |
+| Télécommandes IR Astera (`remote.rs`) | ✅ ARC1 / ARC3 sous la face avant (projecteur choisi ou tous les Astera) | — |
 | Bluetooth AsteraBox (`ble_panel.rs`) | ⏳ | spécifique tournage, à garder pour la fusion |
 | Moniteur DMX (tiroir du bas) | ✅ page Lumière, onglet « Moniteur DMX » (512 canaux en direct, projecteurs teintés, clic : le projecteur du canal) | — |
 

@@ -4,7 +4,7 @@
 // palette extraite de la vidéo et harmonies de couleurs.
 
 import { Theme, ToolButton, Keys } from "theme.slint";
-import { FrontPanel } from "front_panel.slint";
+import { FrontPanel, IrRemote } from "front_panel.slint";
 
 /// Profil de projecteur défini dans le show (éditeur de profils).
 export struct ProfileRow {
@@ -542,8 +542,7 @@ export component LightingPage inherits Rectangle {
             }
             // face avant : rafraîchie ~20 fois par seconde (écran, voyants, appuis longs)
             if root.face-view: Rectangle {
-                min-height: 360px;
-                vertical-stretch: 1;
+                height: max(560px, self.width * 9 / 16);
                 border-width: 1px;
                 border-color: Theme.line;
                 background: Theme.panel;
@@ -552,21 +551,32 @@ export component LightingPage inherits Rectangle {
                     running: true;
                     triggered => { root.face-tick(); }
                 }
-                if !root.has-face: Text {
-                    text: @tr("Choisis dans le patch un projecteur de la bibliothèque qui a des commandes embarquées (Astera, ARRI, Aputure…).");
-                    color: Theme.muted;
-                    font-size: Theme.small;
-                    wrap: word-wrap;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-                if root.has-face: Flickable {
+                // sous un « if » : la mise en page de la face (qui suit sa largeur) reste isolée
+                if root.face-view: Flickable {
                     content-height: max(self.height, face-col.preferred-height + 24px);
                     face-col := VerticalLayout {
                         y: 12px;
                         width: parent.width;
+                        spacing: 16px;
                         alignment: start;
-                        FrontPanel { }
+                        if root.has-face: FrontPanel { }
+                        if !root.has-face: Text {
+                            text: @tr("Choisis dans le patch un projecteur de la bibliothèque qui a des commandes embarquées (Astera, ARRI, Aputure…).");
+                            color: Theme.muted;
+                            font-size: Theme.small;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                        }
+                        // télécommande infrarouge, sous la face (placée à la main : sa largeur fixe
+                        // ne doit pas contraindre celle de la face)
+                        Rectangle {
+                            height: 7 * 44px + 130px;
+                            IrRemote {
+                                x: (parent.width - 230px) / 2;
+                                y: 0;
+                                height: parent.height;
+                            }
+                        }
                     }
                 }
             }

@@ -728,6 +728,16 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
     on_edit!(on_light_face_tick, |a, l| onboard::refresh(&a, &l));
+    app.global::<FacePanel>().set_remote_keys(slint::ModelRc::new(slint::VecModel::from(onboard::remote_keys(false))));
+    {
+        let link = link.clone();
+        let weak = app.as_weak();
+        app.global::<FacePanel>().on_remote(move |what, arg| {
+            if let Some(a) = weak.upgrade() {
+                onboard::remote(&a, &link, &what, &arg);
+            }
+        });
+    }
     {
         let face = app.global::<FacePanel>();
         let (link_k, link_t, link_s) = (link.clone(), link.clone(), link.clone());

@@ -284,7 +284,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   (`Show::fixture_types`), canaux, valeur au repos, pixels, course pan / tilt, patcher.
 - Face avant simulée (page Lumière, vue « Face avant », `ui/src/onboard.rs` + `ui/slint/front_panel.slint`
   repris d'ARKLIGHT) : `arklight-onboard` sur le projecteur reconstruit du patch ; adresse / univers / mode
-  reviennent au patch, les autres réglages du menu dans `FixturePatch::onboard`.
+  reviennent au patch, les autres réglages du menu dans `FixturePatch::onboard`. Télécommandes IR ARC1 / ARC3
+  dans la même vue (`onboard::remote`, `apply_ir_key`).
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

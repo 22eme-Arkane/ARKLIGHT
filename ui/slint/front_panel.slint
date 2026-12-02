@@ -50,8 +50,26 @@ export struct FaceRow {
     cells: [FaceCell],
 }
 
+/// Touche d'une télécommande infrarouge Astera (ARC1, ARC3).
+export struct RemoteKey {
+    id: string,
+    label: string,
+    ring: color,
+    fill: color,
+    ink: color,
+    empty: bool,
+}
+
 /// Face avant affichée et gestes.
 export global FacePanel {
+    /// télécommande infrarouge : 0 = ARC1 (FX), 1 = ARC3 (White) ; touches ; visée (tous les
+    /// Astera ou le projecteur choisi) ; compte rendu du dernier appui
+    in-out property <int> remote-model;
+    in property <[RemoteKey]> remote-keys;
+    in-out property <bool> remote-all;
+    in property <string> remote-feedback;
+    /// (« model », numéro) ou (« key », touche)
+    callback remote(string, string);
     in property <string> panel-style;
     in property <[FaceRow]> panel-rows;
     in property <image> panel-screen;
@@ -687,6 +705,90 @@ export component FrontPanel inherits VerticalLayout {
         text: FacePanel.panel-note;
         color: Theme.muted;
         font-size: Theme.small;
+        wrap: word-wrap;
+    }
+}
+
+/// Télécommande infrarouge Astera ARC1 (« FX ») ou ARC3 (« White »), comme celle d'ARKLIGHT
+/// (`view.slint`, `.remote-panel`) : vise le projecteur choisi ou tous les Astera.
+export component IrRemote inherits VerticalLayout {
+    width: 230px;
+    spacing: 6px;
+    alignment: start;
+    HorizontalLayout {
+        spacing: 4px;
+        for m[i] in ["ARC1 (FX)", "ARC3 (White)"]: ToolButton {
+            text: m;
+            height: 24px;
+            active: FacePanel.remote-model == i;
+            clicked => { FacePanel.remote("model", i); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        ToolButton { text: @tr("Projecteur choisi"); height: 24px; active: !FacePanel.remote-all; clicked => { FacePanel.remote-all = false; } }
+        ToolButton { text: @tr("Tous les Astera"); height: 24px; active: FacePanel.remote-all; clicked => { FacePanel.remote-all = true; } }
+    }
+    Rectangle {
+        height: 7 * 44px + 30px;
+        border-top-left-radius: 14px;
+        border-top-right-radius: 14px;
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+        background: FacePanel.remote-model == 1 ? #f3f4f5 : #111214;
+        border-width: 1px;
+        border-color: FacePanel.remote-model == 1 ? #c9cdd2 : #2a2d31;
+        property <length> kw: (self.width - 20px - 3 * 6px) / 4;
+        for k[i] in FacePanel.remote-keys: Rectangle {
+            x: 10px + mod(i, 4) * (parent.kw + 6px) + (parent.kw - self.width) / 2;
+            y: 10px + floor(i / 4) * 44px;
+            width: 38px;
+            height: 38px;
+            border-radius: 19px;
+            visible: !k.empty;
+            background: ir-touch.pressed ? k.ring : k.fill;
+            border-width: FacePanel.remote-model == 1 ? 1px : 2px;
+            border-color: k.ring;
+            ir-touch := TouchArea {
+                enabled: !k.empty;
+                clicked => { FacePanel.remote("key", k.id); }
+            }
+            Text {
+                width: parent.width - 4px;
+                x: 2px;
+                text: k.label;
+                color: k.ink;
+                font-size: 7.5px;
+                font-weight: 700;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            y: parent.height - 22px;
+            height: 16px;
+            padding-left: 12px;
+            padding-right: 12px;
+            Text {
+                text: "▲ ASTERA";
+                color: FacePanel.remote-model == 1 ? #555b62 : #c9ccd1;
+                font-size: 10px;
+                font-weight: 700;
+            }
+            Rectangle { }
+            Text {
+                text: FacePanel.remote-model == 1 ? "ARC3" : "ARC1";
+                color: FacePanel.remote-model == 1 ? #555b62 : #c9ccd1;
+                font-size: 10px;
+                font-italic: true;
+            }
+        }
+    }
+    if FacePanel.remote-feedback != "": Text {
+        text: FacePanel.remote-feedback;
+        color: Theme.muted;
+        font-size: Theme.tiny;
         wrap: word-wrap;
     }
 }

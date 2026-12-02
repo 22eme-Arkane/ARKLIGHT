@@ -10,7 +10,7 @@
 
 use crate::engine_link::EngineLink;
 use crate::show_view;
-use crate::{AppWindow, FaceCell, FaceItem, FacePanel, FaceRow};
+use crate::{AppWindow, FaceCell, FaceItem, FacePanel, FaceRow, RemoteKey};
 use arklight_core::engine::Runtime;
 use arklight_core::library::library;
 use arklight_core::project::Fixture;
@@ -246,7 +246,8 @@ pub fn refresh(app: &AppWindow, link: &EngineLink) {
     }
     panel.set_panel_style(style.as_str().into());
     set_rows(&panel, rows);
-    panel.set_panel_hint(hint.as_str().into());
+    // ⏻ absent de la police de l'interface : nommé
+    panel.set_panel_hint(hint.replace('⏻', "« marche »").as_str().into());
     panel.set_panel_note(note.as_str().into());
     // appui long, fin de message… : ce que le temps a changé
     apply_outcome(app, link, &id, ticked);
@@ -282,6 +283,126 @@ fn set_rows(panel: &FacePanel, rows: Vec<FaceRow>) {
             }
         }
     }
+}
+
+// ── télécommandes infrarouges (reprises de `arklight-desktop/src/remote.rs`) ──
+
+/// Couleur de l'anneau d'une touche de l'ARC1 (photos officielles).
+fn arc1_ring(key: &str) -> u32 {
+    match key {
+        "RED" => 0xe53935,
+        "ORANGE" => 0xfb8c00,
+        "YELLOW" => 0xfdd835,
+        "GREEN" => 0x43a047,
+        "CYAN" => 0x00acc1,
+        "BLUE" => 0x3949ab,
+        "PINK" => 0xec407a,
+        "MAGENTA" => 0x8e24aa,
+        "WARM WHITE" => 0xfbc02d,
+        _ => 0xd8dce0,
+    }
+}
+
+/// Fond d'une touche de l'ARC3.
+fn arc3_fill(key: &str) -> u32 {
+    match key {
+        "2400 K" => 0xd98a2b,
+        "2700 K" => 0xe3a24a,
+        "3000 K" => 0xe8b765,
+        "3200 K" => 0xeec986,
+        "3500 K" => 0xf2d9a6,
+        "4000 K" => 0xf5e6c6,
+        "4500 K" => 0xf6eedc,
+        "5000 K" => 0xecedee,
+        "5500 K" => 0xe3e6e9,
+        "6000 K" => 0xd7dde3,
+        "6500 K" => 0xc7d3df,
+        "10000 K" => 0xa9c8ea,
+        "BLUE MODE 1/2" | "BLUE MODE 2/2" => 0x2b2f7a,
+        "MAX RUNTIME" => 0xd32f2f,
+        _ => 0xf4f5f6,
+    }
+}
+
+/// Touches de la télécommande (`arc3` : ARC3, sinon ARC1), 4 × 7 dans l'ordre de lecture.
+pub fn remote_keys(arc3: bool) -> Vec<RemoteKey> {
+    use arklight_onboard::ir_remote::{ARC1_KEYS, ARC3_KEYS};
+    let plan = if arc3 { ARC3_KEYS } else { ARC1_KEYS };
+    plan.iter()
+        .flatten()
+        .map(|k| match k {
+            None => RemoteKey { empty: true, ..RemoteKey::default() },
+            Some(id) => {
+                let label = if arc3 {
+                    id.to_string()
+                } else {
+                    match *id {
+                        "SPEED4" => "↑ 4".into(),
+                        "SPEED3" => "↑ 3".into(),
+                        "SPEED2" => "↑ 2".into(),
+                        "SPEED1" => "↑ 1".into(),
+                        "STOP" => "■".into(),
+                        "RUN5" => "5h".into(),
+                        "RUN8" => "8h".into(),
+                        "RUN12" => "12h".into(),
+                        other => other.to_string(),
+                    }
+                };
+                let dark_text = arc3 && !(id.contains("BLUE") || id.contains("MAX"));
+                RemoteKey {
+                    id: (*id).into(),
+                    label: label.into(),
+                    ring: rgb(if arc3 { 0xb7bcc2 } else { arc1_ring(id) }),
+                    fill: rgb(if arc3 { arc3_fill(id) } else { 0x08090a }),
+                    ink: rgb(if dark_text { 0x222222 } else { 0xffffff }),
+                    empty: false,
+                }
+            }
+        })
+        .collect()
+}
+
+/// Télécommande : changer de modèle, ou appuyer sur une touche (visée : le projecteur choisi ou
+/// tous les Astera du patch) ; compte rendu « POWER ON → Tube 1 : OK · … ».
+pub fn remote(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
+    let panel = app.global::<FacePanel>();
+    if what == "model" {
+        let arc3 = arg == "1";
+        panel.set_remote_model(if arc3 { 1 } else { 0 });
+        panel.set_remote_keys(ModelRc::new(VecModel::from(remote_keys(arc3))));
+        panel.set_remote_feedback(SharedString::new());
+        return;
+    }
+    let Some(show) = show_view::current() else { return };
+    let lib = library();
+    let all = panel.get_remote_all();
+    let selected = crate::lighting_view::selected_fixture();
+    let (feedback, outcomes) = with_state(|s| {
+        let time = s.clock.elapsed().as_secs_f64();
+        let fixtures = fixtures_of(&show, &s.states);
+        let targets: Vec<&Fixture> = fixtures.iter().filter(|f| if all { lib.fixture(&f.type_id).is_some_and(|t| t.is_astera_v5()) } else { f.id == selected }).collect();
+        if targets.is_empty() {
+            return ("Vise un projecteur Astera : choisis-le dans le patch, ou « Tous les Astera ».".to_string(), Vec::new());
+        }
+        let mut results = Vec::new();
+        let mut outcomes = Vec::new();
+        for f in targets {
+            let Some(ty) = lib.fixture(&f.type_id) else { continue };
+            let rt = s.runtimes.entry(f.id.clone()).or_default();
+            let ext = s.onboard.astera(&f.id);
+            let r = arklight_onboard::apply_ir_key(f, ty, rt, ext, arg, time);
+            let what = if r.accepted { "OK".to_owned() } else { "ignoré".to_owned() };
+            results.push(format!("{} : {what}{}", f.name, r.note.map(|n| format!(" ({n})")).unwrap_or_default()));
+            if let Some(out) = r.changes {
+                outcomes.push((f.id.clone(), out));
+            }
+        }
+        (format!("{arg} → {}", results.join(" · ")), outcomes)
+    });
+    for (id, out) in outcomes {
+        apply_outcome(app, link, &id, out);
+    }
+    panel.set_remote_feedback(feedback.into());
 }
 
 /// Titre de la vue : « Tube 1 — Astera Titan Tube ».
@@ -661,6 +782,14 @@ mod tests {
         assert_eq!((f.address, f.universe, f.mode.as_str()), (42, Some(3), "2"));
         assert_eq!(f.onboard.get("brightness"), Some(&Value::from(80)));
         assert!(!f.onboard.contains_key("wired"));
+    }
+
+    /// Télécommandes : 28 emplacements (4 × 7) ; l'ARC3 a des emplacements vides.
+    #[test]
+    fn remote_layouts() {
+        assert_eq!(remote_keys(false).len(), 28);
+        assert!(remote_keys(false).iter().all(|k| !k.empty));
+        assert_eq!(remote_keys(true).iter().filter(|k| k.empty).count(), 2);
     }
 
     /// Un Titan du patch a une face avant (Astera à écran) ; on navigue dans son menu.

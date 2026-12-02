@@ -1,0 +1,57 @@
+# Inventaire : ARKLIGHT (version PC, Rust) → ArkLight
+
+Source : `..\ARKLIGHT PC\rust` (choix de Matthieu, 01/12/2026). ARKLIGHT n'est jamais modifié :
+ses crates sont des dépendances (`Cargo.toml`, `[workspace.dependencies]`), et les mécaniques
+de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou extraites dans
+`common/` (`arkane-common`) quand il faut les partager.
+
+État au 02/12/2026. Légende : ✅ repris · 🔧 en partie · ⏳ pas encore.
+
+## Crates d'ARKLIGHT
+
+| Crate | Rôle | Dans ArkLight |
+|---|---|---|
+| `arklight-core` | bibliothèque de projecteurs (cinéma compris), moteur lumière, DMX, console | ✅ patch, modes DMX, `look_to_values` (blanc, teinte), canaux propres des cues, simulateur |
+| `arklight-render` | rendu 3D (projecteurs, faisceaux, ombres), sélection | ✅ simulateur, `pick` / `outline` (choisir, déplacer), écran vidéo (`FloorImage`) |
+| `arklight-net` | Art-Net, sACN, RDM | ✅ Art-Net (moteur) ; ⏳ sACN et RDM non proposés dans l'interface |
+| `arklight-midi` | entrées MIDI | ✅ MIDI clock, MIDI learn de tout (console, boutons) |
+| `arklight-plot` | plan de feu 2D, exports | ✅ « Plan 2D » du simulateur, exports PDF / PNG / SVG / liste du matériel / patch / MVR |
+| `arklight-ai` | fournisseurs d'IA, assistant | ⏳ (utilisé seulement par la mise à jour, dans `common/`) |
+| `arklight-onboard` | faces avant simulées (Astera…), télécommandes IR | ⏳ |
+| `arklight-ble` | Bluetooth LE (fausse AsteraBox) | ⏳ |
+
+## Mécaniques de l'application (`arklight-desktop`)
+
+| Fonction d'ARKLIGHT | Dans ArkLight | Proposé |
+|---|---|---|
+| Mise à jour automatique (`update.rs`) | ✅ `common/` | — |
+| Traduction FR / EN (`i18n.rs`, `.po`) | ✅ même mécanique | — |
+| Raccourcis réglables, clavier dessiné (`shortcuts.rs`) | ✅ raccourcis réglables (page Raccourcis) ; 🔧 sans le clavier AZERTY dessiné | reprendre le clavier dessiné |
+| Projets (`projects.rs`) | ✅ page Projets façon PANDORA | — |
+| Instance unique (`single.rs`) | ⏳ (un second lancement ouvre une 2e fenêtre) | à reprendre : simple et utile en show |
+| Nouveautés à chaque version (`news.rs`) | ⏳ | à reprendre avec l'installeur final |
+| Liste Scène : groupes, recherche, tri, conflits de patch (`scene_panel.rs`) | 🔧 onglet Projecteurs (patch + bibliothèque, recherche) ; pas de groupes ni de conflits | groupes de projecteurs (utiles aux cues) et alerte de conflit d'adresses |
+| Inspecteur du projecteur, face avant simulée (`inspector.rs`, `onboard_panel.rs`) | 🔧 inspecteur des cues (couleur, canaux propres) ; pas de face avant | face avant des Astera (`arklight-onboard`) |
+| Console canal par canal (`console_panel.rs`) | 🔧 « Réglages du projecteur » des cues (8 canaux imposés) ; la Console d'ArkLight règle les pistes | — |
+| Plan 2D : outils de dessin, image de fond, cartouche (`plot_view.rs`) | 🔧 plan, choisir / déplacer, exports ; pas d'outils de dessin ni d'image de fond | image de fond (plan de salle) |
+| Séquences et plans (`plans.slint`) | ⏳ (un show = une scène) | à voir avec la fusion : un plan par morceau ? |
+| Objets de scène : grip, décor, personnages, véhicules | ⏳ (fond de scène et écran seulement) | décor simple (praticables, écrans) |
+| Assistant IA (`ai_panel.rs`, `arklight-ai`) | ⏳ | « Générer une loop » (PANDORA) et aide à la programmation |
+| Dictée et commande vocale par ORAKLE (`dictation.rs`, `voice.rs`) | ⏳ | à reprendre avec l'assistant |
+| Images importées, HEIC… (`picture.rs`) | ⏳ | avec l'image de fond du plan |
+| Télécommandes IR Astera (`remote.rs`) | ⏳ | avec la face avant |
+| Bluetooth AsteraBox (`ble_panel.rs`) | ⏳ | spécifique tournage, à garder pour la fusion |
+| Moniteur DMX (tiroir du bas) | ⏳ | vue des 512 canaux par univers (dépannage en show) |
+
+## Ce qu'ArkLight a en plus (à garder dans la fusion)
+
+Timeline musicale, grille Live, séquenceur à pas, vidéo (HAP, FFmpeg, effets, mapping), Ableton
+Link, OSC, tablette, entrée audio, console de pistes et masters, MIDI learn de tout.
+
+## Ordre proposé
+
+1. Instance unique, moniteur DMX, alerte de conflits d'adresses (sûreté en show).
+2. Groupes de projecteurs (cues sur un groupe), image de fond du plan.
+3. Face avant et télécommandes Astera, Bluetooth (le volet « tournage » de la fusion).
+4. Assistant IA, dictée ORAKLE, « Générer une loop » (avec PANDORA).
+5. Séquences et plans, objets de scène (quand la fusion des deux programmes sera décidée).

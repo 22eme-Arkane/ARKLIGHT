@@ -510,6 +510,38 @@ fn draw_plan(app: &AppWindow) {
     }
 }
 
+/// Exports du plan de feu, ceux d'ARKLIGHT (`arklight-plot`) : plan en PDF, PNG ou SVG, liste
+/// du matériel et patch DMX (CSV), scène MVR (GrandMA, Vectorworks, Capture…). Message pour la
+/// barre d'état, ou rien si l'enregistrement est annulé.
+pub fn export(what: &str) -> Option<String> {
+    let project = SIM.with_borrow(|sim| sim.project.clone());
+    let base = arklight_plot::slug(&project);
+    let opts = || arklight_plot::PlotSvgOptions { date: arklight_plot::Stamp::now_utc().date(), ..Default::default() };
+    let (name, filter, ext, bytes): (String, &str, &str, Vec<u8>) = match what {
+        "svg" => (format!("{base}-plan.svg"), "SVG", "svg", arklight_plot::plot_svg(&project, &opts()).into_bytes()),
+        "png" => (format!("{base}-plan.png"), "PNG", "png", arklight_plot::svg_to_png(&arklight_plot::plot_svg(&project, &opts()), 3508, 2480)?),
+        "pdf" => (format!("{base}-plan.pdf"), "PDF", "pdf", arklight_plot::plot_pdf(&project, &opts())),
+        "equipment" => {
+            let list = arklight_plot::build_equipment_list(&project, None);
+            (format!("{base}-materiel.csv"), "CSV", "csv", arklight_plot::equipment_csv(&list, None).into_bytes())
+        }
+        "patch" => (format!("{base}-patch.csv"), "CSV", "csv", arklight_plot::patch_csv(&arklight_plot::build_patch(&project), None).into_bytes()),
+        "mvr" => {
+            let mvr = arklight_plot::build_mvr(&project, &arklight_plot::MvrOptions { provider: "ArkLight".into(), provider_version: env!("CARGO_PKG_VERSION").into(), ..Default::default() });
+            if mvr.fixtures == 0 {
+                return Some("MVR : aucun projecteur de la bibliothèque à exporter".into());
+            }
+            (format!("{base}.mvr"), "MVR", "mvr", mvr.bytes)
+        }
+        _ => return None,
+    };
+    let path = rfd::FileDialog::new().set_title("Exporter").add_filter(filter, &[ext]).set_file_name(name).save_file()?;
+    Some(match std::fs::write(&path, bytes) {
+        Ok(()) => format!("Exporté : {}", path.display()),
+        Err(e) => format!("Échec de l'export : {e}"),
+    })
+}
+
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
@@ -684,6 +716,20 @@ pub fn install(app: &AppWindow) -> Result<(), slint::SetRenderingNotifierError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Exports d'ARKLIGHT faits sur la scène du show : plan PDF, patch, MVR.
+    #[test]
+    fn plan_exports_of_arklight() {
+        let show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        show_changed(&show);
+        let project = SIM.with_borrow(|sim| sim.project.clone());
+        let opts = arklight_plot::PlotSvgOptions::default();
+        assert!(arklight_plot::plot_pdf(&project, &opts).starts_with(b"%PDF"));
+        let patch = arklight_plot::patch_csv(&arklight_plot::build_patch(&project), None);
+        assert!(patch.lines().count() > 1, "{patch}");
+        let mvr = arklight_plot::build_mvr(&project, &arklight_plot::MvrOptions::default());
+        assert!(mvr.fixtures > 0 && mvr.bytes.starts_with(b"PK"));
+    }
 
     /// Une position de la scène redonne la même position une fois écrite dans le show.
     #[test]

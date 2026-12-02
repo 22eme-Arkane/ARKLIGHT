@@ -693,6 +693,14 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     app.on_sim_plan_pan(|dx, dy| simulator::plan_pan(dx, dy));
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
+    {
+        let weak = app.as_weak();
+        app.on_sim_export(move |what| {
+            if let (Some(a), Some(msg)) = (weak.upgrade(), simulator::export(&what)) {
+                a.set_engine_error(msg.into());
+            }
+        });
+    }
     // moniteurs : images du moteur pendant qu'ils sont affichés ; aperçu suivant la sélection
     monitors::start(&app, engine_link::port());
     let sim_timer = slint::Timer::default();

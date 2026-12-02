@@ -1996,3 +1996,27 @@ msgstr "Forgets the learned button"
 
 msgid "Filtre anti-bruit et anti-foule : le tempo suit la musique, pas le public"
 msgstr "Noise and crowd filter: the tempo follows the music, not the audience"
+
+msgid "Exporter…"
+msgstr "Export…"
+
+msgid "Plan de feu (PDF, PNG, SVG), liste du matériel, patch DMX, scène MVR : les exports d'ARKLIGHT"
+msgstr "Lighting plot (PDF, PNG, SVG), equipment list, DMX patch, MVR scene: ARKLIGHT's exports"
+
+msgid "Plan de feu en PDF…"
+msgstr "Lighting plot as PDF…"
+
+msgid "Plan de feu en PNG…"
+msgstr "Lighting plot as PNG…"
+
+msgid "Plan de feu en SVG…"
+msgstr "Lighting plot as SVG…"
+
+msgid "Liste du matériel (CSV)…"
+msgstr "Equipment list (CSV)…"
+
+msgid "Patch DMX (CSV)…"
+msgstr "DMX patch (CSV)…"
+
+msgid "Scène MVR (GrandMA, Vectorworks, Capture…)…"
+msgstr "MVR scene (GrandMA, Vectorworks, Capture…)…"

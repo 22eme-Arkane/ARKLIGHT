@@ -25,6 +25,7 @@ mod os_drop;
 mod projects;
 mod shortcut_page;
 mod shortcuts;
+mod setlist;
 mod settings;
 mod show_view;
 mod simulator;
@@ -732,6 +733,8 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
     on_edit!(on_light_face_tick, |a, l| onboard::refresh(&a, &l));
+    // setlist : choisir un morceau dans la liste
+    on_edit!(on_setlist_go, |a, l, i| setlist::action(&a, &l, &format!("go:{i}")));
     // « Générer une loop » (IA vidéo de PANDORA, payant)
     {
         let weak = app.as_weak();

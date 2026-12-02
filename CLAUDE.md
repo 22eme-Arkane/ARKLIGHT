@@ -296,6 +296,9 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   « Générer (payant) » ; la vidéo va dans « Loops IA » à côté du show, rejoint les médias, convertie en Hap Q.
 - Objets de scène (`Show::stage_objects`, modèles de la bibliothèque d'objets d'ARKLIGHT) : simulateur « + Objet… »,
   choisis / glissés / tournés comme les projecteurs (`simulator::objects`, `OBJECT_KINDS`).
+- Setlist (`ui/src/setlist.rs`, menu « Setlist », sélecteur dans la barre du haut) : un projet = plusieurs morceaux
+  (un show chacun, ordre dans `setlist.json`) au même plateau (`Show::copy_rig_from`, `Show::new_song`) ;
+  morceau suivant / précédent (Ctrl+Alt+→ / ←) : le morceau quitté est enregistré, le suivant envoyé au moteur.
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

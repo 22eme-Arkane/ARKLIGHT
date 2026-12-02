@@ -1355,6 +1355,40 @@ impl Show {
         changed || before.1 != self.patterns.iter().map(|p| p.id.clone()).collect::<Vec<_>>()
     }
 
+    /// Plateau d'un autre morceau de la setlist repris ici : patch, profils, groupes, palettes,
+    /// positions, objets de scène, macros, fond de plan, MIDI, sortie DMX, mapping et réseau. Le
+    /// contenu du morceau (timeline, Live, patterns, marqueurs, médias, tempo) ne change pas.
+    pub fn copy_rig_from(&mut self, src: &Show) {
+        self.fixtures = src.fixtures.clone();
+        self.fixture_types = src.fixture_types.clone();
+        self.groups = src.groups.clone();
+        self.palettes = src.palettes.clone();
+        self.positions = src.positions.clone();
+        self.stage_objects = src.stage_objects.clone();
+        self.macros = src.macros.clone();
+        self.underlay = src.underlay.clone();
+        self.midi_map = src.midi_map.clone();
+        self.dmx = src.dmx.clone();
+        self.mapping = src.mapping.clone();
+        self.network = src.network.clone();
+    }
+
+    /// Nouveau morceau de la setlist : même plateau et mêmes pistes (vides), sans timeline, sans
+    /// grille Live, sans patterns ni marqueurs ni médias.
+    pub fn new_song(&self, name: &str) -> Show {
+        let mut song = self.clone();
+        song.name = name.to_string();
+        for t in &mut song.tracks {
+            t.clips.clear();
+        }
+        song.live.clear();
+        song.scenes.clear();
+        song.patterns.clear();
+        song.markers.clear();
+        song.media.clear();
+        song
+    }
+
     pub fn fresh_id(&self, prefix: &str) -> String {
         let used = |id: &str| {
             self.tracks.iter().flat_map(|t| &t.clips).any(|c| c.id == id)
@@ -1529,6 +1563,25 @@ impl Show {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Setlist : un nouveau morceau garde le plateau et les pistes, pas le contenu ; le plateau se
+    /// recopie d'un morceau à l'autre sans toucher au contenu.
+    #[test]
+    fn songs_share_the_rig() {
+        let mut a = Show::demo(None, 120.0);
+        a.groups.push(FixtureGroup { id: "g".into(), name: "Face".into(), fixtures: Vec::new() });
+        a.markers.push(Marker { beat: 8.0, name: "Refrain".into() });
+        let b = a.new_song("Morceau 2");
+        assert_eq!(b.name, "Morceau 2");
+        assert_eq!((b.fixtures.len(), b.groups.len(), b.tracks.len()), (a.fixtures.len(), 1, a.tracks.len()));
+        assert!(b.tracks.iter().all(|t| t.clips.is_empty()) && b.markers.is_empty() && b.live.is_empty());
+        let mut c = b.clone();
+        c.markers.push(Marker { beat: 4.0, name: "Drop".into() });
+        a.groups.push(FixtureGroup { id: "g2".into(), name: "Contre".into(), fixtures: Vec::new() });
+        c.copy_rig_from(&a);
+        assert_eq!(c.groups.len(), 2);
+        assert_eq!(c.markers.len(), 1, "le contenu du morceau reste");
+    }
 
     /// Identifiants neufs : jamais celui d'un groupe, d'une palette ou d'une position existante.
     #[test]

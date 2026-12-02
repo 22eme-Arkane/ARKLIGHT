@@ -2476,3 +2476,33 @@ msgstr "Selected stage objects: rotate, delete"
 
 msgid "Supprimer les objets choisis"
 msgstr "Delete the selected objects"
+
+msgid "Setlist"
+msgstr "Setlist"
+
+msgid "Morceau précédent"
+msgstr "Previous song"
+
+msgid "Morceau suivant"
+msgstr "Next song"
+
+msgid "Nouveau morceau (même plateau)…"
+msgstr "New song (same rig)…"
+
+msgid "Monter ce morceau"
+msgstr "Move this song up"
+
+msgid "Retirer ce morceau de la setlist"
+msgstr "Remove this song from the setlist"
+
+msgid "Copier ce plateau dans tous les morceaux"
+msgstr "Copy this rig to every song"
+
+msgid "Morceau précédent de la setlist (Ctrl+Alt+←) ; le morceau quitté est enregistré"
+msgstr "Previous song of the setlist (Ctrl+Alt+←); the song you leave is saved"
+
+msgid "Morceaux du projet : clic pour en choisir un"
+msgstr "Songs of the project: click to choose one"
+
+msgid "Morceau suivant de la setlist (Ctrl+Alt+→) ; le morceau quitté est enregistré"
+msgstr "Next song of the setlist (Ctrl+Alt+→); the song you leave is saved"

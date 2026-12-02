@@ -365,6 +365,7 @@ pub fn create_at(app: &AppWindow, link: &EngineLink, path: &Path, name: &str) ->
     refresh(app, &show);
     CURRENT.with(|c| *c.borrow_mut() = Some(show.clone()));
     forget_history();
+    crate::setlist::refresh(app);
     link.send(Command::SetShow { show: Box::new(show) });
     Ok(())
 }
@@ -402,6 +403,7 @@ fn load(app: &AppWindow, path: &Path) -> Result<Show, String> {
     refresh(app, &show);
     CURRENT.with(|c| *c.borrow_mut() = Some(show.clone()));
     forget_history();
+    crate::setlist::refresh(app);
     Ok(show)
 }
 
@@ -1791,6 +1793,11 @@ pub fn delete_track(app: &AppWindow, link: &EngineLink, id: &str) {
 /// Renommer (fenêtre de saisie) : piste, ligne du séquenceur, scène, pattern.
 pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &str) {
     let name = name.to_string();
+    // nouveau morceau de la setlist (même plateau)
+    if kind == "new_song" {
+        crate::setlist::new_song(app, link, &name);
+        return;
+    }
     // nouveau profil de projecteur : un gradateur pour commencer, choisi dans l'éditeur
     if kind == "new_profile" {
         let mut new_id = String::new();

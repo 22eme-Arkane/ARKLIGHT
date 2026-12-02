@@ -481,6 +481,17 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Noir général"); activated => { root.command("play.blackout"); } }
         }
         Menu {
+            title: @tr("Setlist");
+            MenuItem { title: @tr("Morceau précédent"); activated => { root.command("setlist.prev"); } }
+            MenuItem { title: @tr("Morceau suivant"); activated => { root.command("setlist.next"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Nouveau morceau (même plateau)…"); activated => { root.command("setlist.new"); } }
+            MenuItem { title: @tr("Monter ce morceau"); activated => { root.command("setlist.up"); } }
+            MenuItem { title: @tr("Retirer ce morceau de la setlist"); activated => { root.command("setlist.remove"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Copier ce plateau dans tous les morceaux"); activated => { root.command("setlist.rig_all"); } }
+        }
+        Menu {
             title: @tr("Affichage");
             MenuItem { title: @tr("Zoom avant"); activated => { root.command("view.zoom_in"); } }
             MenuItem { title: @tr("Zoom arrière"); activated => { root.command("view.zoom_out"); } }
@@ -511,6 +522,11 @@ export component AppWindow inherits Window {
         }
     }
 
+    /// setlist : « 2 / 5 · Titre », morceaux du projet, morceau ouvert
+    in property <string> setlist-label;
+    in property <[string]> setlist-songs;
+    in property <int> setlist-index;
+    callback setlist-go(int);
     in-out property <string> language: "fr";
     in-out property <bool> playing: false;
     in-out property <string> bpm: "124.00";
@@ -866,6 +882,28 @@ export component AppWindow inherits Window {
                 }
                 Rectangle { width: 8px; }
                 Text { text: root.position; color: Theme.text; font-family: Theme.mono; font-size: 14px; vertical-alignment: center; }
+                // setlist : morceau précédent / suivant, liste des morceaux
+                if root.setlist-songs.length > 1: VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 2px;
+                        ToolButton { text: "<"; height: 24px; min-width: 24px; enabled: root.setlist-index > 0; tip: @tr("Morceau précédent de la setlist (Ctrl+Alt+←) ; le morceau quitté est enregistré"); clicked => { root.command("setlist.prev"); } }
+                        song-button := ToolButton {
+                            text: root.setlist-label;
+                            height: 24px;
+                            tip: @tr("Morceaux du projet : clic pour en choisir un");
+                            clicked => { song-menu.show({ x: 0, y: self.height }); }
+                            song-menu := ContextMenuArea {
+                                Menu {
+                                    for song[i] in root.setlist-songs: MenuItem { title: (i == root.setlist-index ? "• " : "") + (i + 1) + ". " + song; activated => { root.setlist-go(i); } }
+                                    MenuSeparator {}
+                                    MenuItem { title: @tr("Nouveau morceau (même plateau)…"); activated => { root.command("setlist.new"); } }
+                                }
+                            }
+                        }
+                        ToolButton { text: ">"; height: 24px; min-width: 24px; enabled: root.setlist-index < root.setlist-songs.length - 1; tip: @tr("Morceau suivant de la setlist (Ctrl+Alt+→) ; le morceau quitté est enregistré"); clicked => { root.command("setlist.next"); } }
+                    }
+                }
                 VerticalLayout {
                     alignment: center;
                     Rectangle {

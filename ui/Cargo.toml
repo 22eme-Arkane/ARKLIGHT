@@ -19,6 +19,7 @@ arklight-live-protocol.workspace = true
 # infos des médias (page Médias)
 arklight-live-media.workspace = true
 arklight-plot.workspace = true
+arklight-onboard.workspace = true
 # mise à jour automatique (reprise d'ARKLIGHT)
 arkane-common.workspace = true
 # bibliothèque de projecteurs d'ARKLIGHT (page Lumière : encombrement DMX, noms)

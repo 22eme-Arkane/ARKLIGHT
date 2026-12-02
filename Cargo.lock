@@ -316,6 +316,7 @@ dependencies = [
  "arklight-core",
  "arklight-live-media",
  "arklight-live-protocol",
+ "arklight-onboard",
  "arklight-plot",
  "arklight-render",
  "png",
@@ -345,6 +346,15 @@ dependencies = [
  "arklight-core",
  "serde_json",
  "socket2",
+]
+
+[[package]]
+name = "arklight-onboard"
+version = "1.0.0"
+dependencies = [
+ "arklight-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

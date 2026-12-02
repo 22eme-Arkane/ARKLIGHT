@@ -12,6 +12,7 @@ mod ffmpeg;
 mod inspector;
 mod lighting_view;
 mod mapping_view;
+mod onboard;
 mod media_view;
 mod bin_select;
 mod optimize;
@@ -726,6 +727,28 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
+    on_edit!(on_light_face_tick, |a, l| onboard::refresh(&a, &l));
+    {
+        let face = app.global::<FacePanel>();
+        let (link_k, link_t, link_s) = (link.clone(), link.clone(), link.clone());
+        let (wk, wt, ws) = (app.as_weak(), app.as_weak(), app.as_weak());
+        face.on_panel_key(move |key, down| {
+            if let Some(a) = wk.upgrade() {
+                let g = if down { onboard::Gesture::Press(key.to_string()) } else { onboard::Gesture::Release(key.to_string()) };
+                onboard::gesture(&a, &link_k, g);
+            }
+        });
+        face.on_panel_turn(move |knob, steps| {
+            if let Some(a) = wt.upgrade() {
+                onboard::gesture(&a, &link_t, onboard::Gesture::Turn(knob.to_string(), steps));
+            }
+        });
+        face.on_panel_shake(move || {
+            if let Some(a) = ws.upgrade() {
+                onboard::gesture(&a, &link_s, onboard::Gesture::Shake);
+            }
+        });
+    }
     on_edit!(on_light_profile, |a, l, what, arg| lighting_view::profile(&a, &l, &what, &arg));
     on_edit!(on_console_macro, |a, l, what, id, arg| show_view::macro_edit(&a, &l, &what, &id, &arg));
     on_edit!(on_sim_underlay, |a, l, what| show_view::underlay_edit(&a, &l, &what));

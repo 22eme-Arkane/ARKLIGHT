@@ -17,7 +17,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | `arklight-midi` | entrées MIDI | ✅ MIDI clock, MIDI learn de tout (console, boutons) |
 | `arklight-plot` | plan de feu 2D, exports | ✅ « Plan 2D » du simulateur, exports PDF / PNG / SVG / liste du matériel / patch / MVR |
 | `arklight-ai` | fournisseurs d'IA, assistant | ⏳ (utilisé seulement par la mise à jour, dans `common/`) |
-| `arklight-onboard` | faces avant simulées (Astera…), télécommandes IR | ⏳ |
+| `arklight-onboard` | faces avant simulées (Astera…), télécommandes IR | ✅ faces avant (page Lumière, vue « Face avant », `ui/src/onboard.rs`) ; ⏳ télécommandes IR |
 | `arklight-ble` | Bluetooth LE (fausse AsteraBox) | ⏳ |
 
 ## Mécaniques de l'application (`arklight-desktop`)
@@ -31,7 +31,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | Instance unique (`single.rs`) | ✅ `arkane-common::single` (un second lancement passe son show à la fenêtre ouverte) | — |
 | Nouveautés à chaque version (`news.rs`) | ⏳ | à reprendre avec l'installeur final |
 | Liste Scène : groupes, recherche, tri, conflits de patch (`scene_panel.rs`) | 🔧 onglet Projecteurs (patch + bibliothèque, recherche) ; ✅ alerte de conflits d'adresses (page Lumière) ; ✅ groupes de projecteurs (visés par les cues) | groupes de projecteurs (utiles aux cues) et alerte de conflit d'adresses |
-| Inspecteur du projecteur, face avant simulée (`inspector.rs`, `onboard_panel.rs`) | 🔧 inspecteur des cues (couleur, canaux propres) ; pas de face avant | face avant des Astera (`arklight-onboard`) |
+| Inspecteur du projecteur, face avant simulée (`inspector.rs`, `onboard_panel.rs`) | 🔧 inspecteur des cues (couleur, canaux propres) ; ✅ face avant simulée (page Lumière, « Face avant ») : menu, touches, molettes, voyants ; adresse / univers / mode reviennent au patch | — |
 | Console canal par canal (`console_panel.rs`) | 🔧 « Réglages du projecteur » des cues (8 canaux imposés) ; la Console d'ArkLight règle les pistes | — |
 | Plan 2D : outils de dessin, image de fond, cartouche (`plot_view.rs`) | 🔧 plan, choisir / déplacer, exports, ✅ image de fond (« Fond de plan… », aussi dans les exports) ; pas d'outils de dessin | — |
 | Séquences et plans (`plans.slint`) | ⏳ (un show = une scène) | à voir avec la fusion : un plan par morceau ? |

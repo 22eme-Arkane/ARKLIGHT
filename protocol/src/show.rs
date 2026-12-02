@@ -1100,6 +1100,10 @@ pub struct FixturePatch {
     /// correction de couleur du projecteur (gains rouge, vert, bleu)
     #[serde(default = "unit_gains")]
     pub calibration: [f64; 3],
+    /// réglages du menu du projecteur réglés sur sa face avant simulée (luminosité de l'écran,
+    /// courbe…), hors univers, adresse et mode
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub onboard: serde_json::Map<String, serde_json::Value>,
 }
 
 fn unit_gains() -> [f64; 3] {
@@ -1119,6 +1123,7 @@ impl Default for FixturePatch {
             depth: None,
             canvas_area: None,
             calibration: unit_gains(),
+            onboard: serde_json::Map::new(),
         }
     }
 }

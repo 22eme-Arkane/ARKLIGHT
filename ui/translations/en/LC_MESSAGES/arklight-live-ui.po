@@ -2350,3 +2350,12 @@ msgstr "Profile editor: fixtures defined in the show (channels in order, pixels,
 
 msgid "Canaux dans l'ordre de l'adresse DMX."
 msgstr "Channels in DMX address order."
+
+msgid "Face avant"
+msgstr "Front panel"
+
+msgid "Face avant simulée du projecteur choisi (Astera, ARRI, Aputure…) : son menu, ses touches et molettes ; l'adresse et le mode réglés ici reviennent au patch"
+msgstr "Simulated front panel of the chosen fixture (Astera, ARRI, Aputure…): its menu, keys and knobs; the address and mode set here go back to the patch"
+
+msgid "Choisis dans le patch un projecteur de la bibliothèque qui a des commandes embarquées (Astera, ARRI, Aputure…)."
+msgstr "Choose a library fixture with onboard controls in the patch (Astera, ARRI, Aputure…)."

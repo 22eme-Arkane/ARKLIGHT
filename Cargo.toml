@@ -21,6 +21,7 @@ arklight-net = { path = "../ARKLIGHT PC/rust/crates/arklight-net" }
 arklight-midi = { path = "../ARKLIGHT PC/rust/crates/arklight-midi" }
 arklight-ai = { path = "../ARKLIGHT PC/rust/crates/arklight-ai" }
 arklight-plot = { path = "../ARKLIGHT PC/rust/crates/arklight-plot" }
+arklight-onboard = { path = "../ARKLIGHT PC/rust/crates/arklight-onboard" }
 
 arklight-live-protocol = { path = "protocol" }
 arkane-common = { path = "common" }

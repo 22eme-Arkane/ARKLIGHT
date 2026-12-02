@@ -471,6 +471,9 @@ pub fn refresh(app: &AppWindow, show: &Show) {
     app.set_light_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
     refresh_cue(app, show);
     refresh_profiles(app, show);
+    let sel = selected_fixture();
+    app.set_light_face_title(crate::onboard::title(show, &sel).into());
+    app.set_light_has_face(crate::onboard::has_panel(show, &sel));
 }
 
 /// État du moteur : couleurs des projecteurs et palette.
@@ -585,6 +588,11 @@ fn edit_cue(app: &AppWindow, link: &EngineLink, change: impl Fn(&mut LightCue, u
             change(q, bar);
         }
     });
+}
+
+/// Projecteur choisi sur la page Lumière.
+pub fn selected_fixture() -> String {
+    ST.with(|st| st.borrow().selected.clone())
 }
 
 /// Nom français d'un type de canal.
@@ -887,6 +895,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
             show_view::with_current(|show| refresh(app, show));
         }
         "delete" => show_view::edit_pub(app, link, |show| {
+            crate::onboard::forget(&selected);
             show.fixtures.retain(|f| f.id != selected);
             for g in &mut show.groups {
                 g.fixtures.retain(|f| *f != selected);

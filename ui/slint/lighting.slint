@@ -4,6 +4,7 @@
 // palette extraite de la vidéo et harmonies de couleurs.
 
 import { Theme, ToolButton, Keys } from "theme.slint";
+import { FrontPanel } from "front_panel.slint";
 
 /// Profil de projecteur défini dans le show (éditeur de profils).
 export struct ProfileRow {
@@ -322,6 +323,11 @@ export component LightingPage inherits Rectangle {
     in-out property <bool> dmx-view;
     /// éditeur de profils (types de projecteurs définis dans le show)
     in-out property <bool> profile-view;
+    /// face avant simulée du projecteur choisi (projecteurs de la bibliothèque d'ARKLIGHT)
+    in-out property <bool> face-view;
+    in property <string> face-title;
+    in property <bool> has-face;
+    callback face-tick();
     in property <[ProfileRow]> profiles;
     in property <[ProfileChannelRow]> profile-channels;
     in property <ProfileInfo> profile-info;
@@ -460,10 +466,11 @@ export component LightingPage inherits Rectangle {
                 spacing: 8px;
                 alignment: start;
                 Text { text: @tr("Lumière"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Plan"); active: !root.dmx-view && !root.profile-view; tip: @tr("Plan de scène, vu de face : les projecteurs en direct"); clicked => { root.dmx-view = false; root.profile-view = false; } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Moniteur DMX"); active: root.dmx-view; tip: @tr("Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"); clicked => { root.dmx-view = true; root.profile-view = false; } } }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Profils"); active: root.profile-view; tip: @tr("Éditeur de profils : les projecteurs définis dans le show (canaux dans l'ordre, pixels, course des lyres)"); clicked => { root.profile-view = true; root.dmx-view = false; } } }
-                Label { text: root.profile-view ? @tr("Canaux dans l'ordre de l'adresse DMX.") : root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Plan"); active: !root.dmx-view && !root.profile-view && !root.face-view; tip: @tr("Plan de scène, vu de face : les projecteurs en direct"); clicked => { root.dmx-view = false; root.profile-view = false; root.face-view = false; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Moniteur DMX"); active: root.dmx-view; tip: @tr("Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"); clicked => { root.dmx-view = true; root.profile-view = false; root.face-view = false; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Profils"); active: root.profile-view; tip: @tr("Éditeur de profils : les projecteurs définis dans le show (canaux dans l'ordre, pixels, course des lyres)"); clicked => { root.profile-view = true; root.dmx-view = false; root.face-view = false; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Face avant"); active: root.face-view; tip: @tr("Face avant simulée du projecteur choisi (Astera, ARRI, Aputure…) : son menu, ses touches et molettes ; l'adresse et le mode réglés ici reviennent au patch"); clicked => { root.face-view = true; root.profile-view = false; root.dmx-view = false; } } }
+                Label { text: root.face-view ? root.face-title : root.profile-view ? @tr("Canaux dans l'ordre de l'adresse DMX.") : root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
             }
             // ligne de commande, comme sur une console
             HorizontalLayout {
@@ -533,6 +540,36 @@ export component LightingPage inherits Rectangle {
                     }
                 }
             }
+            // face avant : rafraîchie ~20 fois par seconde (écran, voyants, appuis longs)
+            if root.face-view: Rectangle {
+                min-height: 360px;
+                vertical-stretch: 1;
+                border-width: 1px;
+                border-color: Theme.line;
+                background: Theme.panel;
+                Timer {
+                    interval: 50ms;
+                    running: true;
+                    triggered => { root.face-tick(); }
+                }
+                if !root.has-face: Text {
+                    text: @tr("Choisis dans le patch un projecteur de la bibliothèque qui a des commandes embarquées (Astera, ARRI, Aputure…).");
+                    color: Theme.muted;
+                    font-size: Theme.small;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                if root.has-face: Flickable {
+                    content-height: max(self.height, face-col.preferred-height + 24px);
+                    face-col := VerticalLayout {
+                        y: 12px;
+                        width: parent.width;
+                        alignment: start;
+                        FrontPanel { }
+                    }
+                }
+            }
             if root.profile-view: ProfileEditor {
                 profiles: root.profiles;
                 channels: root.profile-channels;
@@ -540,8 +577,8 @@ export component LightingPage inherits Rectangle {
                 profile(w, a) => { root.profile(w, a); }
             }
             plan := Rectangle {
-                visible: !root.dmx-view && !root.profile-view;
-                height: root.profile-view ? 0px : self.width * 9 / 16;
+                visible: !root.dmx-view && !root.profile-view && !root.face-view;
+                height: root.profile-view || root.face-view ? 0px : self.width * 9 / 16;
                 background: Theme.output-bg;
                 border-width: 1px;
                 border-color: Theme.line;

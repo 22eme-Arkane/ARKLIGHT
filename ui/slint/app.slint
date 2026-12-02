@@ -14,6 +14,8 @@ import { MediaPage, MediaRow, StorageEntry } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
 import { GroupRow, LightingPage, FixtureRow, CueFxView, PositionChip, ProfileRow, ProfileChannelRow, ProfileInfo } from "lighting.slint";
+import { FacePanel, FaceItem, FaceCell, FaceRow } from "front_panel.slint";
+export { FacePanel, FaceItem, FaceCell, FaceRow }
 import { ProjectsPage, ProjectCard } from "projects.slint";
 import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
@@ -693,6 +695,10 @@ export component AppWindow inherits Window {
     in property <[PositionChip]> light-positions;
     /// éditeur de profils (page Lumière)
     in-out property <bool> profile-view;
+    in-out property <bool> face-view;
+    in property <string> light-face-title;
+    in property <bool> light-has-face;
+    callback light-face-tick();
     in-out property <string> light-profile-sel;
     in property <[ProfileRow]> light-profiles;
     in property <[ProfileChannelRow]> light-profile-channels;
@@ -974,6 +980,10 @@ export component AppWindow inherits Window {
                 light-edit(w, a) => { root.light-edit(w, a); }
                 dmx-view <=> root.dmx-view;
                 profile-view <=> root.profile-view;
+                face-view <=> root.face-view;
+                face-title: root.light-face-title;
+                has-face: root.light-has-face;
+                face-tick => { root.light-face-tick(); }
                 profiles: root.light-profiles;
                 profile-channels: root.light-profile-channels;
                 profile-info: root.light-profile-info;

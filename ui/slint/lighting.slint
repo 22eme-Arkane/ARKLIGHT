@@ -195,6 +195,7 @@ export component LightingPage inherits Rectangle {
                         spacing: 4px;
                         ToolButton { tip: @tr("Ajoute un PAR (RVB) au patch"); text: @tr("+ PAR"); clicked => { root.light-edit("add", "par"); } }
                         ToolButton { tip: @tr("Ajoute une lyre (pan, tilt, couleur)"); text: @tr("+ Lyre"); clicked => { root.light-edit("add", "lyre"); } }
+                        ToolButton { tip: @tr("Ajoute une machine à brouillard (débit et ventilateur) : un cue « Minuterie » la fait produire quelques mesures sur un cycle"); text: @tr("+ Brouillard"); clicked => { root.light-edit("add", "brouillard"); } }
                         ToolButton { tip: @tr("Ajoute une matrice de pixels (pixel mapping)"); text: @tr("+ Matrice"); clicked => { root.light-edit("add", "matrice"); } }
                     }
                     HorizontalLayout {
@@ -433,7 +434,7 @@ export component LightingPage inherits Rectangle {
                     }
                     HorizontalLayout {
                         spacing: 3px;
-                        for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }]:
+                        for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }, { key: "timer", label: @tr("Minuterie") }]:
                             ToolButton { text: e.label; active: root.cue.effect == e.key; clicked => { root.light-edit("effect", e.key); } }
                     }
                     Label { text: @tr("Décalage entre projecteurs : {}", root.cue.spread); }

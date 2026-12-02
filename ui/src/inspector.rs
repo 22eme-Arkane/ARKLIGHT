@@ -282,6 +282,11 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                 v.intensity = q.intensity as f32;
                 v.fade_in = q.fade_in as f32;
                 v.fade_out = q.fade_out as f32;
+                if let CueEffect::Timer { on, every } = q.effect {
+                    let bar = show.beats_per_bar.max(1) as f64;
+                    v.timer_on = format!("{}", (on / bar).round()).into();
+                    v.timer_every = format!("{}", (every / bar).round()).into();
+                }
                 v.effect = match q.effect {
                     CueEffect::Static => "static",
                     CueEffect::BeatFlash => "beat_flash",
@@ -290,6 +295,7 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                     CueEffect::Chase { .. } => "chase",
                     CueEffect::Wave { .. } => "wave",
                     CueEffect::Random { .. } => "random",
+                    CueEffect::Timer { .. } => "timer",
                 }
                 .into();
                 v.audio = serde_json::to_value(q.fx.audio).ok().and_then(|x| x.as_str().map(str::to_string)).unwrap_or_else(|| "none".into()).into();
@@ -477,7 +483,20 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
                         "chase" => CueEffect::Chase { per_beat: 1.0 },
                         "wave" => CueEffect::Wave { beats: bar },
                         "random" => CueEffect::Random { per_beat: 2.0 },
+                        // brouillard : 2 mesures toutes les 16 mesures
+                        "timer" => CueEffect::Timer { on: 2.0 * bar, every: 16.0 * bar },
                         _ => CueEffect::Static,
+                    }
+                }
+                // minuterie : durée allumée et période, en mesures (± 1)
+                ("timer_on", Some(d)) | ("timer_every", Some(d)) => {
+                    if let CueEffect::Timer { on, every } = &mut q.effect {
+                        let bars = |v: f64| (v / bar).round();
+                        if field == "timer_on" {
+                            *on = (bars(*on) + d).clamp(1.0, bars(*every).max(1.0)) * bar;
+                        } else {
+                            *every = (bars(*every) + d).clamp(bars(*on).max(1.0), 256.0) * bar;
+                        }
                     }
                 }
                 ("audio", _) => {

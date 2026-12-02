@@ -520,6 +520,7 @@ fn refresh_cue(app: &AppWindow, show: &Show) {
         CueEffect::Chase { .. } => "chase",
         CueEffect::Wave { .. } => "wave",
         CueEffect::Random { .. } => "random",
+        CueEffect::Timer { .. } => "timer",
     };
     let color_from = match q.fx.color_from {
         ColorFrom::Fixed => "fixed".to_string(),
@@ -656,6 +657,12 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                         ("mat", "Matrice", "show:matrice", "")
                     }
                     "tube" => ("tube", "Tube", "astera.titan", "42"),
+                    "brouillard" => {
+                        if !show.fixture_types.iter().any(|t| t.id == "hazer") {
+                            show.fixture_types.push(FixtureDef::hazer("hazer", "Machine à brouillard"));
+                        }
+                        ("haze", "Brouillard", "show:hazer", "")
+                    }
                     _ => ("par", "PAR", "astera.ax9", "4"),
                 };
                 let id = fresh_id(show, prefix);
@@ -731,6 +738,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 "chase" => CueEffect::Chase { per_beat: 2.0 },
                 "wave" => CueEffect::Wave { beats: 4.0 },
                 "random" => CueEffect::Random { per_beat: 2.0 },
+                "timer" => CueEffect::Timer { on: 2.0 * bar as f64, every: 16.0 * bar as f64 },
                 _ => CueEffect::Static,
             };
         }),

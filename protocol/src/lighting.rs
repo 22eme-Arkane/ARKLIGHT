@@ -27,10 +27,14 @@ pub enum ChannelKind {
     Speed,
     /// valeur fixe (obturateur ouvert, mode…)
     Fixed,
+    /// débit d'une machine à brouillard : suit l'intensité du cue
+    Haze,
+    /// ventilateur d'une machine à brouillard : à sa valeur (pleine si 0) tant qu'elle produit
+    Fan,
 }
 
 impl ChannelKind {
-    pub const ALL: [ChannelKind; 18] = [
+    pub const ALL: [ChannelKind; 20] = [
         ChannelKind::Dimmer,
         ChannelKind::Red,
         ChannelKind::Green,
@@ -49,6 +53,8 @@ impl ChannelKind {
         ChannelKind::Gobo,
         ChannelKind::Speed,
         ChannelKind::Fixed,
+        ChannelKind::Haze,
+        ChannelKind::Fan,
     ];
 
     pub fn key(self) -> &'static str {
@@ -71,6 +77,8 @@ impl ChannelKind {
             ChannelKind::Gobo => "gobo",
             ChannelKind::Speed => "speed",
             ChannelKind::Fixed => "fixed",
+            ChannelKind::Haze => "haze",
+            ChannelKind::Fan => "fan",
         }
     }
 
@@ -153,6 +161,20 @@ impl FixtureDef {
                 c(ChannelKind::Blue, 0),
                 c(ChannelKind::White, 0),
             ],
+            pixel_channels: Vec::new(),
+            cols: 1,
+            rows: 1,
+            pan_degrees: 540.0,
+            tilt_degrees: 270.0,
+        }
+    }
+
+    /// Machine à brouillard (« hazer ») : débit et ventilateur.
+    pub fn hazer(id: &str, name: &str) -> FixtureDef {
+        FixtureDef {
+            id: id.into(),
+            name: name.into(),
+            channels: vec![Channel { kind: ChannelKind::Haze, value: 0 }, Channel { kind: ChannelKind::Fan, value: 0 }],
             pixel_channels: Vec::new(),
             cols: 1,
             rows: 1,

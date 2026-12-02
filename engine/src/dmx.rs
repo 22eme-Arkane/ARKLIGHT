@@ -221,6 +221,10 @@ impl Patch {
                     ChannelKind::PanFine if look.moving => fine(pan),
                     ChannelKind::Tilt if look.moving => coarse(tilt),
                     ChannelKind::TiltFine if look.moving => fine(tilt),
+                    ChannelKind::Haze => byte(level),
+                    // ventilateur : tourne tant que la machine produit (à sa valeur, pleine si 0)
+                    ChannelKind::Fan if level > 0.0 => if rest > 0 { rest as u16 } else { 255 },
+                    ChannelKind::Fan => 0,
                     _ => rest as u16,
                 };
                 for (i, ch) in def.channels.iter().enumerate() {
@@ -613,5 +617,24 @@ mod tests {
         assert_eq!(&u[106..110], &[255, 0, 0, 0], "rouge, pas de blanc");
         let far = FixturePatch { address: 505, ..l };
         assert!(Patch::from_show(&far, &show, 0).is_err());
+    }
+
+    /// Machine à brouillard : le débit suit l'intensité, le ventilateur tourne tant qu'elle
+    /// produit (à sa valeur, pleine si 0), tout à zéro sinon.
+    #[test]
+    fn hazer_channels() {
+        let mut show = Show::empty("t");
+        show.fixture_types.push(FixtureDef::hazer("h", "Brouillard"));
+        let h = FixturePatch { id: "h1".into(), name: "B".into(), fixture: "show:h".into(), address: 10, ..Default::default() };
+        let p = Patch::from_show(&h, &show, 0).unwrap();
+        let mut u = [0u8; 512];
+        p.write_look(&FixtureLook { level: 0.5, ..FixtureLook::OFF }, &[], &mut u);
+        assert_eq!(&u[9..11], &[128, 255]);
+        p.write_look(&FixtureLook::OFF, &[], &mut u);
+        assert_eq!(&u[9..11], &[0, 0]);
+        show.fixture_types[0].channels[1].value = 100;
+        let p = Patch::from_show(&h, &show, 0).unwrap();
+        p.write_look(&FixtureLook { level: 1.0, ..FixtureLook::OFF }, &[], &mut u);
+        assert_eq!(&u[9..11], &[255, 100], "ventilateur à sa valeur");
     }
 }

@@ -768,6 +768,11 @@ pub fn envelope_at(effect: CueEffect, beat: f64, start: f64, phase: f64, k: usiz
             h ^= h >> 29;
             if h & 1 == 1 { 1.0 } else { 0.0 }
         }
+        CueEffect::Timer { on, every } => {
+            let every = pos(every, 64.0);
+            let since = (beat - start - phase * every).rem_euclid(every);
+            if since < on.max(0.0) { 1.0 } else { 0.0 }
+        }
     }
 }
 
@@ -781,6 +786,18 @@ mod tests {
         tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None, prev: None, level: 1.0 }; crate::live::MAX_TRACKS],
         masters: arklight_live_protocol::Masters { video: 1.0, light: 1.0, strobe: false, flash: false, crossfade: 0.5 },
     };
+
+    /// Minuterie : allumée `on` temps au début de chaque période, décalable entre projecteurs.
+    #[test]
+    fn timer_envelope() {
+        let e = CueEffect::Timer { on: 8.0, every: 64.0 };
+        assert_eq!(envelope(e, 10.0, 10.0), 1.0);
+        assert_eq!(envelope(e, 17.9, 10.0), 1.0);
+        assert_eq!(envelope(e, 18.1, 10.0), 0.0);
+        assert_eq!(envelope(e, 74.0, 10.0), 1.0, "période suivante");
+        assert_eq!(envelope_at(e, 10.0, 10.0, 0.5, 1, 2), 0.0, "décalé d'une demi-période");
+        assert_eq!(envelope_at(e, 42.0, 10.0, 0.5, 1, 2), 1.0);
+    }
 
     fn cue(start: f64, length: f64, color: [f64; 3], intensity: f64, effect: CueEffect, fixtures: &[&str]) -> ShowClip {
         ShowClip {

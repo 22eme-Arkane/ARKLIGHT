@@ -1301,6 +1301,7 @@ fn live_selected(app: &AppWindow, show: &Show) {
                     CueEffect::Chase { .. } => "chase",
                     CueEffect::Wave { .. } => "wave",
                     CueEffect::Random { .. } => "random",
+                    CueEffect::Timer { .. } => "timer",
                 }
                 .into();
                 v.fade_in = q.fade_in as f32;

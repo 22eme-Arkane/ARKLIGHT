@@ -2167,3 +2167,30 @@ msgstr "Adds a command to the macro"
 
 msgid "Terminé"
 msgstr "Done"
+
+msgid "Ajoute une machine à brouillard (débit et ventilateur) : un cue « Minuterie » la fait produire quelques mesures sur un cycle"
+msgstr "Adds a haze machine (output and fan): a “Timer” cue makes it run for a few bars in each cycle"
+
+msgid "+ Brouillard"
+msgstr "+ Hazer"
+
+msgid "Minuterie"
+msgstr "Timer"
+
+msgid "Allumé"
+msgstr "On for"
+
+msgid "Allumé une mesure de moins"
+msgstr "On one bar less"
+
+msgid "Allumé une mesure de plus"
+msgstr "On one bar more"
+
+msgid "Toutes les"
+msgstr "Every"
+
+msgid "Période plus courte d'une mesure"
+msgstr "Period one bar shorter"
+
+msgid "Période plus longue d'une mesure"
+msgstr "Period one bar longer"

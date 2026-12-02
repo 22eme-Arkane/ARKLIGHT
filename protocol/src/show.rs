@@ -1063,6 +1063,9 @@ pub enum CueEffect {
     Wave { beats: f64 },
     /// aléatoire : chaque projecteur s'allume au hasard, `per_beat` tirages par temps
     Random { per_beat: f64 },
+    /// minuterie (machine à brouillard) : allumé `on` temps toutes les `every` temps, calé sur
+    /// le début du cue
+    Timer { on: f64, every: f64 },
 }
 
 /// Audio de référence (forme d'onde) : affichage seulement en V1.

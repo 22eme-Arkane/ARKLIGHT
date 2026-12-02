@@ -88,6 +88,9 @@ export struct InspectorView {
     color: color,
     // cue lumière
     effect: string,
+    /// minuterie : mesures allumées, période en mesures
+    timer-on: string,
+    timer-every: string,
     intensity: float,
     all-fixtures: bool,
     /// « rgb », « white » (Kelvin, vert / magenta), « hsi » (teinte, saturation)
@@ -803,7 +806,25 @@ export component Inspector inherits Rectangle {
                     }
                     HorizontalLayout {
                         spacing: 3px;
-                        for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
+                        for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }, { key: "timer", label: @tr("Minuterie") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
+                    }
+                    // minuterie (machine à brouillard) : durée et période en mesures
+                    if root.view.effect == "timer": VerticalLayout {
+                        spacing: 3px;
+                        HorizontalLayout {
+                            spacing: 3px;
+                            Text { text: @tr("Allumé"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; horizontal-stretch: 1; }
+                            ToolButton { text: "−"; height: 24px; tip: @tr("Allumé une mesure de moins"); clicked => { root.edit("timer_on", "-1"); } }
+                            Text { text: @tr("{} mes.", root.view.timer-on); color: Theme.text; font-size: Theme.small; vertical-alignment: center; horizontal-alignment: center; min-width: 56px; }
+                            ToolButton { text: "+"; height: 24px; tip: @tr("Allumé une mesure de plus"); clicked => { root.edit("timer_on", "1"); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 3px;
+                            Text { text: @tr("Toutes les"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; horizontal-stretch: 1; }
+                            ToolButton { text: "−"; height: 24px; tip: @tr("Période plus courte d'une mesure"); clicked => { root.edit("timer_every", "-1"); } }
+                            Text { text: @tr("{} mes.", root.view.timer-every); color: Theme.text; font-size: Theme.small; vertical-alignment: center; horizontal-alignment: center; min-width: 56px; }
+                            ToolButton { text: "+"; height: 24px; tip: @tr("Période plus longue d'une mesure"); clicked => { root.edit("timer_every", "1"); } }
+                        }
                     }
                     Section { text: @tr("RYTHME"); }
                     ToolButton { text: @tr("Ouvrir le rythme dans le séquenceur"); height: 26px; tip: @tr("Chaque cue a son pattern de pas : son intensité suit les pas allumés (tous allumés : elle joue telle quelle)"); clicked => { root.edit("open_rhythm", ""); } }

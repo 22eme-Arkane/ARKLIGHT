@@ -22,7 +22,7 @@ et propositions sont à confirmer en les regardant).
 | OSC personnalisé, contrôle par OSC | Custom OSC command, Control with OSC | OSC entrant / sortant (`/arklight/…`) | ✅ déjà là |
 | Entrée DMX | DMX Input | entrée Art-Net fusionnée HTP | ✅ déjà là |
 | Timecode MIDI sur le réseau | Timecode a show with MIDI over network | MIDI clock, Link | ✅ fait : source d'horloge « TC » (MIDI timecode en quarts d'image : la timeline suit la régie, s'arrête avec elle) |
-| Machine à brouillard liée aux looks | Link looks and automate hazer timings | — | proposé : piste « effets spéciaux » (brouillard, à minuterie) |
+| Machine à brouillard liée aux looks | Link looks and automate hazer timings | — | ✅ fait : machine à brouillard (« + Brouillard », canaux débit / ventilateur) et effet de cue « Minuterie » (N mesures toutes les M mesures, calé sur la musique, décalable entre machines) |
 | Niveaux très bas | Getting extremely low light levels | courbes 16 bits d'ARKLIGHT | à vérifier avec de vrais projecteurs |
 | LivePlot (plan de feu pour toutes les consoles) | LivePlot walkthrough, 2 ways to select | « Plan 2D » du simulateur (ARKLIGHT) | ✅ fait : plan, choisir / déplacer, exports |
 | Profils de projecteurs personnalisés, multicellule | Custom Fixture Profiles 1–2, Multicell | types définis dans le show (lyres, matrices) + bibliothèque d'ARKLIGHT | proposé : éditeur de profil dans la page Lumière |

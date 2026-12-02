@@ -1,8 +1,8 @@
 # Méthodes de Blackout (playlist « Blackout App Tutorials ») → ArkLight
 
 Source : la playlist YouTube donnée par Matthieu (47 vidéos, titres lus le 02/12/2026 ; les
-vidéos elles-mêmes n'ont pas été regardées : ce qui suit vient des titres et de ce qu'on sait de
-Blackout, l'application de console lumière de Blizzard / Astera-compatible).
+vidéos elles-mêmes n'ont pas été regardées : ce qui suit vient de leurs titres ; les équivalences
+et propositions sont à confirmer en les regardant).
 
 ## Ce que la playlist enseigne (regroupé)
 

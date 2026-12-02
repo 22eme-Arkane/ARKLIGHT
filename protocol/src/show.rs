@@ -31,6 +31,10 @@ pub struct Show {
     /// et la ligne de commande
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub positions: Vec<PositionPalette>,
+    /// objets de scène (praticables, colonnes, pieds de micro, musiciens…) : décor du simulateur
+    /// 3D et du plan de feu, comme les objets d'ARKLIGHT
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stage_objects: Vec<StageObject>,
     /// macros : suites de commandes déclenchées d'un bouton (Console, MIDI, OSC)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub macros: Vec<Macro>,
@@ -957,6 +961,21 @@ pub struct Palette {
     pub tone: CueTone,
 }
 
+/// Objet de scène : un modèle de la bibliothèque d'objets d'ARKLIGHT (« riser », « mic-stand »…)
+/// posé au sol, en mètres (x : jardin → cour, z : vers le public), tourné autour de la verticale.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StageObject {
+    pub id: String,
+    pub kind: String,
+    #[serde(default)]
+    pub name: String,
+    /// [x, y, z] en mètres (y : hauteur du pied)
+    pub position: [f64; 3],
+    /// degrés, autour de la verticale
+    #[serde(default)]
+    pub rotation: f64,
+}
+
 /// Macro : une suite de commandes (celles du MIDI learn), chacune après une attente en temps.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Macro {
@@ -1175,6 +1194,7 @@ impl Show {
             palettes: Vec::new(),
             positions: Vec::new(),
             macros: Vec::new(),
+            stage_objects: Vec::new(),
             underlay: None,
             fixture_types: Vec::new(),
             markers: Vec::new(),
@@ -1345,6 +1365,7 @@ impl Show {
                 || self.palettes.iter().any(|p| p.id == id)
                 || self.positions.iter().any(|p| p.id == id)
                 || self.macros.iter().any(|m| m.id == id)
+                || self.stage_objects.iter().any(|o| o.id == id)
         };
         (1..).map(|n| format!("{prefix}{n}")).find(|id| !used(id)).unwrap_or_else(|| prefix.to_string())
     }

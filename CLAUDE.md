@@ -294,6 +294,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - « Générer une loop » (bouton « Loop IA… » du chutier, `ui/src/loop_gen.rs`) : Seedance 2.0 par fal.ai, clé lue chez
   PANDORA (`%LOCALAPPDATA%\PANDORA\data\config.json`) ou `FAL_KEY` ; **payant**, coût affiché, rien ne part sans
   « Générer (payant) » ; la vidéo va dans « Loops IA » à côté du show, rejoint les médias, convertie en Hap Q.
+- Objets de scène (`Show::stage_objects`, modèles de la bibliothèque d'objets d'ARKLIGHT) : simulateur « + Objet… »,
+  choisis / glissés / tournés comme les projecteurs (`simulator::objects`, `OBJECT_KINDS`).
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

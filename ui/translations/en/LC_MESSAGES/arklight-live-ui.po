@@ -2461,3 +2461,18 @@ msgstr "AI loop…"
 
 msgid "Générer une loop vidéo avec l'IA vidéo de PANDORA (payant : le coût est affiché avant l'envoi)"
 msgstr "Generate a video loop with PANDORA's video AI (paid: the cost is shown before sending)"
+
+msgid "+ Objet…"
+msgstr "+ Object…"
+
+msgid "Ajoute un objet de scène (praticable, colonne, rideau, pied de micro, musicien…), posé au centre ; choisis-le pour le déplacer"
+msgstr "Adds a stage object (riser, column, drape, mic stand, musician…), placed at the centre; select it to move it"
+
+msgid "Objets choisis…"
+msgstr "Selected objects…"
+
+msgid "Objets de scène choisis : tourner, supprimer"
+msgstr "Selected stage objects: rotate, delete"
+
+msgid "Supprimer les objets choisis"
+msgstr "Delete the selected objects"

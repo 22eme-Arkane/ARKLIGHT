@@ -792,6 +792,15 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     on_edit!(on_light_profile, |a, l, what, arg| lighting_view::profile(&a, &l, &what, &arg));
     on_edit!(on_console_macro, |a, l, what, id, arg| show_view::macro_edit(&a, &l, &what, &id, &arg));
+    app.set_sim_object_labels(slint::ModelRc::new(slint::VecModel::from(simulator::object_labels())));
+    on_edit!(on_sim_objects, |a, l, what| {
+        // « add:<rang> » → modèle de la liste
+        let what = match what.strip_prefix("add:").and_then(|i| i.parse::<usize>().ok()) {
+            Some(i) => simulator::OBJECT_KINDS.get(i).map(|k| format!("add:{k}")).unwrap_or_default(),
+            None => what.to_string(),
+        };
+        simulator::objects(&a, &l, &what)
+    });
     on_edit!(on_sim_underlay, |a, l, what| show_view::underlay_edit(&a, &l, &what));
     on_edit!(on_light_command, |a, l, text| lighting_view::run_command(&a, &l, &text));
     {

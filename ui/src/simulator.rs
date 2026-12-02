@@ -180,7 +180,7 @@ fn unplace(p: [f64; 3]) -> ([f64; 2], f64) {
 
 /// Nouveau show (ou patch changé) : projet ARKLIGHT refait.
 pub fn show_changed(show: &Show) {
-    let key = serde_json::to_string(&(&show.fixtures, &show.fixture_types, show.dmx.universe, &show.underlay)).unwrap_or_default();
+    let key = serde_json::to_string(&(&show.fixtures, &show.fixture_types, show.dmx.universe, &show.underlay, &show.stage_objects)).unwrap_or_default();
     SIM.with_borrow_mut(|sim| {
         if sim.show_key == key {
             return;
@@ -236,7 +236,14 @@ pub fn show_changed(show: &Show) {
                 "rotation": u.rotation, "opacity": u.opacity.clamp(0.05, 1.0),
             }))
         });
+        // objets de scène : modèles de la bibliothèque d'ARKLIGHT, rendus et sélectionnables
+        let objects: Vec<serde_json::Value> = show
+            .stage_objects
+            .iter()
+            .map(|o| serde_json::json!({ "id": o.id, "type": o.kind, "name": o.name, "position": o.position, "rotation": [0.0, o.rotation.to_radians(), 0.0] }))
+            .collect();
         let project = serde_json::json!({
+            "objects": objects,
             "plot": { "underlay": underlay },
             "name": show.name,
             "environment": { "floor": true, "cyc": false, "stands": false, "haze": HAZE, "ambient": 0.18, "exposure": 0.5 },
@@ -244,7 +251,7 @@ pub fn show_changed(show: &Show) {
         });
         sim.project = serde_json::from_value(project).unwrap_or_default();
         sim.lights.clear();
-        sim.selection.retain(|id| show.fixtures.iter().any(|f| &f.id == id));
+        sim.selection.retain(|id| show.fixtures.iter().any(|f| &f.id == id) || show.stage_objects.iter().any(|o| &o.id == id));
         sim.dirty = true;
     });
 }
@@ -328,7 +335,17 @@ fn screen_image(seq: u64) -> Option<FloorImage> {
 
 /// Position actuelle d'un projecteur dans la scène.
 fn world_of(sim: &Sim, id: &str) -> Option<[f64; 3]> {
-    sim.project.fixtures.iter().find(|f| f.id == id).map(|f| f.position).or_else(|| sim.customs.iter().find(|c| c.id == id).map(|c| [c.position.x as f64, c.position.y as f64, c.position.z as f64]))
+    sim.project
+        .fixtures
+        .iter()
+        .find(|f| f.id == id)
+        .map(|f| f.position)
+        .or_else(|| sim.customs.iter().find(|c| c.id == id).map(|c| [c.position.x as f64, c.position.y as f64, c.position.z as f64]))
+        .or_else(|| sim.project.objects.iter().find(|o| o.id == id).map(|o| o.position))
+}
+
+fn is_object(sim: &Sim, id: &str) -> bool {
+    sim.project.objects.iter().any(|o| o.id == id)
 }
 
 fn set_world(sim: &mut Sim, id: &str, p: [f64; 3]) {
@@ -340,13 +357,22 @@ fn set_world(sim: &mut Sim, id: &str, p: [f64; 3]) {
         c.position = Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
         c.tilt = rest_tilt(p[1]);
     }
+    if let Some(o) = sim.project.objects.iter_mut().find(|o| o.id == id) {
+        o.position = p;
+    }
 }
 
 /// Projecteur sous la souris : 3D (rayon et pièces du modèle) ou plan (le plus proche, à 60 cm).
 fn hit(sim: &Sim, x: f32, y: f32, w: f32, h: f32) -> Option<(String, Vec3)> {
     if sim.plan {
         let [wx, wz] = to_plan_world(&sim.plan_view, x, y);
-        let all = sim.project.fixtures.iter().map(|f| (f.id.clone(), f.position)).chain(sim.customs.iter().map(|c| (c.id.clone(), [c.position.x as f64, c.position.y as f64, c.position.z as f64])));
+        let all = sim
+            .project
+            .fixtures
+            .iter()
+            .map(|f| (f.id.clone(), f.position))
+            .chain(sim.customs.iter().map(|c| (c.id.clone(), [c.position.x as f64, c.position.y as f64, c.position.z as f64])))
+            .chain(sim.project.objects.iter().map(|o| (o.id.clone(), o.position)));
         return all
             .map(|(id, p)| (id, p, (p[0] - wx).hypot(p[2] - wz)))
             .filter(|(_, _, d)| *d < 0.6)
@@ -409,7 +435,9 @@ pub fn drag_to(app: &AppWindow, x: f32, y: f32) {
         let Some(d) = sim.drag.take() else { return };
         let delta = drag_delta(sim, &d, x, y);
         for (id, s) in &d.start {
-            let to = [s[0] + delta.x as f64, (s[1] + delta.y as f64).clamp(0.2, 12.0), (s[2] + delta.z as f64).clamp(-20.0, 20.0)];
+            // un objet reste au sol (Maj : en hauteur, jusqu'à 10 m), un projecteur au-dessus de 20 cm
+            let low = if is_object(sim, id) { 0.0 } else { 0.2 };
+            let to = [s[0] + delta.x as f64, (s[1] + delta.y as f64).clamp(low, 12.0), (s[2] + delta.z as f64).clamp(-20.0, 20.0)];
             set_world(sim, id, to);
         }
         sim.dirty = true;
@@ -454,6 +482,9 @@ pub fn release(app: &AppWindow, link: &crate::engine_link::EngineLink, x: f32, y
                     f.position = Some(position);
                     f.depth = Some(depth);
                 }
+                if let Some(o) = show.stage_objects.iter_mut().find(|o| &o.id == id) {
+                    o.position = p.map(|v| (v * 100.0).round() / 100.0);
+                }
             }
         });
     }
@@ -461,10 +492,62 @@ pub fn release(app: &AppWindow, link: &crate::engine_link::EngineLink, x: f32, y
     app.window().request_redraw();
 }
 
+/// Objets proposés dans « + Objet » (identifiants de la bibliothèque d'objets d'ARKLIGHT).
+pub const OBJECT_KINDS: [&str; 18] = [
+    "riser", "stairs", "column", "drape", "wall-flat", "flightcase", "crate", "mic-stand", "guitar", "piano", "bar-stool", "chair", "tv", "plant", "person-man", "person-woman", "barrier", "traffic-cone",
+];
+
+/// Objets de scène : « add:<modèle> » (posé au centre, 1 m vers le public), « rotate » (90° les
+/// objets choisis), « delete » (les objets choisis).
+pub fn objects(app: &AppWindow, link: &crate::engine_link::EngineLink, what: &str) {
+    let chosen: Vec<String> = SIM.with_borrow(|sim| sim.selection.clone());
+    if let Some(kind) = what.strip_prefix("add:") {
+        let Some(t) = arklight_core::library().prop(kind) else { return };
+        let name = t.name.clone();
+        let mut new_id = String::new();
+        crate::show_view::edit_pub(app, link, |show| {
+            new_id = show.fresh_id("obj");
+            let n = show.stage_objects.iter().filter(|o| o.kind == kind).count() + 1;
+            show.stage_objects.push(arklight_live_protocol::show::StageObject { id: new_id.clone(), kind: kind.to_string(), name: format!("{name} {n}"), position: [0.0, 0.0, 1.0], rotation: 0.0 });
+        });
+        SIM.with_borrow_mut(|sim| sim.selection = vec![new_id]);
+    } else {
+        crate::show_view::edit_pub(app, link, |show| match what {
+            "rotate" => {
+                for o in show.stage_objects.iter_mut().filter(|o| chosen.contains(&o.id)) {
+                    o.rotation = (o.rotation + 90.0).rem_euclid(360.0);
+                }
+            }
+            "delete" => show.stage_objects.retain(|o| !chosen.contains(&o.id)),
+            _ => {}
+        });
+    }
+    selection_text(app);
+    app.window().request_redraw();
+}
+
+/// Libellés des objets proposés (même ordre que `OBJECT_KINDS`).
+pub fn object_labels() -> Vec<slint::SharedString> {
+    OBJECT_KINDS.iter().map(|k| arklight_core::library().prop(k).map(|t| t.name.clone()).unwrap_or_else(|| k.to_string()).into()).collect()
+}
+
 /// Texte de la sélection (barre de la page).
 fn selection_text(app: &AppWindow) {
     let text = SIM.with_borrow(|sim| {
-        let names: Vec<String> = sim.selection.iter().map(|id| sim.project.fixtures.iter().find(|f| &f.id == id).map(|f| f.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone())).collect();
+        let names: Vec<String> = sim
+            .selection
+            .iter()
+            .map(|id| {
+                sim.project
+                    .fixtures
+                    .iter()
+                    .find(|f| &f.id == id)
+                    .map(|f| f.name.clone())
+                    .or_else(|| sim.project.objects.iter().find(|o| &o.id == id).map(|o| o.name.clone()))
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| id.clone())
+            })
+            .collect();
         names.join(", ")
     });
     app.set_sim_selection(text.into());
@@ -767,6 +850,25 @@ mod tests {
     }
 
     /// Une position de la scène redonne la même position une fois écrite dans le show.
+    /// Objets de scène : présents dans le projet ARKLIGHT du simulateur (rendus, sélectionnables) ;
+    /// les modèles proposés existent dans la bibliothèque d'objets.
+    #[test]
+    fn stage_objects_reach_the_simulator() {
+        for k in OBJECT_KINDS {
+            assert!(arklight_core::library().prop(k).is_some(), "objet inconnu : {k}");
+        }
+        let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        show.stage_objects.push(arklight_live_protocol::show::StageObject { id: "obj1".into(), kind: "riser".into(), name: "Praticable 1".into(), position: [1.0, 0.0, 2.0], rotation: 90.0 });
+        show_changed(&show);
+        SIM.with_borrow(|sim| {
+            let o = sim.project.objects.iter().find(|o| o.id == "obj1").expect("objet dans le projet");
+            assert_eq!((o.type_id.as_str(), o.position), ("riser", [1.0, 0.0, 2.0]));
+            assert!((o.rotation[1] - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+            assert_eq!(world_of(sim, "obj1"), Some([1.0, 0.0, 2.0]));
+            assert!(is_object(sim, "obj1") && !is_object(sim, &show.fixtures[0].id));
+        });
+    }
+
     #[test]
     fn moved_fixture_round_trips_through_the_show() {
         for p in [[1.5, 5.0, -1.0], [-4.0, 0.5, 2.5], [0.0, 3.2, -6.0]] {

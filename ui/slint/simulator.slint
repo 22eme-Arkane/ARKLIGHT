@@ -34,6 +34,9 @@ export component SimulatorPage inherits Rectangle {
     /// image de fond du plan : « choose », « wider », « narrower », « rotate », « remove »
     in property <bool> has-underlay;
     callback underlay(string);
+    /// objets de scène : modèles proposés, et (« add:<rang> », « rotate », « delete »)
+    in property <[string]> object-labels;
+    callback objects(string);
     background: Theme.bg;
 
     VerticalLayout {
@@ -69,6 +72,27 @@ export component SimulatorPage inherits Rectangle {
                         MenuItem { title: @tr("Tourner de 90°"); activated => { root.underlay("rotate"); } }
                         MenuSeparator {}
                         MenuItem { title: @tr("Retirer le fond"); activated => { root.underlay("remove"); } }
+                    }
+                }
+            }
+            ToolButton {
+                text: @tr("+ Objet…");
+                tip: @tr("Ajoute un objet de scène (praticable, colonne, rideau, pied de micro, musicien…), posé au centre ; choisis-le pour le déplacer");
+                clicked => { object-menu.show({ x: 0, y: self.height }); }
+                object-menu := ContextMenuArea {
+                    Menu {
+                        for o[i] in root.object-labels: MenuItem { title: o; activated => { root.objects("add:" + i); } }
+                    }
+                }
+            }
+            if root.selection != "": ToolButton {
+                text: @tr("Objets choisis…");
+                tip: @tr("Objets de scène choisis : tourner, supprimer");
+                clicked => { object-edit-menu.show({ x: 0, y: self.height }); }
+                object-edit-menu := ContextMenuArea {
+                    Menu {
+                        MenuItem { title: @tr("Tourner de 90°"); activated => { root.objects("rotate"); } }
+                        MenuItem { title: @tr("Supprimer les objets choisis"); activated => { root.objects("delete"); } }
                     }
                 }
             }

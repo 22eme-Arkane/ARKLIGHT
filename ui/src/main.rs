@@ -36,6 +36,14 @@ slint::include_modules!();
 fn main() -> Result<(), slint::PlatformError> {
     // plantages écrits dans %APPDATA%\ARKLIGHT LIVE\plantages.log
     arkane_common::crash::install(settings::APP_DIR, "interface");
+    // une seule fenêtre : un second lancement (double-clic sur un show) passe son show à la
+    // fenêtre ouverte et s'arrête (port propre à chaque moteur : essais et version installée à part)
+    let show_arg = std::env::args_os().nth(1).map(std::path::PathBuf::from).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")));
+    let single = match arkane_common::single::claim(engine_link::port().wrapping_add(20), "ARKLIGHT", show_arg.as_deref()) {
+        arkane_common::single::Claim::Forwarded => return Ok(()),
+        arkane_common::single::Claim::Primary(l) => Some(l),
+        arkane_common::single::Claim::Alone => None,
+    };
     // rendu par wgpu : le simulateur 3D partage la carte graphique de l'interface (limites
     // normales de wgpu, carte la plus puissante sur les portables à deux cartes)
     let mut wgpu_settings = slint::wgpu_30::WGPUSettings::default();
@@ -116,6 +124,22 @@ fn main() -> Result<(), slint::PlatformError> {
 
     crate::thumbs::init(&app);
     let link = engine_link::start(app.as_weak());
+    // lancements suivants : leur show est ouvert ici, la fenêtre revient devant
+    if let Some(listener) = single {
+        let weak = app.as_weak();
+        let link = link.clone();
+        arkane_common::single::listen(listener, "ARKLIGHT", move |path| {
+            let link = link.clone();
+            let _ = weak.upgrade_in_event_loop(move |app| {
+                app.window().set_minimized(false);
+                if !path.is_empty()
+                    && let Err(e) = show_view::open_path(&app, &link, std::path::Path::new(&path))
+                {
+                    app.set_engine_error(e.into());
+                }
+            });
+        });
+    }
     // show donné au lancement : ses médias pas encore en HAP sont optimisés en tâche de fond
     if let Some(show) = show_view::current() {
         optimize::imported(&app, &link, &show.media);

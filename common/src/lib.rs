@@ -3,5 +3,6 @@
 //! ARKLIGHT pourra s'en servir à son tour (à décider avec Matthieu : ARKLIGHT n'est pas modifié ici).
 
 pub mod crash;
+pub mod single;
 #[cfg(feature = "update")]
 pub mod update;

@@ -1,0 +1,102 @@
+// « Générer une loop » : une courte vidéo générée par l'IA vidéo de PANDORA (Seedance 2.0 par
+// fal.ai). Génération payante : le coût est affiché avant l'envoi, rien ne part sans le bouton
+// « Générer (payant) ».
+
+import { Theme, ToolButton, Keys } from "theme.slint";
+
+export component LoopDialog inherits Rectangle {
+    /// clé fal.ai trouvée (PANDORA ou FAL_KEY)
+    in property <bool> has-key;
+    in property <bool> busy;
+    in property <string> status;
+    /// coût estimé pour la durée choisie
+    in property <string> estimate;
+    in-out property <int> seconds: 5;
+    in-out property <string> aspect: "16:9";
+    callback duration-changed(int);
+    callback generate(string, int, string);
+    callback stop;
+    callback close;
+    background: #000000a0;
+    TouchArea { }
+    Rectangle {
+        width: 520px;
+        height: col.preferred-height;
+        border-radius: 10px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line-bright;
+        TouchArea { }
+        col := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            Text { text: @tr("Générer une loop"); color: Theme.text; font-size: 16px; font-weight: 700; }
+            Text {
+                text: @tr("Une courte vidéo en boucle, générée par l'IA vidéo de PANDORA (Seedance 2.0 par fal.ai, avec ta clé), puis ajoutée aux médias et convertie en Hap Q.");
+                color: Theme.muted;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                height: 80px;
+                border-radius: Theme.radius;
+                border-width: 1px;
+                border-color: prompt.has-focus ? Theme.accent : Theme.line-bright;
+                background: Theme.panel-2;
+                prompt := TextInput {
+                    x: 8px;
+                    y: 6px;
+                    width: parent.width - 16px;
+                    height: parent.height - 12px;
+                    color: Theme.text;
+                    font-size: Theme.small;
+                    wrap: word-wrap;
+                    single-line: false;
+                    enabled: !root.busy;
+                    changed has-focus => { Keys.typing = self.has-focus; }
+                }
+                if prompt.text == "" && !prompt.has-focus: Text { x: 8px; y: 6px; text: @tr("Décris la loop : « tunnel de néons bleus qui pulse », « fumée dorée sur fond noir »…"); color: Theme.dim; font-size: Theme.small; }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                Text { text: @tr("Durée"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; width: 60px; }
+                for d in [4, 5, 8, 10]: ToolButton {
+                    text: d + " s";
+                    height: 24px;
+                    active: root.seconds == d;
+                    clicked => { root.seconds = d; root.duration-changed(d); }
+                }
+                Rectangle { width: 16px; }
+                Text { text: @tr("Format"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                for a in ["16:9", "9:16", "1:1"]: ToolButton { text: a; height: 24px; active: root.aspect == a; clicked => { root.aspect = a; } }
+            }
+            Text {
+                text: @tr("Coût estimé : {} (facturé par fal.ai sur ton compte, 720p, sans son)", root.estimate);
+                color: Theme.accent;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
+            if !root.has-key: Text {
+                text: @tr("Aucune clé fal.ai trouvée : règle-la dans PANDORA (Paramètres), ou dans la variable FAL_KEY.");
+                color: Theme.accent-2;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
+            if root.status != "": Text { text: root.status; color: Theme.text; font-size: Theme.small; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                if root.busy: ToolButton { text: @tr("Arrêter l'attente"); tip: @tr("Arrête d'attendre la vidéo (une génération déjà partie reste facturée)"); clicked => { root.stop(); } }
+                ToolButton { text: @tr("Fermer"); clicked => { root.close(); } }
+                ToolButton {
+                    text: @tr("Générer (payant)");
+                    active: true;
+                    enabled: root.has-key && !root.busy;
+                    tip: @tr("Envoie la demande à fal.ai : la génération est facturée sur ton compte");
+                    clicked => { root.generate(prompt.text, root.seconds, root.aspect); }
+                }
+            }
+        }
+    }
+    init => { prompt.focus(); }
+}

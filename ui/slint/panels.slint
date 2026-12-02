@@ -262,6 +262,8 @@ export component LeftPanel inherits Rectangle {
     pure callback effect-drag-data(string) -> data-transfer;
     pure callback drag-data(string) -> data-transfer;
     callback import;
+    /// « Générer une loop » (IA vidéo de PANDORA, payant)
+    callback generate-loop;
     callback item-menu(string, string);
     callback add-effect(string);
     callback close;
@@ -291,6 +293,7 @@ export component LeftPanel inherits Rectangle {
             HorizontalLayout {
                 Text { text: @tr("Glisser sur la timeline ou la grille live"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
                 ToolButton { text: @tr("Importer…"); height: 24px; clicked => { root.import(); } }
+                ToolButton { text: @tr("Loop IA…"); height: 24px; tip: @tr("Générer une loop vidéo avec l'IA vidéo de PANDORA (payant : le coût est affiché avant l'envoi)"); clicked => { root.generate-loop(); } }
             }
             HorizontalLayout {
                 spacing: 3px;

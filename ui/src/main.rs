@@ -13,6 +13,7 @@ mod engine_link;
 mod ffmpeg;
 mod inspector;
 mod lighting_view;
+mod loop_gen;
 mod mapping_view;
 mod onboard;
 mod media_view;
@@ -731,6 +732,23 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
     on_edit!(on_light_face_tick, |a, l| onboard::refresh(&a, &l));
+    // « Générer une loop » (IA vidéo de PANDORA, payant)
+    {
+        let weak = app.as_weak();
+        app.on_loop_open_request(move || {
+            if let Some(a) = weak.upgrade() {
+                loop_gen::open(&a);
+            }
+        });
+        let weak = app.as_weak();
+        app.on_loop_duration(move |d| {
+            if let Some(a) = weak.upgrade() {
+                loop_gen::estimate_for(&a, d);
+            }
+        });
+        app.on_loop_stop(loop_gen::cancel);
+    }
+    on_edit!(on_loop_generate, |a, l, prompt, seconds, aspect| loop_gen::start(&a, &l, &prompt, seconds, &aspect));
     // assistant IA
     assistant::init(&app, &link);
     {

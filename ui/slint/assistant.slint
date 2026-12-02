@@ -22,6 +22,13 @@ export component AssistantPanel inherits Rectangle {
     /// fournisseur à clé sans clé rangée dans ARKLIGHT
     in property <bool> needs-key;
     in property <bool> is-aiodos;
+    /// dictée ORAKLE en cours ; texte dicté (écrit dans la demande quand son numéro change)
+    in property <bool> dictating;
+    in property <string> dictated;
+    in property <int> dictated-seq;
+    changed dictated-seq => {
+        ask-input.text = ask-input.text == "" ? root.dictated : ask-input.text + " " + root.dictated;
+    }
     /// « send », « stop », « new », « provider », « model », « aiodos »
     callback ai(string, string);
     callback close;
@@ -155,6 +162,14 @@ export component AssistantPanel inherits Rectangle {
             }
             VerticalLayout {
                 spacing: 4px;
+                ToolButton {
+                    text: root.dictating ? @tr("Terminer") : @tr("Dicter");
+                    height: 24px;
+                    active: root.dictating;
+                    enabled: !root.busy;
+                    tip: @tr("Dictée par ORAKLE (sur ce PC) : clic, parle, puis « Terminer » ; le texte s'écrit dans la demande, à relire avant d'envoyer");
+                    clicked => { root.ai("dictate", ""); }
+                }
                 if !root.busy: ToolButton { text: @tr("Envoyer"); height: 24px; tip: @tr("Envoie la demande (rien ne part avant)"); clicked => { root.ai("send", ask-input.text); ask-input.text = ""; } }
                 if root.busy: ToolButton { text: @tr("Arrêter"); height: 24px; clicked => { root.ai("stop", ""); } }
             }

@@ -8,6 +8,7 @@
 import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton, MidiLearn, LearnArea, MidiTag } from "theme.slint";
 import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from "console.slint";
 import { AssistantPanel, AiLine } from "assistant.slint";
+import { LoopDialog } from "loop_gen.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
@@ -346,7 +347,20 @@ export component AppWindow inherits Window {
     in property <string> ai-code;
     in property <bool> ai-needs-key;
     in property <bool> ai-is-aiodos;
+    in property <bool> ai-dictating;
+    in property <string> ai-dictated;
+    in property <int> ai-dictated-seq;
     callback ai(string, string);
+    /// « Générer une loop »
+    in-out property <bool> loop-open;
+    in property <bool> loop-has-key;
+    in property <bool> loop-busy;
+    in property <string> loop-status;
+    in property <string> loop-estimate: "≈ 1,50 $";
+    callback loop-open-request();
+    callback loop-duration(int);
+    callback loop-generate(string, int, string);
+    callback loop-stop();
     /// macros de la Console
     in property <[MacroRow]> console-macros;
     in property <[MacroStepRow]> console-macro-steps;
@@ -925,6 +939,7 @@ export component AppWindow inherits Window {
                     effect-drag-data(id) => { return root.effect-drag-data(id); }
                     drag-data(p) => { return root.media-drag-data(p); }
                     import => { root.command("file.import"); }
+                    generate-loop => { root.loop-open-request(); }
                     item-menu(a, p) => { root.bin-menu(a, p); }
                     close => { root.command("view.left_panel"); }
                     panel-width: root.left-width;
@@ -1236,6 +1251,7 @@ export component AppWindow inherits Window {
                     has-clip: root.inspector-view.kind == "video";
                     drag-data(p) => { return root.media-drag-data(p); }
                     import => { root.command("file.import"); }
+                    generate-loop => { root.loop-open-request(); }
                     item-menu(a, p) => { root.bin-menu(a, p); }
                     add-effect(id) => { root.insp-edit("add_effect", id); }
                     close => { root.command("view.left_panel"); }
@@ -1345,6 +1361,9 @@ export component AppWindow inherits Window {
             code: root.ai-code;
             needs-key: root.ai-needs-key;
             is-aiodos: root.ai-is-aiodos;
+            dictating: root.ai-dictating;
+            dictated: root.ai-dictated;
+            dictated-seq: root.ai-dictated-seq;
             ai(w, a) => { root.ai(w, a); }
             close => { root.command("view.assistant"); }
         }
@@ -1500,6 +1519,18 @@ export component AppWindow inherits Window {
         }
     }
 
+    if root.loop-open: LoopDialog {
+        width: root.width;
+        height: root.height;
+        has-key: root.loop-has-key;
+        busy: root.loop-busy;
+        status: root.loop-status;
+        estimate: root.loop-estimate;
+        duration-changed(d) => { root.loop-duration(d); }
+        generate(p, d, a) => { root.loop-generate(p, d, a); }
+        stop => { root.loop-stop(); }
+        close => { root.loop-open = false; }
+    }
     if root.prompt-open: PromptDialog {
         width: root.width;
         height: root.height;

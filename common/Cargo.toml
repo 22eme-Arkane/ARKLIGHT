@@ -10,8 +10,10 @@ publish.workspace = true
 
 [features]
 # mise à jour automatique (HTTPS) : l'interface s'en sert, pas le moteur (journal des plantages seul)
-default = ["update"]
+default = ["update", "orakle"]
 update = ["dep:arklight-ai", "dep:serde_json"]
+# dictée par ORAKLE (API locale)
+orakle = ["dep:serde_json"]
 
 [dependencies]
 # HTTPS (rustls) d'ARKLIGHT, déjà utilisé pour les fournisseurs d'IA

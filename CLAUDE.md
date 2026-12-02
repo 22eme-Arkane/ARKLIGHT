@@ -289,7 +289,11 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Assistant IA (panneau « Assistant », Ctrl+7, `ui/src/assistant.rs`, `ui/slint/assistant.slint`) : fournisseurs
   d'`arklight-ai` (AIODOS et Ollama d'abord ; clés API lues dans le coffre d'ARKLIGHT, jamais écrites), outils propres
   au show (`ui/src/ai_tools.rs` : cues, scènes, patch, tempo, marqueurs, groupes, ligne de commande), une étape
-  d'annulation par outil ; conversation sur un fil à part, outils sur le fil de l'interface.
+  d'annulation par outil ; conversation sur un fil à part, outils sur le fil de l'interface. Dictée ORAKLE
+  (`arkane-common::orakle`, bouton « Dicter »).
+- « Générer une loop » (bouton « Loop IA… » du chutier, `ui/src/loop_gen.rs`) : Seedance 2.0 par fal.ai, clé lue chez
+  PANDORA (`%LOCALAPPDATA%\PANDORA\data\config.json`) ou `FAL_KEY` ; **payant**, coût affiché, rien ne part sans
+  « Générer (payant) » ; la vidéo va dans « Loops IA » à côté du show, rejoint les médias, convertie en Hap Q.
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

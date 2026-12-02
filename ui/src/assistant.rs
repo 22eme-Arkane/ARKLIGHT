@@ -41,6 +41,13 @@ struct Ai {
     log: Vec<(String, String)>,
     status: String,
     aiodos_code: String,
+    /// dictée ORAKLE en cours
+    dictating: bool,
+    /// fil des échanges avec ORAKLE (dans l'ordre : commencer, puis arrêter)
+    dictation: Option<mpsc::Sender<bool>>,
+    /// texte dicté à écrire dans la demande, et son numéro
+    dictated: String,
+    dictated_seq: i32,
 }
 
 thread_local! {
@@ -89,6 +96,10 @@ fn with_ai<R>(f: impl FnOnce(&mut Ai) -> R) -> R {
                 log: Vec::new(),
                 status: String::new(),
                 aiodos_code: String::new(),
+                dictating: false,
+                dictation: None,
+                dictated: String::new(),
+                dictated_seq: 0,
             }
         });
         f(ai)
@@ -117,6 +128,9 @@ pub fn show(app: &AppWindow) {
         let needs_key = p.is_some_and(|p| p.key) && ai.keys.get(&ai.settings.provider).is_empty();
         app.set_ai_needs_key(needs_key);
         app.set_ai_is_aiodos(ai.settings.provider == "aiodos");
+        app.set_ai_dictating(ai.dictating);
+        app.set_ai_dictated(ai.dictated.as_str().into());
+        app.set_ai_dictated_seq(ai.dictated_seq);
     });
 }
 
@@ -287,7 +301,58 @@ fn converse(backend: &Backend, messages: &Arc<Mutex<Vec<Message>>>, stop: &Cance
     Ok("J'ai enchaîné beaucoup d'étapes sans terminer : dis-moi si je continue.".into())
 }
 
+/// Nom donné à ORAKLE.
+const APP_NAME: &str = "ArkLight";
+
+/// Dictée ORAKLE : `true` commence, `false` arrête et rend le texte (fil à part, dans l'ordre).
+fn dictation(start: bool) {
+    let tx = with_ai(|ai| {
+        ai.dictation
+            .get_or_insert_with(|| {
+                let (tx, rx) = mpsc::channel::<bool>();
+                std::thread::spawn(move || {
+                    for start in rx {
+                        if start {
+                            if let Err(e) = arkane_common::orakle::start(APP_NAME) {
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    with_ai(|ai| ai.dictating = false);
+                                    post("error", e);
+                                    set_status(String::new(), None);
+                                });
+                            }
+                        } else {
+                            let r = arkane_common::orakle::stop(APP_NAME);
+                            let _ = slint::invoke_from_event_loop(move || {
+                                match r {
+                                    Ok(text) if !text.is_empty() => with_ai(|ai| {
+                                        ai.dictated = text;
+                                        ai.dictated_seq += 1;
+                                        ai.status.clear();
+                                    }),
+                                    Ok(_) => with_ai(|ai| ai.status = "ORAKLE n'a rien entendu.".into()),
+                                    Err(e) => {
+                                        with_ai(|ai| ai.status.clear());
+                                        post("error", e);
+                                    }
+                                }
+                                UI.with(|u| {
+                                    if let Some(a) = u.borrow().as_ref().and_then(|(w, _)| w.upgrade()) {
+                                        show(&a);
+                                    }
+                                });
+                            });
+                        }
+                    }
+                });
+                tx
+            })
+            .clone()
+    });
+    let _ = tx.send(start);
+}
+
 /// Gestes du panneau : « send » (texte), « stop », « new » (nouvelle conversation),
+/// « dictate » (ORAKLE : commencer / terminer),
 /// « provider » (rang), « model » (nom), « aiodos » (demander l'accès).
 pub fn action(app: &AppWindow, what: &str, arg: &str) {
     match what {
@@ -299,6 +364,14 @@ pub fn action(app: &AppWindow, what: &str, arg: &str) {
             ask(text);
         }
         "stop" => with_ai(|ai| ai.stop.cancel()),
+        "dictate" => {
+            let start = with_ai(|ai| {
+                ai.dictating = !ai.dictating;
+                ai.status = if ai.dictating { "ORAKLE écoute… parle, puis « Terminer ».".into() } else { "Transcription par ORAKLE…".into() };
+                ai.dictating
+            });
+            dictation(start);
+        }
         "new" => with_ai(|ai| {
             if !ai.busy {
                 ai.log.clear();

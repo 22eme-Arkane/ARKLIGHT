@@ -36,8 +36,8 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | Plan 2D : outils de dessin, image de fond, cartouche (`plot_view.rs`) | 🔧 plan, choisir / déplacer, exports, ✅ image de fond (« Fond de plan… », aussi dans les exports) ; pas d'outils de dessin | — |
 | Séquences et plans (`plans.slint`) | ⏳ (un show = une scène) | à voir avec la fusion : un plan par morceau ? |
 | Objets de scène : grip, décor, personnages, véhicules | ⏳ (fond de scène et écran seulement) | décor simple (praticables, écrans) |
-| Assistant IA (`ai_panel.rs`, `arklight-ai`) | ✅ panneau « Assistant » (Ctrl+7, pages Timeline et Live) : programme le show (cues, scènes, patch, tempo, marqueurs, groupes, ligne de commande), chaque action annulable ; essayé avec Ollama (qwen2.5:7b) | « Générer une loop » (PANDORA) : à préparer sans générer |
-| Dictée et commande vocale par ORAKLE (`dictation.rs`, `voice.rs`) | ⏳ | à reprendre avec l'assistant |
+| Assistant IA (`ai_panel.rs`, `arklight-ai`) | ✅ panneau « Assistant » (Ctrl+7, pages Timeline et Live) : programme le show (cues, scènes, patch, tempo, marqueurs, groupes, ligne de commande), chaque action annulable ; essayé avec Ollama (qwen2.5:7b) | ✅ « Générer une loop » préparé (bouton « Loop IA… » du chutier, `ui/src/loop_gen.rs`) : Seedance 2.0 par fal.ai avec la clé de PANDORA, coût affiché, aucune génération lancée pendant les essais |
+| Dictée et commande vocale par ORAKLE (`dictation.rs`, `voice.rs`) | ✅ mécanique dans `arkane-common::orakle` ; bouton « Dicter » de l'assistant (texte écrit dans la demande, à relire) ; non essayé en vrai (ORAKLE non lancé ici) | — |
 | Images importées, HEIC… (`picture.rs`) | ⏳ | avec l'image de fond du plan |
 | Télécommandes IR Astera (`remote.rs`) | ✅ ARC1 / ARC3 sous la face avant (projecteur choisi ou tous les Astera) | — |
 | Bluetooth AsteraBox (`ble_panel.rs`) | ⏳ | spécifique tournage, à garder pour la fusion |

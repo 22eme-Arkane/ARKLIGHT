@@ -813,7 +813,23 @@ pub struct LightCue {
     /// vert / magenta) ou teinte / saturation
     #[serde(default)]
     pub tone: CueTone,
+    /// réglages propres du projecteur (zoom, effet, ventilateur…) : canaux de son mode DMX imposés
+    /// tant que la cue joue, par-dessus la couleur calculée (8 au plus)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub channels: Vec<RawChannel>,
 }
+
+/// Un canal du mode DMX d'un projecteur de la bibliothèque, imposé par une cue.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RawChannel {
+    /// rang du canal dans le mode (0 : le premier)
+    pub channel: u16,
+    /// valeur 0..1 (0..255, ou 0..65535 pour un canal 16 bits)
+    pub value: f64,
+}
+
+/// Canaux imposés par une cue au plus.
+pub const MAX_RAW_CHANNELS: usize = 8;
 
 /// Façon de régler la couleur d'une cue (inspecteur d'ARKLIGHT : CCT, HSI, RVB).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1107,7 +1123,7 @@ impl Show {
                 id: "q1".into(),
                 start: 0.0,
                 length: LONG,
-                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }),
+                content: ClipContent::Light(LightCue { name: "Flash".into(), fixtures: Vec::new(), color: white(), intensity: 1.0, effect: CueEffect::BeatFlash, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }),
             });
         }
         show
@@ -1400,7 +1416,7 @@ mod tests {
     fn live_grid_validation() {
         let mut show = Show::empty("t");
         show.scenes.push(Scene { id: "s1".into(), name: "Intro".into() });
-        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() });
+        let cue = ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: white(), intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() });
         show.live.push(LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue.clone() });
         assert!(show.validate().is_empty(), "{:?}", show.validate());
         assert_eq!(show.fresh_id("g"), "g2");

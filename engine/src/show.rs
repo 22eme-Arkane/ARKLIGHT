@@ -180,10 +180,25 @@ pub struct FixtureLook {
     pub mapped: bool,
     /// couleur en blanc (Kelvin) ou en teinte / saturation (cue) ; `color` en est l'équivalent RVB
     pub tone: Option<CueTone>,
+    /// canaux propres imposés par une cue (rang dans le mode, valeur 0..1), les `raw_n` premiers
+    pub raw: [(u16, f32); arklight_live_protocol::show::MAX_RAW_CHANNELS],
+    pub raw_n: u8,
 }
 
 impl FixtureLook {
-    pub const OFF: FixtureLook = FixtureLook { level: 0.0, color: [1.0, 1.0, 1.0], pan: 0.5, tilt: 0.5, moving: false, mapped: false, tone: None };
+    pub const OFF: FixtureLook = FixtureLook { level: 0.0, color: [1.0, 1.0, 1.0], pan: 0.5, tilt: 0.5, moving: false, mapped: false, tone: None, raw: [(0, 0.0); arklight_live_protocol::show::MAX_RAW_CHANNELS], raw_n: 0 };
+
+    /// Impose un canal propre (la dernière cue l'emporte sur ce canal).
+    pub fn set_raw(&mut self, channel: u16, value: f64) {
+        let v = if value.is_finite() { value.clamp(0.0, 1.0) as f32 } else { 0.0 };
+        let n = (self.raw_n as usize).min(self.raw.len());
+        if let Some(slot) = self.raw[..n].iter_mut().find(|r| r.0 == channel) {
+            slot.1 = v;
+        } else if n < self.raw.len() {
+            self.raw[n] = (channel, v);
+            self.raw_n = (n + 1) as u8;
+        }
+    }
 }
 
 /// Résoudre un chemin de média : absolu, ou relatif au dossier du show.
@@ -657,6 +672,9 @@ fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64
             look.tilt = pt[1];
             look.moving = true;
         }
+        for c in cue.channels.iter().take(arklight_live_protocol::show::MAX_RAW_CHANNELS) {
+            look.set_raw(c.channel, c.value);
+        }
     }
 }
 
@@ -738,7 +756,7 @@ mod tests {
             id: format!("q{start}"),
             start,
             length,
-            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }),
+            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }),
         }
     }
 

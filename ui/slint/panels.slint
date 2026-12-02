@@ -44,6 +44,16 @@ export struct InspFixture {
     on: bool,
 }
 
+/// Un canal du mode DMX des projecteurs d'une cue (réglages propres : zoom, effet…).
+export struct InspChannel {
+    index: int,
+    name: string,
+    /// valeur 0..1 (imposée par la cue, sinon celle de départ du projecteur)
+    value: float,
+    /// imposée par la cue
+    set: bool,
+}
+
 /// Un effet vidéo du clip choisi et son réglage.
 export struct InspEffect {
     name: string,
@@ -84,6 +94,9 @@ export struct InspectorView {
     audio: string,
     /// effets vidéo du clip, dans l'ordre
     effects: [InspEffect],
+    /// cue : canaux du mode de ses projecteurs (s'ils sont tous du même modèle et du même mode)
+    channels: [InspChannel],
+    channels-hint: string,
     // clip vidéo (FilmCraft) : transformation, cadrage, fusion, vitesse
     tx: float,
     ty: float,
@@ -590,7 +603,11 @@ export component Inspector inherits Rectangle {
         if root.view.kind != "none": Flickable {
             vertical-stretch: 1;
             content-height: body.preferred-height;
+            // largeur tenue à celle du panneau : les textes s'élident ou se replient au lieu de
+            // pousser les boutons hors de vue
+            content-width: self.width;
             body := VerticalLayout {
+                width: parent.width;
                 padding: 12px;
                 spacing: 10px;
                 alignment: start;
@@ -744,6 +761,20 @@ export component Inspector inherits Rectangle {
                     HorizontalLayout {
                         spacing: 3px;
                         for e in [{ key: "chase", label: @tr("Chenillard") }, { key: "wave", label: @tr("Vague") }, { key: "random", label: @tr("Aléatoire") }]: ToolButton { text: e.label; height: 26px; active: root.view.effect == e.key; clicked => { root.edit("effect", e.key); } }
+                    }
+                    Section { text: @tr("RÉGLAGES DU PROJECTEUR"); }
+                    Text { text: root.view.channels-hint; color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+                    for c in root.view.channels: HorizontalLayout {
+                        spacing: 6px;
+                        HSlider {
+                            horizontal-stretch: 1;
+                            label: c.set ? c.name : c.name + @tr(" (libre)");
+                            value: c.value;
+                            display-scale: 255;
+                            opacity: c.set ? 1 : 0.55;
+                            committed(v) => { root.edit("channel_" + c.index, v); }
+                        }
+                        if c.set: VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; tip: @tr("Rendre ce canal au projecteur (la cue ne l'impose plus)"); clicked => { root.edit("channel_clear_" + c.index, ""); } } }
                     }
                     Section { text: @tr("RÉACTIVITÉ AU SON"); }
                     HorizontalLayout {

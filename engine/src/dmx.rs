@@ -74,6 +74,16 @@ enum Kind {
     Custom(FixtureDef),
 }
 
+/// Canaux propres imposés par une cue (zoom, effet…) : écrits par-dessus le reste.
+fn raw_channels(look: &FixtureLook, slots: &[arklight_core::engine::dmx::Slot], put: &mut impl FnMut(usize, u16, u8)) {
+    for &(channel, value) in look.raw.iter().take(look.raw_n as usize) {
+        if let Some(slot) = slots.get(channel as usize) {
+            let max = if slot.bytes() == 2 { 65535.0 } else { 255.0 };
+            put(slot.offset, (value as f64 * max).round() as u16, slot.bytes());
+        }
+    }
+}
+
 impl Patch {
     /// Projecteur seul (mode `--fixture` du moteur, essais).
     pub fn new(cfg: &DmxConfig) -> Result<Patch, String> {
@@ -170,6 +180,7 @@ impl Patch {
                 for (slot, v) in slots.iter().zip(values) {
                     put(slot.offset, v, slot.bytes());
                 }
+                raw_channels(look, slots, &mut put);
             }
             Kind::Library { slots, base, dimmers, emitters, .. } => {
                 let scale = if dimmers.is_empty() { level } else { 1.0 };
@@ -191,6 +202,7 @@ impl Patch {
                     };
                     put(slot.offset, v, slot.bytes());
                 }
+                raw_channels(look, slots, &mut put);
             }
             Kind::Custom(def) => {
                 let has_dimmer = def.has(ChannelKind::Dimmer);
@@ -443,6 +455,28 @@ mod tests {
 
     /// Cinéma : un ARRI Skypanel en blanc à 3200 K reçoit 3200 K sur son canal de température
     /// (calculé par ARKLIGHT), et le vert / magenta sur le sien.
+    /// Réglages propres d'une cue (canaux du mode) : écrits par-dessus la couleur, la dernière
+    /// cue l'emporte, 8 canaux au plus.
+    #[test]
+    fn cue_raw_channels_override_the_mode() {
+        let cfg = DmxConfig { fixture: "arri.skypanel-s60c".into(), mode: "m2".into(), address: 1, ..Default::default() };
+        let patch = Patch::new(&cfg).unwrap();
+        let mode = arklight_core::library().fixture("arri.skypanel-s60c").and_then(|t| t.mode(Some("m2"))).unwrap();
+        let slots = &mode.compiled().slots;
+        let last = slots.len() - 1;
+        let mut look = FixtureLook { level: 1.0, ..FixtureLook::OFF };
+        look.set_raw(last as u16, 0.5);
+        look.set_raw(last as u16, 1.0);
+        assert_eq!(look.raw_n, 1, "même canal : remplacé");
+        let mut u = [0u8; 512];
+        patch.write_look(&look, &[], &mut u);
+        assert_eq!(u[slots[last].offset], 255);
+        for k in 0..20 {
+            look.set_raw(k, 0.1);
+        }
+        assert_eq!(look.raw_n as usize, arklight_live_protocol::show::MAX_RAW_CHANNELS);
+    }
+
     #[test]
     fn white_cue_drives_the_cct_channel() {
         use arklight_core::engine::dmx::Func;
@@ -535,7 +569,7 @@ mod tests {
         let p = Patch::from_show(&l, &show, 0).unwrap();
         assert!(p.moving);
         let mut u = [0u8; 512];
-        p.write_look(&FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0], pan: 0.5, tilt: 0.25, moving: true, mapped: false, tone: None }, &[], &mut u);
+        p.write_look(&FixtureLook { level: 1.0, color: [1.0, 0.0, 0.0], pan: 0.5, tilt: 0.25, moving: true, mapped: false, tone: None, ..FixtureLook::OFF }, &[], &mut u);
         assert_eq!(&u[99..103], &[128, 0, 64, 0], "pan 0,5 et tilt 0,25 en 16 bits");
         assert_eq!(u[104], 255, "gradateur");
         assert_eq!(&u[106..110], &[255, 0, 0, 0], "rouge, pas de blanc");

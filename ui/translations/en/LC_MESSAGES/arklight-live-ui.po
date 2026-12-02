@@ -1756,3 +1756,12 @@ msgstr "Projects the video output image on a screen at the back of the stage"
 
 msgid "Choisi : {}"
 msgstr "Selected: {}"
+
+msgid "RÉGLAGES DU PROJECTEUR"
+msgstr "FIXTURE SETTINGS"
+
+msgid " (libre)"
+msgstr " (free)"
+
+msgid "Rendre ce canal au projecteur (la cue ne l'impose plus)"
+msgstr "Give this channel back to the fixture (the cue no longer sets it)"

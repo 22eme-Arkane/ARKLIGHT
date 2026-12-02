@@ -534,7 +534,7 @@ pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), St
                 id,
                 start: playhead.floor(),
                 length: bar,
-                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }),
+                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }),
             });
         }
     });
@@ -1562,7 +1562,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         "cue" => {
             let n = CURRENT.with(|c| c.borrow().as_ref().map(|s| s.live.len()).unwrap_or(0));
             let color = CUE_COLORS[(n + 1) % CUE_COLORS.len()];
-            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() })
+            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() })
         }
         "pattern" => {
             let Some(p) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.first().map(|p| p.id.clone()))) else { return Err("aucun pattern (page Séquenceur)".into()) };
@@ -1668,7 +1668,7 @@ mod cue_label_tests {
     }
 
     fn cue(name: &str, fixtures: &[&str]) -> LightCue {
-        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default() }
+        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new() }
     }
 
     #[test]

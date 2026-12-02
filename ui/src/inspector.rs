@@ -156,7 +156,7 @@ pub fn place_fixture_cue(app: &AppWindow, link: &EngineLink, track: &str, fixtur
             id: id.clone(),
             start: (beat.max(0.0) / bar).floor() * bar,
             length: 4.0 * bar,
-            content: ClipContent::Light(LightCue { name: String::new(), fixtures: vec![fixture.to_string()], color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: arklight_live_protocol::show::CueTone { mode: ColorMode::White, ..Default::default() } }),
+            content: ClipContent::Light(LightCue { name: String::new(), fixtures: vec![fixture.to_string()], color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: arklight_live_protocol::show::CueTone { mode: ColorMode::White, ..Default::default() }, channels: Vec::new() }),
         });
         new_id = id;
     });
@@ -305,6 +305,9 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                 v.hue = q.tone.hue as f32;
                 v.sat = q.tone.sat as f32;
                 v.tone_hint = tone_hint(show, q).into();
+                let (channels, hint) = cue_channels(show, q);
+                v.channels = ModelRc::from(Rc::new(VecModel::from(channels)));
+                v.channels_hint = hint.into();
                 let lib = arklight_core::library();
                 fixtures = show
                     .fixtures
@@ -384,6 +387,22 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
                 }
             },
             ClipContent::Light(q) => match (field, num) {
+                (f, _) if f.starts_with("channel_clear_") => {
+                    if let Ok(i) = f["channel_clear_".len()..].parse::<u16>() {
+                        q.channels.retain(|c| c.channel != i);
+                    }
+                }
+                (f, Some(x)) if f.starts_with("channel_") => {
+                    if let Ok(i) = f["channel_".len()..].parse::<u16>() {
+                        let value = (x.clamp(0.0, 1.0) * 255.0).round() / 255.0;
+                        let full = q.channels.len() >= arklight_live_protocol::show::MAX_RAW_CHANNELS;
+                        match q.channels.iter_mut().find(|c| c.channel == i) {
+                            Some(c) => c.value = value,
+                            None if !full => q.channels.push(arklight_live_protocol::show::RawChannel { channel: i, value }),
+                            None => {}
+                        }
+                    }
+                }
                 ("intensity", Some(x)) => q.intensity = x.clamp(0.0, 1.0),
                 ("color_mode", _) => {
                     q.tone.mode = match value {
@@ -672,6 +691,49 @@ fn tone_color(q: &LightCue) -> [f64; 3] {
 
 /// Ce que les projecteurs visés savent faire de la couleur choisie (canal de température, de
 /// teinte, ou simple mélange de leurs LED), comme ARKLIGHT le calcule.
+/// Canaux du mode DMX des projecteurs d'une cue, s'ils sont tous du même modèle et du même mode
+/// (bibliothèque d'ARKLIGHT) : réglages propres (zoom, effet, ventilateur…), imposés ou libres.
+fn cue_channels(show: &Show, q: &LightCue) -> (Vec<crate::InspChannel>, String) {
+    let lib = arklight_core::library();
+    let targets: Vec<_> = show.fixtures.iter().filter(|f| q.fixtures.is_empty() || q.fixtures.contains(&f.id)).collect();
+    let Some(first) = targets.first() else { return (Vec::new(), "Aucun projecteur visé.".into()) };
+    if targets.iter().any(|f| f.fixture != first.fixture || f.mode != first.mode) {
+        return (Vec::new(), "Projecteurs de modèles ou de modes différents : choisis-en un (section Projecteurs) pour régler ses canaux.".into());
+    }
+    let Some((ty, mode)) = lib.fixture(&first.fixture).and_then(|t| t.mode(Some(&first.mode)).map(|m| (t, m))) else {
+        return (Vec::new(), "Projecteur défini dans le show : ses canaux se règlent par la couleur et le mouvement.".into());
+    };
+    let base = arklight_core::engine::console::default_faders(mode);
+    let slots = &mode.compiled().slots;
+    let rows = slots
+        .iter()
+        .enumerate()
+        .take(64)
+        .map(|(i, slot)| {
+            let max = if slot.bytes() == 2 { 65535.0 } else { 255.0 };
+            let set = q.channels.iter().find(|c| c.channel as usize == i);
+            let name = slot.def.label.clone().unwrap_or_else(|| slot.func().name().to_string());
+            let name = if slot.px >= 0 { format!("{} {} (pixel {})", i + 1, name, slot.px + 1) } else { format!("{} {}", i + 1, name) };
+            crate::InspChannel {
+                index: i as i32,
+                name: name.into(),
+                value: set.map(|c| c.value).unwrap_or(base.get(i).copied().unwrap_or(0) as f64 / max) as f32,
+                set: set.is_some(),
+            }
+        })
+        .collect();
+    let used = q.channels.len();
+    (
+        rows,
+        format!(
+            "{} · {} : canaux imposés par la cue par-dessus sa couleur ({used} / {} ; « libre » : le projecteur garde sa valeur).",
+            ty.name,
+            if mode.name.is_empty() { mode.id.as_str() } else { mode.name.as_str() },
+            arklight_live_protocol::show::MAX_RAW_CHANNELS
+        ),
+    )
+}
+
 fn tone_hint(show: &Show, q: &LightCue) -> String {
     use arklight_core::engine::dmx::Func;
     let lib = arklight_core::library();

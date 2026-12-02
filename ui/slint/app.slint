@@ -695,6 +695,9 @@ export component AppWindow inherits Window {
     in property <bool> map-sel-enabled;
     in property <bool> map-adding-points;
     in property <string> map-sel-screen;
+    /// mapping : zone du canvas et fondus de bords de la tranche choisie
+    in property <[float]> map-sel-src: [0, 0, 1, 1];
+    in property <[float]> map-sel-blends: [0, 0, 0, 0];
     callback map-edit(string, string);
     callback map-out-press(float, float);
     callback map-out-move(float, float);
@@ -952,6 +955,16 @@ export component AppWindow inherits Window {
                 sel-enabled: root.map-sel-enabled;
                 adding-points: root.map-adding-points;
                 sel-screen: root.map-sel-screen;
+                canvas-image: root.monitor-program;
+                output-image: root.monitor-output;
+                sel-sx: root.map-sel-src[0];
+                sel-sy: root.map-sel-src[1];
+                sel-sw: root.map-sel-src[2];
+                sel-sh: root.map-sel-src[3];
+                sel-b0: root.map-sel-blends[0];
+                sel-b1: root.map-sel-blends[1];
+                sel-b2: root.map-sel-blends[2];
+                sel-b3: root.map-sel-blends[3];
                 map-edit(w, a) => { root.map-edit(w, a); }
                 out-press(x, y) => { root.map-out-press(x, y); }
                 out-move(x, y) => { root.map-out-move(x, y); }

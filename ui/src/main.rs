@@ -707,7 +707,8 @@ fn main() -> Result<(), slint::PlatformError> {
                 // (et page Simulateur avec son écran vidéo : l'image de la sortie y est projetée)
                 let shown = (app.get_monitors_open() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer"))
                     || app.get_current_page() == "media"
-                    || (app.get_current_page() == "simulator" && app.get_sim_screen());
+                    || (app.get_current_page() == "simulator" && app.get_sim_screen())
+                    || app.get_current_page() == "mapping";
                 monitors::WATCH.store(shown, std::sync::atomic::Ordering::Relaxed);
                 n = n.wrapping_add(1);
                 if n % 3 == 0 && (shown || app.get_current_page() == "media") {

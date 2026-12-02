@@ -264,6 +264,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   `FixturePatch::depth`), « Plan 2D » (`render_plot` d'`arklight-plot`), écran vidéo au lointain.
 - Cues : réglages propres du projecteur (`LightCue::channels`, canaux du mode imposés, `FixtureLook::raw`
   écrit en dernier par `dmx.rs`) ; inspecteur tenu à la largeur de son panneau.
+- Mapping façon Advanced Output de Resolume (`ui/slint/mapping.slint`) : écrans › tranches, onglets
+  Entrée / Sortie sur les images du moteur, réglages précis de la tranche.
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

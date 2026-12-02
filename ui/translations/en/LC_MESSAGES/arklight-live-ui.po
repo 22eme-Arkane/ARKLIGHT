@@ -1765,3 +1765,90 @@ msgstr " (free)"
 
 msgid "Rendre ce canal au projecteur (la cue ne l'impose plus)"
 msgstr "Give this channel back to the fixture (the cue no longer sets it)"
+
+msgid "ÉCRANS"
+msgstr "SCREENS"
+
+msgid "masque"
+msgstr "mask"
+
+msgid "tranche"
+msgstr "slice"
+
+msgid "+ Tranche"
+msgstr "+ Slice"
+
+msgid "Nouvelle tranche (surface) : une zone du canvas posée sur cet écran"
+msgstr "New slice (surface): a canvas area placed on this screen"
+
+msgid "Nouveau masque : cache une partie de l'écran"
+msgstr "New mask: hides part of the screen"
+
+msgid "+ Écran"
+msgstr "+ Screen"
+
+msgid "Entrée"
+msgstr "Input"
+
+msgid "Sélection de l'entrée : la zone du canvas prise par chaque tranche"
+msgstr "Input selection: the canvas area taken by each slice"
+
+msgid "Transformation de la sortie : coins, grille et masques de chaque tranche sur l'écran"
+msgstr "Output transformation: corners, grid and masks of each slice on the screen"
+
+msgid "Mire sur toutes les sorties pour caler les projecteurs"
+msgstr "Test pattern on all outputs to align the projectors"
+
+msgid "Entrée : tire une tranche pour la déplacer, son coin bas droit pour la redimensionner."
+msgstr "Input: drag a slice to move it, its bottom-right corner to resize it."
+
+msgid "Sortie : choisis une tranche ou un masque à gauche, puis tire ses points."
+msgstr "Output: select a slice or a mask on the left, then drag its points."
+
+msgid "Sortie : tire les points de « {} »."
+msgstr "Output: drag the points of \"{}\"."
+
+msgid "ÉCRAN"
+msgstr "SCREEN"
+
+msgid "MASQUE"
+msgstr "MASK"
+
+msgid "TRANCHE"
+msgstr "SLICE"
+
+msgid "Le 2e écran branché, en plein écran"
+msgstr "The 2nd connected screen, full screen"
+
+msgid "Une fenêtre (essais)"
+msgstr "A window (tests)"
+
+msgid "Supprimer l'écran"
+msgstr "Delete the screen"
+
+msgid "Aucun écran : « + Écran » à gauche."
+msgstr "No screen: \"+ Screen\" on the left."
+
+msgid "Entrée (zone du canvas)"
+msgstr "Input (canvas area)"
+
+msgid "Largeur"
+msgstr "Width"
+
+msgid "Hauteur"
+msgstr "Height"
+
+msgid "Tout le canvas"
+msgstr "Whole canvas"
+
+msgid "Sortie (déformation)"
+msgstr "Output (warp)"
+
+msgid "Fondu des bords (edge blending)"
+msgstr "Edge blending"
+
+msgid "Réglages de l'écran"
+msgstr "Screen settings"
+
+msgid "Revient aux réglages de l'écran (affichage, suppression)"
+msgstr "Back to the screen settings (display, deletion)"

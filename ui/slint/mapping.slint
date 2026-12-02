@@ -1,9 +1,13 @@
-// Page Mapping : sorties (vidéoprojecteurs, écrans LED, murs de télés), surfaces déformées par
-// 4 coins ou par grille, masques dessinés, zone du canvas de chaque surface, mire de calage.
+// Page Mapping, sur le modèle de l'« Advanced Output » de Resolume : à gauche l'arbre des écrans
+// (sorties : vidéoprojecteurs, écrans LED, murs de télés) et de leurs tranches (surfaces) et
+// masques ; au centre un grand éditeur à deux onglets, « Entrée » (zone du canvas prise par
+// chaque tranche, sur l'image du canvas) et « Sortie » (tranches déformées par 4 coins ou par
+// grille, sur l'image de la sortie) ; à droite les réglages de l'écran ou de la tranche choisie.
 // Les éditeurs n'ont qu'une zone de clic chacun : le choix du point saisi (coin, point de grille,
 // point de masque) et les calculs sont faits côté Rust (ui/src/mapping_view.rs).
 
 import { Theme, ToolButton } from "theme.slint";
+import { HSlider } from "panels.slint";
 
 export struct MapOutput {
     id: string,
@@ -49,17 +53,31 @@ export component MappingPage inherits Rectangle {
     in property <[MapHandle]> handles;
     in property <string> canvas;
     in property <bool> test-pattern;
+    /// images du moteur : canvas (avant mapping) et sortie (après)
+    in property <image> canvas-image;
+    in property <image> output-image;
     /// forme choisie : « surface », « mask » ou vide
     in property <string> sel-kind;
     in property <string> sel-name;
     in property <float> sel-opacity;
     in property <string> sel-blend;
+    /// zone du canvas prise par la tranche choisie, et ses fondus de bords (G, H, D, B)
+    in property <float> sel-sx;
+    in property <float> sel-sy;
+    in property <float> sel-sw;
+    in property <float> sel-sh;
+    in property <float> sel-b0;
+    in property <float> sel-b1;
+    in property <float> sel-b2;
+    in property <float> sel-b3;
     in property <bool> sel-grid;
     in property <bool> sel-invert;
     in property <bool> sel-enabled;
     in property <bool> adding-points;
     /// écran de la sortie choisie (« auto », « window », « 1 »…)
     in property <string> sel-screen;
+    /// onglet de l'éditeur : « input » (canvas) ou « output » (sortie)
+    in-out property <string> tab: "output";
     /// édition : (quoi, argument)
     callback map-edit(string, string);
     /// éditeur de sortie : appui, glissé, relâché (coordonnées 0..1 de la sortie)
@@ -73,263 +91,275 @@ export component MappingPage inherits Rectangle {
     background: Theme.bg;
 
     HorizontalLayout {
-        // ── colonne de gauche : sorties, formes ──
+        // ── écrans et tranches (arbre, comme Resolume) ──
         Rectangle {
-            width: 240px;
+            width: 250px;
             background: Theme.panel;
             Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
             Flickable {
                 content-height: max(self.height, left.preferred-height);
                 left := VerticalLayout {
-                    padding: 14px;
-                    spacing: 8px;
+                    padding: 12px;
+                    spacing: 6px;
                     alignment: start;
-                    Text { text: @tr("SORTIES"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
-                    for o in root.outputs: Rectangle {
-                        height: 40px;
-                        border-radius: Theme.radius;
-                        border-width: 1px;
-                        border-color: o.selected ? Theme.accent : Theme.line;
-                        background: o.selected ? Theme.panel-2 : Theme.panel;
-                        VerticalLayout {
-                            padding-left: 10px;
-                            alignment: center;
-                            Text { text: o.name; color: Theme.text; font-size: Theme.small; font-weight: 600; overflow: elide; }
-                            Text { text: o.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                    Text { text: @tr("ÉCRANS"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+                    for o in root.outputs: VerticalLayout {
+                        spacing: 3px;
+                        Rectangle {
+                            height: 38px;
+                            border-radius: Theme.radius;
+                            border-width: 1px;
+                            border-color: o.selected && root.sel-kind == "" ? Theme.accent : Theme.line;
+                            background: o.selected ? Theme.panel-2 : Theme.panel;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                spacing: 6px;
+                                Text { text: o.selected ? "▾" : "▸"; color: Theme.muted; vertical-alignment: center; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text { text: o.name; color: Theme.text; font-size: Theme.small; font-weight: 600; overflow: elide; }
+                                    Text { text: o.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
+                                }
+                            }
+                            TouchArea { clicked => { root.map-edit("select_output", o.id); } }
                         }
-                        TouchArea { clicked => { root.map-edit("select_output", o.id); } }
+                        // tranches et masques de l'écran choisi
+                        if o.selected: VerticalLayout {
+                            spacing: 3px;
+                            padding-left: 16px;
+                            for sh in root.shapes: Rectangle {
+                                height: 28px;
+                                border-radius: Theme.radius;
+                                border-width: 1px;
+                                border-color: sh.selected ? Theme.accent : Theme.line;
+                                background: sh.selected ? Theme.panel-3 : Theme.panel;
+                                HorizontalLayout {
+                                    padding-left: 8px;
+                                    padding-right: 6px;
+                                    spacing: 6px;
+                                    Rectangle {
+                                        width: 8px;
+                                        height: 8px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: sh.kind == "mask" ? 1px : 4px;
+                                        background: sh.kind == "mask" ? Theme.accent-2 : Theme.accent;
+                                    }
+                                    Text { text: sh.name; color: sh.enabled ? Theme.text : Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                    Text { text: sh.kind == "mask" ? @tr("masque") : @tr("tranche"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
+                                }
+                                TouchArea { clicked => { root.map-edit("select", sh.id); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 4px;
+                                ToolButton { text: @tr("+ Tranche"); height: 24px; tip: @tr("Nouvelle tranche (surface) : une zone du canvas posée sur cet écran"); clicked => { root.map-edit("add_surface", ""); } }
+                                ToolButton { text: @tr("+ Masque"); height: 24px; tip: @tr("Nouveau masque : cache une partie de l'écran"); clicked => { root.map-edit("add_mask", ""); } }
+                            }
+                        }
                     }
+                    Rectangle { height: 4px; }
                     HorizontalLayout {
                         spacing: 4px;
-                        ToolButton { text: @tr("+ Sortie"); clicked => { root.map-edit("add_output", ""); } }
+                        ToolButton { text: @tr("+ Écran"); clicked => { root.map-edit("add_output", ""); } }
                         ToolButton { text: @tr("+ Mur 2×2"); clicked => { root.map-edit("add_wall", "2x2"); } }
                         ToolButton { text: @tr("3×3"); clicked => { root.map-edit("add_wall", "3x3"); } }
                     }
-                    if root.outputs.length > 0: VerticalLayout {
-                        spacing: 6px;
-                        Label { text: @tr("Écran de la sortie"); }
+                }
+            }
+        }
+
+        // ── éditeur : Entrée (canvas) / Sortie ──
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text { text: @tr("Mapping"); color: Theme.text; font-size: 18px; font-weight: 700; vertical-alignment: center; }
+                Rectangle { width: 12px; }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Entrée"); active: root.tab == "input"; tip: @tr("Sélection de l'entrée : la zone du canvas prise par chaque tranche"); clicked => { root.tab = "input"; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Sortie"); active: root.tab == "output"; tip: @tr("Transformation de la sortie : coins, grille et masques de chaque tranche sur l'écran"); clicked => { root.tab = "output"; } } }
+                Rectangle { width: 12px; }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Mire de calage"); active: root.test-pattern; tip: @tr("Mire sur toutes les sorties pour caler les projecteurs"); clicked => { root.map-edit("test_pattern", root.test-pattern ? "off" : "on"); } } }
+                Text { text: @tr("Canvas {}", root.canvas); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            }
+            Text {
+                text: root.adding-points ? @tr("Clique sur la sortie pour ajouter les points du masque ; « Terminer » quand c'est fini.")
+                    : root.tab == "input" ? @tr("Entrée : tire une tranche pour la déplacer, son coin bas droit pour la redimensionner.")
+                    : root.sel-kind == "" ? @tr("Sortie : choisis une tranche ou un masque à gauche, puis tire ses points.")
+                    : @tr("Sortie : tire les points de « {} ».", root.sel-name);
+                color: root.adding-points ? Theme.accent : Theme.muted;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
+            area := Rectangle {
+                vertical-stretch: 1;
+                // éditeur en 16:9, le plus grand possible
+                property <length> ew: min(self.width, self.height * 16 / 9);
+                property <length> eh: self.ew * 9 / 16;
+                if root.tab == "output": out-area := Rectangle {
+                    x: (parent.width - parent.ew) / 2;
+                    y: (parent.height - parent.eh) / 2;
+                    width: parent.ew;
+                    height: parent.eh;
+                    background: Theme.output-bg;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    clip: true;
+                    Image { width: parent.width; height: parent.height; source: root.output-image; image-fit: fill; opacity: 0.85; }
+                    for sh in root.shapes: Path {
+                        width: parent.width;
+                        height: parent.height;
+                        viewbox-width: 1000;
+                        viewbox-height: 1000;
+                        commands: sh.outline;
+                        fill: sh.kind == "mask" ? Theme.accent-2.with-alpha(0.25) : (sh.selected ? Theme.accent.with-alpha(0.18) : Theme.video-clip.with-alpha(0.12));
+                        stroke: sh.kind == "mask" ? Theme.accent-2 : (sh.selected ? Theme.accent : Theme.video-clip);
+                        stroke-width: sh.selected ? 2px : 1px;
+                        opacity: sh.enabled ? 1 : 0.4;
+                    }
+                    for h in root.handles: Rectangle {
+                        x: h.x * parent.width - 7px;
+                        y: h.y * parent.height - 7px;
+                        width: 14px;
+                        height: 14px;
+                        border-radius: 7px;
+                        background: Theme.accent;
+                        border-width: 2px;
+                        border-color: Theme.ink-light;
+                    }
+                    TouchArea {
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down) {
+                                root.out-press(self.mouse-x / self.width, self.mouse-y / self.height);
+                            }
+                            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                                root.out-release();
+                            }
+                        }
+                        moved => { root.out-move(self.mouse-x / self.width, self.mouse-y / self.height); }
+                    }
+                }
+                if root.tab == "input": Rectangle {
+                    x: (parent.width - parent.ew) / 2;
+                    y: (parent.height - parent.eh) / 2;
+                    width: parent.ew;
+                    height: parent.eh;
+                    background: Theme.output-bg;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    clip: true;
+                    Image { width: parent.width; height: parent.height; source: root.canvas-image; image-fit: fill; opacity: 0.85; }
+                    for sh in root.shapes: Rectangle {
+                        visible: sh.kind == "surface";
+                        x: sh.sx * parent.width;
+                        y: sh.sy * parent.height;
+                        width: sh.sw * parent.width;
+                        height: sh.sh * parent.height;
+                        background: sh.selected ? Theme.accent.with-alpha(0.18) : Theme.video-clip.with-alpha(0.10);
+                        border-width: sh.selected ? 2px : 1px;
+                        border-color: sh.selected ? Theme.accent : Theme.video-clip;
+                        Rectangle {
+                            x: 4px;
+                            y: 4px;
+                            width: name.preferred-width + 8px;
+                            height: 16px;
+                            background: Theme.bg.with-alpha(0.7);
+                            name := Text { text: sh.name; color: Theme.text; font-size: Theme.tiny; }
+                        }
+                        if sh.selected: Rectangle {
+                            x: parent.width - 12px;
+                            y: parent.height - 12px;
+                            width: 12px;
+                            height: 12px;
+                            background: Theme.accent;
+                        }
+                    }
+                    TouchArea {
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down) {
+                                root.canvas-press(self.mouse-x / self.width, self.mouse-y / self.height);
+                            }
+                            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                                root.canvas-release();
+                            }
+                        }
+                        moved => { root.canvas-move(self.mouse-x / self.width, self.mouse-y / self.height); }
+                    }
+                }
+            }
+        }
+
+        // ── réglages de l'écran ou de la tranche choisie ──
+        Rectangle {
+            width: 260px;
+            background: Theme.panel;
+            Rectangle { x: 0; width: 1px; background: Theme.line; }
+            Flickable {
+                content-height: max(self.height, insp.preferred-height);
+                content-width: self.width;
+                insp := VerticalLayout {
+                    width: parent.width;
+                    padding: 14px;
+                    spacing: 8px;
+                    alignment: start;
+                    Text { text: root.sel-kind == "" ? @tr("ÉCRAN") : (root.sel-kind == "mask" ? @tr("MASQUE") : @tr("TRANCHE")); color: Theme.accent; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+                    // écran choisi : où il s'affiche
+                    if root.sel-kind == "" && root.outputs.length > 0: VerticalLayout {
+                        spacing: 8px;
+                        Label { text: @tr("Affichage"); }
                         HorizontalLayout {
                             spacing: 3px;
-                            ToolButton { text: @tr("Auto"); active: root.sel-screen == "auto"; clicked => { root.map-edit("screen", "auto"); } }
-                            ToolButton { text: @tr("Fenêtre"); active: root.sel-screen == "window"; clicked => { root.map-edit("screen", "window"); } }
+                            ToolButton { text: @tr("Auto"); active: root.sel-screen == "auto"; tip: @tr("Le 2e écran branché, en plein écran"); clicked => { root.map-edit("screen", "auto"); } }
+                            ToolButton { text: @tr("Fenêtre"); active: root.sel-screen == "window"; tip: @tr("Une fenêtre (essais)"); clicked => { root.map-edit("screen", "window"); } }
                         }
                         HorizontalLayout {
                             spacing: 3px;
                             Label { text: @tr("Écran"); }
                             for n in ["1", "2", "3", "4"]: ToolButton { text: n; active: root.sel-screen == n; clicked => { root.map-edit("screen", n); } }
                         }
+                        ToolButton { text: @tr("Supprimer l'écran"); clicked => { root.map-edit("delete_output", ""); } }
+                    }
+                    if root.sel-kind == "" && root.outputs.length == 0: Text { text: @tr("Aucun écran : « + Écran » à gauche."); color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
+                    if root.sel-kind != "": Text { text: root.sel-name; color: Theme.text; font-weight: 700; overflow: elide; }
+                    // tranche : entrée (zone du canvas), déformation, opacité, fondus de bords
+                    if root.sel-kind == "surface": VerticalLayout {
+                        spacing: 8px;
+                        Label { text: @tr("Entrée (zone du canvas)"); }
+                        HSlider { label: "X"; value: root.sel-sx; unit: " %"; committed(v) => { root.map-edit("src_x", v); } }
+                        HSlider { label: "Y"; value: root.sel-sy; unit: " %"; committed(v) => { root.map-edit("src_y", v); } }
+                        HSlider { label: @tr("Largeur"); value: root.sel-sw; unit: " %"; committed(v) => { root.map-edit("src_w", v); } }
+                        HSlider { label: @tr("Hauteur"); value: root.sel-sh; unit: " %"; committed(v) => { root.map-edit("src_h", v); } }
+                        ToolButton { text: @tr("Tout le canvas"); clicked => { root.map-edit("source_full", ""); } }
+                        Label { text: @tr("Sortie (déformation)"); }
                         HorizontalLayout {
-                            spacing: 4px;
-                            ToolButton { text: @tr("Supprimer la sortie"); clicked => { root.map-edit("delete_output", ""); } }
+                            spacing: 3px;
+                            ToolButton { text: @tr("4 coins"); active: !root.sel-grid; clicked => { root.map-edit("warp", "corners"); } }
+                            ToolButton { text: @tr("Grille 3×3"); clicked => { root.map-edit("warp", "3"); } }
+                            ToolButton { text: "5×5"; clicked => { root.map-edit("warp", "5"); } }
                         }
+                        ToolButton { text: @tr("Remettre en rectangle"); clicked => { root.map-edit("reset_warp", ""); } }
+                        HSlider { label: @tr("Opacité"); value: root.sel-opacity; unit: " %"; committed(v) => { root.map-edit("opacity_set", v); } }
+                        Label { text: @tr("Fondu des bords (edge blending)"); }
+                        HSlider { label: @tr("Gauche"); value: root.sel-b0; maximum: 0.5; unit: " %"; committed(v) => { root.map-edit("blend_set:0", v); } }
+                        HSlider { label: @tr("Haut"); value: root.sel-b1; maximum: 0.5; unit: " %"; committed(v) => { root.map-edit("blend_set:1", v); } }
+                        HSlider { label: @tr("Droite"); value: root.sel-b2; maximum: 0.5; unit: " %"; committed(v) => { root.map-edit("blend_set:2", v); } }
+                        HSlider { label: @tr("Bas"); value: root.sel-b3; maximum: 0.5; unit: " %"; committed(v) => { root.map-edit("blend_set:3", v); } }
                     }
-
-                    Rectangle { height: 6px; }
-                    Text { text: @tr("SURFACES ET MASQUES"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
-                    for s in root.shapes: Rectangle {
-                        height: 30px;
-                        border-radius: Theme.radius;
-                        border-width: 1px;
-                        border-color: s.selected ? Theme.accent : Theme.line;
-                        background: s.selected ? Theme.panel-2 : Theme.panel;
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 6px;
-                            Rectangle {
-                                width: 8px;
-                                height: 8px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: s.kind == "mask" ? 1px : 4px;
-                                background: s.kind == "mask" ? Theme.accent-2 : Theme.accent;
-                            }
-                            Text {
-                                text: s.name;
-                                color: s.enabled ? Theme.text : Theme.muted;
-                                font-size: Theme.small;
-                                vertical-alignment: center;
-                                overflow: elide;
-                                horizontal-stretch: 1;
-                            }
-                        }
-                        TouchArea { clicked => { root.map-edit("select", s.id); } }
+                    if root.sel-kind == "mask": VerticalLayout {
+                        spacing: 8px;
+                        ToolButton { text: root.adding-points ? @tr("Terminer") : @tr("Ajouter des points"); active: root.adding-points; clicked => { root.map-edit("adding", ""); } }
+                        ToolButton { text: root.sel-invert ? @tr("Garde l'intérieur") : @tr("Cache l'intérieur"); clicked => { root.map-edit("invert", ""); } }
+                        ToolButton { text: @tr("Effacer les points"); clicked => { root.map-edit("clear_points", ""); } }
                     }
-                    if root.outputs.length > 0: HorizontalLayout {
-                        spacing: 4px;
-                        ToolButton { text: @tr("+ Surface"); clicked => { root.map-edit("add_surface", ""); } }
-                        ToolButton { text: @tr("+ Masque"); clicked => { root.map-edit("add_mask", ""); } }
+                    if root.sel-kind != "": VerticalLayout {
+                        spacing: 8px;
+                        ToolButton { text: root.sel-enabled ? @tr("Désactiver") : @tr("Activer"); clicked => { root.map-edit("toggle", ""); } }
+                        ToolButton { text: @tr("Supprimer"); clicked => { root.map-edit("delete", ""); } }
+                        ToolButton { text: @tr("Réglages de l'écran"); tip: @tr("Revient aux réglages de l'écran (affichage, suppression)"); clicked => { root.map-edit("select", ""); } }
                     }
-                }
-            }
-        }
-
-        // ── éditeurs ──
-        VerticalLayout {
-            horizontal-stretch: 1;
-            padding: 16px;
-            spacing: 10px;
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                Text { text: @tr("Mapping"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                Rectangle { width: 12px; }
-                VerticalLayout { alignment: center; ToolButton { text: @tr("Mire de calage"); active: root.test-pattern; clicked => { root.map-edit("test_pattern", root.test-pattern ? "off" : "on"); } } }
-                Label { text: @tr("Canvas {}", root.canvas); }
-            }
-            Text {
-                text: root.adding-points ? @tr("Clique sur la sortie pour ajouter les points du masque ; « Terminer » quand c'est fini.")
-                    : root.sel-kind == "" ? @tr("Choisis une surface ou un masque. Tire les coins (ou les points de la grille) sur la sortie, et la zone montrée sur le canvas.")
-                    : @tr("Tire les points de « {} » sur la sortie.", root.sel-name);
-                color: root.adding-points ? Theme.accent : Theme.muted;
-                font-size: Theme.small;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                vertical-stretch: 1;
-                spacing: 16px;
-                // éditeur de la sortie (16:9)
-                VerticalLayout {
-                    horizontal-stretch: 3;
-                    spacing: 4px;
-                    alignment: start;
-                    Label { text: @tr("SORTIE"); }
-                    out-area := Rectangle {
-                        height: self.width * 9 / 16;
-                        background: Theme.output-bg;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        clip: true;
-                        for s in root.shapes: Path {
-                            width: parent.width;
-                            height: parent.height;
-                            viewbox-width: 1000;
-                            viewbox-height: 1000;
-                            commands: s.outline;
-                            fill: s.kind == "mask" ? Theme.accent-2.with-alpha(0.25) : (s.selected ? Theme.accent.with-alpha(0.25) : Theme.video-clip.with-alpha(0.25));
-                            stroke: s.kind == "mask" ? Theme.accent-2 : (s.selected ? Theme.accent : Theme.video-clip);
-                            stroke-width: s.selected ? 2px : 1px;
-                            opacity: s.enabled ? 1 : 0.4;
-                        }
-                        for h in root.handles: Rectangle {
-                            x: h.x * parent.width - 6px;
-                            y: h.y * parent.height - 6px;
-                            width: 12px;
-                            height: 12px;
-                            border-radius: 6px;
-                            background: Theme.accent;
-                            border-width: 2px;
-                            border-color: Theme.ink-light;
-                        }
-                        TouchArea {
-                            pointer-event(e) => {
-                                if (e.kind == PointerEventKind.down) {
-                                    root.out-press(self.mouse-x / self.width, self.mouse-y / self.height);
-                                }
-                                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
-                                    root.out-release();
-                                }
-                            }
-                            moved => { root.out-move(self.mouse-x / self.width, self.mouse-y / self.height); }
-                        }
-                    }
-                }
-                // éditeur du canvas : zone montrée par chaque surface
-                VerticalLayout {
-                    horizontal-stretch: 2;
-                    spacing: 4px;
-                    alignment: start;
-                    Label { text: @tr("CANVAS (zone montrée)"); }
-                    Rectangle {
-                        height: self.width * 9 / 16;
-                        background: Theme.panel-2;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        clip: true;
-                        for s in root.shapes: Rectangle {
-                            visible: s.kind == "surface";
-                            x: s.sx * parent.width;
-                            y: s.sy * parent.height;
-                            width: s.sw * parent.width;
-                            height: s.sh * parent.height;
-                            background: s.selected ? Theme.accent.with-alpha(0.25) : Theme.video-clip.with-alpha(0.15);
-                            border-width: s.selected ? 2px : 1px;
-                            border-color: s.selected ? Theme.accent : Theme.video-clip;
-                            Text { x: 4px; y: 2px; text: s.name; color: Theme.text; font-size: Theme.tiny; }
-                            if s.selected: Rectangle {
-                                x: parent.width - 10px;
-                                y: parent.height - 10px;
-                                width: 10px;
-                                height: 10px;
-                                background: Theme.accent;
-                            }
-                        }
-                        TouchArea {
-                            pointer-event(e) => {
-                                if (e.kind == PointerEventKind.down) {
-                                    root.canvas-press(self.mouse-x / self.width, self.mouse-y / self.height);
-                                }
-                                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
-                                    root.canvas-release();
-                                }
-                            }
-                            moved => { root.canvas-move(self.mouse-x / self.width, self.mouse-y / self.height); }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ── inspecteur ──
-        Rectangle {
-            width: 230px;
-            background: Theme.panel;
-            Rectangle { x: 0; width: 1px; background: Theme.line; }
-            VerticalLayout {
-                padding: 14px;
-                spacing: 8px;
-                alignment: start;
-                Text { text: @tr("INSPECTEUR"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
-                if root.sel-kind == "": Text { text: @tr("Aucune forme choisie."); color: Theme.muted; font-size: Theme.small; }
-                if root.sel-kind != "": Text { text: root.sel-name; color: Theme.text; font-weight: 700; overflow: elide; }
-                if root.sel-kind == "surface": VerticalLayout {
-                    spacing: 8px;
-                    Label { text: @tr("Déformation"); }
-                    HorizontalLayout {
-                        spacing: 4px;
-                        ToolButton { text: @tr("4 coins"); active: !root.sel-grid; clicked => { root.map-edit("warp", "corners"); } }
-                        ToolButton { text: @tr("Grille 3×3"); clicked => { root.map-edit("warp", "3"); } }
-                        ToolButton { text: @tr("5×5"); clicked => { root.map-edit("warp", "5"); } }
-                    }
-                    Label { text: @tr("Opacité : {} %", round(root.sel-opacity * 100)); }
-                    HorizontalLayout {
-                        spacing: 4px;
-                        ToolButton { text: "−"; clicked => { root.map-edit("opacity", "-0.1"); } }
-                        ToolButton { text: "+"; clicked => { root.map-edit("opacity", "0.1"); } }
-                    }
-                    Label { text: @tr("Fondu des bords (edge blending) : {}", root.sel-blend); }
-                    HorizontalLayout {
-                        spacing: 3px;
-                        ToolButton { text: @tr("G"); clicked => { root.map-edit("blend", "0"); } }
-                        ToolButton { text: @tr("H"); clicked => { root.map-edit("blend", "1"); } }
-                        ToolButton { text: @tr("D"); clicked => { root.map-edit("blend", "2"); } }
-                        ToolButton { text: @tr("B"); clicked => { root.map-edit("blend", "3"); } }
-                    }
-                    ToolButton { text: @tr("Zone : tout le canvas"); clicked => { root.map-edit("source_full", ""); } }
-                    ToolButton { text: @tr("Remettre en rectangle"); clicked => { root.map-edit("reset_warp", ""); } }
-                }
-                if root.sel-kind == "mask": VerticalLayout {
-                    spacing: 8px;
-                    ToolButton { text: root.adding-points ? @tr("Terminer") : @tr("Ajouter des points"); active: root.adding-points; clicked => { root.map-edit("adding", ""); } }
-                    ToolButton { text: root.sel-invert ? @tr("Garde l'intérieur") : @tr("Cache l'intérieur"); clicked => { root.map-edit("invert", ""); } }
-                    ToolButton { text: @tr("Effacer les points"); clicked => { root.map-edit("clear_points", ""); } }
-                }
-                if root.sel-kind != "": VerticalLayout {
-                    spacing: 8px;
-                    ToolButton { text: root.sel-enabled ? @tr("Désactiver") : @tr("Activer"); clicked => { root.map-edit("toggle", ""); } }
-                    ToolButton { text: @tr("Supprimer"); clicked => { root.map-edit("delete", ""); } }
                 }
             }
         }
     }
-
 }

@@ -181,6 +181,9 @@ pub fn refresh(app: &AppWindow, show: &Show) {
                 app.set_map_sel_grid(matches!(s.warp, Warp::Grid { .. }));
                 app.set_map_sel_enabled(s.enabled);
                 let b = s.blend;
+                let floats = |v: &[f64]| ModelRc::from(Rc::new(VecModel::from(v.iter().map(|x| *x as f32).collect::<Vec<_>>())));
+                app.set_map_sel_src(floats(&s.source));
+                app.set_map_sel_blends(floats(&b));
                 app.set_map_sel_blend(format!("G {:.0} % · H {:.0} % · D {:.0} % · B {:.0} %", b[0] * 100.0, b[1] * 100.0, b[2] * 100.0, b[3] * 100.0).into());
             }
             (_, Some(k)) => {
@@ -386,6 +389,42 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 s.warp = Warp::Corners { points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] };
             }
         }),
+        "opacity_set" => change_output(app, link, true, |o, sel| {
+            let v: f64 = arg.parse().unwrap_or(1.0);
+            if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                s.opacity = (v.clamp(0.0, 1.0) * 100.0).round() / 100.0;
+            }
+        }),
+        w if w.starts_with("blend_set:") => {
+            let side: usize = w["blend_set:".len()..].parse().unwrap_or(0).min(3);
+            change_output(app, link, true, |o, sel| {
+                let v: f64 = arg.parse().unwrap_or(0.0);
+                if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                    s.blend[side] = (v.clamp(0.0, 0.5) * 100.0).round() / 100.0;
+                }
+            })
+        }
+        // zone du canvas de la tranche : x, y, largeur, hauteur (gardée dans le canvas)
+        "src_x" | "src_y" | "src_w" | "src_h" => {
+            let k = match what {
+                "src_x" => 0,
+                "src_y" => 1,
+                "src_w" => 2,
+                _ => 3,
+            };
+            change_output(app, link, true, |o, sel| {
+                let v: f64 = arg.parse().unwrap_or(0.0);
+                if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
+                    let mut r = s.source;
+                    r[k] = (v.clamp(0.0, 1.0) * 1000.0).round() / 1000.0;
+                    r[2] = r[2].clamp(0.01, 1.0);
+                    r[3] = r[3].clamp(0.01, 1.0);
+                    r[0] = r[0].clamp(0.0, 1.0 - r[2]);
+                    r[1] = r[1].clamp(0.0, 1.0 - r[3]);
+                    s.source = r;
+                }
+            })
+        }
         "source_full" => change_output(app, link, true, |o, sel| {
             if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
                 s.source = [0.0, 0.0, 1.0, 1.0];

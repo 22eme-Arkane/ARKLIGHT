@@ -106,13 +106,13 @@ export component LightingPage inherits Rectangle {
                     }
                     HorizontalLayout {
                         spacing: 4px;
-                        ToolButton { text: @tr("+ PAR"); clicked => { root.light-edit("add", "par"); } }
-                        ToolButton { text: @tr("+ Lyre"); clicked => { root.light-edit("add", "lyre"); } }
-                        ToolButton { text: @tr("+ Matrice"); clicked => { root.light-edit("add", "matrice"); } }
+                        ToolButton { tip: @tr("Ajoute un PAR (RVB) au patch"); text: @tr("+ PAR"); clicked => { root.light-edit("add", "par"); } }
+                        ToolButton { tip: @tr("Ajoute une lyre (pan, tilt, couleur)"); text: @tr("+ Lyre"); clicked => { root.light-edit("add", "lyre"); } }
+                        ToolButton { tip: @tr("Ajoute une matrice de pixels (pixel mapping)"); text: @tr("+ Matrice"); clicked => { root.light-edit("add", "matrice"); } }
                     }
                     HorizontalLayout {
                         spacing: 4px;
-                        ToolButton { text: @tr("+ Tube Titan"); clicked => { root.light-edit("add", "tube"); } }
+                        ToolButton { tip: @tr("Ajoute un tube Astera Titan (bibliothèque d'ARKLIGHT)"); text: @tr("+ Tube Titan"); clicked => { root.light-edit("add", "tube"); } }
                     }
                     if root.has-selection: VerticalLayout {
                         spacing: 6px;
@@ -122,37 +122,37 @@ export component LightingPage inherits Rectangle {
                         HorizontalLayout {
                             spacing: 4px;
                             Label { text: @tr("Adresse"); width: 70px; }
-                            ToolButton { text: "−10"; clicked => { root.light-edit("address", "-10"); } }
-                            ToolButton { text: "−1"; clicked => { root.light-edit("address", "-1"); } }
-                            ToolButton { text: "+1"; clicked => { root.light-edit("address", "1"); } }
-                            ToolButton { text: "+10"; clicked => { root.light-edit("address", "10"); } }
+                            ToolButton { tip: @tr("Adresse DMX : −10"); text: "−10"; clicked => { root.light-edit("address", "-10"); } }
+                            ToolButton { tip: @tr("Adresse DMX : −1"); text: "−1"; clicked => { root.light-edit("address", "-1"); } }
+                            ToolButton { tip: @tr("Adresse DMX : +1"); text: "+1"; clicked => { root.light-edit("address", "1"); } }
+                            ToolButton { tip: @tr("Adresse DMX : +10"); text: "+10"; clicked => { root.light-edit("address", "10"); } }
                         }
                         HorizontalLayout {
                             spacing: 4px;
                             Label { text: @tr("Univers"); width: 70px; }
-                            ToolButton { text: "−"; clicked => { root.light-edit("universe", "-1"); } }
-                            ToolButton { text: "+"; clicked => { root.light-edit("universe", "1"); } }
+                            ToolButton { tip: @tr("Univers Art-Net précédent"); text: "−"; clicked => { root.light-edit("universe", "-1"); } }
+                            ToolButton { tip: @tr("Univers Art-Net suivant"); text: "+"; clicked => { root.light-edit("universe", "1"); } }
                         }
                         Label { text: @tr("Zone du canvas (pixel mapping)"); }
                         HorizontalLayout {
                             spacing: 3px;
-                            ToolButton { text: @tr("Tout"); clicked => { root.light-edit("area", "all"); } }
-                            ToolButton { text: @tr("Gauche"); clicked => { root.light-edit("area", "left"); } }
-                            ToolButton { text: @tr("Droite"); clicked => { root.light-edit("area", "right"); } }
+                            ToolButton { tip: @tr("Pixel mapping : le projecteur lit tout le canvas"); text: @tr("Tout"); clicked => { root.light-edit("area", "all"); } }
+                            ToolButton { tip: @tr("Pixel mapping : moitié gauche du canvas"); text: @tr("Gauche"); clicked => { root.light-edit("area", "left"); } }
+                            ToolButton { tip: @tr("Pixel mapping : moitié droite du canvas"); text: @tr("Droite"); clicked => { root.light-edit("area", "right"); } }
                         }
                         HorizontalLayout {
                             spacing: 3px;
-                            ToolButton { text: @tr("Haut"); clicked => { root.light-edit("area", "top"); } }
-                            ToolButton { text: @tr("Bas"); clicked => { root.light-edit("area", "bottom"); } }
-                            ToolButton { text: @tr("Centre"); clicked => { root.light-edit("area", "center"); } }
+                            ToolButton { tip: @tr("Pixel mapping : moitié haute du canvas"); text: @tr("Haut"); clicked => { root.light-edit("area", "top"); } }
+                            ToolButton { tip: @tr("Pixel mapping : moitié basse du canvas"); text: @tr("Bas"); clicked => { root.light-edit("area", "bottom"); } }
+                            ToolButton { tip: @tr("Pixel mapping : centre du canvas"); text: @tr("Centre"); clicked => { root.light-edit("area", "center"); } }
                         }
                         Label { text: @tr("Correction de couleur"); }
                         HorizontalLayout {
                             spacing: 3px;
-                            ToolButton { text: @tr("R −"); clicked => { root.light-edit("cal", "0:-0.05"); } }
-                            ToolButton { text: @tr("V −"); clicked => { root.light-edit("cal", "1:-0.05"); } }
-                            ToolButton { text: @tr("B −"); clicked => { root.light-edit("cal", "2:-0.05"); } }
-                            ToolButton { text: @tr("Neutre"); clicked => { root.light-edit("cal", "reset"); } }
+                            ToolButton { tip: @tr("Correction de couleur : moins de rouge (−5 %)"); text: @tr("R −"); clicked => { root.light-edit("cal", "0:-0.05"); } }
+                            ToolButton { tip: @tr("Correction de couleur : moins de vert (−5 %)"); text: @tr("V −"); clicked => { root.light-edit("cal", "1:-0.05"); } }
+                            ToolButton { tip: @tr("Correction de couleur : moins de bleu (−5 %)"); text: @tr("B −"); clicked => { root.light-edit("cal", "2:-0.05"); } }
+                            ToolButton { tip: @tr("Correction de couleur remise à zéro"); text: @tr("Neutre"); clicked => { root.light-edit("cal", "reset"); } }
                         }
                         ToolButton { text: @tr("Retirer du patch"); clicked => { root.light-edit("delete", ""); } }
                     }
@@ -265,7 +265,7 @@ export component LightingPage inherits Rectangle {
                     Label { text: @tr("Décalage entre projecteurs : {}", root.cue.spread); }
                     HorizontalLayout {
                         spacing: 3px;
-                        for v in ["0", "0.25", "0.5", "1"]: ToolButton { text: v; active: root.cue.spread == v; clicked => { root.light-edit("spread", v); } }
+                        for v in ["0", "0.25", "0.5", "1"]: ToolButton { tip: @tr("Décalage de l'effet entre les projecteurs (en temps)"); text: v; active: root.cue.spread == v; clicked => { root.light-edit("spread", v); } }
                     }
                     Label { text: @tr("Couleur"); }
                     HorizontalLayout {

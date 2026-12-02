@@ -41,10 +41,10 @@ export component SimulatorPage inherits Rectangle {
             ToolButton { text: "3D"; active: !root.plan; tip: @tr("Vue 3D de la scène"); clicked => { root.set-plan(false); } }
             ToolButton { text: @tr("Plan 2D"); active: root.plan; tip: @tr("Plan de feu vu de dessus (celui d'ARKLIGHT) : choisir et déplacer les projecteurs au sol"); clicked => { root.set-plan(true); } }
             Rectangle { width: 8px; }
-            if !root.plan: ToolButton { text: @tr("Perspective"); clicked => { root.preset("persp"); } }
-            if !root.plan: ToolButton { text: @tr("Face"); clicked => { root.preset("front"); } }
-            if !root.plan: ToolButton { text: @tr("Dessus"); clicked => { root.preset("top"); } }
-            if !root.plan: ToolButton { text: @tr("Côté"); clicked => { root.preset("side"); } }
+            if !root.plan: ToolButton { tip: @tr("Vue en perspective"); text: @tr("Perspective"); clicked => { root.preset("persp"); } }
+            if !root.plan: ToolButton { tip: @tr("Vue de face, depuis le public"); text: @tr("Face"); clicked => { root.preset("front"); } }
+            if !root.plan: ToolButton { tip: @tr("Vue de dessus"); text: @tr("Dessus"); clicked => { root.preset("top"); } }
+            if !root.plan: ToolButton { tip: @tr("Vue de côté"); text: @tr("Côté"); clicked => { root.preset("side"); } }
             Rectangle { width: 8px; }
             ToolButton { text: @tr("Écran vidéo"); active: root.screen; tip: @tr("Projette l'image de la sortie vidéo sur un écran au lointain de la scène"); clicked => { root.set-screen(!root.screen); } }
             Rectangle { horizontal-stretch: 1; }

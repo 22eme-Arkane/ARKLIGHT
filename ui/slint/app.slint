@@ -156,11 +156,11 @@ component SettingsPage inherits Rectangle {
                 }
                 VerticalLayout {
                     alignment: center;
-                    ToolButton { text: @tr("Apprendre"); active: root.midi-learning == row.key; clicked => { root.midi-learn(row.key); } }
+                    ToolButton { tip: @tr("Touchez ensuite un bouton ou bougez un fader du contrôleur"); text: @tr("Apprendre"); active: root.midi-learning == row.key; clicked => { root.midi-learn(row.key); } }
                 }
                 if row.source != "": VerticalLayout {
                     alignment: center;
-                    ToolButton { text: @tr("Oublier"); clicked => { root.midi-forget(row.key); } }
+                    ToolButton { tip: @tr("Oublie le bouton appris"); text: @tr("Oublier"); clicked => { root.midi-forget(row.key); } }
                 }
             }
         }
@@ -207,7 +207,7 @@ component SettingsPage inherits Rectangle {
                     spacing: 6px;
                     alignment: start;
                     Text { text: @tr("Filtre anti-bruit et anti-foule"); color: Theme.text; font-size: Theme.small; vertical-alignment: center; }
-                    ToolButton { text: @tr("Activé"); active: root.audio-filter; clicked => { root.audio-filter-set(true); } }
+                    ToolButton { tip: @tr("Filtre anti-bruit et anti-foule : le tempo suit la musique, pas le public"); text: @tr("Activé"); active: root.audio-filter; clicked => { root.audio-filter-set(true); } }
                     ToolButton { text: @tr("Désactivé"); active: !root.audio-filter; clicked => { root.audio-filter-set(false); } }
                     if root.audio-filter && root.audio-crowd: Text { text: @tr("● foule écartée"); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; }
                 }

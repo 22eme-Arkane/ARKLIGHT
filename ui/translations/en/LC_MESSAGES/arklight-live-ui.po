@@ -1852,3 +1852,147 @@ msgstr "Screen settings"
 
 msgid "Revient aux réglages de l'écran (affichage, suppression)"
 msgstr "Back to the screen settings (display, deletion)"
+
+msgid "Ajoute un PAR (RVB) au patch"
+msgstr "Adds an RGB PAR to the patch"
+
+msgid "Ajoute une lyre (pan, tilt, couleur)"
+msgstr "Adds a moving head (pan, tilt, colour)"
+
+msgid "Ajoute une matrice de pixels (pixel mapping)"
+msgstr "Adds a pixel matrix (pixel mapping)"
+
+msgid "Ajoute un tube Astera Titan (bibliothèque d'ARKLIGHT)"
+msgstr "Adds an Astera Titan tube (ARKLIGHT library)"
+
+msgid "Adresse DMX : −10"
+msgstr "DMX address: −10"
+
+msgid "Adresse DMX : −1"
+msgstr "DMX address: −1"
+
+msgid "Adresse DMX : +1"
+msgstr "DMX address: +1"
+
+msgid "Adresse DMX : +10"
+msgstr "DMX address: +10"
+
+msgid "Univers Art-Net précédent"
+msgstr "Previous Art-Net universe"
+
+msgid "Univers Art-Net suivant"
+msgstr "Next Art-Net universe"
+
+msgid "Pixel mapping : le projecteur lit tout le canvas"
+msgstr "Pixel mapping: the fixture reads the whole canvas"
+
+msgid "Pixel mapping : moitié gauche du canvas"
+msgstr "Pixel mapping: left half of the canvas"
+
+msgid "Pixel mapping : moitié droite du canvas"
+msgstr "Pixel mapping: right half of the canvas"
+
+msgid "Pixel mapping : moitié haute du canvas"
+msgstr "Pixel mapping: top half of the canvas"
+
+msgid "Pixel mapping : moitié basse du canvas"
+msgstr "Pixel mapping: bottom half of the canvas"
+
+msgid "Pixel mapping : centre du canvas"
+msgstr "Pixel mapping: centre of the canvas"
+
+msgid "Correction de couleur : moins de rouge (−5 %)"
+msgstr "Colour correction: less red (−5 %)"
+
+msgid "Correction de couleur : moins de vert (−5 %)"
+msgstr "Colour correction: less green (−5 %)"
+
+msgid "Correction de couleur : moins de bleu (−5 %)"
+msgstr "Colour correction: less blue (−5 %)"
+
+msgid "Correction de couleur remise à zéro"
+msgstr "Colour correction reset"
+
+msgid "Décalage de l'effet entre les projecteurs (en temps)"
+msgstr "Effect offset between fixtures (in beats)"
+
+msgid "Nouveau pattern (séquence de pas)"
+msgstr "New pattern (step sequence)"
+
+msgid "Nombre de pas du pattern"
+msgstr "Number of steps in the pattern"
+
+msgid "Longueur du pattern, en mesures"
+msgstr "Pattern length, in bars"
+
+msgid "Nouvelle ligne : une couleur sur des projecteurs"
+msgstr "New row: a colour on fixtures"
+
+msgid "Nouvelle ligne : un média qui s'allume sur les pas"
+msgstr "New row: a media that lights up on the steps"
+
+msgid "Pose ce pattern dans la timeline, à la tête de lecture"
+msgstr "Places this pattern in the timeline, at the playhead"
+
+msgid "T (trigger) : un éclair à chaque pas ; G (gate) : allumé tout le pas"
+msgstr "T (trigger): a flash on each step; G (gate): on for the whole step"
+
+msgid "Page précédente"
+msgstr "Previous page"
+
+msgid "Page suivante"
+msgstr "Next page"
+
+msgid "Installe FFmpeg par winget (si celui d'ArkLight manque)"
+msgstr "Installs FFmpeg with winget (if ArkLight's is missing)"
+
+msgid "Ajoute un mur de 4 écrans (2×2) : une sortie par écran, le canvas partagé"
+msgstr "Adds a 4-screen wall (2×2): one output per screen, sharing the canvas"
+
+msgid "Ajoute un mur de 9 écrans (3×3)"
+msgstr "Adds a 9-screen wall (3×3)"
+
+msgid "Déformation par les 4 coins"
+msgstr "Warp by the 4 corners"
+
+msgid "Déformation par une grille de 3×3 points (surfaces courbes)"
+msgstr "Warp with a 3×3 point grid (curved surfaces)"
+
+msgid "Grille de 5×5 points, pour les surfaces très courbes"
+msgstr "5×5 point grid, for very curved surfaces"
+
+msgid "Remet la tranche en rectangle, à sa place"
+msgstr "Resets the slice to a rectangle in place"
+
+msgid "La tranche prend tout le canvas"
+msgstr "The slice takes the whole canvas"
+
+msgid "Vue en perspective"
+msgstr "Perspective view"
+
+msgid "Vue de face, depuis le public"
+msgstr "Front view, from the audience"
+
+msgid "Vue de dessus"
+msgstr "Top view"
+
+msgid "Vue de côté"
+msgstr "Side view"
+
+msgid "Vitesse de lecture du clip"
+msgstr "Clip playback speed"
+
+msgid "Ouvre la page Lumière (patch, adresses DMX)"
+msgstr "Opens the Lighting page (patch, DMX addresses)"
+
+msgid "Remet tous les raccourcis par défaut"
+msgstr "Resets all shortcuts to their defaults"
+
+msgid "Touchez ensuite un bouton ou bougez un fader du contrôleur"
+msgstr "Then press a button or move a fader on the controller"
+
+msgid "Oublie le bouton appris"
+msgstr "Forgets the learned button"
+
+msgid "Filtre anti-bruit et anti-foule : le tempo suit la musique, pas le public"
+msgstr "Noise and crowd filter: the tempo follows the music, not the audience"

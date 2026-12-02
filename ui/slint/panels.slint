@@ -564,7 +564,7 @@ export component VideoClipSettings inherits VerticalLayout {
                     HSlider { label: @tr("Vitesse"); value: root.view.speed; minimum: 0.25; maximum: 4; unit: " %"; committed(v) => { root.edit("speed", v); } }
                     HorizontalLayout {
                         spacing: 3px;
-                        for x in [0.5, 1, 2]: ToolButton { text: x == 0.5 ? "½×" : x + "×"; height: 24px; active: abs(root.view.speed - x) < 0.001; clicked => { root.edit("speed", x); } }
+                        for x in [0.5, 1, 2]: ToolButton { tip: @tr("Vitesse de lecture du clip"); text: x == 0.5 ? "½×" : x + "×"; height: 24px; active: abs(root.view.speed - x) < 0.001; clicked => { root.edit("speed", x); } }
                         ToolButton { text: @tr("À l'envers"); height: 24px; active: root.view.reverse; tip: @tr("Lit le clip à l'envers"); clicked => { root.edit("reverse", root.view.reverse ? "0" : "1"); } }
                     }
 }
@@ -781,7 +781,7 @@ export component Inspector inherits Rectangle {
                         spacing: 3px;
                         for a in [{ key: "none", label: @tr("Aucune") }, { key: "level", label: @tr("Niveau") }, { key: "bass", label: @tr("Basses") }, { key: "kick", label: @tr("Frappes") }]: ToolButton { text: a.label; height: 24px; active: root.view.audio == a.key; clicked => { root.edit("audio", a.key); } }
                     }
-                    ToolButton { text: @tr("Patch, adresses DMX : page Lumière"); height: 26px; clicked => { root.edit("open_light_page", ""); } }
+                    ToolButton { tip: @tr("Ouvre la page Lumière (patch, adresses DMX)"); text: @tr("Patch, adresses DMX : page Lumière"); height: 26px; clicked => { root.edit("open_light_page", ""); } }
                 }
 
                 // ── clip vidéo

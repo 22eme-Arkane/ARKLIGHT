@@ -160,8 +160,8 @@ export component MappingPage inherits Rectangle {
                     HorizontalLayout {
                         spacing: 4px;
                         ToolButton { text: @tr("+ Écran"); clicked => { root.map-edit("add_output", ""); } }
-                        ToolButton { text: @tr("+ Mur 2×2"); clicked => { root.map-edit("add_wall", "2x2"); } }
-                        ToolButton { text: @tr("3×3"); clicked => { root.map-edit("add_wall", "3x3"); } }
+                        ToolButton { tip: @tr("Ajoute un mur de 4 écrans (2×2) : une sortie par écran, le canvas partagé"); text: @tr("+ Mur 2×2"); clicked => { root.map-edit("add_wall", "2x2"); } }
+                        ToolButton { tip: @tr("Ajoute un mur de 9 écrans (3×3)"); text: @tr("3×3"); clicked => { root.map-edit("add_wall", "3x3"); } }
                     }
                 }
             }
@@ -330,15 +330,15 @@ export component MappingPage inherits Rectangle {
                         HSlider { label: "Y"; value: root.sel-sy; unit: " %"; committed(v) => { root.map-edit("src_y", v); } }
                         HSlider { label: @tr("Largeur"); value: root.sel-sw; unit: " %"; committed(v) => { root.map-edit("src_w", v); } }
                         HSlider { label: @tr("Hauteur"); value: root.sel-sh; unit: " %"; committed(v) => { root.map-edit("src_h", v); } }
-                        ToolButton { text: @tr("Tout le canvas"); clicked => { root.map-edit("source_full", ""); } }
+                        ToolButton { tip: @tr("La tranche prend tout le canvas"); text: @tr("Tout le canvas"); clicked => { root.map-edit("source_full", ""); } }
                         Label { text: @tr("Sortie (déformation)"); }
                         HorizontalLayout {
                             spacing: 3px;
-                            ToolButton { text: @tr("4 coins"); active: !root.sel-grid; clicked => { root.map-edit("warp", "corners"); } }
-                            ToolButton { text: @tr("Grille 3×3"); clicked => { root.map-edit("warp", "3"); } }
-                            ToolButton { text: "5×5"; clicked => { root.map-edit("warp", "5"); } }
+                            ToolButton { tip: @tr("Déformation par les 4 coins"); text: @tr("4 coins"); active: !root.sel-grid; clicked => { root.map-edit("warp", "corners"); } }
+                            ToolButton { tip: @tr("Déformation par une grille de 3×3 points (surfaces courbes)"); text: @tr("Grille 3×3"); clicked => { root.map-edit("warp", "3"); } }
+                            ToolButton { tip: @tr("Grille de 5×5 points, pour les surfaces très courbes"); text: "5×5"; clicked => { root.map-edit("warp", "5"); } }
                         }
-                        ToolButton { text: @tr("Remettre en rectangle"); clicked => { root.map-edit("reset_warp", ""); } }
+                        ToolButton { tip: @tr("Remet la tranche en rectangle, à sa place"); text: @tr("Remettre en rectangle"); clicked => { root.map-edit("reset_warp", ""); } }
                         HSlider { label: @tr("Opacité"); value: root.sel-opacity; unit: " %"; committed(v) => { root.map-edit("opacity_set", v); } }
                         Label { text: @tr("Fondu des bords (edge blending)"); }
                         HSlider { label: @tr("Gauche"); value: root.sel-b0; maximum: 0.5; unit: " %"; committed(v) => { root.map-edit("blend_set:0", v); } }

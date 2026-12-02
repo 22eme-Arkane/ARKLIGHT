@@ -25,7 +25,7 @@ export component ShortcutsPage inherits Rectangle {
             spacing: 10px;
             Text { text: @tr("Raccourcis clavier"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
             Rectangle { horizontal-stretch: 1; }
-            ToolButton { text: @tr("Tout rétablir"); clicked => { root.edit("reset_all", ""); } }
+            ToolButton { tip: @tr("Remet tous les raccourcis par défaut"); text: @tr("Tout rétablir"); clicked => { root.edit("reset_all", ""); } }
             ToolButton { text: @tr("Fermer"); clicked => { Keys.capturing = ""; root.close(); } }
         }
         Text {

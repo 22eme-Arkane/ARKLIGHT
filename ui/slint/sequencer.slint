@@ -73,7 +73,7 @@ export component SequencerPage inherits Rectangle {
             }
             VerticalLayout {
                 alignment: center;
-                ToolButton { text: @tr("+ Pattern"); clicked => { root.add-pattern(); root.selected = root.patterns.length; } }
+                ToolButton { tip: @tr("Nouveau pattern (séquence de pas)"); text: @tr("+ Pattern"); clicked => { root.add-pattern(); root.selected = root.patterns.length; } }
             }
         }
 
@@ -88,26 +88,26 @@ export component SequencerPage inherits Rectangle {
             Label { text: @tr("Pas"); }
             for n in [16, 32, 64]: VerticalLayout {
                 alignment: center;
-                ToolButton { text: n; active: root.p.steps == n; clicked => { root.set-steps(root.p.id, n); } }
+                ToolButton { tip: @tr("Nombre de pas du pattern"); text: n; active: root.p.steps == n; clicked => { root.set-steps(root.p.id, n); } }
             }
             Rectangle { width: 14px; }
             Label { text: @tr("Mesures"); }
             for n in [1, 2, 4]: VerticalLayout {
                 alignment: center;
-                ToolButton { text: n; active: root.p.bars == n; clicked => { root.set-bars(root.p.id, n); } }
+                ToolButton { tip: @tr("Longueur du pattern, en mesures"); text: n; active: root.p.bars == n; clicked => { root.set-bars(root.p.id, n); } }
             }
             Rectangle { width: 14px; }
             VerticalLayout {
                 alignment: center;
-                ToolButton { text: @tr("+ Ligne lumière"); clicked => { root.add-row(root.p.id); } }
+                ToolButton { tip: @tr("Nouvelle ligne : une couleur sur des projecteurs"); text: @tr("+ Ligne lumière"); clicked => { root.add-row(root.p.id); } }
             }
             VerticalLayout {
                 alignment: center;
-                ToolButton { text: @tr("+ Ligne vidéo"); clicked => { root.add-video-row(root.p.id); } }
+                ToolButton { tip: @tr("Nouvelle ligne : un média qui s'allume sur les pas"); text: @tr("+ Ligne vidéo"); clicked => { root.add-video-row(root.p.id); } }
             }
             VerticalLayout {
                 alignment: center;
-                ToolButton { text: @tr("Poser dans la timeline"); active: true; clicked => { root.place(root.p.id); } }
+                ToolButton { tip: @tr("Pose ce pattern dans la timeline, à la tête de lecture"); text: @tr("Poser dans la timeline"); active: true; clicked => { root.place(root.p.id); } }
             }
         }
 
@@ -187,11 +187,11 @@ export component SequencerPage inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: center;
-                            ToolButton { text: row.gate ? "G" : "T"; height: 22px; clicked => { root.row-mode(root.p.id, r); } }
+                            ToolButton { tip: @tr("T (trigger) : un éclair à chaque pas ; G (gate) : allumé tout le pas"); text: row.gate ? "G" : "T"; height: 22px; clicked => { root.row-mode(root.p.id, r); } }
                         }
                         VerticalLayout {
                             alignment: center;
-                            ToolButton { text: "×"; height: 22px; clicked => { root.delete-row(root.p.id, r); } }
+                            ToolButton { tip: @tr("Supprimer la ligne"); text: "×"; height: 22px; clicked => { root.delete-row(root.p.id, r); } }
                         }
                     }
                 }

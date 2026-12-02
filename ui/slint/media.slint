@@ -232,7 +232,7 @@ export component MediaPage inherits Rectangle {
                                 active: root.ffmpeg;
                                 clicked => { root.optimize(root.sel.path); }
                             }
-                            if !root.ffmpeg: ToolButton { text: @tr("Installer FFmpeg"); clicked => { root.install-ffmpeg(); } }
+                            if !root.ffmpeg: ToolButton { tip: @tr("Installe FFmpeg par winget (si celui d'ArkLight manque)"); text: @tr("Installer FFmpeg"); clicked => { root.install-ffmpeg(); } }
                         }
                         if !root.ffmpeg && !root.sel.hap && !root.sel.missing: Text {
                             text: @tr("FFmpeg est nécessaire pour lire les vidéos qui ne sont pas en HAP et les convertir ({}). Il est fourni avec ArkLight ; s'il manque, « Installer FFmpeg » ouvre une console (winget) et ArkLight le trouve dès la fin de l'installation.", root.ffmpeg-problem);

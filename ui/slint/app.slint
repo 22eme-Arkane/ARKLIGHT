@@ -696,6 +696,15 @@ export component AppWindow inherits Window {
     in property <bool> map-sel-enabled;
     in property <bool> map-adding-points;
     in property <string> map-sel-screen;
+    /// page Lumière : moniteur DMX et conflits d'adresses
+    in-out property <bool> dmx-view;
+    in property <[int]> mon-universes: [0];
+    in-out property <int> mon-universe: 0;
+    in property <[int]> dmx-values;
+    in property <[int]> dmx-owners;
+    in property <string> dmx-hover;
+    in property <string> light-conflicts;
+    callback dmx-pick(int);
     /// mapping : zone du canvas et fondus de bords de la tranche choisie
     in property <[float]> map-sel-src: [0, 0, 1, 1];
     in property <[float]> map-sel-blends: [0, 0, 0, 0];
@@ -937,6 +946,14 @@ export component AppWindow inherits Window {
                 palette: root.light-palette;
                 harmonies: root.light-harmonies;
                 light-edit(w, a) => { root.light-edit(w, a); }
+                dmx-view <=> root.dmx-view;
+                dmx-universes: root.mon-universes;
+                dmx-universe <=> root.mon-universe;
+                dmx-values: root.dmx-values;
+                dmx-owners: root.dmx-owners;
+                dmx-hover: root.dmx-hover;
+                conflicts: root.light-conflicts;
+                dmx-pick(i) => { root.dmx-pick(i); }
                 plan-press(x, y) => { root.light-plan-press(x, y); }
                 plan-move(x, y) => { root.light-plan-move(x, y); }
                 plan-release => { root.light-plan-release(); }

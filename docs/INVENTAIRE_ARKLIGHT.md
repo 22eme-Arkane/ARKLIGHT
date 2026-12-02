@@ -28,9 +28,9 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | Traduction FR / EN (`i18n.rs`, `.po`) | ✅ même mécanique | — |
 | Raccourcis réglables, clavier dessiné (`shortcuts.rs`) | ✅ raccourcis réglables (page Raccourcis) ; 🔧 sans le clavier AZERTY dessiné | reprendre le clavier dessiné |
 | Projets (`projects.rs`) | ✅ page Projets façon PANDORA | — |
-| Instance unique (`single.rs`) | ⏳ (un second lancement ouvre une 2e fenêtre) | à reprendre : simple et utile en show |
+| Instance unique (`single.rs`) | ✅ `arkane-common::single` (un second lancement passe son show à la fenêtre ouverte) | — |
 | Nouveautés à chaque version (`news.rs`) | ⏳ | à reprendre avec l'installeur final |
-| Liste Scène : groupes, recherche, tri, conflits de patch (`scene_panel.rs`) | 🔧 onglet Projecteurs (patch + bibliothèque, recherche) ; pas de groupes ni de conflits | groupes de projecteurs (utiles aux cues) et alerte de conflit d'adresses |
+| Liste Scène : groupes, recherche, tri, conflits de patch (`scene_panel.rs`) | 🔧 onglet Projecteurs (patch + bibliothèque, recherche) ; ✅ alerte de conflits d'adresses (page Lumière) ; pas encore de groupes | groupes de projecteurs (utiles aux cues) et alerte de conflit d'adresses |
 | Inspecteur du projecteur, face avant simulée (`inspector.rs`, `onboard_panel.rs`) | 🔧 inspecteur des cues (couleur, canaux propres) ; pas de face avant | face avant des Astera (`arklight-onboard`) |
 | Console canal par canal (`console_panel.rs`) | 🔧 « Réglages du projecteur » des cues (8 canaux imposés) ; la Console d'ArkLight règle les pistes | — |
 | Plan 2D : outils de dessin, image de fond, cartouche (`plot_view.rs`) | 🔧 plan, choisir / déplacer, exports ; pas d'outils de dessin ni d'image de fond | image de fond (plan de salle) |
@@ -41,7 +41,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | Images importées, HEIC… (`picture.rs`) | ⏳ | avec l'image de fond du plan |
 | Télécommandes IR Astera (`remote.rs`) | ⏳ | avec la face avant |
 | Bluetooth AsteraBox (`ble_panel.rs`) | ⏳ | spécifique tournage, à garder pour la fusion |
-| Moniteur DMX (tiroir du bas) | ⏳ | vue des 512 canaux par univers (dépannage en show) |
+| Moniteur DMX (tiroir du bas) | ✅ page Lumière, onglet « Moniteur DMX » (512 canaux en direct, projecteurs teintés, clic : le projecteur du canal) | — |
 
 ## Ce qu'ArkLight a en plus (à garder dans la fusion)
 

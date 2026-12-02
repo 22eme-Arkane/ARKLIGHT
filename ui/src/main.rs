@@ -716,6 +716,14 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     app.on_sim_plan_pan(|dx, dy| simulator::plan_pan(dx, dy));
+    {
+        let weak = app.as_weak();
+        app.on_dmx_pick(move |i| {
+            if let Some(a) = weak.upgrade() {
+                lighting_view::dmx_pick(&a, i.max(0) as usize);
+            }
+        });
+    }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
     {
         let weak = app.as_weak();
@@ -735,6 +743,10 @@ fn main() -> Result<(), slint::PlatformError> {
         sim_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(33), move || {
             if let Some(app) = weak.upgrade() {
                 simulator::tick(&app);
+                // moniteur DMX de la page Lumière : trames du moteur, 10 fois par seconde
+                if app.get_current_page() == "light" && app.get_dmx_view() && n % 3 == 0 {
+                    lighting_view::dmx_monitor(&app);
+                }
                 // images des moniteurs : pages avec moniteurs, et visionneuse de la page Médias
                 // (et page Simulateur avec son écran vidéo : l'image de la sortie y est projetée)
                 let shown = (app.get_monitors_open() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer"))

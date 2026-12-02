@@ -58,6 +58,16 @@ export component LightingPage inherits Rectangle {
     in property <[color]> palette;
     in property <[color]> harmonies;
     callback light-edit(string, string);
+    /// moniteur DMX : univers affiché, ses 512 valeurs, le projecteur de chaque canal (−1 : libre,
+    /// −2 : plusieurs projecteurs = conflit), et l'alerte de conflits d'adresses du patch
+    in-out property <bool> dmx-view;
+    in property <[int]> dmx-universes;
+    in-out property <int> dmx-universe;
+    in property <[int]> dmx-values;
+    in property <[int]> dmx-owners;
+    in property <string> dmx-hover;
+    in property <string> conflicts;
+    callback dmx-pick(int);
     callback plan-press(float, float);
     callback plan-move(float, float);
     callback plan-release();
@@ -170,9 +180,56 @@ export component LightingPage inherits Rectangle {
                 spacing: 8px;
                 alignment: start;
                 Text { text: @tr("Lumière"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                Label { text: @tr("Plan de scène, vu de face : les projecteurs en direct. Tire un projecteur pour le placer."); }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Plan"); active: !root.dmx-view; tip: @tr("Plan de scène, vu de face : les projecteurs en direct"); clicked => { root.dmx-view = false; } } }
+                VerticalLayout { alignment: center; ToolButton { text: @tr("Moniteur DMX"); active: root.dmx-view; tip: @tr("Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"); clicked => { root.dmx-view = true; } } }
+                Label { text: root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
+            }
+            // conflits d'adresses : deux projecteurs sur les mêmes canaux
+            if root.conflicts != "": Rectangle {
+                border-radius: Theme.radius;
+                background: Theme.accent-2.with-alpha(0.15);
+                border-width: 1px;
+                border-color: Theme.accent-2;
+                HorizontalLayout {
+                    padding: 8px;
+                    Text { text: root.conflicts; color: Theme.text; font-size: Theme.small; wrap: word-wrap; horizontal-stretch: 1; }
+                }
+            }
+            if root.dmx-view: VerticalLayout {
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    Label { text: @tr("Univers"); }
+                    for u in root.dmx-universes: ToolButton { text: u; height: 24px; active: root.dmx-universe == u; clicked => { root.dmx-universe = u; } }
+                    Rectangle { width: 12px; }
+                    Label { text: root.dmx-hover; }
+                }
+                dmx-grid := Rectangle {
+                    // 32 colonnes × 16 lignes
+                    property <length> cell: self.width / 32;
+                    height: self.cell * 16;
+                    background: Theme.output-bg;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    for v[i] in root.dmx-values: Rectangle {
+                        property <int> owner: i < root.dmx-owners.length ? root.dmx-owners[i] : -1;
+                        x: mod(i, 32) * parent.cell;
+                        y: floor(i / 32) * parent.cell;
+                        width: parent.cell - 1px;
+                        height: parent.cell - 1px;
+                        background: self.owner == -2 ? Theme.accent-2.with-alpha(0.55)
+                            : self.owner >= 0 ? (mod(self.owner, 2) == 0 ? Theme.video-clip : Theme.light-clip).with-alpha(0.35)
+                            : Theme.panel;
+                        // valeur : barre du bas
+                        Rectangle { y: parent.height * (1 - v / 255); height: parent.height * v / 255; background: Theme.accent.with-alpha(0.55); }
+                        Text { text: v; color: v > 0 ? Theme.text : Theme.dim; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
+                        TouchArea { clicked => { root.dmx-pick(i); } }
+                    }
+                }
             }
             plan := Rectangle {
+                visible: !root.dmx-view;
                 height: self.width * 9 / 16;
                 background: Theme.output-bg;
                 border-width: 1px;

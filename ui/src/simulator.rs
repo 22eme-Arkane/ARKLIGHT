@@ -250,7 +250,8 @@ fn in_monitor(app: &AppWindow) -> bool {
 /// 30 fois par seconde : lumière recalculée (si la page est affichée).
 pub fn tick(app: &AppWindow) {
     let visible = app.get_current_page() == "simulator" || in_monitor(app);
-    WATCH.store(visible, Ordering::Relaxed);
+    // trames DMX demandées au moteur : simulateur, ou moniteur DMX de la page Lumière
+    WATCH.store(visible || (app.get_current_page() == "light" && app.get_dmx_view()), Ordering::Relaxed);
     if !visible {
         return;
     }

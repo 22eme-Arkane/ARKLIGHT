@@ -2032,3 +2032,21 @@ msgstr "Each clip has its own step pattern: its opacity follows the lit steps (a
 
 msgid "Chaque cue a son pattern de pas : son intensité suit les pas allumés (tous allumés : elle joue telle quelle)"
 msgstr "Each cue has its own step pattern: its intensity follows the lit steps (all lit: it plays as is)"
+
+msgid "Plan"
+msgstr "Plot"
+
+msgid "Plan de scène, vu de face : les projecteurs en direct"
+msgstr "Stage plot, front view: the fixtures live"
+
+msgid "Moniteur DMX"
+msgstr "DMX monitor"
+
+msgid "Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"
+msgstr "The universe's 512 channels as the engine sends them, each fixture's channels tinted (show troubleshooting)"
+
+msgid "Valeurs envoyées en ce moment. Clic : le projecteur de ce canal."
+msgstr "Values being sent right now. Click: the fixture of this channel."
+
+msgid "Tire un projecteur pour le placer."
+msgstr "Drag a fixture to place it."

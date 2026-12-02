@@ -36,6 +36,99 @@ fn footprint(show: &Show, f: &FixturePatch) -> usize {
     arklight_core::library().fixture(&f.fixture).and_then(|t| t.mode(Some(&f.mode))).map(|m| m.footprint()).unwrap_or(1)
 }
 
+/// Projecteur de chaque canal d'un univers (−1 : libre, −2 : plusieurs = conflit), d'après le
+/// patch (rang du projecteur dans le show).
+pub fn owners(show: &Show, universe: u16) -> Vec<i32> {
+    let mut out = vec![-1i32; 512];
+    for (i, f) in show.fixtures.iter().enumerate().filter(|(_, f)| f.universe.unwrap_or(show.dmx.universe) == universe) {
+        let start = (f.address.max(1) as usize - 1).min(511);
+        for c in out.iter_mut().skip(start).take(footprint(show, f)) {
+            *c = if *c == -1 { i as i32 } else { -2 };
+        }
+    }
+    out
+}
+
+/// Conflits d'adresses du patch : projecteurs dont les canaux se chevauchent (texte de l'alerte,
+/// vide s'il n'y en a pas).
+pub fn conflicts(show: &Show) -> String {
+    let mut found: Vec<String> = Vec::new();
+    for (i, a) in show.fixtures.iter().enumerate() {
+        for b in show.fixtures.iter().skip(i + 1) {
+            let (ua, ub) = (a.universe.unwrap_or(show.dmx.universe), b.universe.unwrap_or(show.dmx.universe));
+            if ua != ub {
+                continue;
+            }
+            let (a0, a1) = (a.address as usize, a.address as usize + footprint(show, a) - 1);
+            let (b0, b1) = (b.address as usize, b.address as usize + footprint(show, b) - 1);
+            if a0 <= b1 && b0 <= a1 {
+                found.push(format!("{} et {} (univers {ua}, canaux {} à {})", a.name, b.name, a0.max(b0), a1.min(b1)));
+            }
+        }
+    }
+    match found.len() {
+        0 => String::new(),
+        1 => format!("⚠ Conflit d'adresses : {}. Ces canaux reçoivent les valeurs des deux projecteurs.", found[0]),
+        n => format!("⚠ {n} conflits d'adresses : {}.", found.join(" ; ")),
+    }
+}
+
+/// Moniteur DMX : univers du show, valeurs reçues du moteur (10 fois par seconde au plus) et
+/// occupation des canaux.
+pub fn dmx_monitor(app: &AppWindow) {
+    use slint::Model;
+    let Some(show) = crate::show_view::current() else { return };
+    let mut universes: Vec<i32> = show.fixtures.iter().map(|f| f.universe.unwrap_or(show.dmx.universe) as i32).collect();
+    universes.push(show.dmx.universe as i32);
+    universes.sort_unstable();
+    universes.dedup();
+    let current = app.get_mon_universes();
+    if current.row_count() != universes.len() || (0..current.row_count()).any(|i| current.row_data(i) != universes.get(i).copied()) {
+        app.set_mon_universes(ModelRc::from(Rc::new(VecModel::from(universes.clone()))));
+    }
+    if !universes.contains(&app.get_mon_universe()) {
+        app.set_mon_universe(universes.first().copied().unwrap_or(0));
+    }
+    let u = app.get_mon_universe().clamp(0, u16::MAX as i32) as u16;
+    let frame = crate::simulator::FRAMES.lock().ok().and_then(|f| f.iter().find(|x| x.universe == u).map(|x| x.bytes())).unwrap_or([0u8; 512]);
+    let values: Vec<i32> = frame.iter().map(|v| *v as i32).collect();
+    let rows = app.get_dmx_values();
+    if rows.row_count() == 512 {
+        for (i, v) in values.iter().enumerate() {
+            if rows.row_data(i) != Some(*v) {
+                rows.set_row_data(i, *v);
+            }
+        }
+    } else {
+        app.set_dmx_values(ModelRc::from(Rc::new(VecModel::from(values))));
+    }
+    let owners = owners(&show, u);
+    let current = app.get_dmx_owners();
+    if current.row_count() != 512 || (0..512).any(|i| current.row_data(i) != owners.get(i).copied()) {
+        app.set_dmx_owners(ModelRc::from(Rc::new(VecModel::from(owners))));
+    }
+}
+
+/// Clic sur un canal du moniteur : son projecteur est choisi, son nom affiché.
+pub fn dmx_pick(app: &AppWindow, channel: usize) {
+    let Some(show) = crate::show_view::current() else { return };
+    let u = app.get_mon_universe().clamp(0, u16::MAX as i32) as u16;
+    let owner = owners(&show, u).get(channel).copied().unwrap_or(-1);
+    let text = match owner {
+        -1 => format!("canal {} : libre", channel + 1),
+        -2 => format!("canal {} : plusieurs projecteurs (conflit)", channel + 1),
+        i => match show.fixtures.get(i as usize) {
+            Some(f) => {
+                ST.with(|st| st.borrow_mut().selected = f.id.clone());
+                refresh(app, &show);
+                format!("canal {} : {} (adresse {}, canal {} du projecteur)", channel + 1, f.name, f.address, channel + 2 - f.address as usize)
+            }
+            None => String::new(),
+        },
+    };
+    app.set_dmx_hover(text.into());
+}
+
 fn type_name(show: &Show, f: &FixturePatch) -> String {
     if let Some(id) = f.fixture.strip_prefix("show:") {
         return show.fixture_types.iter().find(|t| t.id == id).map(|t| t.name.clone()).unwrap_or_else(|| id.into());
@@ -105,6 +198,7 @@ pub fn refresh(app: &AppWindow, show: &Show) {
         let palette: Vec<Color> = st.palette.iter().map(|c| rgb(*c, 1.0)).collect();
         app.set_light_palette(ModelRc::from(Rc::new(VecModel::from(palette))));
     });
+    app.set_light_conflicts(conflicts(show).into());
     refresh_cue(app, show);
 }
 
@@ -447,4 +541,26 @@ pub fn plan_release(link: &EngineLink) {
 /// Un glissé est en cours sur le plan.
 pub fn dragging() -> bool {
     ST.with(|st| st.borrow().dragging)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Conflits : deux projecteurs sur les mêmes canaux du même univers, signalés et marqués.
+    #[test]
+    fn address_conflicts_are_found() {
+        let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        assert_eq!(conflicts(&show), "", "démo sans conflit");
+        let first = show.fixtures[0].clone();
+        let mut twin = first.clone();
+        twin.id = "jumeau".into();
+        twin.name = "Jumeau".into();
+        show.fixtures.push(twin);
+        let text = conflicts(&show);
+        assert!(text.contains(&first.name) && text.contains("Jumeau"), "{text}");
+        let u = first.universe.unwrap_or(show.dmx.universe);
+        assert_eq!(owners(&show, u)[first.address as usize - 1], -2);
+    }
 }

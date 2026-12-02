@@ -77,6 +77,18 @@ export struct InspectorView {
     audio: string,
     /// effets vidéo du clip, dans l'ordre
     effects: [InspEffect],
+    // clip vidéo (FilmCraft) : transformation, cadrage, fusion, vitesse
+    tx: float,
+    ty: float,
+    scale-x: float,
+    scale-y: float,
+    rotate: float,
+    /// « fit », « fill », « stretch »
+    fit: string,
+    /// « normal », « add », « screen », « multiply », « lighten », « darken »
+    blend: string,
+    speed: float,
+    reverse: bool,
 }
 
 /// Curseur horizontal 0..1 : la valeur suit la souris, l'édition part au relâché.
@@ -576,7 +588,39 @@ export component Inspector inherits Rectangle {
                     spacing: 8px;
                     Section { text: @tr("MÉDIA"); }
                     Text { text: root.view.media; color: Theme.text; font-size: Theme.small; wrap: word-wrap; }
+                    Section { text: @tr("FUSION"); }
                     HSlider { label: @tr("Opacité"); value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for b in [{ key: "normal", label: @tr("Normal") }, { key: "add", label: @tr("Ajout") }, { key: "screen", label: @tr("Écran") }]: ToolButton { text: b.label; height: 24px; active: root.view.blend == b.key; clicked => { root.edit("blend", b.key); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for b in [{ key: "multiply", label: @tr("Produit") }, { key: "lighten", label: @tr("Éclaircir") }, { key: "darken", label: @tr("Assombrir") }]: ToolButton { text: b.label; height: 24px; active: root.view.blend == b.key; clicked => { root.edit("blend", b.key); } }
+                    }
+                    Section { text: @tr("TRANSFORMATION"); }
+                    HSlider { label: @tr("Position X"); value: root.view.tx; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("tx", v); } }
+                    HSlider { label: @tr("Position Y"); value: root.view.ty; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("ty", v); } }
+                    HSlider { label: @tr("Échelle X"); value: root.view.scale-x; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_x", v); } }
+                    HSlider { label: @tr("Échelle Y"); value: root.view.scale-y; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_y", v); } }
+                    HSlider { label: @tr("Rotation"); value: root.view.rotate; minimum: -180; maximum: 180; display-scale: 1; unit: "°"; committed(v) => { root.edit("rotate", v); } }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        ToolButton { text: @tr("Échelle liée"); height: 24px; tip: @tr("Met l'échelle Y égale à l'échelle X"); clicked => { root.edit("scale_y", root.view.scale-x); } }
+                        ToolButton { text: @tr("Réinitialiser"); height: 24px; tip: @tr("Position au centre, échelle 100 %, sans rotation"); clicked => { root.edit("transform_reset", ""); } }
+                    }
+                    Section { text: @tr("MISE À L'ÉCHELLE"); }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for f in [{ key: "fit", label: @tr("Entière"), tip: @tr("Image entière, bandes noires si les proportions diffèrent") }, { key: "fill", label: @tr("Remplir"), tip: @tr("Remplit le canvas, l'image est rognée") }, { key: "stretch", label: @tr("Étirer"), tip: @tr("Étire l'image aux proportions du canvas") }]: ToolButton { text: f.label; tip: f.tip; height: 24px; active: root.view.fit == f.key; clicked => { root.edit("fit", f.key); } }
+                    }
+                    Section { text: @tr("VITESSE"); }
+                    HSlider { label: @tr("Vitesse"); value: root.view.speed; minimum: 0.25; maximum: 4; unit: " %"; committed(v) => { root.edit("speed", v); } }
+                    HorizontalLayout {
+                        spacing: 3px;
+                        for x in [0.5, 1, 2]: ToolButton { text: x == 0.5 ? "½×" : x + "×"; height: 24px; active: abs(root.view.speed - x) < 0.001; clicked => { root.edit("speed", x); } }
+                        ToolButton { text: @tr("À l'envers"); height: 24px; active: root.view.reverse; tip: @tr("Lit le clip à l'envers"); clicked => { root.edit("reverse", root.view.reverse ? "0" : "1"); } }
+                    }
                     Section { text: @tr("EFFETS VIDÉO"); }
                     for e[i] in root.view.effects: HorizontalLayout {
                         spacing: 6px;

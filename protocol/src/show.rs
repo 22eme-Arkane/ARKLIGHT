@@ -564,6 +564,157 @@ pub struct VideoClip {
     /// effets vidéo appliqués au clip, dans l'ordre (4 au plus sont rendus)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<VideoEffect>,
+    /// transformation dans le canvas (position, échelle, rotation), comme dans FilmCraft
+    #[serde(default, skip_serializing_if = "Transform::is_identity")]
+    pub transform: Transform,
+    /// cadrage de l'image dans le canvas
+    #[serde(default, skip_serializing_if = "Fit::is_default")]
+    pub fit: Fit,
+    /// mode de fusion avec les couches du dessous
+    #[serde(default, skip_serializing_if = "Blend::is_default")]
+    pub blend: Blend,
+    /// vitesse de lecture (1 : celle du média calée sur le tempo ; 0,25 à 4)
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub speed: f64,
+    /// lecture à l'envers
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reverse: bool,
+}
+
+impl Default for VideoClip {
+    fn default() -> Self {
+        Self {
+            media: String::new(),
+            media_bpm: 120.0,
+            offset: 0.0,
+            opacity: 1.0,
+            fade_in: 0.0,
+            fade_out: 0.0,
+            title: None,
+            effects: Vec::new(),
+            transform: Transform::default(),
+            fit: Fit::Fit,
+            blend: Blend::Normal,
+            speed: 1.0,
+            reverse: false,
+        }
+    }
+}
+
+impl VideoClip {
+    /// Vitesse effective (négative à l'envers), bornée à 0,25..4.
+    pub fn rate(&self) -> f64 {
+        let v = if self.speed.is_finite() { self.speed.abs().clamp(0.25, 4.0) } else { 1.0 };
+        if self.reverse { -v } else { v }
+    }
+}
+
+fn is_one(v: &f64) -> bool {
+    *v == 1.0
+}
+
+/// Position, échelle et rotation d'un clip dans le canvas. `x`, `y` : décalage en fraction de
+/// la largeur / hauteur du canvas (0 : centré, 0,5 : d'une demi-largeur vers la droite / le bas).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Transform {
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+    #[serde(default = "one")]
+    pub scale_x: f64,
+    #[serde(default = "one")]
+    pub scale_y: f64,
+    /// rotation en degrés (sens des aiguilles d'une montre)
+    #[serde(default)]
+    pub rotate: f64,
+}
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self { x: 0.0, y: 0.0, scale_x: 1.0, scale_y: 1.0, rotate: 0.0 }
+    }
+}
+
+impl Transform {
+    pub fn is_identity(&self) -> bool {
+        *self == Transform::default()
+    }
+}
+
+/// Cadrage d'une image dont les proportions diffèrent de celles du canvas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fit {
+    /// image entière, bandes noires (comme avant)
+    #[default]
+    Fit,
+    /// canvas rempli, image rognée
+    Fill,
+    /// image étirée aux proportions du canvas
+    Stretch,
+}
+
+impl Fit {
+    pub const ALL: [Fit; 3] = [Fit::Fit, Fit::Fill, Fit::Stretch];
+
+    pub fn is_default(&self) -> bool {
+        *self == Fit::Fit
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Fit::Fit => "fit",
+            Fit::Fill => "fill",
+            Fit::Stretch => "stretch",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Fit> {
+        Fit::ALL.into_iter().find(|f| f.key() == k)
+    }
+}
+
+/// Mode de fusion d'une couche vidéo avec celles du dessous (ceux que la carte graphique fait
+/// sans relire le canvas).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Blend {
+    #[default]
+    Normal,
+    Add,
+    Screen,
+    Multiply,
+    Lighten,
+    Darken,
+}
+
+impl Blend {
+    pub const ALL: [Blend; 6] = [Blend::Normal, Blend::Add, Blend::Screen, Blend::Multiply, Blend::Lighten, Blend::Darken];
+
+    pub fn is_default(&self) -> bool {
+        *self == Blend::Normal
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Blend::Normal => "normal",
+            Blend::Add => "add",
+            Blend::Screen => "screen",
+            Blend::Multiply => "multiply",
+            Blend::Lighten => "lighten",
+            Blend::Darken => "darken",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Blend> {
+        Blend::ALL.into_iter().find(|b| b.key() == k)
+    }
+
+    /// Rang (pipeline du moteur, valeur du shader).
+    pub fn index(self) -> usize {
+        Blend::ALL.iter().position(|b| *b == self).unwrap_or(0)
+    }
 }
 
 /// Un effet vidéo d'un clip : son genre et son réglage principal (0..1).
@@ -942,7 +1093,7 @@ impl Show {
                     id: "c1".into(),
                     start: 0.0,
                     length: LONG,
-                    content: ClipContent::Video(VideoClip { media: media.into(), media_bpm, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+                    content: ClipContent::Video(VideoClip { media: media.into(), media_bpm, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
                 });
             }
         }
@@ -1125,7 +1276,7 @@ mod tests {
             id: "x".into(),
             start: 0.0,
             length: 4.0,
-            content: ClipContent::Video(VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+            content: ClipContent::Video(VideoClip { media: "a.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
         });
         let e = show.validate();
         assert_eq!(e.len(), 2, "{e:?}");
@@ -1178,6 +1329,29 @@ mod tests {
     }
 
     /// Tout s'apprend : commandes qui visent un élément et faders ; les shows d'avant se relisent.
+    /// Réglages de clip de FilmCraft : absents des anciens fichiers, écrits seulement s'ils changent.
+    #[test]
+    fn clip_transform_blend_and_speed() {
+        let old: VideoClip = serde_json::from_str(r#"{"media":"a.mov"}"#).unwrap();
+        assert!(old.transform.is_identity() && old.fit == Fit::Fit && old.blend == Blend::Normal && old.speed == 1.0 && !old.reverse);
+        let json = serde_json::to_string(&old).unwrap();
+        assert!(!json.contains("transform") && !json.contains("blend") && !json.contains("speed"), "{json}");
+        let mut v = old.clone();
+        v.transform.scale_x = 2.0;
+        v.blend = Blend::Screen;
+        v.fit = Fit::Fill;
+        v.speed = 0.5;
+        v.reverse = true;
+        let back: VideoClip = serde_json::from_str(&serde_json::to_string(&v).unwrap()).unwrap();
+        assert_eq!(back, v);
+        assert_eq!(back.rate(), -0.5);
+        v.speed = 40.0;
+        assert_eq!(v.rate(), -4.0);
+        assert_eq!(Blend::from_key("multiply"), Some(Blend::Multiply));
+        assert_eq!(Blend::Darken.index(), 5);
+        assert_eq!(Fit::from_key("stretch"), Some(Fit::Stretch));
+    }
+
     #[test]
     fn midi_learn_of_everything() {
         for a in ControlAction::ALL.iter().cloned().chain([

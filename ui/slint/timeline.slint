@@ -18,6 +18,9 @@ export struct ClipView {
     /// fondus d'entrée et de sortie, en temps
     fade-in: float,
     fade-out: float,
+    /// vignette du média (image de la vidéo), répétée sur la longueur du clip
+    thumb: image,
+    has-thumb: bool,
 }
 
 /// Marqueur de structure (intro, refrain, drop…), en temps.
@@ -106,6 +109,8 @@ component TrackRow inherits Rectangle {
     in property <float> px-per-beat;
     in property <float> scroll;
     in property <float> playhead;
+    /// temps visé par un glisser-déposer en cours (fantôme)
+    property <float> ghost-beat;
     callback toggle(string);
     height: root.row-height;
     HorizontalLayout {
@@ -175,10 +180,14 @@ component TrackRow inherits Rectangle {
                     if root.light-lane: MenuItem { title: @tr("Ajouter une cue lumière"); activated => { root.header-menu("lane_cue:" + max(0, root.scroll + lane-touch.mouse-x / 1px / root.px-per-beat)); } }
                 }
             }
-            // dépôt d'un média du chutier : un clip à l'endroit lâché (aimanté au temps)
-            DropArea {
+            // dépôt d'un média du chutier : un clip à l'endroit lâché (aimanté au temps) ; pendant le
+            // glisser, un fantôme montre où il sera posé
+            lane-drop := DropArea {
                 enabled: (root.accepts-media || root.light-lane) && !root.info.locked;
-                can-drop(e) => { return e.proposed-action; }
+                can-drop(e) => {
+                    root.ghost-beat = max(0, round(root.scroll + e.position.x / 1px / root.px-per-beat));
+                    return e.proposed-action;
+                }
                 dropped(e) => {
                     root.drop-data(e.data, max(0, root.scroll + e.position.x / 1px / root.px-per-beat));
                     return e.proposed-action;
@@ -212,6 +221,19 @@ component TrackRow inherits Rectangle {
                 background: c.use-color ? c.color : root.kind-color;
                 border-width: self.chosen ? 2px : 1px;
                 border-color: self.chosen ? Theme.accent : (c.use-color ? c.color : root.kind-color).darker(25%);
+                // vignettes de la vidéo, comme dans Resolve (le nom reste lisible par-dessus)
+                // (dessinées seulement sur la partie visible : un clip « sans fin » ferait une image
+                // de millions de points, refusée par la carte graphique)
+                if c.has-thumb && self.width > 24px: Image {
+                    x: max(1px, -parent.x);
+                    y: 1px;
+                    width: max(0px, min(parent.width - 1px - self.x, 2400px));
+                    height: parent.height - 2px;
+                    source: c.thumb;
+                    horizontal-tiling: repeat;
+                    vertical-alignment: center;
+                    opacity: 0.55;
+                }
                 // fondus, comme dans Resolve : une diagonale et un léger voile au-dessus seulement ;
                 // le clip garde sa couleur unie et son nom reste lisible
                 if c.fade-in > 0: Path {
@@ -352,6 +374,20 @@ component TrackRow inherits Rectangle {
             if root.info.live != "" || root.info.live-stopped: Rectangle {
                 background: Theme.bg.with-alpha(0.6);
                 if root.info.live-stopped: Text { x: 8px; text: @tr("■ arrêtée par la grille live"); color: Theme.muted; font-size: Theme.tiny; vertical-alignment: center; }
+            }
+            // fantôme du dépôt : où le clip sera posé (glisse doucement d'un temps à l'autre)
+            if lane-drop.has-drag: Rectangle {
+                x: (root.ghost-beat - root.scroll) * root.px-per-beat * 1px;
+                animate x { duration: 90ms; easing: ease-out; }
+                width: max(24px, 4 * root.px-per-beat * 1px);
+                y: 3px;
+                height: parent.height - 6px;
+                border-radius: Theme.radius;
+                background: Theme.teal.with-alpha(0.22);
+                border-width: 2px;
+                border-color: Theme.teal;
+                Rectangle { x: 0; width: 2px; background: Theme.teal; }
+                Text { x: 8px; text: @tr("Déposer ici · temps {}", root.ghost-beat + 1); color: Theme.text; font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; overflow: elide; }
             }
             // jeu live : passages déjà joués sur cette piste (à garder dans la timeline)
             for g in root.info.ghosts: Rectangle {

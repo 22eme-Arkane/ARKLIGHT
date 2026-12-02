@@ -22,7 +22,10 @@ struct Params {
     beat: f32,
     tex_w: f32,
     tex_h: f32,
-    _pad: f32,
+    /// mode de fusion (rang de `Blend::ALL` : normal, ajout, écran, produit, éclaircir, assombrir)
+    blend: f32,
+    /// transformation : décalage x, y (fraction du canvas), rotation (radians), proportions du canvas
+    xform: vec4<f32>,
 };
 
 @group(0) @binding(0) var tex: texture_2d<f32>;
@@ -42,7 +45,13 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VsOut {
     );
     let xy = corners[i];
     var out: VsOut;
-    out.pos = vec4<f32>(xy * params.scale, 0.0, 1.0);
+    // échelle (cadrage compris), rotation dans l'espace du canvas (proportions gardées), décalage
+    let aspect = max(params.xform.w, 0.0001);
+    let p = xy * params.scale * vec2<f32>(aspect, 1.0);
+    let c = cos(-params.xform.z);
+    let s = sin(-params.xform.z);
+    let r = vec2<f32>(p.x * c - p.y * s, p.x * s + p.y * c) / vec2<f32>(aspect, 1.0);
+    out.pos = vec4<f32>(r + vec2<f32>(params.xform.x * 2.0, -params.xform.y * 2.0), 0.0, 1.0);
     // coordonnées 0..1 dans l'image du clip (la marge des blocs 4×4 est retirée au moment de lire)
     out.uv = vec2<f32>((xy.x + 1.0) * 0.5, (1.0 - xy.y) * 0.5);
     return out;
@@ -171,5 +180,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         let e = effect(i);
         rgb = tint(rgb, n, i32(e.x + 0.5), e.y);
     }
-    return vec4<f32>(rgb, c.a * params.opacity * alpha_gain);
+    let a = c.a * params.opacity * alpha_gain;
+    let mode = i32(params.blend + 0.5);
+    // ajout, écran, éclaircir : couleur prémultipliée ; produit, assombrir : mélangée vers le blanc
+    if (mode == 1 || mode == 2 || mode == 4) {
+        return vec4<f32>(rgb * a, a);
+    }
+    if (mode == 3 || mode == 5) {
+        return vec4<f32>(mix(vec3<f32>(1.0), rgb, a), a);
+    }
+    return vec4<f32>(rgb, a);
 }

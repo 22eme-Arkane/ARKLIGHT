@@ -153,6 +153,15 @@ pub fn inspect(app: &AppWindow, show: &Show) {
         match &c.content {
             ClipContent::Video(vc) => {
                 v.opacity = vc.opacity as f32;
+                v.tx = vc.transform.x as f32;
+                v.ty = vc.transform.y as f32;
+                v.scale_x = vc.transform.scale_x as f32;
+                v.scale_y = vc.transform.scale_y as f32;
+                v.rotate = vc.transform.rotate as f32;
+                v.fit = vc.fit.key().into();
+                v.blend = vc.blend.key().into();
+                v.speed = vc.speed.abs() as f32;
+                v.reverse = vc.reverse;
                 v.fade_in = vc.fade_in as f32;
                 v.fade_out = vc.fade_out as f32;
                 let fx: Vec<InspEffect> = vc
@@ -269,6 +278,17 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
         match &mut c.content {
             ClipContent::Video(vc) => match (field, num) {
                 ("opacity", Some(x)) => vc.opacity = x.clamp(0.0, 1.0),
+                // transformation (FilmCraft) : arrondie au pour cent, rotation au degré
+                ("tx", Some(x)) => vc.transform.x = (x.clamp(-4.0, 4.0) * 100.0).round() / 100.0,
+                ("ty", Some(x)) => vc.transform.y = (x.clamp(-4.0, 4.0) * 100.0).round() / 100.0,
+                ("scale_x", Some(x)) => vc.transform.scale_x = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
+                ("scale_y", Some(x)) => vc.transform.scale_y = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
+                ("rotate", Some(x)) => vc.transform.rotate = x.clamp(-3600.0, 3600.0).round(),
+                ("transform_reset", _) => vc.transform = Default::default(),
+                ("fit", _) => vc.fit = arklight_live_protocol::show::Fit::from_key(value).unwrap_or_default(),
+                ("blend", _) => vc.blend = arklight_live_protocol::show::Blend::from_key(value).unwrap_or_default(),
+                ("speed", Some(x)) => vc.speed = (x.clamp(0.25, 4.0) * 100.0).round() / 100.0,
+                ("reverse", Some(x)) => vc.reverse = x > 0.5,
                 ("fade_in", Some(x)) => vc.fade_in = (x * 2.0).round() / 2.0,
                 ("fade_out", Some(x)) => vc.fade_out = (x * 2.0).round() / 2.0,
                 ("add_effect", _) => {
@@ -432,7 +452,7 @@ pub fn place_media(app: &AppWindow, link: &EngineLink, track: &str, path: &str, 
                 id,
                 start: at,
                 length,
-                content: ClipContent::Video(VideoClip { media: path.to_string(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+                content: ClipContent::Video(VideoClip { media: path.to_string(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
             });
         }
     });

@@ -51,7 +51,8 @@ struct Gpu {
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    layer_pipeline: wgpu::RenderPipeline,
+    /// une pipeline par mode de fusion (rang de `Blend::ALL`)
+    layer_pipelines: Vec<wgpu::RenderPipeline>,
     layer_layout: wgpu::BindGroupLayout,
     map_layout: wgpu::BindGroupLayout,
     map_shader: wgpu::ShaderModule,
@@ -133,6 +134,8 @@ struct Layer {
     opacity: f32,
     /// effets vidéo du clip montré, et temps de l'horloge (stroboscope)
     effects: crate::show::Effects,
+    /// place dans le canvas, cadrage, fusion
+    place: crate::show::Placement,
     beat: f32,
 }
 
@@ -431,6 +434,7 @@ impl App {
                 l.visible = l.shown.is_some();
                 l.opacity = f.opacity as f32;
                 l.effects = f.effects;
+                l.place = f.place;
                 l.beat = beats as f32;
             }
         }
@@ -597,7 +601,7 @@ enum Presented {
 }
 
 /// Réglages d'une couche (voir `Params` dans shader.wgsl) : 8 nombres, 2 × 4 pour les effets, 4.
-const PARAMS_SIZE: u64 = 80;
+const PARAMS_SIZE: u64 = 96;
 
 impl Canvas {
     fn new(device: &wgpu::Device, size: [u32; 2]) -> Canvas {
@@ -657,22 +661,39 @@ impl Gpu {
         let layer_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("couches"), source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()) });
         let layer_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("couches"), entries: &[tex_entry(0), sampler_entry(1), uniform_entry(2)] });
         let layer_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("couches"), bind_group_layouts: &[Some(&layer_layout)], immediate_size: 0 });
-        let layer_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("couches"),
-            layout: Some(&layer_pipeline_layout),
-            vertex: wgpu::VertexState { module: &layer_shader, entry_point: Some("vs_main"), compilation_options: Default::default(), buffers: &[] },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &layer_shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState { format: CANVAS_FORMAT, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        // modes de fusion faits par la carte graphique (le shader prépare la couleur pour chacun)
+        let comp = |src, dst, operation| wgpu::BlendComponent { src_factor: src, dst_factor: dst, operation };
+        let keep_alpha = comp(wgpu::BlendFactor::Zero, wgpu::BlendFactor::One, wgpu::BlendOperation::Add);
+        use wgpu::{BlendFactor as F, BlendOperation as O};
+        let blends = [
+            wgpu::BlendState::ALPHA_BLENDING,
+            wgpu::BlendState { color: comp(F::One, F::One, O::Add), alpha: keep_alpha },
+            wgpu::BlendState { color: comp(F::OneMinusDst, F::One, O::Add), alpha: keep_alpha },
+            wgpu::BlendState { color: comp(F::Zero, F::Src, O::Add), alpha: keep_alpha },
+            wgpu::BlendState { color: comp(F::One, F::One, O::Max), alpha: keep_alpha },
+            wgpu::BlendState { color: comp(F::One, F::One, O::Min), alpha: keep_alpha },
+        ];
+        let layer_pipelines: Vec<wgpu::RenderPipeline> = blends
+            .iter()
+            .map(|blend| {
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("couches"),
+                    layout: Some(&layer_pipeline_layout),
+                    vertex: wgpu::VertexState { module: &layer_shader, entry_point: Some("vs_main"), compilation_options: Default::default(), buffers: &[] },
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &layer_shader,
+                        entry_point: Some("fs_main"),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState { format: CANVAS_FORMAT, blend: Some(*blend), write_mask: wgpu::ColorWrites::ALL })],
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            })
+            .collect();
 
         // étage 2 : canvas → surfaces de chaque sortie
         let map_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("mapping"), source: wgpu::ShaderSource::Wgsl(include_str!("mapping.wgsl").into()) });
@@ -713,7 +734,7 @@ impl Gpu {
             .map(|_| {
                 let params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("couche"), size: PARAMS_SIZE, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
                 let bind_group = layer_bind_group(&device, &layer_layout, &black, &sampler, &params);
-                Layer { params, bind_group, texture: None, shown: None, visible: false, opacity: 1.0, effects: [[0.0; 2]; 4], beat: 0.0 }
+                Layer { params, bind_group, texture: None, shown: None, visible: false, opacity: 1.0, effects: [[0.0; 2]; 4], place: crate::show::Placement::default(), beat: 0.0 }
             })
             .collect();
         let map_params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("mapping"), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
@@ -725,7 +746,7 @@ impl Gpu {
             adapter,
             device,
             queue,
-            layer_pipeline,
+            layer_pipelines,
             layer_layout,
             map_layout,
             map_shader,
@@ -889,7 +910,16 @@ impl Gpu {
             let (scale, uv_scale, ycocg, has, use_alpha) = match &layer.texture {
                 Some((_, format, w, h)) if layer.visible => {
                     let clip_aspect = *w as f32 / *h as f32;
-                    let scale = if clip_aspect > out_aspect { [1.0, out_aspect / clip_aspect] } else { [clip_aspect / out_aspect, 1.0] };
+                    // cadrage : image entière (bandes noires), canvas rempli, ou étirée
+                    let wide = clip_aspect > out_aspect;
+                    let base = match layer.place.fit {
+                        1 if wide => [clip_aspect / out_aspect, 1.0],
+                        1 => [1.0, out_aspect / clip_aspect],
+                        2 => [1.0, 1.0],
+                        _ if wide => [1.0, out_aspect / clip_aspect],
+                        _ => [clip_aspect / out_aspect, 1.0],
+                    };
+                    let scale = [base[0] * layer.place.sx, base[1] * layer.place.sy];
                     let uv = [*w as f32 / (w.div_ceil(4) * 4) as f32, *h as f32 / (h.div_ceil(4) * 4) as f32];
                     let alpha = matches!(format, TexFormat::Bc3 | TexFormat::Bc7 | TexFormat::Rgba8);
                     (scale, uv, if *format == TexFormat::Bc3YCoCg { 1.0 } else { 0.0 }, 1.0, if alpha { 1.0 } else { 0.0 })
@@ -899,7 +929,11 @@ impl Gpu {
             let mut p = [0u8; PARAMS_SIZE as usize];
             let (tw, th) = layer.texture.as_ref().map(|(_, _, w, h)| (*w as f32, *h as f32)).unwrap_or((1.0, 1.0));
             let e = layer.effects;
-            let values = [scale[0], scale[1], uv_scale[0], uv_scale[1], ycocg, has, layer.opacity, use_alpha, e[0][0], e[0][1], e[1][0], e[1][1], e[2][0], e[2][1], e[3][0], e[3][1], layer.beat, tw, th, 0.0];
+            let pl = layer.place;
+            let values = [
+                scale[0], scale[1], uv_scale[0], uv_scale[1], ycocg, has, layer.opacity, use_alpha, e[0][0], e[0][1], e[1][0], e[1][1], e[2][0], e[2][1], e[3][0], e[3][1], layer.beat, tw, th,
+                pl.blend as f32, pl.x, pl.y, pl.rot, out_aspect,
+            ];
             for (i, v) in values.iter().enumerate() {
                 p[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
             }
@@ -918,9 +952,10 @@ impl Gpu {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.layer_pipeline);
-        // de la plus basse à la plus haute, mélangées par leur opacité
+        // de la plus basse à la plus haute, mélangées par leur opacité et leur mode de fusion
         for layer in self.layers.iter().take(MAX_LAYERS).filter(|l| l.visible && l.texture.is_some()) {
+            let Some(pipeline) = self.layer_pipelines.get(layer.place.blend as usize).or(self.layer_pipelines.first()) else { break };
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &layer.bind_group, &[]);
             pass.draw(0..6, 0..1);
         }
@@ -953,8 +988,8 @@ impl Gpu {
         if preview {
             {
                 let mut p = monitor_pass(encoder, &self.monitors.preview.view);
-                if let Some(layer) = self.layers.get(MAX_LAYERS).filter(|l| l.visible && l.texture.is_some()) {
-                    p.set_pipeline(&self.layer_pipeline);
+                if let Some((layer, pipeline)) = self.layers.get(MAX_LAYERS).filter(|l| l.visible && l.texture.is_some()).zip(self.layer_pipelines.first()) {
+                    p.set_pipeline(pipeline);
                     p.set_bind_group(0, &layer.bind_group, &[]);
                     p.draw(0..6, 0..1);
                 }

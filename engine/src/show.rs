@@ -57,13 +57,48 @@ struct VideoLayer {
 enum PreparedSlot {
     /// média illisible, piste muette… : la case ne joue rien
     Nothing,
-    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip>, effects: Effects },
+    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip>, effects: Effects, place: Placement, rate: f64 },
     Cue { cue: LightCue, targets: Vec<usize> },
     Pattern { pattern: Pattern, targets: Vec<Vec<usize>> },
 }
 
 /// Effets vidéo d'un clip pour le rendu : (numéro du genre, réglage) × 4, numéro 0 : aucun.
 pub type Effects = [[f32; 2]; 4];
+
+/// Place d'un clip dans le canvas pour le rendu : décalage (fraction du canvas), échelle,
+/// rotation (radians, sens des aiguilles d'une montre), cadrage et mode de fusion (rangs de
+/// `Fit::ALL` et `Blend::ALL`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Placement {
+    pub x: f32,
+    pub y: f32,
+    pub sx: f32,
+    pub sy: f32,
+    pub rot: f32,
+    pub fit: u8,
+    pub blend: u8,
+}
+
+impl Default for Placement {
+    fn default() -> Self {
+        Self { x: 0.0, y: 0.0, sx: 1.0, sy: 1.0, rot: 0.0, fit: 0, blend: 0 }
+    }
+}
+
+/// Place d'un clip vidéo (valeurs bornées : un fichier abîmé ne fait pas disparaître l'image).
+pub fn placement_of(v: &arklight_live_protocol::show::VideoClip) -> Placement {
+    let t = v.transform;
+    let f = |x: f64, lo: f64, hi: f64, d: f64| if x.is_finite() { x.clamp(lo, hi) as f32 } else { d as f32 };
+    Placement {
+        x: f(t.x, -4.0, 4.0, 0.0),
+        y: f(t.y, -4.0, 4.0, 0.0),
+        sx: f(t.scale_x, -16.0, 16.0, 1.0),
+        sy: f(t.scale_y, -16.0, 16.0, 1.0),
+        rot: f(t.rotate, -3600.0, 3600.0, 0.0).to_radians(),
+        fit: arklight_live_protocol::show::Fit::ALL.iter().position(|x| *x == v.fit).unwrap_or(0) as u8,
+        blend: v.blend.index() as u8,
+    }
+}
 
 /// Effets d'un clip, numérotés comme dans le shader (rang dans `VIDEO_EFFECTS`, à partir de 1).
 fn effects_of(list: &[arklight_live_protocol::show::VideoEffect]) -> Effects {
@@ -78,6 +113,9 @@ fn effects_of(list: &[arklight_live_protocol::show::VideoEffect]) -> Effects {
 
 struct PlacedVideo {
     effects: Effects,
+    place: Placement,
+    /// vitesse de lecture (négative à l'envers)
+    rate: f64,
     start: f64,
     end: f64,
     offset: f64,
@@ -126,6 +164,7 @@ pub struct LayerFrame {
     pub local: f64,
     pub opacity: f64,
     pub effects: Effects,
+    pub place: Placement,
 }
 
 /// Ce que vaut un projecteur à un instant.
@@ -243,7 +282,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                         match &c.content {
                             ClipContent::Video(v) => {
                                 if let Some(clip) = open(v, &track.id, &mut warnings) {
-                                    clips.push(PlacedVideo { effects: effects_of(&v.effects), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
+                                    clips.push(PlacedVideo { effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                                 }
                             }
                             // pattern à lignes vidéo : chaque ligne allume son média sur ses pas
@@ -252,7 +291,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                                 let mut rows = Vec::new();
                                 for row in &p.rows {
                                     let Some(media) = &row.media else { continue };
-                                    let v = arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() };
+                                    let v = arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() };
                                     if let Some(clip) = open(&v, &track.id, &mut warnings) {
                                         rows.push((clip, row.steps.clone(), row.mode == arklight_live_protocol::show::StepMode::Gate));
                                     }
@@ -297,7 +336,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         let slot = match &s.content {
             _ if !audible => PreparedSlot::Nothing,
             ClipContent::Video(v) => match open(v, &s.track, &mut warnings) {
-                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects) },
+                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate() },
                 None => PreparedSlot::Nothing,
             },
             ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: targets_of(&cue.fixtures) },
@@ -387,19 +426,19 @@ impl PreparedShow {
                     .find(|p| beat >= p.start && beat < p.end)
                     .map(|p| {
                         let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
-                        (p.clip.clone(), beat - p.start + p.offset, opacity, p.effects)
+                        (p.clip.clone(), (beat - p.start) * p.rate + p.offset, opacity, p.effects, p.place)
                     })
-                    .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat)).map(|(c, l, o)| (c, l, o, [[0.0; 2]; 4]))),
+                    .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat)).map(|(c, l, o)| (c, l, o, [[0.0; 2]; 4], Placement::default()))),
                 TrackMode::Slot { slot: s, start } => match self.slots.get(s as usize) {
-                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip, effects }) => Some((clip.clone(), (beat - start).max(0.0) + offset, clamp(*opacity) * launch_fade(beat, start, *fade_in), *effects)),
+                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip, effects, place, rate }) => Some((clip.clone(), (beat - start).max(0.0) * rate + offset, clamp(*opacity) * launch_fade(beat, start, *fade_in), *effects, *place)),
                     _ => None,
                 },
                 TrackMode::Stopped => None,
             };
-            if let Some((clip, local, opacity, effects)) = frame {
+            if let Some((clip, local, opacity, effects, place)) = frame {
                 let opacity = opacity * master * live.masters.deck_gain(layer.deck) * live.level(layer.track);
                 if opacity > 0.0 {
-                    out.push(LayerFrame { slot, clip, local, opacity, effects });
+                    out.push(LayerFrame { slot, clip, local, opacity, effects, place });
                 }
             }
         }
@@ -800,7 +839,7 @@ mod tests {
             id: "v".into(),
             start: 8.0,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: "absent.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: "absent.mov".into(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
         });
         let (p, _) = prepare(show, 3, None, None).unwrap();
         let mut live = NOLIVE;
@@ -819,12 +858,43 @@ mod tests {
             id: "v".into(),
             start: 8.0,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
         });
         let (p, _) = prepare(show, 3, None, None).unwrap();
         p.video_edges(4.0, 20.0, &live, &mut out);
         out.sort_by(f64::total_cmp);
         assert_eq!(out, vec![8.0, 12.0, 16.0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Réglages de FilmCraft : vitesse, lecture à l'envers, place dans le canvas, fusion.
+    #[test]
+    fn clip_speed_transform_and_blend() {
+        let dir = std::env::temp_dir().join(format!("arklight-live-speed-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("s.mov");
+        crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
+        let mut v = arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), offset: 1.0, ..Default::default() };
+        v.speed = 2.0;
+        v.transform.x = 0.25;
+        v.transform.rotate = 90.0;
+        v.blend = arklight_live_protocol::show::Blend::Screen;
+        v.fit = arklight_live_protocol::show::Fit::Fill;
+        let mut show = Show::empty("t");
+        show.tracks[0].clips.push(ShowClip { id: "a".into(), start: 4.0, length: 8.0, content: ClipContent::Video(v.clone()) });
+        v.reverse = true;
+        v.speed = 1.0;
+        show.tracks[1].clips.push(ShowClip { id: "b".into(), start: 4.0, length: 8.0, content: ClipContent::Video(v) });
+        let (p, _) = prepare(show, 1, None, None).unwrap();
+        let mut out = Vec::new();
+        p.layers_at(7.0, &LiveSnapshot::default(), &mut out);
+        assert_eq!(out.len(), 2);
+        let mut locals: Vec<f64> = out.iter().map(|l| l.local).collect();
+        locals.sort_by(f64::total_cmp);
+        assert_eq!(locals, vec![1.0 - 3.0, 3.0 * 2.0 + 1.0], "à l'envers ; deux fois plus vite, depuis le décalage");
+        let pl = out[0].place;
+        assert_eq!((pl.x, pl.blend, pl.fit), (0.25, 2, 1));
+        assert!((pl.rot - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -840,7 +910,7 @@ mod tests {
             id: format!("v{start}"),
             start,
             length: 8.0,
-            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+            content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: media.clone(), media_bpm: 120.0, offset: 0.0, opacity, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
         };
         show.tracks[3].clips.push(clip(0.0, 1.0)); // V1
         show.tracks[1].clips.push(clip(4.0, 0.5)); // V3

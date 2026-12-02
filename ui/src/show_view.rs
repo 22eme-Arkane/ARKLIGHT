@@ -94,6 +94,11 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                 .clips
                 .iter()
                 .map(|c| {
+                    // vignette : médias vidéo (pas les titres)
+                    let thumb = match &c.content {
+                        ClipContent::Video(v) if v.title.is_none() => crate::thumbs::get(&v.media),
+                        _ => None,
+                    };
                     let (label, tint) = match &c.content {
                         ClipContent::Video(v) => match &v.title {
                             Some(t) => (format!("T · {}", t.text.replace('\n', " ")), None),
@@ -118,6 +123,8 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                         fade_in: c.fades().0 as f32,
                         fade_out: c.fades().1 as f32,
                         color: color(tint.unwrap_or([0.0, 0.0, 0.0])),
+                        thumb: thumb.clone().unwrap_or_default(),
+                        has_thumb: thumb.is_some(),
                     }
                 })
                 .collect();
@@ -502,7 +509,7 @@ pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
-                content: ClipContent::Video(VideoClip { media: file.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+                content: ClipContent::Video(VideoClip { media: file.to_string_lossy().into_owned(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
             });
         }
     });
@@ -739,7 +746,7 @@ pub fn add_title(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 2.0 * bar,
-                content: ClipContent::Video(VideoClip { media: String::new(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.5, fade_out: 0.5, title: Some(title), effects: Vec::new() }),
+                content: ClipContent::Video(VideoClip { media: String::new(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.5, fade_out: 0.5, title: Some(title), effects: Vec::new(), ..Default::default() }),
             });
         }
     });
@@ -1010,6 +1017,11 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
     ModelRc::from(Rc::new(VecModel::from(rows)))
 }
 
+/// Pistes vidéo redessinées (vignette arrivée).
+pub fn refresh_tracks(app: &AppWindow) {
+    with_current(|show| app.set_video_tracks(tracks(show, TrackKind::Video)));
+}
+
 /// Oublie les infos lues d'un média (relues au prochain affichage, après une conversion).
 pub fn forget_probe(path: &Path) {
     let p = path.to_string_lossy().into_owned();
@@ -1062,7 +1074,7 @@ pub fn media_add(app: &AppWindow, link: &EngineLink, path: &str) -> Result<(), S
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
-                content: ClipContent::Video(VideoClip { media: path, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() }),
+                content: ClipContent::Video(VideoClip { media: path, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() }),
             });
         }
     });
@@ -1478,7 +1490,7 @@ fn drop_in_slot(show: &mut Show, track: &str, scene: &str, path: &str) {
         if !show.track(track).is_some_and(|t| t.kind == TrackKind::Video) {
             return;
         }
-        let video = VideoClip { media: path.clone(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() };
+        let video = VideoClip { media: path.clone(), media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() };
         match show.live.iter_mut().find(|s| s.track == track && s.scene == scene) {
             Some(slot) => {
                 if let ClipContent::Video(v) = &mut slot.content {
@@ -1515,7 +1527,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
                     None => return Ok(()),
                 },
             };
-            ClipContent::Video(VideoClip { media, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new() })
+            ClipContent::Video(VideoClip { media, media_bpm: 120.0, offset: 0.0, opacity: 1.0, fade_in: 0.0, fade_out: 0.0, title: None, effects: Vec::new(), ..Default::default() })
         }
         _ => return Ok(()),
     };

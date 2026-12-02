@@ -1630,3 +1630,87 @@ msgstr "this item"
 
 msgid "Apprendre MIDI pour {}…"
 msgstr "Learn MIDI for {}…"
+
+msgid "FUSION"
+msgstr "BLENDING"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Ajout"
+msgstr "Add"
+
+msgid "Produit"
+msgstr "Multiply"
+
+msgid "Éclaircir"
+msgstr "Lighten"
+
+msgid "Assombrir"
+msgstr "Darken"
+
+msgid "TRANSFORMATION"
+msgstr "TRANSFORM"
+
+msgid "Position X"
+msgstr "Position X"
+
+msgid "Position Y"
+msgstr "Position Y"
+
+msgid "Échelle X"
+msgstr "Scale X"
+
+msgid "Échelle Y"
+msgstr "Scale Y"
+
+msgid "Rotation"
+msgstr "Rotation"
+
+msgid "Échelle liée"
+msgstr "Link scale"
+
+msgid "Met l'échelle Y égale à l'échelle X"
+msgstr "Sets scale Y equal to scale X"
+
+msgid "Réinitialiser"
+msgstr "Reset"
+
+msgid "Position au centre, échelle 100 %, sans rotation"
+msgstr "Centered, 100 % scale, no rotation"
+
+msgid "MISE À L'ÉCHELLE"
+msgstr "SCALING"
+
+msgid "Entière"
+msgstr "Fit"
+
+msgid "Image entière, bandes noires si les proportions diffèrent"
+msgstr "Whole image, black bars if the proportions differ"
+
+msgid "Remplir"
+msgstr "Fill"
+
+msgid "Remplit le canvas, l'image est rognée"
+msgstr "Fills the canvas, the image is cropped"
+
+msgid "Étirer"
+msgstr "Stretch"
+
+msgid "Étire l'image aux proportions du canvas"
+msgstr "Stretches the image to the canvas proportions"
+
+msgid "VITESSE"
+msgstr "SPEED"
+
+msgid "Vitesse"
+msgstr "Speed"
+
+msgid "À l'envers"
+msgstr "Reverse"
+
+msgid "Lit le clip à l'envers"
+msgstr "Plays the clip backwards"
+
+msgid "Déposer ici · temps {}"
+msgstr "Drop here · beat {}"

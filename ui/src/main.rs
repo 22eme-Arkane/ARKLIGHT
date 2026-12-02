@@ -14,6 +14,7 @@ mod lighting_view;
 mod mapping_view;
 mod media_view;
 mod optimize;
+mod thumbs;
 mod monitors;
 mod os_drop;
 mod projects;
@@ -112,6 +113,7 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
+    crate::thumbs::init(&app);
     let link = engine_link::start(app.as_weak());
     // show donné au lancement : ses médias pas encore en HAP sont optimisés en tâche de fond
     if let Some(show) = show_view::current() {

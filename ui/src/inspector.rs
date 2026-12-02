@@ -167,6 +167,68 @@ pub fn place_fixture_cue(app: &AppWindow, link: &EngineLink, track: &str, fixtur
     }
 }
 
+/// Réglage d'un clip vidéo (inspecteur de la timeline, case vidéo du Live) : opacité, fusion,
+/// transformation, cadrage, vitesse, fondus, effets. Faux si le champ n'en est pas un.
+pub fn apply_video_field(vc: &mut VideoClip, field: &str, value: &str) -> bool {
+    let num = value.parse::<f64>().ok().filter(|v| v.is_finite());
+    match (field, num) {
+        ("opacity", Some(x)) => vc.opacity = x.clamp(0.0, 1.0),
+        // transformation (FilmCraft) : arrondie au pour cent, rotation au degré
+        ("tx", Some(x)) => vc.transform.x = (x.clamp(-4.0, 4.0) * 100.0).round() / 100.0,
+        ("ty", Some(x)) => vc.transform.y = (x.clamp(-4.0, 4.0) * 100.0).round() / 100.0,
+        ("scale_x", Some(x)) => vc.transform.scale_x = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
+        ("scale_y", Some(x)) => vc.transform.scale_y = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
+        ("rotate", Some(x)) => vc.transform.rotate = x.clamp(-3600.0, 3600.0).round(),
+        ("transform_reset", _) => vc.transform = Default::default(),
+        ("fit", _) => vc.fit = arklight_live_protocol::show::Fit::from_key(value).unwrap_or_default(),
+        ("blend", _) => vc.blend = arklight_live_protocol::show::Blend::from_key(value).unwrap_or_default(),
+        ("speed", Some(x)) => vc.speed = (x.clamp(0.25, 4.0) * 100.0).round() / 100.0,
+        ("reverse", Some(x)) => vc.reverse = x > 0.5,
+        ("fade_in", Some(x)) => vc.fade_in = (x * 2.0).round() / 2.0,
+        ("fade_out", Some(x)) => vc.fade_out = (x * 2.0).round() / 2.0,
+        ("add_effect", _) => {
+            if VIDEO_EFFECTS.iter().any(|e| e.0 == value) {
+                vc.effects.push(VideoEffect { kind: value.to_string(), amount: 0.5 });
+            }
+        }
+        (f, Some(x)) if f.starts_with("effect_amount_") => {
+            if let Some(e) = f["effect_amount_".len()..].parse::<usize>().ok().and_then(|i| vc.effects.get_mut(i)) {
+                e.amount = x.clamp(0.0, 1.0);
+            }
+        }
+        ("remove_effect", Some(i)) => {
+            let i = i as usize;
+            if i < vc.effects.len() {
+                vc.effects.remove(i);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// Réglages d'un clip vidéo pour l'inspecteur (clip de la timeline ou case du Live).
+pub fn video_view(vc: &VideoClip, v: &mut InspectorView) {
+    v.opacity = vc.opacity as f32;
+    v.fade_in = vc.fade_in as f32;
+    v.fade_out = vc.fade_out as f32;
+    v.tx = vc.transform.x as f32;
+    v.ty = vc.transform.y as f32;
+    v.scale_x = vc.transform.scale_x as f32;
+    v.scale_y = vc.transform.scale_y as f32;
+    v.rotate = vc.transform.rotate as f32;
+    v.fit = vc.fit.key().into();
+    v.blend = vc.blend.key().into();
+    v.speed = vc.speed.abs() as f32;
+    v.reverse = vc.reverse;
+    let fx: Vec<InspEffect> = vc
+        .effects
+        .iter()
+        .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32 })
+        .collect();
+    v.effects = ModelRc::from(Rc::new(VecModel::from(fx)));
+}
+
 /// Inspecteur du clip choisi.
 pub fn inspect(app: &AppWindow, show: &Show) {
     let (track, id) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
@@ -302,36 +364,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
         let Some(c) = show.track_mut(&track).and_then(|t| t.clips.iter_mut().find(|c| c.id == id)) else { return };
         match &mut c.content {
             ClipContent::Video(vc) => match (field, num) {
-                ("opacity", Some(x)) => vc.opacity = x.clamp(0.0, 1.0),
-                // transformation (FilmCraft) : arrondie au pour cent, rotation au degré
-                ("tx", Some(x)) => vc.transform.x = (x.clamp(-4.0, 4.0) * 100.0).round() / 100.0,
-                ("ty", Some(x)) => vc.transform.y = (x.clamp(-4.0, 4.0) * 100.0).round() / 100.0,
-                ("scale_x", Some(x)) => vc.transform.scale_x = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
-                ("scale_y", Some(x)) => vc.transform.scale_y = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
-                ("rotate", Some(x)) => vc.transform.rotate = x.clamp(-3600.0, 3600.0).round(),
-                ("transform_reset", _) => vc.transform = Default::default(),
-                ("fit", _) => vc.fit = arklight_live_protocol::show::Fit::from_key(value).unwrap_or_default(),
-                ("blend", _) => vc.blend = arklight_live_protocol::show::Blend::from_key(value).unwrap_or_default(),
-                ("speed", Some(x)) => vc.speed = (x.clamp(0.25, 4.0) * 100.0).round() / 100.0,
-                ("reverse", Some(x)) => vc.reverse = x > 0.5,
-                ("fade_in", Some(x)) => vc.fade_in = (x * 2.0).round() / 2.0,
-                ("fade_out", Some(x)) => vc.fade_out = (x * 2.0).round() / 2.0,
-                ("add_effect", _) => {
-                    if VIDEO_EFFECTS.iter().any(|e| e.0 == value) {
-                        vc.effects.push(VideoEffect { kind: value.to_string(), amount: 0.5 });
-                    }
-                }
-                (f, Some(x)) if f.starts_with("effect_amount_") => {
-                    if let Some(e) = f["effect_amount_".len()..].parse::<usize>().ok().and_then(|i| vc.effects.get_mut(i)) {
-                        e.amount = x.clamp(0.0, 1.0);
-                    }
-                }
-                ("remove_effect", Some(i)) => {
-                    let i = i as usize;
-                    if i < vc.effects.len() {
-                        vc.effects.remove(i);
-                    }
-                }
+                _ if apply_video_field(vc, field, value) => {}
                 _ => {
                     if let Some(t) = vc.title.as_mut() {
                         match (field, num) {

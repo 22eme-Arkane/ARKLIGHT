@@ -6,6 +6,7 @@
 
 import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter, MidiLearn, LearnArea, MidiTag } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
+import { VideoClipSettings, InspectorView } from "panels.slint";
 
 /// Une case de la grille.
 export struct LiveCell {
@@ -407,6 +408,8 @@ export component LivePage inherits Rectangle {
     in property <string> autopilot-scene;
     in property <bool> playing;
     in property <LiveSlotView> selected;
+    /// réglages de la case vidéo choisie (mêmes champs que l'inspecteur des clips)
+    in property <InspectorView> clip-view;
     in property <[string]> patterns;
     in-out property <string> sel-track;
     in-out property <string> sel-scene;
@@ -739,6 +742,8 @@ export component LivePage inherits Rectangle {
                         }
                     }
                     if root.selected.kind == "video": ToolButton { text: @tr("Média suivant"); clicked => { root.live-edit("next_media", root.selected.slot, ""); } }
+                    // réglages FilmCraft de la case (comme un clip de la timeline)
+                    if root.selected.kind == "video": VideoClipSettings { view: root.clip-view; edit(f, v) => { root.live-edit("clip:" + f, root.selected.slot, v); } }
                     if root.selected.kind == "pattern": ToolButton { text: @tr("Pattern suivant"); clicked => { root.live-edit("next_pattern", root.selected.slot, ""); } }
                     if root.selected.kind != "pattern": ToolButton {
                         text: root.selected.fade-in > 0 ? @tr("Fondu d'entrée : {} temps", root.selected.fade-in) : @tr("Fondu d'entrée : aucun");

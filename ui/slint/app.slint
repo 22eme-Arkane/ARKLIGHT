@@ -647,6 +647,7 @@ export component AppWindow inherits Window {
     in property <[LiveColumn]> live-columns;
     in property <[SceneView]> live-scenes;
     in property <LiveSlotView> live-selected;
+    in property <InspectorView> live-clip-view;
     in property <[string]> pattern-names;
     in property <string> live-quantize: "bar";
     in property <bool> live-recording;
@@ -907,6 +908,7 @@ export component AppWindow inherits Window {
                 drop-media(t, sc, d) => { root.live-drop(t, sc, d); }
                 columns: root.live-columns;
                 scenes: root.live-scenes;
+                clip-view: root.live-clip-view;
                 quantize: root.live-quantize;
                 recording: root.live-recording;
                 autopilot: root.live-autopilot;

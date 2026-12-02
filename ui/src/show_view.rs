@@ -1240,6 +1240,11 @@ fn live_selected(app: &AppWindow, show: &Show) {
         v.kind = kind.into();
         v.label = label.into();
         v.color = color(tint.unwrap_or([1.0, 1.0, 1.0]));
+        if let ClipContent::Video(vc) = &slot.content {
+            let mut iv = crate::InspectorView { kind: "video".into(), ..Default::default() };
+            crate::inspector::video_view(vc, &mut iv);
+            app.set_live_clip_view(iv);
+        }
         match &slot.content {
             ClipContent::Light(q) => {
                 v.effect = match q.effect {
@@ -1434,6 +1439,16 @@ fn edit_slot(app: &AppWindow, link: &EngineLink, id: &str, change: impl FnOnce(&
 
 /// Édition de la grille : (quoi, identifiant, argument).
 pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: &str) {
+    // réglages FilmCraft d'une case vidéo (mêmes champs que l'inspecteur de la timeline)
+    if let Some(field) = what.strip_prefix("clip:") {
+        let field = field.to_string();
+        edit_slot(app, link, id, |content, _| {
+            if let ClipContent::Video(vc) = content {
+                crate::inspector::apply_video_field(vc, &field, arg);
+            }
+        });
+        return;
+    }
     match what {
         "add_scene" => edit(app, link, |show| {
             let id = show.fresh_id("s");

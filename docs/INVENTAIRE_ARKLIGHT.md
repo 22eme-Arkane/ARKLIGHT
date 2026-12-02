@@ -18,7 +18,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | `arklight-plot` | plan de feu 2D, exports | ✅ « Plan 2D » du simulateur, exports PDF / PNG / SVG / liste du matériel / patch / MVR |
 | `arklight-ai` | fournisseurs d'IA, assistant | ⏳ (utilisé seulement par la mise à jour, dans `common/`) |
 | `arklight-onboard` | faces avant simulées (Astera…), télécommandes IR | ✅ faces avant (page Lumière, vue « Face avant », `ui/src/onboard.rs`) ; ✅ télécommandes IR ARC1 / ARC3 (même vue) |
-| `arklight-ble` | Bluetooth LE (fausse AsteraBox) | ⏳ |
+| `arklight-ble` | Bluetooth LE (fausse AsteraBox) | ⏳ reporté (02/12) : dans ARKLIGHT, l'AsteraBox attend encore les captures d'une vraie boîte (seul le profil d'essai « écho » répond) ; à reprendre quand elle fonctionnera |
 
 ## Mécaniques de l'application (`arklight-desktop`)
 

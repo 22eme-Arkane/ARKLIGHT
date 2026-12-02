@@ -256,6 +256,8 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);
     app.set_link_peers(s.link.peers as i32);
     app.set_audio_clock(s.clock_source == arklight_live_protocol::ClockSource::Audio);
+    app.set_tc_clock(s.clock_source == arklight_live_protocol::ClockSource::Timecode);
+    app.set_tc_text(s.midi.timecode.as_str().into());
     app.set_live_autopilot(s.autopilot.enabled);
     app.set_live_phrase_bars(s.autopilot.phrase_bars as i32);
     app.set_live_autopilot_scene(s.autopilot.scene.clone().into());

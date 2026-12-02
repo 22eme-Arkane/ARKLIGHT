@@ -479,6 +479,9 @@ export component AppWindow inherits Window {
     in-out property <string> language: "fr";
     in-out property <bool> playing: false;
     in-out property <string> bpm: "124.00";
+    /// horloge suivant le MIDI timecode, et sa position (« 01:02:03:04 », vide sans timecode)
+    in property <bool> tc-clock;
+    in property <string> tc-text;
     in-out property <string> position: "001.1.1";
     // État du moteur (reçu par la socket locale, voir docs/PROTOCOLE.md)
     in-out property <bool> engine-connected: false;
@@ -802,11 +805,11 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     alignment: center;
                     ToolButton {
-                        text: root.audio-clock ? (root.audio-bpm != "" ? "AUDIO ●" : "AUDIO ○") : root.link-clock ? (root.link-peers > 0 ? "LINK " + root.link-peers : "LINK ○") : root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
-                        active: root.midi-clock || root.link-clock || root.audio-clock;
+                        text: root.tc-clock ? (root.tc-text != "" ? "TC " + root.tc-text : "TC ○") : root.audio-clock ? (root.audio-bpm != "" ? "AUDIO ●" : "AUDIO ○") : root.link-clock ? (root.link-peers > 0 ? "LINK " + root.link-peers : "LINK ○") : root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
+                        active: root.midi-clock || root.link-clock || root.audio-clock || root.tc-clock;
                         enabled: root.engine-connected;
                         accessible-label: @tr("Source du tempo");
-                        tip: @tr("Source du tempo, à chaque clic : INT (horloge interne) → MIDI (horloge MIDI reçue d'une table ou d'un logiciel) → LINK (Ableton Link sur le réseau) → AUDIO (tempo détecté sur l'entrée audio choisie dans Réglages ; « ● » quand un tempo est détecté).");
+                        tip: @tr("Source du tempo, à chaque clic : INT (horloge interne) → MIDI (horloge MIDI reçue d'une table ou d'un logiciel) → LINK (Ableton Link sur le réseau) → AUDIO (tempo détecté sur l'entrée audio choisie dans Réglages ; « ● » quand un tempo est détecté) → TC (MIDI timecode d'une régie son : la timeline suit sa position, au tempo du show).");
                         clicked => { root.action("clock_source"); }
                     }
                 }

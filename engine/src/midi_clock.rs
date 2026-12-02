@@ -108,6 +108,68 @@ fn estimate(times: &VecDeque<Instant>) -> Option<f64> {
     (20.0..=300.0).contains(&bpm).then_some((bpm * 100.0).round() / 100.0)
 }
 
+/// MIDI timecode (MTC) en quarts d'image (messages F1) : huit morceaux donnent heures, minutes,
+/// secondes, images et cadence ; la position est connue à chaque série complète (toutes les deux
+/// images). Rien reçu depuis `MTC_LOST` : la régie son est arrêtée.
+#[derive(Debug, Default)]
+pub struct MtcFollower {
+    pieces: [u8; 8],
+    seen: u8,
+    last: Option<Instant>,
+    /// dernière position reçue (secondes) et cadence
+    pub position: Option<f64>,
+    pub fps: f64,
+}
+
+const MTC_LOST: Duration = Duration::from_millis(300);
+
+impl MtcFollower {
+    /// Un message : position en secondes quand une série de huit quarts d'image est complète.
+    pub fn message(&mut self, data: &[u8], now: Instant) -> Option<f64> {
+        let [0xf1, d, ..] = data else { return None };
+        let (piece, value) = ((d >> 4) & 0x07, d & 0x0f);
+        self.pieces[piece as usize] = value;
+        self.seen |= 1 << piece;
+        self.last = Some(now);
+        if piece != 7 || self.seen != 0xff {
+            return None;
+        }
+        self.seen = 0;
+        let p = self.pieces;
+        let frames = (p[0] | (p[1] << 4)) as f64;
+        let secs = (p[2] | (p[3] << 4)) as f64;
+        let mins = (p[4] | (p[5] << 4)) as f64;
+        let hours = (p[6] | ((p[7] & 0x01) << 4)) as f64;
+        self.fps = match (p[7] >> 1) & 0x03 {
+            0 => 24.0,
+            1 => 25.0,
+            2 => 29.97,
+            _ => 30.0,
+        };
+        // la série a pris deux images à arriver : la position est en avance d'autant
+        let t = hours * 3600.0 + mins * 60.0 + secs + (frames + 2.0) / self.fps;
+        self.position = Some(t);
+        Some(t)
+    }
+
+    pub fn lost(&self, now: Instant) -> bool {
+        self.last.is_none_or(|l| now.duration_since(l) > MTC_LOST)
+    }
+
+    /// « hh:mm:ss:ff » de la dernière position.
+    pub fn text(&self) -> String {
+        match self.position {
+            Some(t) if self.fps > 0.0 => {
+                let total = t.max(0.0);
+                let f = ((total.fract()) * self.fps).floor() as u64;
+                let s = total.floor() as u64;
+                format!("{:02}:{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60, f)
+            }
+            _ => String::new(),
+        }
+    }
+}
+
 /// Fil MIDI : ouvre les entrées et, si la source d'horloge est la MIDI clock, la suit.
 pub fn run(shared: &Arc<Shared>) {
     let (wake_tx, wake_rx) = sync_channel::<()>(1);
@@ -121,6 +183,7 @@ pub fn run(shared: &Arc<Shared>) {
     lock(&shared.midi).devices = names;
 
     let mut follower = ClockFollower::default();
+    let mut mtc = MtcFollower::default();
     // dernier état (appuyé ou non) de chaque note et CC, pour n'agir qu'au front
     let mut buttons: std::collections::HashMap<MidiSource, bool> = std::collections::HashMap::new();
     let mut last_refresh = Instant::now();
@@ -131,7 +194,9 @@ pub fn run(shared: &Arc<Shared>) {
             Err(RecvTimeoutError::Disconnected) => std::thread::sleep(Duration::from_millis(200)),
         }
         let now = Instant::now();
-        let following = lock(&shared.transport).source == arklight_live_protocol::ClockSource::MidiClock;
+        let source = lock(&shared.transport).source;
+        let following = source == arklight_live_protocol::ClockSource::MidiClock;
+        let timecode = source == arklight_live_protocol::ClockSource::Timecode;
         for msg in inputs.poll() {
             // notes et CC : apprentissage (MIDI learn) ou commandes apprises
             if let Some((source, value)) = MidiSource::read(&msg.data) {
@@ -162,6 +227,22 @@ pub fn run(shared: &Arc<Shared>) {
                 }
                 continue;
             }
+            // MIDI timecode : la timeline suit la position de la régie (au tempo du show) ; un écart
+            // de plus d'une image est rattrapé, sinon l'horloge interne continue (pas d'à-coups)
+            if let Some(secs) = mtc.message(&msg.data, now) {
+                if timecode {
+                    let mut t = lock(&shared.transport);
+                    let beat = secs * t.clock.bpm() / 60.0;
+                    let frame_beats = t.clock.bpm() / 60.0 / mtc.fps.max(1.0);
+                    if (t.clock.beats() - beat).abs() > frame_beats {
+                        t.clock.seek(beat);
+                    }
+                    if !t.clock.is_running() {
+                        t.clock.start();
+                    }
+                }
+                continue;
+            }
             let follow = follower.message(&msg.data, now);
             if !following {
                 continue;
@@ -181,6 +262,14 @@ pub fn run(shared: &Arc<Shared>) {
                 Follow::Nothing => {}
             }
         }
+        // timecode arrêté (régie en pause) : la timeline s'arrête sur place
+        if timecode && mtc.lost(now) && mtc.position.is_some() {
+            let mut t = lock(&shared.transport);
+            if t.clock.is_running() {
+                t.clock.stop();
+            }
+        }
+        lock(&shared.midi).timecode = if mtc.lost(now) { String::new() } else { mtc.text() };
         let lost = follower.lost(now);
         if lost != was_lost {
             was_lost = lost;
@@ -207,6 +296,26 @@ pub fn run(shared: &Arc<Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MTC à 25 i/s : 01:02:03:10 en huit quarts d'image.
+    #[test]
+    fn midi_timecode_quarter_frames() {
+        let mut m = MtcFollower::default();
+        let now = Instant::now();
+        let (h, mi, se, fr) = (1u8, 2u8, 3u8, 10u8);
+        let rate = 1u8; // 25 i/s
+        let pieces = [fr & 0x0f, fr >> 4, se & 0x0f, se >> 4, mi & 0x0f, mi >> 4, h & 0x0f, (h >> 4) | (rate << 1)];
+        let mut got = None;
+        for (i, v) in pieces.iter().enumerate() {
+            got = m.message(&[0xf1, ((i as u8) << 4) | v], now);
+        }
+        let t = got.expect("position après huit morceaux");
+        assert!((t - (3723.0 + 12.0 / 25.0)).abs() < 1e-9, "{t}");
+        assert_eq!(m.fps, 25.0);
+        assert_eq!(m.text(), "01:02:03:12");
+        assert!(!m.lost(now) && m.lost(now + Duration::from_secs(1)));
+        assert_eq!(m.message(&[0xf8], now), None, "pas du timecode");
+    }
 
     fn feed(f: &mut ClockFollower, t0: Instant, bpm: f64, ticks: u64, jitter_ms: f64) -> Vec<Follow> {
         let dt = 60.0 / bpm / TICKS_PER_BEAT as f64;

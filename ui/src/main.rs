@@ -155,11 +155,12 @@ fn main() -> Result<(), slint::PlatformError> {
                 "blackout" => Action::SetBlackout { on: !weak.upgrade().is_some_and(|a| a.get_blackout()) },
                 // INT → MIDI → LINK → INT
                 "clock_source" => Action::SetClockSource {
-                    // INT → MIDI → LINK → AUDIO → INT
-                    source: match weak.upgrade().map(|a| (a.get_midi_clock(), a.get_link_clock(), a.get_audio_clock())) {
-                        Some((true, _, _)) => ClockSource::Link,
-                        Some((_, true, _)) => ClockSource::Audio,
-                        Some((_, _, true)) => ClockSource::Internal,
+                    // INT → MIDI → LINK → AUDIO → TC (timecode) → INT
+                    source: match weak.upgrade().map(|a| (a.get_midi_clock(), a.get_link_clock(), a.get_audio_clock(), a.get_tc_clock())) {
+                        Some((true, _, _, _)) => ClockSource::Link,
+                        Some((_, true, _, _)) => ClockSource::Audio,
+                        Some((_, _, true, _)) => ClockSource::Timecode,
+                        Some((_, _, _, true)) => ClockSource::Internal,
                         _ => ClockSource::MidiClock,
                     },
                 },

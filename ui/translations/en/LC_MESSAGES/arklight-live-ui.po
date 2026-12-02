@@ -2107,3 +2107,6 @@ msgstr "Rotate 90°"
 
 msgid "Retirer le fond"
 msgstr "Remove the background"
+
+msgid "Source du tempo, à chaque clic : INT (horloge interne) → MIDI (horloge MIDI reçue d'une table ou d'un logiciel) → LINK (Ableton Link sur le réseau) → AUDIO (tempo détecté sur l'entrée audio choisie dans Réglages ; « ● » quand un tempo est détecté) → TC (MIDI timecode d'une régie son : la timeline suit sa position, au tempo du show)."
+msgstr "Tempo source, on each click: INT (internal clock) → MIDI (MIDI clock from a mixer or software) → LINK (Ableton Link on the network) → AUDIO (tempo detected on the audio input chosen in Settings; \"●\" when a tempo is detected) → TC (MIDI timecode from a sound desk: the timeline follows its position, at the show tempo)."

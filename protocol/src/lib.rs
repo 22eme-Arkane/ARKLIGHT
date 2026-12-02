@@ -118,6 +118,8 @@ pub enum ClockSource {
     Link,
     /// tempo et temps détectés sur l'entrée audio
     Audio,
+    /// MIDI timecode (MTC) reçu : la timeline suit la position de la régie son (au tempo du show)
+    Timecode,
 }
 
 /// Message de l'interface vers le moteur.
@@ -415,6 +417,9 @@ pub struct MidiState {
     /// MIDI learn en attente d'un bouton
     #[serde(default)]
     pub learning: Option<show::ControlAction>,
+    /// MIDI timecode reçu en ce moment (« 01:02:03:04 »), vide sinon
+    #[serde(default)]
+    pub timecode: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

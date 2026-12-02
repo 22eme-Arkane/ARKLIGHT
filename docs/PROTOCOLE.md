@@ -43,7 +43,7 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `tap` | | tap tempo (moyenne des derniers appuis, remise à zéro après 2 s) |
 | `set_blackout` | `on` | noir général lumière |
 | `seek` | `beat` | place la tête de lecture (en temps depuis le début) |
-| `set_clock_source` | `source` | `internal` (horloge interne, tap), `midi_clock` (suit la MIDI clock reçue), `link` (suit la session Ableton Link) ou `audio` (suit le tempo détecté sur l'entrée audio, ouverte si besoin) |
+| `set_clock_source` | `source` | `internal` (horloge interne, tap), `midi_clock` (suit la MIDI clock reçue), `link` (suit la session Ableton Link) `audio` (suit le tempo détecté sur l'entrée audio, ouverte si besoin) ou `timecode` (suit le MIDI timecode reçu, quarts d'image F1, au tempo du show ; `midi.timecode` dans l'état) |
 | `launch_slot` | `slot` | lance une case de la grille live sur sa piste, à la prochaine division de la quantification ; à l'arrêt, la lecture démarre et la case part tout de suite |
 | `launch_scene` | `scene` | lance toutes les cases d'une scène ; les pistes sans case dans la scène s'arrêtent |
 | `stop_track` | `track` | la piste ne joue plus rien (ni grille, ni timeline), quantifié |

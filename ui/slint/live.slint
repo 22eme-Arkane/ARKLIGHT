@@ -390,7 +390,7 @@ component Cell inherits Rectangle {
             MenuItem { title: @tr("Supprimer la case"); enabled: root.cell.slot != ""; activated => { root.menu("delete_slot"); } }
             MenuSeparator {}
             MenuItem { title: MidiLearn.learning == "launch_slot:" + root.cell.slot ? @tr("Annuler l'apprentissage MIDI") : @tr("Apprendre MIDI pour lancer la case…"); enabled: root.cell.slot != ""; activated => { MidiLearn.learn("launch_slot:" + root.cell.slot); } }
-            MenuItem { title: @tr("Oublier le MIDI ({})", MidiLearn.label("launch_slot:" + root.cell.slot, MidiLearn.rev)); enabled: root.cell.slot != "" && MidiLearn.label("launch_slot:" + root.cell.slot, MidiLearn.rev) != ""; activated => { MidiLearn.forget("launch_slot:" + root.cell.slot); } }
+            MenuItem { title: MidiLearn.label("launch_slot:" + root.cell.slot, MidiLearn.rev) == "" ? @tr("Oublier le MIDI") : @tr("Oublier le MIDI ({})", MidiLearn.label("launch_slot:" + root.cell.slot, MidiLearn.rev)); enabled: root.cell.slot != "" && MidiLearn.label("launch_slot:" + root.cell.slot, MidiLearn.rev) != ""; activated => { MidiLearn.forget("launch_slot:" + root.cell.slot); } }
         }
     }
     if root.cell.slot != "": MidiTag { key: "launch_slot:" + root.cell.slot; x: parent.width - self.width - 4px; y: 2px; }

@@ -1519,3 +1519,114 @@ msgstr "FFmpeg is needed to play videos that are not in HAP and to convert them 
 
 msgid "Effacer"
 msgstr "Clear"
+
+msgid "Lecture / pause (Espace) ; clic droit : apprendre un bouton MIDI"
+msgstr "Play / pause (Space); right-click: learn a MIDI button"
+
+msgid "lecture / pause"
+msgstr "play / pause"
+
+msgid "Stop : arrête et revient au début (Maj+Espace) ; clic droit : apprendre un bouton MIDI"
+msgstr "Stop: stops and goes back to the start (Shift+Space); right-click: learn a MIDI button"
+
+msgid "stop"
+msgstr "stop"
+
+msgid "Tap tempo : tapez en rythme pour donner le tempo (T) ; clic droit : apprendre un bouton MIDI"
+msgstr "Tap tempo: tap in time to set the tempo (T); right-click: learn a MIDI button"
+
+msgid "le tap tempo"
+msgstr "tap tempo"
+
+msgid "Noir général : coupe la lumière et la vidéo en sortie (B) ; clic droit : apprendre un bouton MIDI"
+msgstr "Blackout: cuts light and video output (B); right-click: learn a MIDI button"
+
+msgid "le noir"
+msgstr "blackout"
+
+msgid "Console"
+msgstr "Console"
+
+msgid "Console : un fader par piste (opacité, intensité) et les réglages de l'élément choisi ; clic droit sur un fader pour l'apprendre en MIDI (Ctrl+6)"
+msgstr "Console: one fader per track (opacity, intensity) and the settings of the selected item; right-click a fader to learn it in MIDI (Ctrl+6)"
+
+msgid "Opacité de la piste {} ({}). Clic droit : apprendre un fader MIDI."
+msgstr "Opacity of track {} ({}). Right-click: learn a MIDI fader."
+
+msgid "Intensité de la piste {} ({}). Clic droit : apprendre un fader MIDI."
+msgstr "Intensity of track {} ({}). Right-click: learn a MIDI fader."
+
+msgid "CONSOLE"
+msgstr "CONSOLE"
+
+msgid "MIDI : touchez un bouton ou bougez un fader…"
+msgstr "MIDI: press a button or move a fader…"
+
+msgid "Pas de piste."
+msgstr "No track."
+
+msgid "SÉLECTION"
+msgstr "SELECTION"
+
+msgid "OPAC."
+msgstr "OPAC."
+
+msgid "Opacité du clip choisi ({})"
+msgstr "Opacity of the selected clip ({})"
+
+msgid "INT."
+msgstr "INT."
+
+msgid "Intensité de la cue choisie ({})"
+msgstr "Intensity of the selected cue ({})"
+
+msgid "Réglage de l'effet « {} » du clip choisi"
+msgstr "Setting of the \"{}\" effect of the selected clip"
+
+msgid "ce fader"
+msgstr "this fader"
+
+msgid "ce bouton"
+msgstr "this button"
+
+msgid "le crossfader"
+msgstr "the crossfader"
+
+msgid "Master vidéo : opacité générale de toute la vidéo envoyée en sortie. Clic droit : apprendre un fader MIDI."
+msgstr "Video master: overall opacity of all video sent to the output. Right-click: learn a MIDI fader."
+
+msgid "Master lumière : intensité générale de tous les projecteurs. Clic droit : apprendre un fader MIDI."
+msgstr "Light master: overall intensity of all fixtures. Right-click: learn a MIDI fader."
+
+msgid "Noir général : coupe la lumière et la vidéo en sortie (B). Clic droit : apprendre un bouton MIDI."
+msgstr "Blackout: cuts light and video output (B). Right-click: learn a MIDI button."
+
+msgid "Annuler l'apprentissage MIDI"
+msgstr "Cancel MIDI learning"
+
+msgid "Apprendre MIDI pour lancer la case…"
+msgstr "Learn MIDI to launch the cell…"
+
+msgid "Oublier le MIDI"
+msgstr "Forget MIDI"
+
+msgid "Oublier le MIDI ({})"
+msgstr "Forget MIDI ({})"
+
+msgid "lancer la scène"
+msgstr "launching the scene"
+
+msgid "Apprendre MIDI : arrêter la piste…"
+msgstr "Learn MIDI: stop the track…"
+
+msgid "Apprendre MIDI : retour à la timeline…"
+msgstr "Learn MIDI: back to the timeline…"
+
+msgid "Apprendre MIDI : niveau de la piste (fader)…"
+msgstr "Learn MIDI: track level (fader)…"
+
+msgid "cet élément"
+msgstr "this item"
+
+msgid "Apprendre MIDI pour {}…"
+msgstr "Learn MIDI for {}…"

@@ -268,7 +268,7 @@ export component LearnArea inherits Rectangle {
                 activated => { MidiLearn.learn(root.key); }
             }
             MenuItem {
-                title: @tr("Oublier le MIDI ({})", MidiLearn.label(root.key, MidiLearn.rev));
+                title: MidiLearn.label(root.key, MidiLearn.rev) == "" ? @tr("Oublier le MIDI") : @tr("Oublier le MIDI ({})", MidiLearn.label(root.key, MidiLearn.rev));
                 enabled: MidiLearn.label(root.key, MidiLearn.rev) != "";
                 activated => { MidiLearn.forget(root.key); }
             }

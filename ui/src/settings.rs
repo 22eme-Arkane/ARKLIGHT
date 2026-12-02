@@ -41,6 +41,9 @@ pub struct Settings {
     pub masters: bool,
     #[serde(default = "yes")]
     pub monitors: bool,
+    /// console (faders des pistes) ouverte
+    #[serde(default)]
+    pub console: bool,
 }
 
 fn left_width() -> f32 {

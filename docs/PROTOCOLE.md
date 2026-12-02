@@ -52,6 +52,7 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `set_quantize` | `quantize` | `none`, `beat`, `bar` ou `four_bars` (rangé dans le show) |
 | `set_master` | `master`, `value` | `video` (opacité générale), `light` (intensité générale) ou `crossfade` (crossfader des decks vidéo : 0 = A seul, 0,5 = les deux, 1 = B seul), 0 à 1 |
 | `set_autopilot` | `on`, `phrase_bars` (facultatif) | pilote automatique : une scène au début de chaque phrase de `phrase_bars` mesures (8 par défaut) |
+| `set_track_level` | `track`, `value` | niveau d'une piste (console), 0..1 : opacité (vidéo) ou intensité (lumière) ; pas enregistré dans le show ; repris dans `live.tracks[].level` |
 | `set_strobe` | `on` | strobe général blanc (4 éclairs par temps) tant que `on` |
 | `set_flash` | `on` | plein feu blanc tant que `on` (hors master lumière) |
 | `set_test_pattern` | `on` | mire de calage du mapping sur toutes les sorties (grille, bords, couleur par surface) |
@@ -273,7 +274,16 @@ L'interface se connecte au moteur ; si aucun moteur ne répond, elle lance `arkl
 ## MIDI
 
 Le MIDI arrive directement au moteur (pas à l'interface) : il fonctionne interface fermée.
-Actions pilotables par un bouton (`midi_learn`) : `toggle_play`, `stop`, `tap`, `blackout`,
-`bpm_up`, `bpm_down`, `next_marker`, `prev_marker`. Les boutons appris sont rangés dans le show
-(`midi_map`). L'état porte `midi.devices`, `midi.clock_present`, `midi.clock_bpm` et
-`midi.learning` (action en attente d'un bouton).
+Commandes apprises (`midi_learn`, `ControlAction` de `protocol/src/show.rs`) :
+- boutons : `toggle_play`, `stop`, `tap`, `blackout`, `bpm_up`, `bpm_down`, `next_marker`,
+  `prev_marker`, `stop_all`, `all_to_timeline`, `record`, `flash` et `strobe` (tant que le bouton
+  est tenu), et celles qui visent un élément : `{"launch_scene":{"scene":"s1"}}`,
+  `{"launch_slot":{"slot":"k1"}}`, `{"stop_track":{"track":"V1"}}`, `{"track_timeline":{"track":"V1"}}` ;
+- faders (CC 0..127) : `master_video`, `master_light`, `crossfade`, `bpm` (60 à 187 BPM),
+  `{"track_level":{"track":"V1"}}`.
+
+Un bouton n'agit qu'au front (note jouée, CC qui passe la moitié) ; un fader suit la valeur du CC.
+Pendant l'apprentissage, une note jouée ou n'importe quel mouvement de CC est retenu. Les
+correspondances sont rangées dans le show (`midi_map`) ; les shows d'avant (commandes simples)
+se relisent tels quels. L'état porte `midi.devices`, `midi.clock_present`, `midi.clock_bpm` et
+`midi.learning` (commande en attente).

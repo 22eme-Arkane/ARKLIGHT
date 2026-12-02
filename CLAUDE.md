@@ -254,6 +254,10 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   par le moteur dès qu'il existe). Tous formats et images (`media-probe/src/ffmpeg.rs`). FFmpeg
   fourni avec ArkLight : `scripts/preparer-ffmpeg.ps1` → `tools\ffmpeg\` (hors git), copié dans
   `ffmpeg\` par le build et l'installeur ; cherché d'abord à côté du programme.
+- Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
+  direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
+  par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`
+  vise aussi scènes, cases, pistes et faders ; CC continus et fronts dans `engine/src/midi_clock.rs`.
 - Fait après l'installeur du 30/11 (pas encore dans un installeur) : fondus dessinés en diagonale,
   FFmpeg de PANDORA détecté (sans HAP), dépôt depuis l'explorateur à l'endroit visé (`ui/src/os_drop.rs`),
   vidéos non HAP acceptées, sélection multiple du stockage Médias, média optimisé utilisé par le moteur.

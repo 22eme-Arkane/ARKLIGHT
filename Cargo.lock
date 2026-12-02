@@ -313,6 +313,7 @@ name = "arklight-live-ui"
 version = "0.6.0"
 dependencies = [
  "arkane-common",
+ "arklight-ai",
  "arklight-core",
  "arklight-live-media",
  "arklight-live-protocol",

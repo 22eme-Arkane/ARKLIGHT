@@ -1,0 +1,163 @@
+// Assistant IA (pages Timeline et Live, à droite comme la Console) : il programme le show en
+// langage naturel avec ses outils (cues, couleurs, scènes, patch, tempo, marqueurs). Fournisseurs
+// d'ARKLIGHT : AIODOS et Ollama sur le PC, ou une API dont la clé est rangée dans ARKLIGHT.
+
+import { Theme, ToolButton, Keys } from "theme.slint";
+
+/// Une ligne de la conversation ; rôle : user, assistant, tool, note, error.
+export struct AiLine {
+    role: string,
+    text: string,
+}
+
+export component AssistantPanel inherits Rectangle {
+    in property <[AiLine]> lines;
+    in property <bool> busy;
+    in property <string> status;
+    in property <[string]> providers;
+    in property <int> provider;
+    in property <string> model;
+    /// code à 6 chiffres d'une demande d'accès à AIODOS en cours
+    in property <string> code;
+    /// fournisseur à clé sans clé rangée dans ARKLIGHT
+    in property <bool> needs-key;
+    in property <bool> is-aiodos;
+    /// « send », « stop », « new », « provider », « model », « aiodos »
+    callback ai(string, string);
+    callback close;
+    width: 340px;
+    background: Theme.panel;
+    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: @tr("ASSISTANT"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
+            ToolButton { text: @tr("Nouvelle"); height: 22px; enabled: !root.busy; tip: @tr("Nouvelle conversation (oublie la précédente)"); clicked => { root.ai("new", ""); } }
+            ToolButton { text: "×"; height: 22px; tip: @tr("Fermer l'assistant"); clicked => { root.close(); } }
+        }
+        // fournisseur et modèle
+        HorizontalLayout {
+            spacing: 4px;
+            provider-button := ToolButton {
+                horizontal-stretch: 1;
+                height: 24px;
+                text: root.provider >= 0 && root.provider < root.providers.length ? root.providers[root.provider] : "";
+                tip: @tr("Fournisseur d'IA : AIODOS et Ollama tournent sur ce PC (gratuits) ; les autres utilisent la clé API rangée dans ARKLIGHT");
+                clicked => { provider-menu.show({ x: 0, y: self.height }); }
+                provider-menu := ContextMenuArea {
+                    Menu {
+                        for p[i] in root.providers: MenuItem { title: p; activated => { root.ai("provider", i); } }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            Text { text: @tr("Modèle"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            Rectangle {
+                height: 24px;
+                horizontal-stretch: 1;
+                border-radius: Theme.radius;
+                border-width: 1px;
+                border-color: model-input.has-focus ? Theme.accent : Theme.line-bright;
+                background: Theme.panel-2;
+                model-input := TextInput {
+                    x: 6px;
+                    width: parent.width - 12px;
+                    text: root.model;
+                    color: Theme.text;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                    single-line: true;
+                    changed has-focus => {
+                        Keys.typing = self.has-focus;
+                        if (!self.has-focus) { root.ai("model", self.text); }
+                    }
+                    accepted => { root.ai("model", self.text); }
+                }
+                if model-input.text == "" && !model-input.has-focus: Text { x: 6px; text: @tr("conseillé par le fournisseur"); color: Theme.dim; font-size: Theme.small; vertical-alignment: center; }
+            }
+        }
+        if root.is-aiodos: HorizontalLayout {
+            spacing: 6px;
+            ToolButton { text: @tr("Connecter AIODOS"); height: 24px; tip: @tr("Demande à AIODOS l'accès pour ArkLight : un code à 6 chiffres s'affiche ici et dans AIODOS, confirme-le là-bas"); clicked => { root.ai("aiodos", ""); } }
+            if root.code != "": Text { text: root.code; color: Theme.accent; font-family: Theme.mono; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+        }
+        if root.needs-key: Text {
+            text: @tr("Aucune clé API rangée dans ARKLIGHT pour ce fournisseur : ajoute-la dans ARKLIGHT (Assistant IA › Réglages), ou choisis AIODOS / Ollama.");
+            color: Theme.accent-2;
+            font-size: Theme.tiny;
+            wrap: word-wrap;
+        }
+        // conversation
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: Theme.radius;
+            background: Theme.panel-2;
+            Flickable {
+                content-y: min(0px, self.height - conv.preferred-height - 16px);
+                content-height: max(self.height, conv.preferred-height + 16px);
+                conv := VerticalLayout {
+                    y: 8px;
+                    x: 8px;
+                    width: parent.width - 16px;
+                    spacing: 6px;
+                    alignment: start;
+                    if root.lines.length == 0: Text {
+                        text: @tr("Demande en langage naturel, par exemple : « Pose un cue rouge en strobe sur les lyres de la mesure 9 à 12 », « Crée un groupe Face avec les projecteurs 1 à 4 », « Mets le tempo à 128 et un marqueur Drop mesure 17 ». Chaque action s'annule avec Ctrl+Z.");
+                        color: Theme.dim;
+                        font-size: Theme.small;
+                        wrap: word-wrap;
+                    }
+                    for l in root.lines: Rectangle {
+                        height: line-text.preferred-height + 10px;
+                        border-radius: 4px;
+                        background: l.role == "user" ? Theme.accent.with-alpha(0.14) : l.role == "error" ? Theme.accent-2.with-alpha(0.16) : transparent;
+                        line-text := Text {
+                            x: 6px;
+                            width: parent.width - 12px;
+                            text: (l.role == "tool" ? "· " : "") + l.text;
+                            color: l.role == "tool" || l.role == "note" ? Theme.muted : Theme.text;
+                            font-size: l.role == "tool" ? Theme.tiny : Theme.small;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+        if root.status != "": Text { text: root.status; color: Theme.accent; font-size: Theme.tiny; wrap: word-wrap; }
+        // demande
+        HorizontalLayout {
+            spacing: 4px;
+            Rectangle {
+                height: 52px;
+                horizontal-stretch: 1;
+                border-radius: Theme.radius;
+                border-width: 1px;
+                border-color: ask-input.has-focus ? Theme.accent : Theme.line-bright;
+                background: Theme.panel-2;
+                ask-input := TextInput {
+                    x: 6px;
+                    y: 4px;
+                    width: parent.width - 12px;
+                    height: parent.height - 8px;
+                    color: Theme.text;
+                    font-size: Theme.small;
+                    wrap: word-wrap;
+                    single-line: false;
+                    enabled: !root.busy;
+                    changed has-focus => { Keys.typing = self.has-focus; }
+                }
+                if ask-input.text == "" && !ask-input.has-focus: Text { x: 6px; y: 4px; text: @tr("Ta demande…"); color: Theme.dim; font-size: Theme.small; }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                if !root.busy: ToolButton { text: @tr("Envoyer"); height: 24px; tip: @tr("Envoie la demande (rien ne part avant)"); clicked => { root.ai("send", ask-input.text); ask-input.text = ""; } }
+                if root.busy: ToolButton { text: @tr("Arrêter"); height: 24px; clicked => { root.ai("stop", ""); } }
+            }
+        }
+    }
+}

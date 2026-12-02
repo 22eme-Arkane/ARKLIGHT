@@ -44,6 +44,9 @@ pub struct Settings {
     /// console (faders des pistes) ouverte
     #[serde(default)]
     pub console: bool,
+    /// panneau de l'assistant IA ouvert
+    #[serde(default)]
+    pub assistant: bool,
 }
 
 fn left_width() -> f32 {
@@ -60,6 +63,11 @@ fn monitors_height() -> f32 {
 
 fn yes() -> bool {
     true
+}
+
+/// Dossier des réglages (réglages, assistant IA…).
+pub fn dir() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(dir_name()))
 }
 
 fn path() -> Option<PathBuf> {

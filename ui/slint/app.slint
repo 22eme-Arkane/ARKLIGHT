@@ -7,6 +7,7 @@
 
 import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton, MidiLearn, LearnArea, MidiTag } from "theme.slint";
 import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from "console.slint";
+import { AssistantPanel, AiLine } from "assistant.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
@@ -334,6 +335,18 @@ export component AppWindow inherits Window {
     /// console : une tranche par piste, réglages de l'élément choisi
     in-out property <bool> console-open: false;
     in property <[ConsoleStrip]> console-strips;
+    /// assistant IA
+    in-out property <bool> assistant-open: false;
+    in property <[AiLine]> ai-lines;
+    in property <bool> ai-busy;
+    in property <string> ai-status;
+    in property <[string]> ai-providers;
+    in property <int> ai-provider;
+    in property <string> ai-model;
+    in property <string> ai-code;
+    in property <bool> ai-needs-key;
+    in property <bool> ai-is-aiodos;
+    callback ai(string, string);
     /// macros de la Console
     in property <[MacroRow]> console-macros;
     in property <[MacroStepRow]> console-macro-steps;
@@ -864,6 +877,10 @@ export component AppWindow inherits Window {
                 }
                 if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
                     alignment: center;
+                    PanelButton { icon: "cube"; text: @tr("Assistant"); active: root.assistant-open; tip: @tr("Assistant IA : programme le show en langage naturel (cues, couleurs, scènes, patch, tempo, marqueurs) ; chaque action s'annule (Ctrl+7)"); clicked => { root.command("view.assistant"); } }
+                }
+                if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
+                    alignment: center;
                     PanelButton { icon: "blackout"; text: @tr("Masters"); active: root.masters-open; tip: @tr("Masters vidéo et lumière, crossfader, strobe, flash, noir (Ctrl+5)"); clicked => { root.command("view.masters"); } }
                 }
             }
@@ -943,7 +960,7 @@ export component AppWindow inherits Window {
             LivePage {
                 vertical-stretch: 1;
                 // largeur de la fenêtre moins le chutier et les masters (la grille en dépend)
-                available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px) - (root.console-open ? console.width : 0px);
+                available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px) - (root.console-open ? console.width : 0px) - (root.assistant-open ? 340px : 0px);
                 left-open <=> root.left-panel;
                 inspector-open <=> root.inspector-open;
                 inspector-width <=> root.insp-width;
@@ -1316,6 +1333,20 @@ export component AppWindow inherits Window {
             macro-editing: root.console-macro-editing;
             macro(w, id, a) => { root.console-macro(w, id, a); }
             close => { root.command("view.console"); }
+        }
+        // assistant IA (pages Timeline et Live)
+        if root.assistant-open && (root.current-page == "timeline" || root.current-page == "live"): AssistantPanel {
+            lines: root.ai-lines;
+            busy: root.ai-busy;
+            status: root.ai-status;
+            providers: root.ai-providers;
+            provider: root.ai-provider;
+            model: root.ai-model;
+            code: root.ai-code;
+            needs-key: root.ai-needs-key;
+            is-aiodos: root.ai-is-aiodos;
+            ai(w, a) => { root.ai(w, a); }
+            close => { root.command("view.assistant"); }
         }
         // masters toujours visibles pendant le jeu (pages Timeline et Live)
         if root.masters-open && (root.current-page == "timeline" || root.current-page == "live"): MastersStrip {

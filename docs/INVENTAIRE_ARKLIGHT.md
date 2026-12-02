@@ -16,7 +16,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | `arklight-net` | Art-Net, sACN, RDM | ✅ Art-Net (moteur) ; ⏳ sACN et RDM non proposés dans l'interface |
 | `arklight-midi` | entrées MIDI | ✅ MIDI clock, MIDI learn de tout (console, boutons) |
 | `arklight-plot` | plan de feu 2D, exports | ✅ « Plan 2D » du simulateur, exports PDF / PNG / SVG / liste du matériel / patch / MVR |
-| `arklight-ai` | fournisseurs d'IA, assistant | ⏳ (utilisé seulement par la mise à jour, dans `common/`) |
+| `arklight-ai` | fournisseurs d'IA, assistant | ✅ fournisseurs, AIODOS, coffre des clés d'ARKLIGHT (lu seulement) pour l'assistant d'ArkLight (`ui/src/assistant.rs`, outils propres au show `ui/src/ai_tools.rs`) |
 | `arklight-onboard` | faces avant simulées (Astera…), télécommandes IR | ✅ faces avant (page Lumière, vue « Face avant », `ui/src/onboard.rs`) ; ✅ télécommandes IR ARC1 / ARC3 (même vue) |
 | `arklight-ble` | Bluetooth LE (fausse AsteraBox) | ⏳ reporté (02/12) : dans ARKLIGHT, l'AsteraBox attend encore les captures d'une vraie boîte (seul le profil d'essai « écho » répond) ; à reprendre quand elle fonctionnera |
 
@@ -36,7 +36,7 @@ de l'application (`arklight-desktop`) sont reprises en appelant ses crates, ou e
 | Plan 2D : outils de dessin, image de fond, cartouche (`plot_view.rs`) | 🔧 plan, choisir / déplacer, exports, ✅ image de fond (« Fond de plan… », aussi dans les exports) ; pas d'outils de dessin | — |
 | Séquences et plans (`plans.slint`) | ⏳ (un show = une scène) | à voir avec la fusion : un plan par morceau ? |
 | Objets de scène : grip, décor, personnages, véhicules | ⏳ (fond de scène et écran seulement) | décor simple (praticables, écrans) |
-| Assistant IA (`ai_panel.rs`, `arklight-ai`) | ⏳ | « Générer une loop » (PANDORA) et aide à la programmation |
+| Assistant IA (`ai_panel.rs`, `arklight-ai`) | ✅ panneau « Assistant » (Ctrl+7, pages Timeline et Live) : programme le show (cues, scènes, patch, tempo, marqueurs, groupes, ligne de commande), chaque action annulable ; essayé avec Ollama (qwen2.5:7b) | « Générer une loop » (PANDORA) : à préparer sans générer |
 | Dictée et commande vocale par ORAKLE (`dictation.rs`, `voice.rs`) | ⏳ | à reprendre avec l'assistant |
 | Images importées, HEIC… (`picture.rs`) | ⏳ | avec l'image de fond du plan |
 | Télécommandes IR Astera (`remote.rs`) | ✅ ARC1 / ARC3 sous la face avant (projecteur choisi ou tous les Astera) | — |

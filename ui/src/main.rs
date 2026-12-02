@@ -6,6 +6,8 @@
 //! par la socket locale (docs/PROTOCOLE.md) et ne fait aucun temps réel : fermer l'interface
 //! n'arrête pas le show.
 
+mod ai_tools;
+mod assistant;
 mod commands;
 mod engine_link;
 mod ffmpeg;
@@ -448,6 +450,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_masters_open(s.masters);
         app.set_monitors_open(s.monitors);
         app.set_console_open(s.console);
+        app.set_assistant_open(s.assistant);
     }
     {
         let ctx = ctx.clone();
@@ -728,6 +731,16 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
     on_edit!(on_light_face_tick, |a, l| onboard::refresh(&a, &l));
+    // assistant IA
+    assistant::init(&app, &link);
+    {
+        let weak = app.as_weak();
+        app.on_ai(move |what, arg| {
+            if let Some(a) = weak.upgrade() {
+                assistant::action(&a, &what, &arg);
+            }
+        });
+    }
     app.global::<FacePanel>().set_remote_keys(slint::ModelRc::new(slint::VecModel::from(onboard::remote_keys(false))));
     {
         let link = link.clone();
@@ -816,9 +829,9 @@ pub fn ask_name(app: &AppWindow, kind: &str, arg: &str, title: &slint::SharedStr
 /// Panneaux ouverts et leurs tailles, mémorisés quand ils changent.
 fn remember_panels(app: &AppWindow, ctx: &commands::Ctx) {
     let mut s = ctx.settings.borrow_mut();
-    let now = (app.get_left_panel(), app.get_inspector_open(), app.get_left_width(), app.get_insp_width(), app.get_monitors_height(), app.get_masters_open(), app.get_monitors_open(), app.get_console_open());
-    if now != (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console) {
-        (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console) = now;
+    let now = (app.get_left_panel(), app.get_inspector_open(), app.get_left_width(), app.get_insp_width(), app.get_monitors_height(), app.get_masters_open(), app.get_monitors_open(), app.get_console_open(), app.get_assistant_open());
+    if now != (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant) {
+        (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant) = now;
         s.save();
     }
 }

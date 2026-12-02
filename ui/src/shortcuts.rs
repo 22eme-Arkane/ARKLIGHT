@@ -76,6 +76,7 @@ pub const ACTIONS: &[ActionDef] = &[
     a("view.video_output", "Affichage", "Sortie vidéo", &["ctrl+4"]),
     a("view.masters", "Affichage", "Masters", &["ctrl+5"]),
     a("view.console", "Affichage", "Console (faders, MIDI)", &["ctrl+6"]),
+    a("view.assistant", "Affichage", "Assistant IA", &["ctrl+7"]),
     a("page.projects", "Pages", "Projets", &["shift+1"]),
     a("page.media", "Pages", "Médias", &["shift+2"]),
     a("page.timeline", "Pages", "Timeline", &["shift+3"]),

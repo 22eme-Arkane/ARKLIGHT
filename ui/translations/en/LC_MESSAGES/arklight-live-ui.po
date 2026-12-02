@@ -2365,3 +2365,54 @@ msgstr "Chosen fixture"
 
 msgid "Tous les Astera"
 msgstr "All Astera fixtures"
+
+msgid "Assistant"
+msgstr "Assistant"
+
+msgid "Assistant IA : programme le show en langage naturel (cues, couleurs, scènes, patch, tempo, marqueurs) ; chaque action s'annule (Ctrl+7)"
+msgstr "AI assistant: programs the show in plain language (cues, colours, scenes, patch, tempo, markers); every action can be undone (Ctrl+7)"
+
+msgid "ASSISTANT"
+msgstr "ASSISTANT"
+
+msgid "Nouvelle"
+msgstr "New"
+
+msgid "Nouvelle conversation (oublie la précédente)"
+msgstr "New conversation (forgets the previous one)"
+
+msgid "Fermer l'assistant"
+msgstr "Close the assistant"
+
+msgid "Fournisseur d'IA : AIODOS et Ollama tournent sur ce PC (gratuits) ; les autres utilisent la clé API rangée dans ARKLIGHT"
+msgstr "AI provider: AIODOS and Ollama run on this PC (free); the others use the API key stored in ARKLIGHT"
+
+msgid "Modèle"
+msgstr "Model"
+
+msgid "conseillé par le fournisseur"
+msgstr "recommended by the provider"
+
+msgid "Connecter AIODOS"
+msgstr "Connect AIODOS"
+
+msgid "Demande à AIODOS l'accès pour ArkLight : un code à 6 chiffres s'affiche ici et dans AIODOS, confirme-le là-bas"
+msgstr "Asks AIODOS for access for ArkLight: a 6-digit code appears here and in AIODOS, confirm it there"
+
+msgid "Aucune clé API rangée dans ARKLIGHT pour ce fournisseur : ajoute-la dans ARKLIGHT (Assistant IA › Réglages), ou choisis AIODOS / Ollama."
+msgstr "No API key stored in ARKLIGHT for this provider: add it in ARKLIGHT (AI assistant › Settings), or choose AIODOS / Ollama."
+
+msgid "Demande en langage naturel, par exemple : « Pose un cue rouge en strobe sur les lyres de la mesure 9 à 12 », « Crée un groupe Face avec les projecteurs 1 à 4 », « Mets le tempo à 128 et un marqueur Drop mesure 17 ». Chaque action s'annule avec Ctrl+Z."
+msgstr "Ask in plain language, for example: “Put a red strobe cue on the moving heads from bar 9 to 12”, “Create a group Front with fixtures 1 to 4”, “Set the tempo to 128 and a Drop marker at bar 17”. Every action can be undone with Ctrl+Z."
+
+msgid "Ta demande…"
+msgstr "Your request…"
+
+msgid "Envoyer"
+msgstr "Send"
+
+msgid "Envoie la demande (rien ne part avant)"
+msgstr "Sends the request (nothing is sent before)"
+
+msgid "Arrêter"
+msgstr "Stop"

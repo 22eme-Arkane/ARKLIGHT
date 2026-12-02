@@ -169,6 +169,7 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         "live.forget" => show_view::live_forget(app),
         "view.masters" => app.set_masters_open(!app.get_masters_open()),
         "view.console" => app.set_console_open(!app.get_console_open()),
+        "view.assistant" => app.set_assistant_open(!app.get_assistant_open()),
         // boutons Médias / Effets : ouvrent le panneau sur cet onglet, ou le ferment s'il y est déjà
         "view.media" | "view.effects" => {
             let tab = if id == "view.media" { "media" } else { "effects" };

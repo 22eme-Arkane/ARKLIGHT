@@ -76,6 +76,17 @@ const NAMED_COLORS: [(&str, [f64; 3]); 14] = [
     ("violet", [0.5, 0.0, 1.0]),
 ];
 
+/// Couleur nommée (« rouge », « blue »…) ou « #rrggbb ».
+pub fn parse_color(text: &str) -> Option<[f64; 3]> {
+    let t = text.trim().to_lowercase();
+    if let Some(c) = NAMED_COLORS.iter().find(|c| c.0 == t) {
+        return Some(c.1);
+    }
+    let hex = t.strip_prefix('#').filter(|h| h.len() == 6)?;
+    let v = u32::from_str_radix(hex, 16).ok()?;
+    Some([((v >> 16) & 255) as f64 / 255.0, ((v >> 8) & 255) as f64 / 255.0, (v & 255) as f64 / 255.0])
+}
+
 /// Lit une commande : « 1 thru 4 @ 50 », « 1+3 @ plein rouge », « Face @ 80 », « tous @ 0 »,
 /// « 2 > 5 bleu », « Lyres public », « effacer », « enregistrer ». Les numéros sont ceux du patch
 /// (1 : le premier) ; un mot est un groupe, un projecteur ou une palette de position (son nom).

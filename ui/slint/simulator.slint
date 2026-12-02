@@ -52,7 +52,7 @@ export component SimulatorPage inherits Rectangle {
             if !root.plan: ToolButton { tip: @tr("Vue de côté"); text: @tr("Côté"); clicked => { root.preset("side"); } }
             Rectangle { width: 8px; }
             if root.plan: ToolButton {
-                text: root.has-underlay ? @tr("Fond ▾") : @tr("Fond de plan…");
+                text: @tr("Fond de plan…");
                 tip: @tr("Image de fond du plan de feu (plan de la salle, PNG ou JPEG), sous les projecteurs et dans les exports");
                 clicked => {
                     if (root.has-underlay) {

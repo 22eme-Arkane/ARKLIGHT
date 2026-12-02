@@ -31,6 +31,9 @@ pub struct Show {
     /// et la ligne de commande
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub positions: Vec<PositionPalette>,
+    /// macros : suites de commandes déclenchées d'un bouton (Console, MIDI, OSC)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub macros: Vec<Macro>,
     /// image de fond du plan de feu (plan de la salle), comme dans ARKLIGHT
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlay: Option<Underlay>,
@@ -282,6 +285,8 @@ pub enum ControlAction {
     StopTrack { track: String },
     /// rend une piste à la timeline
     TrackTimeline { track: String },
+    /// lance une macro
+    RunMacro { id: String },
     // ── faders (CC 0..127) ──
     MasterVideo,
     MasterLight,
@@ -293,6 +298,12 @@ pub enum ControlAction {
 }
 
 impl ControlAction {
+    /// Commandes qu'un pas de macro peut contenir : les boutons (pas les boutons tenus, qui
+    /// resteraient enfoncés, ni une macro, qui pourrait se relancer elle-même) et les faders.
+    pub fn in_macro(&self) -> bool {
+        !self.is_held() && !matches!(self, ControlAction::RunMacro { .. })
+    }
+
     /// Commandes générales (sans élément visé), dans l'ordre de la page Réglages.
     pub const ALL: [ControlAction; 16] = [
         ControlAction::TogglePlay,
@@ -339,6 +350,7 @@ impl ControlAction {
             ControlAction::StopTrack { track } => format!("stop_track:{track}"),
             ControlAction::TrackTimeline { track } => format!("track_timeline:{track}"),
             ControlAction::TrackLevel { track } => format!("track_level:{track}"),
+            ControlAction::RunMacro { id } => format!("macro:{id}"),
         }
     }
 
@@ -352,6 +364,7 @@ impl ControlAction {
                 "stop_track" => Some(ControlAction::StopTrack { track: id }),
                 "track_timeline" => Some(ControlAction::TrackTimeline { track: id }),
                 "track_level" => Some(ControlAction::TrackLevel { track: id }),
+                "macro" => Some(ControlAction::RunMacro { id }),
                 _ => None,
             };
         }
@@ -400,6 +413,7 @@ impl ControlAction {
             ControlAction::StopTrack { track: t } => format!("Arrêter {}", track(t)),
             ControlAction::TrackTimeline { track: t } => format!("{} → timeline", track(t)),
             ControlAction::TrackLevel { track: t } => format!("Niveau {}", track(t)),
+            ControlAction::RunMacro { id } => format!("Macro « {} »", show.macros.iter().find(|m| &m.id == id).map(|m| m.name.as_str()).unwrap_or(id)),
         }
     }
 }
@@ -943,6 +957,28 @@ pub struct Palette {
     pub tone: CueTone,
 }
 
+/// Macro : une suite de commandes (celles du MIDI learn), chacune après une attente en temps.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Macro {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub steps: Vec<MacroStep>,
+}
+
+/// Nombre de pas d'une macro, au plus.
+pub const MAX_MACRO_STEPS: usize = 32;
+
+/// Un pas de macro : la commande, sa valeur (faders, 0..1) et l'attente avant elle, en temps.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MacroStep {
+    pub control: ControlAction,
+    #[serde(default)]
+    pub value: f64,
+    #[serde(default)]
+    pub wait: f64,
+}
+
 /// Palette de position : pan et tilt (0..1 sur la course des lyres) enregistrés sous un nom.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PositionPalette {
@@ -1130,6 +1166,7 @@ impl Show {
             groups: Vec::new(),
             palettes: Vec::new(),
             positions: Vec::new(),
+            macros: Vec::new(),
             underlay: None,
             fixture_types: Vec::new(),
             markers: Vec::new(),
@@ -1299,6 +1336,7 @@ impl Show {
                 || self.groups.iter().any(|g| g.id == id)
                 || self.palettes.iter().any(|p| p.id == id)
                 || self.positions.iter().any(|p| p.id == id)
+                || self.macros.iter().any(|m| m.id == id)
         };
         (1..).map(|n| format!("{prefix}{n}")).find(|id| !used(id)).unwrap_or_else(|| prefix.to_string())
     }

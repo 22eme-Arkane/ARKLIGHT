@@ -276,6 +276,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   de lecture) ; programmeur du moteur (`set_programmer` / `clear_programmer`, appliqué par `dmx.rs` après le show).
 - Palettes de position des lyres (`Show::positions`) : pavé pan / tilt du cue (position fixe ou centre du
   mouvement) et « + » sur la page Lumière ; par leur nom dans la ligne de commande. Panneau « Cue choisi » défilant.
+- Macros (`Show::macros`, `engine/src/macros.rs`, fil « macros ») : pas = `ControlAction` + attente en temps ; colonne
+  MACROS de la Console (lancer, MIDI par clic droit, pas), `run_macro`, OSC `/arklight/macro/N`.
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

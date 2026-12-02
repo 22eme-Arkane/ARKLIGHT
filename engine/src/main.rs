@@ -15,6 +15,7 @@ mod control;
 mod dmx;
 mod link;
 mod live;
+mod macros;
 mod midi_clock;
 mod network;
 mod osc;
@@ -379,6 +380,10 @@ fn main() {
     {
         let s = shared.clone();
         spawn_resilient("pilote", shared.clone(), move || autopilot::run(&s));
+    }
+    {
+        let s = shared.clone();
+        spawn_resilient("macros", shared.clone(), move || macros::run(&s));
     }
     // moniteurs de l'interface (images de la sortie et de l'aperçu), sur la boucle locale
     match TcpListener::bind(("127.0.0.1", cfg.port.wrapping_add(3))) {

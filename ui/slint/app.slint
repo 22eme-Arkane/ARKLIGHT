@@ -6,7 +6,7 @@
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
 import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton, MidiLearn, LearnArea, MidiTag } from "theme.slint";
-import { ConsolePanel, ConsoleStrip } from "console.slint";
+import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from "console.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
@@ -332,6 +332,12 @@ export component AppWindow inherits Window {
     /// console : une tranche par piste, réglages de l'élément choisi
     in-out property <bool> console-open: false;
     in property <[ConsoleStrip]> console-strips;
+    /// macros de la Console
+    in property <[MacroRow]> console-macros;
+    in property <[MacroStepRow]> console-macro-steps;
+    in property <[MacroCommand]> console-macro-commands;
+    in-out property <string> console-macro-editing;
+    callback console-macro(string, string, string);
     callback track-level(string, float);
     callback panels-changed;
     in-out property <string> monitor-left: "program";
@@ -1282,6 +1288,11 @@ export component AppWindow inherits Window {
             selection: root.inspector-view;
             level(t, v) => { root.track-level(t, v); }
             sel-edit(f, v) => { root.insp-edit(f, v); }
+            macros: root.console-macros;
+            macro-steps: root.console-macro-steps;
+            macro-commands: root.console-macro-commands;
+            macro-editing: root.console-macro-editing;
+            macro(w, id, a) => { root.console-macro(w, id, a); }
             close => { root.command("view.console"); }
         }
         // masters toujours visibles pendant le jeu (pages Timeline et Live)

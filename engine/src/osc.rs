@@ -20,6 +20,7 @@
 //! | `/arklight/level/PISTE` | 0..1 | niveau d'une piste (console) |
 //! | `/arklight/strobe`, `/arklight/flash` | 1 / 0 | maintenus |
 //! | `/arklight/record` | 1 / 0 | enregistrement vers la timeline |
+//! | `/arklight/macro/N` | | lance la macro N (1 = la première) |
 
 use crate::actions;
 use crate::shared::{Shared, lock};
@@ -218,6 +219,7 @@ pub fn to_actions(show: &Show, m: &OscMessage, blackout: bool) -> Vec<Action> {
         ["strobe"] => vec![Action::SetStrobe { on: pressed }],
         ["flash"] => vec![Action::SetFlash { on: pressed }],
         ["record"] => vec![Action::SetRecord { on: pressed }],
+        ["macro", n] => n.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).and_then(|i| show.macros.get(i)).map(|m| trigger(Action::RunMacro { id: m.id.clone() })).unwrap_or_default(),
         ["audio_filter"] => vec![Action::SetAudioFilter { on: pressed }],
         ["video_output"] => vec![Action::SetVideoOutput { on: pressed }],
         ["autopilot"] => vec![Action::SetAutopilot { on: pressed, phrase_bars: None }],
@@ -274,8 +276,12 @@ mod tests {
         assert_eq!(to_actions(&show, m, false), vec![Action::SetFlash { on: false }]);
         let m = &parse_packet(&osc("/arklight/blackout", None))[0];
         assert_eq!(to_actions(&show, m, true), vec![Action::SetBlackout { on: false }], "sans argument : bascule");
+        let mut with_macro = show.clone();
+        with_macro.macros.push(arklight_live_protocol::show::Macro { id: "m7".into(), name: "Final".into(), steps: Vec::new() });
+        let m = &parse_packet(&osc("/arklight/macro/1", None))[0];
+        assert_eq!(to_actions(&with_macro, m, false), vec![Action::RunMacro { id: "m7".into() }]);
         // inconnus : rien
-        for a in ["/arklight/scene/9", "/arklight/slot/V1/2", "/autre/play", "/arklight/quantize/x"] {
+        for a in ["/arklight/scene/9", "/arklight/slot/V1/2", "/autre/play", "/arklight/quantize/x", "/arklight/macro/1"] {
             assert!(to_actions(&show, &parse_packet(&osc(a, Some(1.0)))[0], false).is_empty(), "{a}");
         }
     }

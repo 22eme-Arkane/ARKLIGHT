@@ -205,6 +205,7 @@ fn refresh(app: &AppWindow, show: &Show) {
     let midi = slint::ComponentHandle::global::<crate::MidiLearn>(app);
     midi.set_rev(midi.get_rev().wrapping_add(1));
     console_strips(app, show);
+    console_macros(app, show);
     refresh_live(app, show);
     crate::mapping_view::refresh(app, show);
     crate::lighting_view::refresh(app, show);
@@ -1393,6 +1394,115 @@ pub fn console_strips(app: &AppWindow, show: &Show) {
     app.set_console_strips(ModelRc::from(Rc::new(VecModel::from(strips))));
 }
 
+/// Console : boutons des macros, pas de celle qu'on modifie et commandes proposées.
+pub fn console_macros(app: &AppWindow, show: &Show) {
+    use arklight_live_protocol::show::ControlAction;
+    let rows: Vec<crate::MacroRow> = show
+        .macros
+        .iter()
+        .map(|m| {
+            let beats: f64 = m.steps.iter().map(|s| s.wait.max(0.0)).sum();
+            let info = if beats > 0.0 { format!("{} pas · {} t", m.steps.len(), beats) } else { format!("{} pas", m.steps.len()) };
+            crate::MacroRow { id: m.id.as_str().into(), name: m.name.as_str().into(), info: info.into() }
+        })
+        .collect();
+    app.set_console_macros(ModelRc::from(Rc::new(VecModel::from(rows))));
+    let editing = app.get_console_macro_editing().to_string();
+    let steps: Vec<crate::MacroStepRow> = match show.macros.iter().find(|m| m.id == editing) {
+        Some(m) => m.steps.iter().map(|s| crate::MacroStepRow { label: macro_step_label(&s.control, s.value, show).into(), wait: format!("{}", s.wait).into() }).collect(),
+        None => {
+            if !editing.is_empty() {
+                app.set_console_macro_editing("".into());
+            }
+            Vec::new()
+        }
+    };
+    app.set_console_macro_steps(ModelRc::from(Rc::new(VecModel::from(steps))));
+    // commandes proposées : boutons généraux, masters à 0 / 100 %, scènes, pistes
+    let mut commands: Vec<crate::MacroCommand> = Vec::new();
+    let mut push = |key: String, label: String| commands.push(crate::MacroCommand { key: key.into(), label: label.into() });
+    for a in ControlAction::ALL.iter().filter(|a| a.in_macro()) {
+        if a.is_fader() {
+            for v in [0.0, 1.0] {
+                push(format!("{}@{v}", a.key()), macro_step_label(a, v, show));
+            }
+        } else {
+            push(a.key(), a.label(show));
+        }
+    }
+    for sc in &show.scenes {
+        let a = ControlAction::LaunchScene { scene: sc.id.clone() };
+        push(a.key(), a.label(show));
+    }
+    for t in show.tracks.iter().filter(|t| t.kind != TrackKind::Audio) {
+        for a in [ControlAction::StopTrack { track: t.id.clone() }, ControlAction::TrackTimeline { track: t.id.clone() }] {
+            push(a.key(), a.label(show));
+        }
+    }
+    app.set_console_macro_commands(ModelRc::from(Rc::new(VecModel::from(commands))));
+}
+
+/// Libellé d'un pas de macro (« Noir général », « Master lumière (fader) → 0 % »).
+fn macro_step_label(control: &arklight_live_protocol::show::ControlAction, value: f64, show: &Show) -> String {
+    if control.is_fader() {
+        format!("{} → {} %", control.label(show), (value * 100.0).round())
+    } else {
+        control.label(show)
+    }
+}
+
+/// Console : actions sur les macros (lancer, créer, modifier les pas…).
+pub fn macro_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: &str) {
+    use arklight_live_protocol::show::{ControlAction, MAX_MACRO_STEPS, MacroStep};
+    match what {
+        "run" => link.action(arklight_live_protocol::Action::RunMacro { id: id.to_string() }),
+        "new" => crate::ask_name(app, "new_macro", "", &"Nom de la macro".into(), "Macro"),
+        "rename" => {
+            let name = current().and_then(|s| s.macros.iter().find(|m| m.id == id).map(|m| m.name.clone())).unwrap_or_default();
+            crate::ask_name(app, "macro", id, &"Nom de la macro".into(), &name);
+        }
+        "edit" | "done" => {
+            app.set_console_macro_editing(if what == "edit" { id } else { "" }.into());
+            with_current(|show| console_macros(app, show));
+        }
+        "delete" => edit(app, link, |show| show.macros.retain(|m| m.id != id)),
+        "add_step" => {
+            let (key, value) = match arg.split_once('@') {
+                Some((k, v)) => (k, v.parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 1.0)),
+                None => (arg, 0.0),
+            };
+            let Some(control) = ControlAction::from_key(key).filter(|c| c.in_macro()) else { return };
+            edit(app, link, |show| {
+                if let Some(m) = show.macros.iter_mut().find(|m| m.id == id)
+                    && m.steps.len() < MAX_MACRO_STEPS
+                {
+                    // un pas ajouté après d'autres attend un temps par défaut
+                    let wait = if m.steps.is_empty() { 0.0 } else { 1.0 };
+                    m.steps.push(MacroStep { control, value, wait });
+                }
+            });
+        }
+        "wait" | "remove_step" => {
+            let (i, delta) = match arg.split_once(':') {
+                Some((i, d)) => (i.parse::<usize>().ok(), d.parse::<f64>().unwrap_or(0.0)),
+                None => (arg.parse::<usize>().ok(), 0.0),
+            };
+            let Some(i) = i else { return };
+            edit(app, link, |show| {
+                let Some(m) = show.macros.iter_mut().find(|m| m.id == id) else { return };
+                if what == "remove_step" {
+                    if i < m.steps.len() {
+                        m.steps.remove(i);
+                    }
+                } else if let Some(s) = m.steps.get_mut(i) {
+                    s.wait = (s.wait + delta).clamp(0.0, 64.0);
+                }
+            });
+        }
+        _ => {}
+    }
+}
+
 /// Passage d'une case sur une piste (jeu live), noté pour la timeline.
 #[derive(Debug, Clone)]
 struct LivePass {
@@ -1680,7 +1790,23 @@ pub fn delete_track(app: &AppWindow, link: &EngineLink, id: &str) {
 /// Renommer (fenêtre de saisie) : piste, ligne du séquenceur, scène, pattern.
 pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &str) {
     let name = name.to_string();
+    // nouvelle macro : créée vide, ouverte pour ajouter ses pas
+    if kind == "new_macro" {
+        let mut new_id = String::new();
+        edit(app, link, |show| {
+            new_id = show.fresh_id("macro");
+            show.macros.push(arklight_live_protocol::show::Macro { id: new_id.clone(), name, steps: Vec::new() });
+        });
+        app.set_console_macro_editing(new_id.into());
+        with_current(|show| console_macros(app, show));
+        return;
+    }
     edit(app, link, |show| match kind {
+        "macro" => {
+            if let Some(m) = show.macros.iter_mut().find(|m| m.id == arg) {
+                m.name = name;
+            }
+        }
         // palette : la couleur de la cue (« piste<tab>clip ») enregistrée sous ce nom
         "new_palette" => {
             let (track, clip) = arg.split_once('\t').unwrap_or((arg, ""));

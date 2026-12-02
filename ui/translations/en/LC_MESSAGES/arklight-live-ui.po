@@ -2125,3 +2125,45 @@ msgstr "Delete position"
 
 msgid "Enregistre ce point comme palette de position (« Public », « Batteur »…), reprise aussi par la ligne de commande"
 msgstr "Saves this point as a position palette (“Audience”, “Drummer”…), also usable from the command line"
+
+msgid "MACROS"
+msgstr "MACROS"
+
+msgid "Modifier les pas"
+msgstr "Edit steps"
+
+msgid "Apprendre MIDI pour cette macro…"
+msgstr "Learn MIDI for this macro…"
+
+msgid "Supprimer la macro"
+msgstr "Delete macro"
+
+msgid "+ Macro"
+msgstr "+ Macro"
+
+msgid "Nouvelle macro : une suite de commandes (scène, noir, masters…) lancée d'un bouton, d'un contrôleur MIDI ou en OSC (/arklight/macro/N)"
+msgstr "New macro: a sequence of commands (scene, blackout, masters…) fired from a button, a MIDI controller or OSC (/arklight/macro/N)"
+
+msgid "PAS (attente en temps)"
+msgstr "STEPS (wait in beats)"
+
+msgid "Attendre un temps de moins avant ce pas"
+msgstr "Wait one beat less before this step"
+
+msgid "Attendre un temps de plus avant ce pas"
+msgstr "Wait one beat more before this step"
+
+msgid "Retirer ce pas"
+msgstr "Remove this step"
+
+msgid "Aucun pas : « + Pas… »."
+msgstr "No steps: “+ Step…”."
+
+msgid "+ Pas…"
+msgstr "+ Step…"
+
+msgid "Ajoute une commande à la macro"
+msgstr "Adds a command to the macro"
+
+msgid "Terminé"
+msgstr "Done"

@@ -57,6 +57,7 @@ pub fn control(shared: &Shared, action: &ControlAction, value: f64, edge: Option
         ControlAction::LaunchSlot { slot } => Action::LaunchSlot { slot: slot.clone() },
         ControlAction::StopTrack { track } => Action::StopTrack { track: track.clone() },
         ControlAction::TrackTimeline { track } => Action::ReturnToTimeline { track: Some(track.clone()) },
+        ControlAction::RunMacro { id } => Action::RunMacro { id: id.clone() },
         // faders et boutons tenus : traités plus haut
         _ => return,
     };
@@ -197,6 +198,8 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
             }
         }
         Action::ClearProgrammer => lock(&shared.programmer).clear(),
+        Action::RunMacro { id } => crate::macros::schedule(shared, id, Instant::now()),
+        Action::StopMacros => lock(&shared.macro_queue).clear(),
         Action::SetTrackLevel { track, value } => {
             let v = if value.is_finite() { value.clamp(0.0, 1.0) } else { 1.0 };
             if let Some(i) = shared.prepared().show.tracks.iter().position(|t| &t.id == track).filter(|i| *i < crate::live::MAX_TRACKS) {
@@ -383,6 +386,46 @@ mod tests {
     }
 
     /// Console et MIDI : niveau d'une piste (gardé quand le show change), faders et boutons appris.
+    /// Macro : les pas sans attente partent tout de suite, les autres à leur heure (au tempo) ;
+    /// une macro ne peut pas en relancer une autre ; « stop_macros » abandonne l'attente.
+    #[test]
+    fn macro_steps_run_in_order_at_tempo() {
+        use arklight_live_protocol::show::{Macro, MacroStep};
+        let s = Shared::new(120.0);
+        let mut show = arklight_live_protocol::show::Show::empty("m");
+        let step = |control, wait| MacroStep { control, value: 0.0, wait };
+        show.macros.push(Macro {
+            id: "m1".into(),
+            name: "Final".into(),
+            steps: vec![
+                step(ControlAction::Blackout, 0.0),
+                step(ControlAction::RunMacro { id: "m1".into() }, 0.0),
+                step(ControlAction::Blackout, 2.0),
+                MacroStep { control: ControlAction::MasterLight, value: 0.25, wait: 1.0 },
+            ],
+        });
+        s.edit_show(|sh| *sh = show).expect("show");
+        apply(&s, &Action::SetBpm { bpm: 120.0 });
+        let start = Instant::now();
+        crate::macros::schedule(&s, "m1", start);
+        let q = lock(&s.macro_queue).clone();
+        assert_eq!(q.len(), 3, "la macro dans la macro est ignorée");
+        // 120 BPM : 2 temps = 1 s, puis 1 temps de plus = 1,5 s
+        let at = |i: usize| q[i].due.duration_since(start).as_secs_f64();
+        assert!(at(0) < 1e-6 && (at(1) - 1.0).abs() < 1e-6 && (at(2) - 1.5).abs() < 1e-6);
+        crate::macros::tick(&s, start);
+        assert!(s.transport().blackout, "premier pas tout de suite");
+        assert_eq!(lock(&s.macro_queue).len(), 2);
+        crate::macros::tick(&s, start + std::time::Duration::from_millis(1600));
+        assert!(!s.transport().blackout);
+        assert!(lock(&s.macro_queue).is_empty());
+        crate::macros::schedule(&s, "m1", start);
+        apply(&s, &Action::StopMacros);
+        assert!(lock(&s.macro_queue).is_empty());
+        crate::macros::schedule(&s, "inconnue", start);
+        assert!(lock(&s.macro_queue).is_empty());
+    }
+
     /// Programmeur : niveau et couleur imposés par-dessus le show, puis rendus.
     #[test]
     fn programmer_overrides_then_clears() {

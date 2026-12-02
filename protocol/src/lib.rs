@@ -80,6 +80,10 @@ pub enum Action {
     },
     /// rend tous les projecteurs au show
     ClearProgrammer,
+    /// lance une macro du show (ses pas, chacun après son attente)
+    RunMacro { id: String },
+    /// abandonne les pas de macro encore en attente
+    StopMacros,
     /// niveau d'une piste (console) : opacité d'une piste vidéo, intensité d'une piste lumière,
     /// 0..1 (1 par défaut ; pas enregistré dans le show, comme les masters)
     SetTrackLevel { track: String, value: f64 },

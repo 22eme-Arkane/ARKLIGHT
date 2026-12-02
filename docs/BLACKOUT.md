@@ -16,7 +16,7 @@ et propositions sont à confirmer en les regardant).
 | Looks (états lumière), réordonner, retirer les effets | Looks, Reorder Looks, Remove Effects | cues de la timeline et cases du Live | en partie : un « look » = une cue ; réordonner = grille Live |
 | Séquences (bonnes pratiques, multi-ensembles) | Sequences I et II | timeline, séquenceur à pas | — (déjà le cœur d'ArkLight) |
 | Effets : aperçu, effets avancés I–III, chenillard « vortex » | Effects Overview, Advanced Effects, Vortex Chase | effets de cue (flash, pulse, strobe, chenillard, vague, aléatoire, décalage) | ✅ proposé : effets de position (cercle, huit) déjà partiels ; vortex = chenillard + décalage circulaire |
-| Macros personnalisées, macro « stops » (niveaux en diaphragmes) | Custom Macros, Lighting in Stops | — | plus tard : macros = suite d'actions du moteur |
+| Macros personnalisées, macro « stops » (niveaux en diaphragmes) | Custom Macros, Lighting in Stops | — | ✅ fait : macros (Console, colonne MACROS) : suite de commandes du MIDI learn avec attente en temps, lancées d'un bouton, en MIDI (clic droit) ou en OSC `/arklight/macro/N` |
 | Faders : types, priorités, modes d'apprentissage, boutons | Fader Types, Fader Priorities, Fader Learn Modes, Fader Buttons | Console (faders de pistes, masters), MIDI learn de tout | ✅ fait en grande partie (Console, MIDI learn) ; à ajouter : fader « priorité » (HTP / LTP choisi par fader) |
 | Encodeurs et Stream Deck | Encoders & Stream Deck mapping | MIDI, OSC, tablette | proposé : profil Stream Deck (par OSC / plugin) |
 | OSC personnalisé, contrôle par OSC | Custom OSC command, Control with OSC | OSC entrant / sortant (`/arklight/…`) | ✅ déjà là |

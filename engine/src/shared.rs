@@ -43,7 +43,17 @@ pub struct ProgEntry {
     pub position: Option<[f64; 2]>,
 }
 
+/// Pas de macro en attente : l'heure où il part, la commande et sa valeur.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MacroPending {
+    pub due: Instant,
+    pub control: arklight_live_protocol::show::ControlAction,
+    pub value: f64,
+}
+
 pub struct Shared {
+    /// pas de macro en attente (fil « macros »)
+    pub macro_queue: Mutex<Vec<MacroPending>>,
     /// programmeur : projecteurs réglés à la main, par-dessus le show
     pub programmer: Mutex<Vec<ProgEntry>>,
     pub started: Instant,
@@ -97,6 +107,7 @@ impl Shared {
         Self {
             started: Instant::now(),
             programmer: Mutex::new(Vec::new()),
+            macro_queue: Mutex::new(Vec::new()),
             transport: Mutex::new(Transport { clock: Clock::new(bpm), tap: TapTempo::default(), blackout: false, source: ClockSource::Internal }),
             dmx: Mutex::new(DmxState::default()),
             video: Mutex::new(VideoState::default()),

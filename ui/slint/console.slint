@@ -2,7 +2,7 @@
 // lumière —, puis les réglages de l'élément choisi (opacité, effets, intensité), comme la
 // table de mixage de Resolve. Chaque fader s'apprend en MIDI par clic droit.
 
-import { Theme, MidiLearn } from "theme.slint";
+import { Theme, MidiLearn, MidiTag, ToolButton } from "theme.slint";
 import { Fader } from "live.slint";
 import { InspectorView } from "panels.slint";
 
@@ -13,6 +13,27 @@ export struct ConsoleStrip {
     /// « video » ou « light »
     kind: string,
     level: float,
+}
+
+/// Macro du show (bouton de la Console).
+export struct MacroRow {
+    id: string,
+    name: string,
+    /// « 3 pas · 4 t »
+    info: string,
+}
+
+/// Pas de la macro en cours de modification.
+export struct MacroStepRow {
+    label: string,
+    /// attente avant le pas, en temps
+    wait: string,
+}
+
+/// Commande proposée pour un pas (clé du MIDI learn, « @valeur » pour un fader).
+export struct MacroCommand {
+    key: string,
+    label: string,
 }
 
 /// Une tranche : fader, couleur de la famille, nom.
@@ -41,11 +62,19 @@ export component ConsolePanel inherits Rectangle {
     callback level(string, float);
     /// réglage de l'élément choisi (même champ que l'inspecteur), envoyé au relâché
     callback sel-edit(string, string);
+    /// macros : boutons, pas de celle qu'on modifie (`macro-editing`), commandes proposées
+    in property <[MacroRow]> macros;
+    in property <[MacroStepRow]> macro-steps;
+    in property <[MacroCommand]> macro-commands;
+    in property <string> macro-editing;
+    /// « run », « new », « edit », « done », « rename », « delete », « add_step », « wait »,
+    /// « remove_step » : (quoi, macro, argument)
+    callback macro(string, string, string);
     callback close;
     property <bool> has-selection: root.selection.kind == "video" || root.selection.kind == "title" || root.selection.kind == "light";
     property <length> strips-width: root.strips.length * 58px;
     property <length> sel-width: !root.has-selection ? 0px : (root.selection.kind == "light" ? 66px : (1 + root.selection.effects.length) * 58px + 8px);
-    width: min(720px, root.strips-width + root.sel-width + 34px);
+    width: min(900px, root.strips-width + root.sel-width + 34px + 226px);
     background: Theme.panel;
     Rectangle { x: 0; width: 1px; background: Theme.line; }
     VerticalLayout {
@@ -106,6 +135,86 @@ export component ConsolePanel inherits Rectangle {
                         }
                     }
                     Text { text: root.selection.name; color: Theme.muted; font-size: Theme.tiny; horizontal-alignment: center; overflow: elide; }
+                }
+                // macros (Blackout) : un bouton lance la suite de commandes ; clic droit : MIDI,
+                // modifier, renommer, supprimer
+                Rectangle { width: 1px; background: Theme.line; }
+                VerticalLayout {
+                    width: 210px;
+                    spacing: 4px;
+                    alignment: start;
+                    Text { text: @tr("MACROS"); color: Theme.accent; font-size: Theme.tiny; font-weight: 700; }
+                    for m in root.macros: Rectangle {
+                        height: 32px;
+                        border-radius: Theme.radius;
+                        border-width: 1px;
+                        border-color: root.macro-editing == m.id ? Theme.accent : (macro-touch.has-hover ? Theme.muted : Theme.line-bright);
+                        background: macro-touch.pressed ? Theme.panel-3 : Theme.panel-2;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 6px;
+                            spacing: 4px;
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: m.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                                Text { text: m.info; color: Theme.dim; font-size: Theme.tiny; overflow: elide; }
+                            }
+                            MidiTag { key: "macro:" + m.id; vertical-alignment: center; }
+                        }
+                        macro-touch := TouchArea { clicked => { root.macro("run", m.id, ""); } }
+                        ContextMenuArea {
+                            Menu {
+                                MenuItem { title: @tr("Lancer"); activated => { root.macro("run", m.id, ""); } }
+                                MenuItem { title: @tr("Modifier les pas"); activated => { root.macro("edit", m.id, ""); } }
+                                MenuItem { title: @tr("Renommer…"); activated => { root.macro("rename", m.id, ""); } }
+                                MenuSeparator {}
+                                MenuItem {
+                                    title: MidiLearn.learning == "macro:" + m.id ? @tr("Annuler l'apprentissage MIDI") : @tr("Apprendre MIDI pour cette macro…");
+                                    activated => { MidiLearn.learn("macro:" + m.id); }
+                                }
+                                MenuItem {
+                                    title: @tr("Oublier le MIDI");
+                                    enabled: MidiLearn.label("macro:" + m.id, MidiLearn.rev) != "";
+                                    activated => { MidiLearn.forget("macro:" + m.id); }
+                                }
+                                MenuSeparator {}
+                                MenuItem { title: @tr("Supprimer la macro"); activated => { root.macro("delete", m.id, ""); } }
+                            }
+                        }
+                    }
+                    ToolButton { text: @tr("+ Macro"); tip: @tr("Nouvelle macro : une suite de commandes (scène, noir, masters…) lancée d'un bouton, d'un contrôleur MIDI ou en OSC (/arklight/macro/N)"); clicked => { root.macro("new", "", ""); } }
+                    // pas de la macro modifiée
+                    if root.macro-editing != "": VerticalLayout {
+                        spacing: 3px;
+                        Text { text: @tr("PAS (attente en temps)"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; }
+                        for st[i] in root.macro-steps: HorizontalLayout {
+                            spacing: 2px;
+                            height: 24px;
+                            Text { text: st.label; color: Theme.text; font-size: Theme.tiny; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            ToolButton { text: "−"; height: 22px; min-width: 22px; tip: @tr("Attendre un temps de moins avant ce pas"); clicked => { root.macro("wait", root.macro-editing, i + ":-1"); } }
+                            Text { text: st.wait; color: Theme.accent; font-size: Theme.tiny; vertical-alignment: center; width: 22px; horizontal-alignment: center; }
+                            ToolButton { text: "+"; height: 22px; min-width: 22px; tip: @tr("Attendre un temps de plus avant ce pas"); clicked => { root.macro("wait", root.macro-editing, i + ":1"); } }
+                            ToolButton { text: "×"; height: 22px; min-width: 22px; tip: @tr("Retirer ce pas"); clicked => { root.macro("remove_step", root.macro-editing, i); } }
+                        }
+                        if root.macro-steps.length == 0: Text { text: @tr("Aucun pas : « + Pas… »."); color: Theme.dim; font-size: Theme.tiny; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            add-step := ToolButton {
+                                text: @tr("+ Pas…");
+                                tip: @tr("Ajoute une commande à la macro");
+                                clicked => { step-menu.show({ x: 0, y: self.height }); }
+                                step-menu := ContextMenuArea {
+                                    Menu {
+                                        for c in root.macro-commands: MenuItem {
+                                            title: c.label;
+                                            activated => { root.macro("add_step", root.macro-editing, c.key); }
+                                        }
+                                    }
+                                }
+                            }
+                            ToolButton { text: @tr("Terminé"); clicked => { root.macro("done", "", ""); } }
+                        }
+                    }
                 }
             }
         }

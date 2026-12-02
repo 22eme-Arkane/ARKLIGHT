@@ -902,6 +902,10 @@ pub struct FixturePatch {
     /// position sur le plan de scène (0..1, vu de face) : plan, effets
     #[serde(default)]
     pub position: Option<[f64; 2]>,
+    /// profondeur sur la scène, en mètres (vers le public : positif) ; absente : sur le pont, au
+    /// lointain (−1 m). Réglée en déplaçant le projecteur dans le simulateur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<f64>,
     /// zone du canvas lue par le pixel mapping (x, y, largeur, hauteur) ; absente : tout le canvas
     #[serde(default)]
     pub canvas_area: Option<[f64; 4]>,
@@ -924,6 +928,7 @@ impl Default for FixturePatch {
             address: 1,
             universe: None,
             position: None,
+            depth: None,
             canvas_area: None,
             calibration: unit_gains(),
         }

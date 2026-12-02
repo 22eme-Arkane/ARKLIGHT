@@ -1,6 +1,9 @@
 // Page Simulateur : la scène en 3D (moteur de rendu d'ARKLIGHT), projecteurs pilotés par les
-// trames DMX réellement envoyées par le moteur. Glisser : tourner autour ; clic droit ou
-// Maj + glisser : déplacer ; molette : zoom. Rendu côté Rust (ui/src/simulator.rs).
+// trames DMX réellement envoyées par le moteur. Comme dans ARKLIGHT : clic sur un projecteur pour
+// le choisir (Ctrl : ajouter), glisser un projecteur choisi pour le déplacer (Maj : en hauteur) ;
+// glisser ailleurs : tourner autour ; clic droit glissé : décaler ; molette : zoom. « Plan 2D » :
+// le plan de feu vu de dessus. L'écran du lointain montre la sortie vidéo. Rendu côté Rust
+// (ui/src/simulator.rs).
 
 import { Theme, ToolButton } from "theme.slint";
 
@@ -14,6 +17,18 @@ export component SimulatorPage inherits Rectangle {
     callback pan(float, float, float);
     callback zoom(float);
     callback preset(string);
+    /// plan 2D (sinon 3D), écran vidéo, projecteurs choisis
+    in property <bool> plan;
+    in property <bool> screen;
+    in property <string> selection;
+    callback set-plan(bool);
+    callback set-screen(bool);
+    /// souris : appui (vrai si un projecteur choisi est saisi), glisser, relâché ; plan : décaler, zoom
+    callback press(length, length, bool, bool) -> bool;
+    callback drag-to(length, length);
+    callback release(length, length);
+    callback plan-pan(float, float);
+    callback plan-zoom(float, length, length);
     background: Theme.bg;
 
     VerticalLayout {
@@ -23,11 +38,17 @@ export component SimulatorPage inherits Rectangle {
             height: 44px;
             Text { text: @tr("Simulateur 3D"); color: Theme.text; font-weight: 700; vertical-alignment: center; }
             Rectangle { width: 12px; }
-            ToolButton { text: @tr("Perspective"); clicked => { root.preset("persp"); } }
-            ToolButton { text: @tr("Face"); clicked => { root.preset("front"); } }
-            ToolButton { text: @tr("Dessus"); clicked => { root.preset("top"); } }
-            ToolButton { text: @tr("Côté"); clicked => { root.preset("side"); } }
+            ToolButton { text: "3D"; active: !root.plan; tip: @tr("Vue 3D de la scène"); clicked => { root.set-plan(false); } }
+            ToolButton { text: @tr("Plan 2D"); active: root.plan; tip: @tr("Plan de feu vu de dessus (celui d'ARKLIGHT) : choisir et déplacer les projecteurs au sol"); clicked => { root.set-plan(true); } }
+            Rectangle { width: 8px; }
+            if !root.plan: ToolButton { text: @tr("Perspective"); clicked => { root.preset("persp"); } }
+            if !root.plan: ToolButton { text: @tr("Face"); clicked => { root.preset("front"); } }
+            if !root.plan: ToolButton { text: @tr("Dessus"); clicked => { root.preset("top"); } }
+            if !root.plan: ToolButton { text: @tr("Côté"); clicked => { root.preset("side"); } }
+            Rectangle { width: 8px; }
+            ToolButton { text: @tr("Écran vidéo"); active: root.screen; tip: @tr("Projette l'image de la sortie vidéo sur un écran au lointain de la scène"); clicked => { root.set-screen(!root.screen); } }
             Rectangle { horizontal-stretch: 1; }
+            if root.selection != "": Text { text: @tr("Choisi : {}", root.selection); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; overflow: elide; max-width: 260px; }
             Text {
                 vertical-alignment: center;
                 color: Theme.muted;
@@ -48,16 +69,29 @@ export component SimulatorPage inherits Rectangle {
                 property <length> last-x;
                 property <length> last-y;
                 property <bool> panning;
+                /// un projecteur choisi est saisi : il suit la souris
+                property <bool> moving;
                 pointer-event(e) => {
                     if e.kind == PointerEventKind.down {
                         self.last-x = self.mouse-x;
                         self.last-y = self.mouse-y;
-                        self.panning = e.button == PointerEventButton.right || e.modifiers.shift;
+                        self.panning = e.button == PointerEventButton.right;
+                        self.moving = e.button == PointerEventButton.left && root.press(self.mouse-x, self.mouse-y, e.modifiers.control, e.modifiers.shift);
+                    }
+                    if e.kind == PointerEventKind.up {
+                        if (e.button == PointerEventButton.left) {
+                            root.release(self.mouse-x, self.mouse-y);
+                        }
+                        self.moving = false;
                     }
                 }
                 moved => {
                     if self.pressed {
-                        if self.panning {
+                        if self.moving {
+                            root.drag-to(self.mouse-x, self.mouse-y);
+                        } else if root.plan {
+                            root.plan-pan((self.mouse-x - self.last-x) / 1px, (self.mouse-y - self.last-y) / 1px);
+                        } else if self.panning {
                             root.pan((self.mouse-x - self.last-x) / 1px, (self.mouse-y - self.last-y) / 1px, self.height / 1px);
                         } else {
                             root.orbit((self.mouse-x - self.last-x) / 1px, (self.mouse-y - self.last-y) / 1px);
@@ -67,7 +101,11 @@ export component SimulatorPage inherits Rectangle {
                     }
                 }
                 scroll-event(e) => {
-                    root.zoom(e.delta-y / 60px);
+                    if root.plan {
+                        root.plan-zoom(e.delta-y / 60px, self.mouse-x, self.mouse-y);
+                    } else {
+                        root.zoom(e.delta-y / 60px);
+                    }
                     accept
                 }
             }

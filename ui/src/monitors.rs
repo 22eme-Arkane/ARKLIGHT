@@ -19,7 +19,9 @@ use std::time::Duration;
 pub static WATCH: AtomicBool = AtomicBool::new(false);
 
 /// Dernière image de la sortie (RVBA, largeur, hauteur), pour les vignettes.
-static PROGRAM: Mutex<Option<(Arc<Vec<u8>>, u32, u32)>> = Mutex::new(None);
+pub(crate) static PROGRAM: Mutex<Option<(Arc<Vec<u8>>, u32, u32)>> = Mutex::new(None);
+/// numéro de la dernière image du programme reçue (écran du simulateur)
+pub(crate) static PROGRAM_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Média en aperçu demandé au moteur (évite de le renvoyer à chaque fois) ; `None` : à redemander.
 static PREVIEW: Mutex<Option<Option<String>>> = Mutex::new(None);
@@ -66,6 +68,7 @@ fn receive(mut stream: TcpStream, weak: &slint::Weak<AppWindow>) -> std::io::Res
             && let Ok(mut p) = PROGRAM.lock()
         {
             *p = Some((rgba.clone(), w, h));
+            PROGRAM_SEQ.fetch_add(1, Ordering::Relaxed);
         }
         let _ = weak.upgrade_in_event_loop(move |app| {
             let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);

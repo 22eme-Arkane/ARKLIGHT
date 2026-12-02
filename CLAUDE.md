@@ -260,6 +260,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Chutiers : vues Liste / Vignettes avec images, sélection clic / Ctrl / Maj / lasso partagée par
   le panneau Médias et la page Médias (`ui/src/bin_select.rs`, lignes mises à jour sur place pour
   ne pas couper un glisser) ; effets glissés sur un clip ou dans l'inspecteur (`effect:<genre>`).
+- Simulateur : choisir / déplacer les projecteurs (`pick` et `outline` d'`arklight-render`, profondeur
+  `FixturePatch::depth`), « Plan 2D » (`render_plot` d'`arklight-plot`), écran vidéo au lointain.
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

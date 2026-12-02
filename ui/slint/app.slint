@@ -521,6 +521,16 @@ export component AppWindow inherits Window {
     in property <string> sim-gpu;
     in property <int> sim-fixtures;
     out property <length> sim-width: sim-page.view-width;
+    in property <bool> sim-plan;
+    in property <bool> sim-screen: true;
+    in property <string> sim-selection;
+    callback sim-set-plan(bool);
+    callback sim-set-screen(bool);
+    callback sim-press(length, length, bool, bool) -> bool;
+    callback sim-drag-to(length, length);
+    callback sim-release(length, length);
+    callback sim-plan-pan(float, float);
+    callback sim-plan-zoom(float, length, length);
     out property <length> sim-height: sim-page.view-height;
     callback sim-orbit(float, float);
     callback sim-pan(float, float, float);
@@ -700,11 +710,7 @@ export component AppWindow inherits Window {
                 padding-left: 12px;
                 padding-right: 12px;
                 spacing: 8px;
-                VerticalLayout {
-                    alignment: center;
-                    Image { source: @image-url("logo.png"); width: 24px; height: 24px; }
-                }
-                Rectangle { width: 6px; }
+                // logo retiré de la barre (demande de Matthieu, 02/12) : sa place est à décider
                 // panneaux (comme dans Resolve) : les boutons montrent ce qui est ouvert
                 property <bool> work-page: root.current-page == "timeline" || root.current-page == "live" || root.current-page == "sequencer";
                 if self.work-page && root.current-page != "sequencer": VerticalLayout {
@@ -1106,6 +1112,16 @@ export component AppWindow inherits Window {
                 pan(dx, dy, h) => { root.sim-pan(dx, dy, h); }
                 zoom(s) => { root.sim-zoom(s); }
                 preset(n) => { root.sim-preset(n); }
+                plan: root.sim-plan;
+                screen: root.sim-screen;
+                selection: root.sim-selection;
+                set-plan(on) => { root.sim-set-plan(on); }
+                set-screen(on) => { root.sim-set-screen(on); }
+                press(x, y, c, s) => { return root.sim-press(x, y, c, s); }
+                drag-to(x, y) => { root.sim-drag-to(x, y); }
+                release(x, y) => { root.sim-release(x, y); }
+                plan-pan(dx, dy) => { root.sim-plan-pan(dx, dy); }
+                plan-zoom(st, x, y) => { root.sim-plan-zoom(st, x, y); }
             }
             if root.current-page == "timeline": HorizontalLayout {
                 if root.left-panel: LeftPanel {

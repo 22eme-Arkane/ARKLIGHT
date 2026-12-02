@@ -1738,3 +1738,21 @@ msgstr "Double-click: add to the selected video clip; or drag the effect onto a 
 
 msgid "Glisse un effet sur un clip de la timeline, ou choisis un clip puis double-clique sur l'effet."
 msgstr "Drag an effect onto a timeline clip, or select a clip then double-click the effect."
+
+msgid "Vue 3D de la scène"
+msgstr "3D view of the stage"
+
+msgid "Plan 2D"
+msgstr "2D plan"
+
+msgid "Plan de feu vu de dessus (celui d'ARKLIGHT) : choisir et déplacer les projecteurs au sol"
+msgstr "Lighting plot seen from above (ARKLIGHT's): select and move fixtures on the floor"
+
+msgid "Écran vidéo"
+msgstr "Video screen"
+
+msgid "Projette l'image de la sortie vidéo sur un écran au lointain de la scène"
+msgstr "Projects the video output image on a screen at the back of the stage"
+
+msgid "Choisi : {}"
+msgstr "Selected: {}"

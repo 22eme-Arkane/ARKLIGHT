@@ -10,6 +10,11 @@
 //! hauteur ; les projecteurs sans position sont répartis sur un pont à 5 m, au-dessus de la scène.
 //! Le rendu se fait dans la carte graphique de Slint (aucune copie) et seulement quand la page
 //! est affichée.
+//!
+//! Comme dans ARKLIGHT : clic sur un projecteur pour le choisir (Ctrl : ajouter), glisser un
+//! projecteur choisi pour le déplacer (au sol ; Maj : en hauteur), « Plan 2D » (plan de feu
+//! d'`arklight-plot`, vu de dessus) ; l'image de la sortie vidéo est projetée sur un écran au
+//! lointain.
 
 use crate::AppWindow;
 use slint::ComponentHandle;
@@ -21,7 +26,7 @@ use arklight_live_protocol::{DmxFrame, FixtureView};
 use arklight_render::glam::{Mat4, Vec3};
 use arklight_render::models::standard;
 use arklight_render::stage::scene_from_project;
-use arklight_render::{Beam, Camera, Item, Light, LightKind, Material, Renderer, Scene, mesh};
+use arklight_render::{Beam, Camera, FloorImage, Item, Light, LightKind, Material, Pick, Renderer, Scene, mesh};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -39,6 +44,12 @@ const TRUSS_HEIGHT: f64 = 5.0;
 const TRUSS_Z: f64 = -1.0;
 /// brume de la scène (faisceaux visibles)
 const HAZE: f64 = 0.35;
+/// écran vidéo au lointain : largeur (m), bas, profondeur
+const SCREEN_WIDTH: f32 = 8.0;
+const SCREEN_BOTTOM: f32 = 1.2;
+const SCREEN_Z: f32 = -2.9;
+/// couleur de la sélection (émeraude)
+const SELECT_COLOR: u32 = 0x10b981;
 
 /// Projecteur défini dans le show : dessiné d'après son état.
 struct Custom {
@@ -94,6 +105,34 @@ struct Sim {
     size: (u32, u32),
     started: Instant,
     show_key: String,
+    /// projecteurs choisis (ids du show)
+    selection: Vec<String>,
+    /// appui en cours : (x, y, projecteur touché, Ctrl)
+    press: Option<(f32, f32, Option<String>, bool)>,
+    /// déplacement en cours
+    drag: Option<Drag>,
+    /// vue « Plan 2D » (plan de feu de dessus) au lieu de la 3D, et son cadrage
+    plan: bool,
+    plan_view: arklight_plot::View,
+    plan_fitted: bool,
+    plan_drawn: Instant,
+    /// écran vidéo au lointain, et dernière image posée
+    screen: bool,
+    screen_seq: u64,
+}
+
+/// Déplacement de projecteurs : positions de départ, point saisi et plan de glissement.
+struct Drag {
+    start: Vec<(String, [f64; 3])>,
+    /// point saisi (monde) et position de la souris à l'appui
+    grab: Vec3,
+    x0: f32,
+    y0: f32,
+    /// mètres par point de l'écran à la distance du point saisi
+    k: f32,
+    /// glissement au sol, ou en hauteur (Maj)
+    vertical: bool,
+    moved: bool,
 }
 
 thread_local! {
@@ -108,18 +147,35 @@ thread_local! {
         size: (0, 0),
         started: Instant::now(),
         show_key: String::new(),
+        selection: Vec::new(),
+        press: None,
+        drag: None,
+        plan: false,
+        plan_view: arklight_plot::View { cx: 0.0, cz: 0.0, s: 40.0, w: 800.0, h: 600.0 },
+        plan_fitted: false,
+        plan_drawn: Instant::now(),
+        screen: true,
+        screen_seq: 0,
     });
 }
 
 /// Position d'un projecteur dans la scène (mètres, y vers le haut, public vers +Z).
-fn place(position: Option<[f64; 2]>, index: usize, count: usize) -> [f64; 3] {
+fn place(position: Option<[f64; 2]>, depth: Option<f64>, index: usize, count: usize) -> [f64; 3] {
+    let z = depth.filter(|d| d.is_finite()).map(|d| d.clamp(-20.0, 20.0)).unwrap_or(TRUSS_Z);
     match position {
-        Some([x, y]) => [(x.clamp(0.0, 1.0) - 0.5) * STAGE_WIDTH, 0.5 + (1.0 - y.clamp(0.0, 1.0)) * (TRUSS_HEIGHT + 0.5), TRUSS_Z],
+        Some([x, y]) => [(x.clamp(0.0, 1.0) - 0.5) * STAGE_WIDTH, 0.5 + (1.0 - y.clamp(0.0, 1.0)) * (TRUSS_HEIGHT + 0.5), z],
         None => {
             let t = if count <= 1 { 0.5 } else { index as f64 / (count - 1) as f64 };
-            [(t - 0.5) * STAGE_WIDTH * 0.8, TRUSS_HEIGHT, TRUSS_Z]
+            [(t - 0.5) * STAGE_WIDTH * 0.8, TRUSS_HEIGHT, z]
         }
     }
+}
+
+/// Inverse de `place` : position du plan (0..1, vu de face) et profondeur.
+fn unplace(p: [f64; 3]) -> ([f64; 2], f64) {
+    let x = (p[0] / STAGE_WIDTH + 0.5).clamp(0.0, 1.0);
+    let y = (1.0 - (p[1] - 0.5) / (TRUSS_HEIGHT + 0.5)).clamp(0.0, 1.0);
+    ([(x * 1000.0).round() / 1000.0, (y * 1000.0).round() / 1000.0], (p[2] * 100.0).round() / 100.0)
 }
 
 /// Nouveau show (ou patch changé) : projet ARKLIGHT refait.
@@ -135,7 +191,7 @@ pub fn show_changed(show: &Show) {
         let mut fixtures = Vec::new();
         sim.customs.clear();
         for (i, f) in show.fixtures.iter().enumerate() {
-            let pos = place(f.position, i, count);
+            let pos = place(f.position, f.depth, i, count);
             if lib.fixture(&f.fixture).is_some() {
                 // faisceau vers le sol, un peu vers le public (angles d'Euler X, Y, Z ; sortie +Z)
                 fixtures.push(serde_json::json!({
@@ -171,6 +227,7 @@ pub fn show_changed(show: &Show) {
         });
         sim.project = serde_json::from_value(project).unwrap_or_default();
         sim.lights.clear();
+        sim.selection.retain(|id| show.fixtures.iter().any(|f| &f.id == id));
         sim.dirty = true;
     });
 }
@@ -207,25 +264,295 @@ pub fn tick(app: &AppWindow) {
         }
         let ctx = Ctx { dmx: &dmx, live: &live, time: sim.started.elapsed().as_secs_f64() };
         let changed = sim.lights.update(&sim.project.fixtures, &ctx);
-        if changed || sim.dirty {
+        // nouvelle image de la sortie vidéo pour l'écran
+        let seq = crate::monitors::PROGRAM_SEQ.load(Ordering::Relaxed);
+        let screen_changed = sim.screen && seq != sim.screen_seq;
+        if changed || sim.dirty || screen_changed {
+            sim.screen_seq = seq;
             sim.scene = scene_from_project(&sim.project, &sim.lights);
             // fond de scène centré (le cyclo d'ARKLIGHT est fait pour un plateau de tournage)
             let backdrop = Material { receive_shadow: true, double_sided: true, ..standard(0x2a2d33, 0.95, 0.0) };
             sim.scene.items.push(Item { mesh: mesh::plane(16.0, 8.0), transform: Mat4::from_translation(Vec3::new(0.0, 4.0, -3.0)), material: backdrop });
             add_customs(&mut sim.scene, &sim.customs, &sim.views);
+            // projecteurs choisis : contour émeraude
+            let outlines: Vec<Item> = sim.scene.picks.iter().filter(|p| sim.selection.contains(&p.id)).flat_map(|p| arklight_render::outline(p.lo, p.hi, SELECT_COLOR)).collect();
+            sim.scene.items.extend(outlines);
+            if sim.screen {
+                sim.scene.floor_image = screen_image(seq);
+            }
             sim.dirty = true;
             app.window().request_redraw();
         }
+    });
+    if visible && app.get_current_page() == "simulator" {
+        draw_plan(app);
+    }
+}
+
+/// Écran vidéo au lointain : la dernière image de la sortie (avant mapping), en 16:9 ou aux
+/// proportions de l'image.
+fn screen_image(seq: u64) -> Option<FloorImage> {
+    let (rgba, w, h) = crate::monitors::PROGRAM.lock().ok().and_then(|p| p.clone())?;
+    if w == 0 || h == 0 || rgba.len() != (w * h * 4) as usize {
+        return None;
+    }
+    let height = SCREEN_WIDTH * h as f32 / w as f32;
+    let (l, r, b, t) = (-SCREEN_WIDTH / 2.0, SCREEN_WIDTH / 2.0, SCREEN_BOTTOM, SCREEN_BOTTOM + height);
+    Some(FloorImage {
+        key: format!("sortie-{seq}"),
+        rgba,
+        width: w,
+        height: h,
+        corners: [Vec3::new(l, t, SCREEN_Z), Vec3::new(r, t, SCREEN_Z), Vec3::new(r, b, SCREEN_Z), Vec3::new(l, b, SCREEN_Z)],
+        opacity: 1.0,
+    })
+}
+
+/// Position actuelle d'un projecteur dans la scène.
+fn world_of(sim: &Sim, id: &str) -> Option<[f64; 3]> {
+    sim.project.fixtures.iter().find(|f| f.id == id).map(|f| f.position).or_else(|| sim.customs.iter().find(|c| c.id == id).map(|c| [c.position.x as f64, c.position.y as f64, c.position.z as f64]))
+}
+
+fn set_world(sim: &mut Sim, id: &str, p: [f64; 3]) {
+    if let Some(f) = sim.project.fixtures.iter_mut().find(|f| f.id == id) {
+        f.position = p;
+        f.rotation = [rest_tilt(p[1]) as f64, 0.0, 0.0];
+    }
+    if let Some(c) = sim.customs.iter_mut().find(|c| c.id == id) {
+        c.position = Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+        c.tilt = rest_tilt(p[1]);
+    }
+}
+
+/// Projecteur sous la souris : 3D (rayon et pièces du modèle) ou plan (le plus proche, à 60 cm).
+fn hit(sim: &Sim, x: f32, y: f32, w: f32, h: f32) -> Option<(String, Vec3)> {
+    if sim.plan {
+        let [wx, wz] = to_plan_world(&sim.plan_view, x, y);
+        let all = sim.project.fixtures.iter().map(|f| (f.id.clone(), f.position)).chain(sim.customs.iter().map(|c| (c.id.clone(), [c.position.x as f64, c.position.y as f64, c.position.z as f64])));
+        return all
+            .map(|(id, p)| (id, p, (p[0] - wx).hypot(p[2] - wz)))
+            .filter(|(_, _, d)| *d < 0.6)
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|(id, p, _)| (id, Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)));
+    }
+    let (origin, dir) = sim.camera.ray(x, y, w, h);
+    arklight_render::pick(&sim.scene, origin, dir).map(|(p, t)| (p.id.clone(), origin + dir * t))
+}
+
+/// Déplacement (monde) pour la souris en (x, y) : plan 2D exact ; en 3D, à l'échelle du point
+/// saisi, le long du sol (haut de l'écran : vers le lointain) ou en hauteur (Maj).
+fn drag_delta(sim: &Sim, d: &Drag, x: f32, y: f32) -> Vec3 {
+    if sim.plan {
+        let [wx, wz] = to_plan_world(&sim.plan_view, x, y);
+        return Vec3::new(wx as f32 - d.grab.x, 0.0, wz as f32 - d.grab.z);
+    }
+    let (dx, dy) = ((x - d.x0) * d.k, (y - d.y0) * d.k);
+    let forward = (sim.camera.target - sim.camera.eye()).normalize_or(Vec3::NEG_Z);
+    let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
+    if d.vertical {
+        right * dx + Vec3::Y * -dy
+    } else {
+        let ahead = Vec3::new(forward.x, 0.0, forward.z).normalize_or(Vec3::NEG_Z);
+        right * dx + ahead * -dy
+    }
+}
+
+fn to_plan_world(v: &arklight_plot::View, x: f32, y: f32) -> [f64; 2] {
+    [v.cx + (x as f64 - v.w / 2.0) / v.s, v.cz + (y as f64 - v.h / 2.0) / v.s]
+}
+
+fn view_size(app: &AppWindow) -> (f32, f32) {
+    (app.get_sim_width(), app.get_sim_height())
+}
+
+/// Appui sur la vue : vrai si un projecteur choisi est saisi (il sera déplacé), sinon la souris
+/// fait tourner (ou décale, en plan) la vue.
+pub fn press(app: &AppWindow, x: f32, y: f32, ctrl: bool, shift: bool) -> bool {
+    let (w, h) = view_size(app);
+    SIM.with_borrow_mut(|sim| {
+        let found = hit(sim, x, y, w, h);
+        sim.press = Some((x, y, found.as_ref().map(|f| f.0.clone()), ctrl));
+        match found {
+            Some((id, point)) if !ctrl && sim.selection.contains(&id) => {
+                let start = sim.selection.iter().filter_map(|s| world_of(sim, s).map(|p| (s.clone(), p))).collect();
+                let vertical = shift && !sim.plan;
+                let k = 2.0 * (point - sim.camera.eye()).length() * (sim.camera.fov.to_radians() / 2.0).tan() / h.max(1.0);
+                sim.drag = Some(Drag { start, grab: point, x0: x, y0: y, k, vertical, moved: false });
+                true
+            }
+            _ => false,
+        }
+    })
+}
+
+/// Glisser un projecteur saisi.
+pub fn drag_to(app: &AppWindow, x: f32, y: f32) {
+    SIM.with_borrow_mut(|sim| {
+        let Some(d) = sim.drag.take() else { return };
+        let delta = drag_delta(sim, &d, x, y);
+        for (id, s) in &d.start {
+            let to = [s[0] + delta.x as f64, (s[1] + delta.y as f64).clamp(0.2, 12.0), (s[2] + delta.z as f64).clamp(-20.0, 20.0)];
+            set_world(sim, id, to);
+        }
+        sim.dirty = true;
+        sim.drag = Some(Drag { moved: true, ..d });
+    });
+    app.window().request_redraw();
+}
+
+/// Relâché : un clic sans glisser choisit (Ctrl : ajoute / retire) ; un déplacement est écrit
+/// dans le show (position du plan et profondeur).
+pub fn release(app: &AppWindow, link: &crate::engine_link::EngineLink, x: f32, y: f32) {
+    let moved: Vec<(String, [f64; 3])> = SIM.with_borrow_mut(|sim| {
+        let drag = sim.drag.take();
+        if let Some(d) = drag.filter(|d| d.moved) {
+            sim.press = None;
+            return d.start.iter().filter_map(|(id, _)| world_of(sim, id).map(|p| (id.clone(), p))).collect();
+        }
+        if let Some((px, py, hit, ctrl)) = sim.press.take()
+            && (x - px).hypot(y - py) <= 4.0
+        {
+            match (hit, ctrl) {
+                (Some(id), true) => {
+                    if let Some(i) = sim.selection.iter().position(|s| *s == id) {
+                        sim.selection.remove(i);
+                    } else {
+                        sim.selection.push(id);
+                    }
+                }
+                (Some(id), false) => sim.selection = vec![id],
+                (None, false) => sim.selection.clear(),
+                (None, true) => {}
+            }
+            sim.dirty = true;
+        }
+        Vec::new()
+    });
+    if !moved.is_empty() {
+        crate::show_view::edit_pub(app, link, |show| {
+            for (id, p) in &moved {
+                if let Some(f) = show.fixtures.iter_mut().find(|f| &f.id == id) {
+                    let (position, depth) = unplace(*p);
+                    f.position = Some(position);
+                    f.depth = Some(depth);
+                }
+            }
+        });
+    }
+    selection_text(app);
+    app.window().request_redraw();
+}
+
+/// Texte de la sélection (barre de la page).
+fn selection_text(app: &AppWindow) {
+    let text = SIM.with_borrow(|sim| {
+        let names: Vec<String> = sim.selection.iter().map(|id| sim.project.fixtures.iter().find(|f| &f.id == id).map(|f| f.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone())).collect();
+        names.join(", ")
+    });
+    app.set_sim_selection(text.into());
+}
+
+/// Vue 3D ou plan 2D ; écran vidéo affiché ou non.
+pub fn set_plan(app: &AppWindow, on: bool) {
+    SIM.with_borrow_mut(|sim| {
+        sim.plan = on;
+        sim.dirty = true;
+    });
+    app.set_sim_plan(on);
+    app.window().request_redraw();
+}
+
+pub fn set_screen(app: &AppWindow, on: bool) {
+    SIM.with_borrow_mut(|sim| {
+        sim.screen = on;
+        sim.dirty = true;
+    });
+    app.set_sim_screen(on);
+}
+
+/// Plan 2D : le plan de feu d'`arklight-plot` (vu de dessus, faisceaux teintés), redessiné 5 fois
+/// par seconde au plus ; les projecteurs définis dans le show y sont des ronds.
+fn draw_plan(app: &AppWindow) {
+    let scale = app.window().scale_factor();
+    let (w, h) = view_size(app);
+    let image = SIM.with_borrow_mut(|sim| {
+        if !sim.plan || (sim.plan_drawn.elapsed().as_millis() < 200 && !sim.dirty) || w < 2.0 || h < 2.0 {
+            return None;
+        }
+        sim.plan_view.w = w as f64;
+        sim.plan_view.h = h as f64;
+        if !sim.plan_fitted {
+            sim.plan_view = arklight_plot::compute_fit(&sim.project, w as f64, h as f64);
+            if sim.project.fixtures.is_empty() {
+                sim.plan_view = arklight_plot::View { cx: 0.0, cz: 0.0, s: (w as f64 / 14.0).max(4.0), w: w as f64, h: h as f64 };
+            }
+            sim.plan_fitted = true;
+        }
+        let sel = arklight_plot::Selection { fixtures: sim.selection.clone(), ..Default::default() };
+        let opts = arklight_plot::RenderOptions { theme: arklight_plot::ThemeName::Screen, sel, ..Default::default() };
+        let mut body = arklight_plot::render_plot(&sim.project, &sim.plan_view, &opts);
+        // projecteurs du show (lyres, matrices) : un rond et leur nom
+        let v = sim.plan_view;
+        for c in &sim.customs {
+            let (px, py) = ((c.position.x as f64 - v.cx) * v.s + v.w / 2.0, (c.position.z as f64 - v.cz) * v.s + v.h / 2.0);
+            let chosen = sim.selection.contains(&c.id);
+            let stroke = if chosen { "#10b981" } else { "#9aa3ad" };
+            body.push_str(&format!(r##"<circle cx="{px:.1}" cy="{py:.1}" r="{:.1}" fill="#2b3038" stroke="{stroke}" stroke-width="2"/><text x="{px:.1}" y="{:.1}" fill="#c9ced6" font-size="11" text-anchor="middle">{}</text>"##, (0.15 * v.s).max(5.0), py + (0.15 * v.s).max(5.0) + 12.0, xml_escape(&c.id)));
+        }
+        sim.plan_drawn = Instant::now();
+        let svg = arklight_plot::svg_document(&body, w as f64, h as f64);
+        let (pw, ph) = ((w * scale).round().max(1.0) as u32, (h * scale).round().max(1.0) as u32);
+        let rgba = arklight_plot::rasterize(&svg, pw, ph);
+        (rgba.len() == (pw * ph * 4) as usize).then(|| slint::Image::from_rgba8(slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&rgba, pw, ph)))
+    });
+    if let Some(image) = image {
+        app.set_sim_view(image);
+    }
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// Plan 2D : décaler (glisser dans le vide) et zoomer autour de la souris.
+pub fn plan_pan(dx: f32, dy: f32) {
+    SIM.with_borrow_mut(|sim| {
+        let s = sim.plan_view.s;
+        sim.plan_view.cx -= dx as f64 / s;
+        sim.plan_view.cz -= dy as f64 / s;
+        sim.dirty = true;
+    });
+}
+
+pub fn plan_zoom(steps: f32, x: f32, y: f32) {
+    SIM.with_borrow_mut(|sim| {
+        let v = &mut sim.plan_view;
+        let before = to_plan_world(v, x, y);
+        v.s = (v.s * 1.15f64.powf(steps as f64)).clamp(4.0, 400.0);
+        let after = to_plan_world(v, x, y);
+        v.cx += before[0] - after[0];
+        v.cz += before[1] - after[1];
+        sim.dirty = true;
     });
 }
 
 /// Projecteurs du show : corps, spot et faisceau dans la brume.
 fn add_customs(scene: &mut Scene, customs: &[Custom], views: &[FixtureView]) {
     for c in customs {
+        let start = scene.items.len();
+        add_custom(scene, c, views);
+        let r = Vec3::splat(0.3);
+        scene.picks.push(Pick { id: c.id.clone(), object: false, lo: c.position - r, hi: c.position + r, items: start..scene.items.len() });
+    }
+}
+
+/// Un projecteur du show : corps, spot et faisceau dans la brume.
+fn add_custom(scene: &mut Scene, c: &Custom, views: &[FixtureView]) {
+    {
         let body = Material { cast_shadow: false, ..standard(0x1c1f23, 0.55, 0.35) };
         let Some(v) = views.iter().find(|v| v.id == c.id) else {
             scene.items.push(Item { mesh: mesh::boxed(0.3, 0.3, 0.3), transform: Mat4::from_translation(c.position), material: body });
-            continue;
+            return;
         };
         let rgb = [v.color[0] as f32 * v.level as f32, v.color[1] as f32 * v.level as f32, v.color[2] as f32 * v.level as f32];
         let m = rgb[0].max(rgb[1]).max(rgb[2]);
@@ -246,7 +573,7 @@ fn add_customs(scene: &mut Scene, customs: &[Custom], views: &[FixtureView]) {
             if m > 1e-3 {
                 scene.lights.push(Light { position: c.position + Vec3::new(0.0, 0.0, 0.3), direction: Vec3::Z, color: rgb.map(|x| x / m), candela: 400.0 * m * (cols * rows) as f32 / 16.0, kind: LightKind::Point, shadow: false });
             }
-            continue;
+            return;
         }
         // direction : lyre (pan 540°, tilt 270°, au repos vers le bas) ou inclinaison au repos
         let dir = if matches!(c.kind, CustomKind::Moving) {
@@ -262,7 +589,7 @@ fn add_customs(scene: &mut Scene, customs: &[Custom], views: &[FixtureView]) {
         let lens = Material { emissive_gain: 1.0, emissive: if m > 0.0 { rgb.map(|x| x / m * m.min(1.0) * 3.0) } else { [0.0; 3] }, ..standard(0x111111, 0.2, 0.0) };
         scene.items.push(Item { mesh: mesh::circle(0.12, 24), transform: root * Mat4::from_translation(Vec3::new(0.0, 0.0, 0.205)), material: lens });
         if m <= 1e-3 {
-            continue;
+            return;
         }
         let half = if matches!(c.kind, CustomKind::Moving) { 0.12 } else { 0.3 };
         let color = rgb.map(|x| x / m);
@@ -327,6 +654,10 @@ pub fn install(app: &AppWindow) -> Result<(), slint::SetRenderingNotifierError> 
                 if !on_page && !in_monitor(&app) {
                     return;
                 }
+                // page en plan 2D : l'image est celle du plan (les moniteurs restent en 3D)
+                if on_page && SIM.with_borrow(|sim| sim.plan) {
+                    return;
+                }
                 let scale = app.window().scale_factor();
                 let (w, h) = if on_page { (app.get_sim_width(), app.get_sim_height()) } else { (app.get_sim_monitor_width(), app.get_sim_monitor_height()) };
                 let size = ((w * scale).round().max(1.0) as u32, (h * scale).round().max(1.0) as u32);
@@ -353,6 +684,19 @@ pub fn install(app: &AppWindow) -> Result<(), slint::SetRenderingNotifierError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Une position de la scène redonne la même position une fois écrite dans le show.
+    #[test]
+    fn moved_fixture_round_trips_through_the_show() {
+        for p in [[1.5, 5.0, -1.0], [-4.0, 0.5, 2.5], [0.0, 3.2, -6.0]] {
+            let (position, depth) = unplace(p);
+            let back = place(Some(position), Some(depth), 0, 1);
+            for k in 0..3 {
+                assert!((back[k] - p[k]).abs() < 0.02, "{p:?} → {back:?}");
+            }
+        }
+        assert_eq!(place(None, None, 0, 1)[2], TRUSS_Z, "sans profondeur : sur le pont");
+    }
 
     /// Les projecteurs de la bibliothèque d'ARKLIGHT s'allument d'après les trames du moteur.
     #[test]

@@ -661,6 +661,38 @@ fn main() -> Result<(), slint::PlatformError> {
     app.on_sim_pan(|dx, dy, h| simulator::pan(dx, dy, h));
     app.on_sim_zoom(|s| simulator::zoom(s));
     app.on_sim_preset(|n| simulator::preset(&n));
+    // simulateur : choisir et déplacer les projecteurs, plan 2D, écran vidéo
+    {
+        let weak = app.as_weak();
+        app.on_sim_press(move |x, y, ctrl, shift| weak.upgrade().is_some_and(|a| simulator::press(&a, x, y, ctrl, shift)));
+    }
+    {
+        let weak = app.as_weak();
+        app.on_sim_drag_to(move |x, y| {
+            if let Some(a) = weak.upgrade() {
+                simulator::drag_to(&a, x, y);
+            }
+        });
+    }
+    on_edit!(on_sim_release, |a, l, x, y| simulator::release(&a, &l, x, y));
+    {
+        let weak = app.as_weak();
+        app.on_sim_set_plan(move |on| {
+            if let Some(a) = weak.upgrade() {
+                simulator::set_plan(&a, on);
+            }
+        });
+    }
+    {
+        let weak = app.as_weak();
+        app.on_sim_set_screen(move |on| {
+            if let Some(a) = weak.upgrade() {
+                simulator::set_screen(&a, on);
+            }
+        });
+    }
+    app.on_sim_plan_pan(|dx, dy| simulator::plan_pan(dx, dy));
+    app.on_sim_plan_zoom(|st, x, y| simulator::plan_zoom(st, x, y));
     // moniteurs : images du moteur pendant qu'ils sont affichés ; aperçu suivant la sélection
     monitors::start(&app, engine_link::port());
     let sim_timer = slint::Timer::default();
@@ -672,7 +704,10 @@ fn main() -> Result<(), slint::PlatformError> {
             if let Some(app) = weak.upgrade() {
                 simulator::tick(&app);
                 // images des moniteurs : pages avec moniteurs, et visionneuse de la page Médias
-                let shown = (app.get_monitors_open() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer")) || app.get_current_page() == "media";
+                // (et page Simulateur avec son écran vidéo : l'image de la sortie y est projetée)
+                let shown = (app.get_monitors_open() && matches!(app.get_current_page().as_str(), "timeline" | "live" | "sequencer"))
+                    || app.get_current_page() == "media"
+                    || (app.get_current_page() == "simulator" && app.get_sim_screen());
                 monitors::WATCH.store(shown, std::sync::atomic::Ordering::Relaxed);
                 n = n.wrapping_add(1);
                 if n % 3 == 0 && (shown || app.get_current_page() == "media") {

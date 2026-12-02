@@ -27,6 +27,10 @@ pub struct Show {
     /// palettes (favoris) : couleurs enregistrées, reprises par les cues
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub palettes: Vec<Palette>,
+    /// palettes de position des lyres (favoris « Public », « Batteur »…), reprises par les cues
+    /// et la ligne de commande
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub positions: Vec<PositionPalette>,
     /// image de fond du plan de feu (plan de la salle), comme dans ARKLIGHT
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlay: Option<Underlay>,
@@ -939,6 +943,15 @@ pub struct Palette {
     pub tone: CueTone,
 }
 
+/// Palette de position : pan et tilt (0..1 sur la course des lyres) enregistrés sous un nom.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PositionPalette {
+    pub id: String,
+    pub name: String,
+    pub pan: f64,
+    pub tilt: f64,
+}
+
 /// Un canal du mode DMX d'un projecteur de la bibliothèque, imposé par une cue.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct RawChannel {
@@ -1116,6 +1129,7 @@ impl Show {
             fixtures: vec![FixturePatch { id: "par1".into(), name: "PAR face".into(), fixture: "astera.ax9".into(), mode: "4".into(), address: 1, ..Default::default() }],
             groups: Vec::new(),
             palettes: Vec::new(),
+            positions: Vec::new(),
             underlay: None,
             fixture_types: Vec::new(),
             markers: Vec::new(),
@@ -1282,6 +1296,9 @@ impl Show {
                 || self.live.iter().any(|s| s.id == id)
                 || self.scenes.iter().any(|s| s.id == id)
                 || self.patterns.iter().any(|p| p.id == id)
+                || self.groups.iter().any(|g| g.id == id)
+                || self.palettes.iter().any(|p| p.id == id)
+                || self.positions.iter().any(|p| p.id == id)
         };
         (1..).map(|n| format!("{prefix}{n}")).find(|id| !used(id)).unwrap_or_else(|| prefix.to_string())
     }
@@ -1445,6 +1462,20 @@ impl Show {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Identifiants neufs : jamais celui d'un groupe, d'une palette ou d'une position existante.
+    #[test]
+    fn fresh_ids_skip_groups_and_palettes() {
+        let mut show = Show::empty("t");
+        show.palettes.push(Palette { id: "pal1".into(), name: "A".into(), color: [1.0; 3], tone: Default::default() });
+        show.positions.push(PositionPalette { id: "pos1".into(), name: "Public".into(), pan: 0.5, tilt: 0.8 });
+        show.groups.push(FixtureGroup { id: "grp1".into(), name: "Face".into(), fixtures: Vec::new() });
+        assert_eq!(show.fresh_id("pal"), "pal2");
+        assert_eq!(show.fresh_id("pos"), "pos2");
+        assert_eq!(show.fresh_id("grp"), "grp2");
+        let back: Show = serde_json::from_str(&serde_json::to_string(&show).expect("json")).expect("relu");
+        assert_eq!(back.positions, show.positions);
+    }
 
     #[test]
     fn demo_lasts_for_ever() {

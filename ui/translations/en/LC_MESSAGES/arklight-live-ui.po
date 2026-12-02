@@ -2113,3 +2113,15 @@ msgstr "Tempo source, on each click: INT (internal clock) → MIDI (MIDI clock f
 
 msgid "Commande : 1 thru 4 @ 50 · Face @ 80 rouge · tous @ 0 · effacer · enregistrer"
 msgstr "Command: 1 thru 4 @ 50 · Face @ 80 red · all @ 0 · clear · record"
+
+msgid "Positions"
+msgstr "Positions"
+
+msgid "Place les lyres de ce cue sur « {} » (clic droit : supprimer)"
+msgstr "Moves this cue's moving heads to “{}” (right-click: delete)"
+
+msgid "Supprimer la position"
+msgstr "Delete position"
+
+msgid "Enregistre ce point comme palette de position (« Public », « Batteur »…), reprise aussi par la ligne de commande"
+msgstr "Saves this point as a position palette (“Audience”, “Drummer”…), also usable from the command line"

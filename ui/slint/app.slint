@@ -13,7 +13,7 @@ import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
-import { GroupRow, LightingPage, FixtureRow, CueFxView } from "lighting.slint";
+import { GroupRow, LightingPage, FixtureRow, CueFxView, PositionChip } from "lighting.slint";
 import { ProjectsPage, ProjectCard } from "projects.slint";
 import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
@@ -684,6 +684,7 @@ export component AppWindow inherits Window {
     in property <CueFxView> light-cue;
     in property <[color]> light-palette;
     in property <[color]> light-harmonies;
+    in property <[PositionChip]> light-positions;
     callback light-edit(string, string);
     callback light-plan-press(float, float);
     callback light-plan-move(float, float);
@@ -956,6 +957,7 @@ export component AppWindow inherits Window {
                 cue: root.light-cue;
                 palette: root.light-palette;
                 harmonies: root.light-harmonies;
+                positions: root.light-positions;
                 light-edit(w, a) => { root.light-edit(w, a); }
                 dmx-view <=> root.dmx-view;
                 dmx-universes: root.mon-universes;

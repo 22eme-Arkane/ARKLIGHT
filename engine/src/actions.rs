@@ -174,14 +174,14 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
                 Master::Crossfade => live.snap.masters.crossfade = v,
             }
         }
-        Action::SetProgrammer { fixtures, level, color } => {
+        Action::SetProgrammer { fixtures, level, color, position } => {
             let clean = |v: f64| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
             let mut prog = lock(&shared.programmer);
             for id in fixtures.iter().take(4096) {
                 let i = match prog.iter().position(|e| &e.id == id) {
                     Some(i) => i,
                     None => {
-                        prog.push(crate::shared::ProgEntry { id: id.clone(), level: None, color: None });
+                        prog.push(crate::shared::ProgEntry { id: id.clone(), level: None, color: None, position: None });
                         prog.len() - 1
                     }
                 };
@@ -190,6 +190,9 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
                 }
                 if let Some(c) = color {
                     prog[i].color = Some(c.map(clean));
+                }
+                if let Some(p) = position {
+                    prog[i].position = Some(p.map(clean));
                 }
             }
         }
@@ -384,10 +387,10 @@ mod tests {
     #[test]
     fn programmer_overrides_then_clears() {
         let s = Shared::new(120.0);
-        apply(&s, &Action::SetProgrammer { fixtures: vec!["par1".into()], level: Some(0.5), color: None });
-        apply(&s, &Action::SetProgrammer { fixtures: vec!["par1".into()], level: None, color: Some([1.0, 0.0, 0.0]) });
+        apply(&s, &Action::SetProgrammer { fixtures: vec!["par1".into()], level: Some(0.5), color: None, position: None });
+        apply(&s, &Action::SetProgrammer { fixtures: vec!["par1".into()], level: None, color: Some([1.0, 0.0, 0.0]), position: Some([0.25, 2.0]) });
         let prog = lock(&s.programmer).clone();
-        assert_eq!(prog, vec![crate::shared::ProgEntry { id: "par1".into(), level: Some(0.5), color: Some([1.0, 0.0, 0.0]) }]);
+        assert_eq!(prog, vec![crate::shared::ProgEntry { id: "par1".into(), level: Some(0.5), color: Some([1.0, 0.0, 0.0]), position: Some([0.25, 1.0]) }]);
         apply(&s, &Action::ClearProgrammer);
         assert!(lock(&s.programmer).is_empty());
     }

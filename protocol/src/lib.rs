@@ -74,6 +74,9 @@ pub enum Action {
         level: Option<f64>,
         #[serde(default)]
         color: Option<[f64; 3]>,
+        /// position des lyres [pan, tilt] 0..1
+        #[serde(default)]
+        position: Option<[f64; 2]>,
     },
     /// rend tous les projecteurs au show
     ClearProgrammer,

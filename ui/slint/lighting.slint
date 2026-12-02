@@ -5,6 +5,14 @@
 
 import { Theme, ToolButton, Keys } from "theme.slint";
 
+/// Palette de position des lyres (favori).
+export struct PositionChip {
+    id: string,
+    name: string,
+    pan: float,
+    tilt: float,
+}
+
 export struct GroupRow {
     id: string,
     name: string,
@@ -42,6 +50,61 @@ export struct CueFxView {
     /// réactivité audio : « none », « level », « bass », « mid », « high »
     audio: string,
     color: color,
+    /// position fixe des lyres, ou centre du mouvement (0..1)
+    pan: float,
+    tilt: float,
+}
+
+/// Pavé pan / tilt : un clic ou un glissé place le point ; envoyé au relâché.
+component PanTiltPad inherits Rectangle {
+    in property <float> pan;
+    in property <float> tilt;
+    callback changed(float, float);
+    property <bool> dragging;
+    property <float> px;
+    property <float> py;
+    height: 90px;
+    border-radius: 4px;
+    background: Theme.panel-2;
+    border-width: 1px;
+    border-color: Theme.line;
+    // repères : centre de la course
+    Rectangle { x: parent.width / 2; width: 1px; background: Theme.line; }
+    Rectangle { y: parent.height / 2; height: 1px; background: Theme.line; }
+    Rectangle {
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        x: (root.dragging ? root.px : root.pan) * parent.width - 5px;
+        y: (root.dragging ? root.py : root.tilt) * parent.height - 5px;
+        background: Theme.accent;
+    }
+    Text {
+        x: 4px;
+        y: parent.height - self.height - 2px;
+        text: "pan " + Math.round((root.dragging ? root.px : root.pan) * 100) + " · tilt " + Math.round((root.dragging ? root.py : root.tilt) * 100);
+        color: Theme.dim;
+        font-size: Theme.tiny;
+    }
+    TouchArea {
+        mouse-cursor: crosshair;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.dragging = true;
+                root.px = Math.clamp(self.mouse-x / self.width, 0, 1);
+                root.py = Math.clamp(self.mouse-y / self.height, 0, 1);
+            } else if (e.kind == PointerEventKind.up && root.dragging) {
+                root.dragging = false;
+                root.changed(root.px, root.py);
+            }
+        }
+        moved => {
+            if (root.dragging) {
+                root.px = Math.clamp(self.mouse-x / self.width, 0, 1);
+                root.py = Math.clamp(self.mouse-y / self.height, 0, 1);
+            }
+        }
+    }
 }
 
 component Label inherits Text {
@@ -66,6 +129,8 @@ export component LightingPage inherits Rectangle {
     in property <CueFxView> cue;
     in property <[color]> palette;
     in property <[color]> harmonies;
+    /// palettes de position des lyres
+    in property <[PositionChip]> positions;
     callback light-edit(string, string);
     /// moniteur DMX : univers affiché, ses 512 valeurs, le projecteur de chaque canal (−1 : libre,
     /// −2 : plusieurs projecteurs = conflit), et l'alerte de conflits d'adresses du patch
@@ -341,7 +406,12 @@ export component LightingPage inherits Rectangle {
             width: 270px;
             background: Theme.panel;
             Rectangle { x: 0; width: 1px; background: Theme.line; }
-            VerticalLayout {
+            // défilant : une fenêtre basse ne doit pas tasser (et rendre inertes) les boutons
+            Flickable {
+                content-width: self.width;
+                content-height: max(self.height, cue-col.preferred-height);
+            cue-col := VerticalLayout {
+                width: parent.width;
                 padding: 14px;
                 spacing: 7px;
                 alignment: start;
@@ -393,8 +463,31 @@ export component LightingPage inherits Rectangle {
                     Label { text: @tr("Mouvement des lyres"); }
                     HorizontalLayout {
                         spacing: 3px;
-                        for m in [{ key: "none", label: @tr("Aucun") }, { key: "circle", label: @tr("Cercle") }, { key: "eight", label: @tr("Huit") }, { key: "sweep", label: @tr("Balayage") }]:
+                        for m in [{ key: "none", label: @tr("Aucun") }, { key: "position", label: @tr("Fixe") }, { key: "circle", label: @tr("Cercle") }, { key: "eight", label: @tr("Huit") }, { key: "sweep", label: @tr("Balayage") }]:
                             ToolButton { text: m.label; active: root.cue.movement == m.key; clicked => { root.light-edit("movement", m.key); } }
+                    }
+                    // position fixe des lyres, ou centre du cercle / huit / balayage
+                    PanTiltPad {
+                        pan: root.cue.pan;
+                        tilt: root.cue.tilt;
+                        changed(x, y) => { root.light-edit("pos", x + "," + y); }
+                    }
+                    // palettes de position (favoris) : un clic place les lyres ; « + » enregistre le point
+                    HorizontalLayout {
+                        spacing: 3px;
+                        Label { text: @tr("Positions"); }
+                        for pos in root.positions: ToolButton {
+                            text: pos.name;
+                            height: 22px;
+                            tip: @tr("Place les lyres de ce cue sur « {} » (clic droit : supprimer)", pos.name);
+                            clicked => { root.light-edit("pos_apply", pos.id); }
+                            ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: @tr("Supprimer la position"); activated => { root.light-edit("pos_delete", pos.id); } }
+                                }
+                            }
+                        }
+                        ToolButton { text: "+"; height: 22px; tip: @tr("Enregistre ce point comme palette de position (« Public », « Batteur »…), reprise aussi par la ligne de commande"); clicked => { root.light-edit("pos_save", root.cue.pan + "," + root.cue.tilt); } }
                     }
                     Label { text: @tr("Réactivité au son (entrée audio, page Réglages)"); }
                     HorizontalLayout {
@@ -403,6 +496,7 @@ export component LightingPage inherits Rectangle {
                             ToolButton { text: a.label; active: root.cue.audio == a.key; clicked => { root.light-edit("audio", a.key); } }
                     }
                 }
+            }
             }
         }
     }

@@ -274,6 +274,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Ligne de commande lumière façon Blackout (page Lumière, `lighting_view::parse_command`) : « 1 thru 4 @ 50 »,
   groupes et projecteurs par leur nom, couleurs nommées ou `#hex`, « effacer », « enregistrer » (cue à la tête
   de lecture) ; programmeur du moteur (`set_programmer` / `clear_programmer`, appliqué par `dmx.rs` après le show).
+- Palettes de position des lyres (`Show::positions`) : pavé pan / tilt du cue (position fixe ou centre du
+  mouvement) et « + » sur la page Lumière ; par leur nom dans la ligne de commande. Panneau « Cue choisi » défilant.
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

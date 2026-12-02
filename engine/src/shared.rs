@@ -40,6 +40,7 @@ pub struct ProgEntry {
     pub id: String,
     pub level: Option<f64>,
     pub color: Option<[f64; 3]>,
+    pub position: Option<[f64; 2]>,
 }
 
 pub struct Shared {

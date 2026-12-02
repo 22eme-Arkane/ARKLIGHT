@@ -373,6 +373,11 @@ pub fn run(shared: &Arc<Shared>) {
                     l.tone = None;
                     l.mapped = false;
                 }
+                if let Some([pan, tilt]) = e.position {
+                    l.pan = pan;
+                    l.tilt = tilt;
+                    l.moving = true;
+                }
                 if t.blackout {
                     l.level = 0.0;
                 }

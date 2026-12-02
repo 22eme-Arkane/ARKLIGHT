@@ -2,7 +2,7 @@
 
 use crate::engine_link::EngineLink;
 use crate::show_view;
-use crate::{AppWindow, CueFxView, FixtureRow};
+use crate::{AppWindow, CueFxView, FixtureRow, PositionChip};
 use arklight_live_protocol::lighting::{AudioBand, ColorFrom, FixtureDef, Movement, harmonies};
 use arklight_live_protocol::show::{ClipContent, CueEffect, FixturePatch, LightCue, Show};
 use arklight_live_protocol::FixtureView;
@@ -53,7 +53,7 @@ pub fn owners(show: &Show, universe: u16) -> Vec<i32> {
 /// leur niveau et leur couleur par-dessus le show (programmeur), l'effacer ou l'enregistrer en cue.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LightCommand {
-    Set { fixtures: Vec<String>, level: Option<f64>, color: Option<[f64; 3]> },
+    Set { fixtures: Vec<String>, level: Option<f64>, color: Option<[f64; 3]>, position: Option<[f64; 2]> },
     Clear,
     Record,
 }
@@ -77,8 +77,8 @@ const NAMED_COLORS: [(&str, [f64; 3]); 14] = [
 ];
 
 /// Lit une commande : « 1 thru 4 @ 50 », « 1+3 @ plein rouge », « Face @ 80 », « tous @ 0 »,
-/// « 2 > 5 bleu », « effacer », « enregistrer ». Les numéros sont ceux du patch (1 : le premier) ;
-/// un mot est un groupe ou un projecteur (son nom).
+/// « 2 > 5 bleu », « Lyres public », « effacer », « enregistrer ». Les numéros sont ceux du patch
+/// (1 : le premier) ; un mot est un groupe, un projecteur ou une palette de position (son nom).
 pub fn parse_command(text: &str, show: &Show) -> Result<LightCommand, String> {
     let lower = text.trim().to_lowercase();
     match lower.as_str() {
@@ -93,6 +93,7 @@ pub fn parse_command(text: &str, show: &Show) -> Result<LightCommand, String> {
     let mut fixtures: Vec<String> = Vec::new();
     let mut level = None;
     let mut color = None;
+    let mut position = None;
     let mut i = 0;
     let add = |id: &String, list: &mut Vec<String>| {
         if !list.contains(id) {
@@ -158,10 +159,12 @@ pub fn parse_command(text: &str, show: &Show) -> Result<LightCommand, String> {
         // « Lyre 1 » comme pour « Face »)
         let end = (i + 1..=tokens.len()).rev().find(|&j| {
             let name = tokens[i..j].join(" ");
-            show.groups.iter().any(|g| g.name.to_lowercase() == name) || show.fixtures.iter().any(|f| f.name.to_lowercase() == name)
+            show.groups.iter().any(|g| g.name.to_lowercase() == name)
+                || show.fixtures.iter().any(|f| f.name.to_lowercase() == name)
+                || show.positions.iter().any(|p| p.name.to_lowercase() == name)
         });
         let Some(j) = end else {
-            return Err(format!("« {tok} » : ni un groupe, ni un projecteur, ni une couleur"));
+            return Err(format!("« {tok} » : ni un groupe, ni un projecteur, ni une couleur, ni une position"));
         };
         let name = tokens[i..j].join(" ");
         if let Some(g) = show.groups.iter().find(|g| g.name.to_lowercase() == name) {
@@ -170,21 +173,25 @@ pub fn parse_command(text: &str, show: &Show) -> Result<LightCommand, String> {
             }
         } else if let Some(f) = show.fixtures.iter().find(|f| f.name.to_lowercase() == name) {
             add(&f.id, &mut fixtures);
+        } else if let Some(p) = show.positions.iter().find(|p| p.name.to_lowercase() == name) {
+            position = Some([p.pan, p.tilt]);
         }
         i = j;
     }
     if fixtures.is_empty() {
         return Err("aucun projecteur choisi (ex. « 1 thru 4 @ 50 »)".into());
     }
-    if level.is_none() && color.is_none() {
+    if level.is_none() && color.is_none() && position.is_none() {
         level = Some(1.0);
     }
-    Ok(LightCommand::Set { fixtures, level, color })
+    Ok(LightCommand::Set { fixtures, level, color, position })
 }
 
+type ProgRow = (String, Option<f64>, Option<[f64; 3]>, Option<[f64; 2]>);
+
 thread_local! {
-    /// ce que contient le programmeur (pour « enregistrer ») : projecteur → (niveau, couleur)
-    static PROGRAMMER: RefCell<Vec<(String, Option<f64>, Option<[f64; 3]>)>> = const { RefCell::new(Vec::new()) };
+    /// ce que contient le programmeur (pour « enregistrer ») : projecteur → (niveau, couleur, position)
+    static PROGRAMMER: RefCell<Vec<ProgRow>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Exécute une commande de la ligne de commande lumière ; texte de retour pour l'utilisateur.
@@ -198,7 +205,7 @@ pub fn run_command(app: &AppWindow, link: &EngineLink, text: &str) {
             "Programmeur effacé : les projecteurs suivent le show.".into()
         }
         Ok(LightCommand::Record) => record_programmer(app, link, &show),
-        Ok(LightCommand::Set { fixtures, level, color }) => {
+        Ok(LightCommand::Set { fixtures, level, color, position }) => {
             PROGRAMMER.with(|p| {
                 let mut p = p.borrow_mut();
                 for id in &fixtures {
@@ -206,13 +213,14 @@ pub fn run_command(app: &AppWindow, link: &EngineLink, text: &str) {
                         Some(e) => {
                             e.1 = level.or(e.1);
                             e.2 = color.or(e.2);
+                            e.3 = position.or(e.3);
                         }
-                        None => p.push((id.clone(), level, color)),
+                        None => p.push((id.clone(), level, color, position)),
                     }
                 }
             });
             let n = fixtures.len();
-            link.action(arklight_live_protocol::Action::SetProgrammer { fixtures, level, color });
+            link.action(arklight_live_protocol::Action::SetProgrammer { fixtures, level, color, position });
             format!("{n} projecteur(s) réglé(s) par-dessus le show — « effacer » pour les rendre, « enregistrer » pour en faire une cue.")
         }
     };
@@ -231,12 +239,14 @@ fn record_programmer(app: &AppWindow, link: &EngineLink, show: &Show) -> String 
     };
     let level = prog.iter().filter_map(|e| e.1).fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v)))).unwrap_or(1.0);
     let color = prog.iter().find_map(|e| e.2).unwrap_or([1.0, 1.0, 1.0]);
+    let movement = prog.iter().find_map(|e| e.3).map_or(Movement::None, |[pan, tilt]| Movement::Position { pan, tilt });
     let fixtures: Vec<String> = prog.iter().map(|e| e.0.clone()).collect();
     let at = (app.get_playhead() as f64).max(0.0).floor();
     let bar = show.beats_per_bar.max(1) as f64;
     show_view::edit_pub(app, link, |show| {
         let id = show.fresh_id("c");
-        let cue = LightCue { name: String::new(), fixtures, color, intensity: level, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() };
+        let fx = arklight_live_protocol::lighting::CueFx { movement, ..Default::default() };
+        let cue = LightCue { name: String::new(), fixtures, color, intensity: level, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx, tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() };
         if let Some(t) = show.track_mut(&track) {
             t.clips.push(arklight_live_protocol::show::Clip { id, start: at, length: bar, content: ClipContent::Light(cue) });
             t.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
@@ -495,6 +505,8 @@ fn selected_cue(app: &AppWindow, show: &Show) -> Option<LightCue> {
 }
 
 fn refresh_cue(app: &AppWindow, show: &Show) {
+    let positions: Vec<PositionChip> = show.positions.iter().map(|p| PositionChip { id: p.id.as_str().into(), name: p.name.as_str().into(), pan: p.pan as f32, tilt: p.tilt as f32 }).collect();
+    app.set_light_positions(ModelRc::from(Rc::new(VecModel::from(positions))));
     let Some(q) = selected_cue(app, show) else {
         app.set_light_cue(CueFxView::default());
         app.set_light_harmonies(ModelRc::default());
@@ -522,6 +534,11 @@ fn refresh_cue(app: &AppWindow, show: &Show) {
         Movement::Eight { .. } => "eight",
         Movement::Sweep { .. } => "sweep",
     };
+    let (pan, tilt) = match q.fx.movement {
+        Movement::Position { pan, tilt } => (pan, tilt),
+        Movement::Circle { center, .. } | Movement::Eight { center, .. } | Movement::Sweep { center, .. } => (center[0], center[1]),
+        Movement::None => (0.5, 0.5),
+    };
     let spread = format!("{}", q.fx.spread);
     let audio = match q.fx.audio {
         AudioBand::None => "none",
@@ -540,6 +557,8 @@ fn refresh_cue(app: &AppWindow, show: &Show) {
         movement: movement.into(),
         audio: audio.into(),
         color: rgb(q.color, 1.0),
+        pan: pan as f32,
+        tilt: tilt as f32,
     });
     let h: Vec<Color> = harmonies(q.color).into_iter().map(|(_, c)| rgb(c, 1.0)).collect();
     app.set_light_harmonies(ModelRc::from(Rc::new(VecModel::from(h))));
@@ -739,13 +758,40 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
         }
         "movement" => edit_cue(app, link, |q, bar| {
             let beats = 2.0 * bar as f64;
+            // le point choisi (position ou centre) est gardé d'un mouvement à l'autre
+            let at = |d: [f64; 2]| match q.fx.movement {
+                Movement::Position { pan, tilt } => [pan, tilt],
+                Movement::Circle { center, .. } | Movement::Eight { center, .. } | Movement::Sweep { center, .. } => center,
+                Movement::None => d,
+            };
             q.fx.movement = match arg {
-                "circle" => Movement::Circle { center: [0.5, 0.4], size: 0.2, beats },
-                "eight" => Movement::Eight { center: [0.5, 0.4], size: 0.25, beats },
-                "sweep" => Movement::Sweep { center: [0.5, 0.35], size: 0.3, beats },
+                "position" => {
+                    let [pan, tilt] = at([0.5, 0.5]);
+                    Movement::Position { pan, tilt }
+                }
+                "circle" => Movement::Circle { center: at([0.5, 0.4]), size: 0.2, beats },
+                "eight" => Movement::Eight { center: at([0.5, 0.4]), size: 0.25, beats },
+                "sweep" => Movement::Sweep { center: at([0.5, 0.35]), size: 0.3, beats },
                 _ => Movement::None,
             };
         }),
+        // pavé pan / tilt (« x,y ») ou palette de position : position fixe, ou centre du mouvement
+        "pos" | "pos_apply" => {
+            let point = if what == "pos" {
+                let v: Vec<f64> = arg.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).filter(|x| x.is_finite()).collect();
+                (v.len() == 2).then(|| [v[0].clamp(0.0, 1.0), v[1].clamp(0.0, 1.0)])
+            } else {
+                show_view::current().and_then(|s| s.positions.iter().find(|p| p.id == arg).map(|p| [p.pan, p.tilt]))
+            };
+            if let Some([pan, tilt]) = point {
+                edit_cue(app, link, |q, _| match &mut q.fx.movement {
+                    Movement::Circle { center, .. } | Movement::Eight { center, .. } | Movement::Sweep { center, .. } => *center = [pan, tilt],
+                    m => *m = Movement::Position { pan, tilt },
+                });
+            }
+        }
+        "pos_save" => crate::ask_name(app, "new_position", arg, &"Nom de la position (ex. Public)".into(), "Position"),
+        "pos_delete" => show_view::edit_pub(app, link, |show| show.positions.retain(|p| p.id != arg)),
         "audio" => edit_cue(app, link, |q, _| {
             q.fx.audio = match arg {
                 "level" => AudioBand::Level,
@@ -833,12 +879,14 @@ mod tests {
         let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
         show.groups.push(arklight_live_protocol::show::FixtureGroup { id: "g".into(), name: "Face".into(), fixtures: vec![show.fixtures[0].id.clone()] });
         let ids = |r: std::ops::RangeInclusive<usize>| r.map(|i| show.fixtures[i - 1].id.clone()).collect::<Vec<_>>();
-        assert_eq!(parse_command("1 thru 3 @ 50", &show), Ok(LightCommand::Set { fixtures: ids(1..=3), level: Some(0.5), color: None }));
-        assert_eq!(parse_command("2>4@plein rouge", &show), Ok(LightCommand::Set { fixtures: ids(2..=4), level: Some(1.0), color: Some([1.0, 0.0, 0.0]) }));
-        assert_eq!(parse_command("1+5 bleu", &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[0].id.clone(), show.fixtures[4].id.clone()], level: None, color: Some([0.0, 0.0, 1.0]) }));
-        assert_eq!(parse_command("Face @ 80", &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[0].id.clone()], level: Some(0.8), color: None }));
+        assert_eq!(parse_command("1 thru 3 @ 50", &show), Ok(LightCommand::Set { fixtures: ids(1..=3), level: Some(0.5), color: None, position: None }));
+        assert_eq!(parse_command("2>4@plein rouge", &show), Ok(LightCommand::Set { fixtures: ids(2..=4), level: Some(1.0), color: Some([1.0, 0.0, 0.0]), position: None }));
+        assert_eq!(parse_command("1+5 bleu", &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[0].id.clone(), show.fixtures[4].id.clone()], level: None, color: Some([0.0, 0.0, 1.0]), position: None }));
+        assert_eq!(parse_command("Face @ 80", &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[0].id.clone()], level: Some(0.8), color: None, position: None }));
         let name = show.fixtures[1].name.clone();
-        assert_eq!(parse_command(&format!("{name} #ff8000"), &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[1].id.clone()], level: None, color: Some([1.0, 128.0 / 255.0, 0.0]) }));
+        assert_eq!(parse_command(&format!("{name} #ff8000"), &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[1].id.clone()], level: None, color: Some([1.0, 128.0 / 255.0, 0.0]), position: None }));
+        show.positions.push(arklight_live_protocol::show::PositionPalette { id: "p".into(), name: "Public".into(), pan: 0.5, tilt: 0.8 });
+        assert_eq!(parse_command("Face public", &show), Ok(LightCommand::Set { fixtures: vec![show.fixtures[0].id.clone()], level: None, color: None, position: Some([0.5, 0.8]) }));
         assert_eq!(parse_command("effacer", &show), Ok(LightCommand::Clear));
         assert_eq!(parse_command("Enregistrer", &show), Ok(LightCommand::Record));
         assert!(parse_command("99 @ 50", &show).unwrap_err().contains("n° 99"));

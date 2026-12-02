@@ -1704,6 +1704,14 @@ pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &
                 g.name = name;
             }
         }
+        // palette de position des lyres : « pan,tilt » enregistré sous ce nom
+        "new_position" => {
+            let v: Vec<f64> = arg.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).filter(|x| x.is_finite()).collect();
+            if v.len() == 2 {
+                let id = show.fresh_id("pos");
+                show.positions.push(arklight_live_protocol::show::PositionPalette { id, name, pan: v[0].clamp(0.0, 1.0), tilt: v[1].clamp(0.0, 1.0) });
+            }
+        }
         // patch en série : « nombre écart » copies du projecteur choisi, à la suite
         "series" => crate::lighting_view::patch_series(show, arg, &name),
         "track" => {

@@ -55,6 +55,9 @@ pub struct Settings {
     pub sim_left: bool,
     #[serde(default)]
     pub sim_panels: crate::sim_panels::Prefs,
+    /// page Simulateur : inspecteur ouvert
+    #[serde(default = "yes")]
+    pub sim_right: bool,
 }
 
 fn left_width() -> f32 {

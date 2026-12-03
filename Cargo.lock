@@ -317,6 +317,7 @@ dependencies = [
  "arklight-core",
  "arklight-live-media",
  "arklight-live-protocol",
+ "arklight-net",
  "arklight-onboard",
  "arklight-plot",
  "arklight-render",

@@ -542,6 +542,106 @@ pub fn floor_point(app: &AppWindow, x: f32, y: f32) -> Option<[f64; 3]> {
     })
 }
 
+/// Angles d'Euler (XYZ) qui tournent un projecteur placé en `from` vers `to` (faisceau selon +Z),
+/// comme `actions::look_at` d'ARKLIGHT.
+pub fn look_at(from: [f64; 3], to: Vec3) -> [f64; 3] {
+    let r3 = |v: f64| (v * 1000.0).round() / 1000.0;
+    let up = [0.0, 1.0, 0.0];
+    let cross = |a: [f64; 3], b: [f64; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let norm = |a: [f64; 3]| {
+        let l = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+        if l > 0.0 { [a[0] / l, a[1] / l, a[2] / l] } else { a }
+    };
+    let len2 = |a: [f64; 3]| a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+    let mut z = [to.x as f64 - from[0], to.y as f64 - from[1], to.z as f64 - from[2]];
+    if len2(z) == 0.0 {
+        z[2] = 1.0;
+    }
+    z = norm(z);
+    let mut x = cross(up, z);
+    if len2(x) == 0.0 {
+        z[2] += 0.0001;
+        z = norm(z);
+        x = cross(up, z);
+    }
+    let x = norm(x);
+    let y = cross(z, x);
+    let (m11, m12, m13) = (x[0], y[0], z[0]);
+    let (m22, m23) = (y[1], z[1]);
+    let (m32, m33) = (y[2], z[2]);
+    let ry = m13.clamp(-1.0, 1.0).asin();
+    let (rx, rz) = if m13.abs() < 0.9999999 { ((-m23).atan2(m33), (-m12).atan2(m11)) } else { (m32.atan2(m22), 0.0) };
+    [r3(rx), r3(ry), r3(rz)]
+}
+
+/// « Viser » : les projecteurs choisis tournés vers le premier personnage de la scène, sinon le
+/// milieu de la scène (à hauteur d'homme).
+pub fn aim_edit() -> Option<arklight_core::document::Edit> {
+    use arklight_core::document::{Changes, Edit};
+    SIM.with_borrow(|sim| {
+        let point = sim.scene.aims.iter().find(|a| a.person).or(sim.scene.aims.first()).map_or(Vec3::new(0.0, 1.6, 0.5), |a| a.point);
+        let items: Vec<(String, Changes)> = sim
+            .project
+            .fixtures
+            .iter()
+            .filter(|f| sim.selection.contains(&f.id))
+            .map(|f| (f.id.clone(), Changes { rotation: Some(look_at(f.position, point)), ..Changes::default() }))
+            .collect();
+        (!items.is_empty()).then_some(Edit::UpdateFixtures(items))
+    })
+}
+
+/// « Poser au sol » : le bas de chaque élément choisi sur le sol (`drop_to_floor` d'ARKLIGHT).
+pub fn drop_edit() -> Option<arklight_core::document::Edit> {
+    use arklight_core::document::{Changes, Edit};
+    SIM.with_borrow(|sim| {
+        let mut edits = Vec::new();
+        for id in &sim.selection {
+            if let Some(f) = sim.project.fixtures.iter().find(|f| &f.id == id) {
+                let Some(pick) = sim.scene.picks.iter().find(|p| p.id == *id) else { continue };
+                let y = ((f.position[1] - pick.lo.y as f64) * 1000.0).round() / 1000.0;
+                edits.push(Edit::UpdateFixture { id: id.clone(), changes: Changes::moved([f.position[0], y, f.position[2]], None) });
+            } else if let Some(o) = sim.project.objects.iter().find(|o| &o.id == id) {
+                edits.push(Edit::UpdateObject { id: id.clone(), changes: Changes::moved([o.position[0], 0.0, o.position[2]], None) });
+            }
+        }
+        (!edits.is_empty()).then_some(Edit::Batch(edits))
+    })
+}
+
+/// « Cadrer » : la vue 3D centrée sur la sélection (la caméra garde son orientation).
+pub fn frame_selection() -> bool {
+    SIM.with_borrow_mut(|sim| {
+        let picks: Vec<_> = sim.scene.picks.iter().filter(|p| sim.selection.contains(&p.id)).collect();
+        let Some(first) = picks.first() else { return false };
+        let (mut lo, mut hi) = (first.lo, first.hi);
+        for p in &picks {
+            lo = lo.min(p.lo);
+            hi = hi.max(p.hi);
+        }
+        let size = (hi - lo).length().max(0.5);
+        sim.camera.target = (lo + hi) / 2.0;
+        sim.camera.distance = size * 1.8 + 0.6;
+        sim.dirty = true;
+        true
+    })
+}
+
+/// Le projet ARKLIGHT de la scène, tel que le simulateur le montre.
+pub fn project() -> Project {
+    SIM.with_borrow(|sim| sim.project.clone())
+}
+
+/// État calculé d'un projecteur de la bibliothèque (entrée active, signal, lampe).
+pub fn runtime(id: &str) -> Option<arklight_core::engine::Runtime> {
+    SIM.with_borrow(|sim| sim.lights.runtime(id).cloned())
+}
+
+/// Univers dont le moteur envoie des trames.
+pub fn live_universes() -> Vec<u32> {
+    FRAMES.lock().map(|g| g.iter().map(|f| f.universe as u32).collect()).unwrap_or_default()
+}
+
 /// Texte de la sélection (barre de la page).
 fn selection_text(app: &AppWindow) {
     let text = SIM.with_borrow(|sim| {
@@ -773,6 +873,10 @@ pub fn zoom(steps: f32) {
 }
 
 pub fn preset(name: &str) {
+    if name == "frame" {
+        frame_selection();
+        return;
+    }
     SIM.with_borrow_mut(|sim| {
         sim.camera = camera(name);
         sim.dirty = true;

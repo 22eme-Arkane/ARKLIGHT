@@ -7,6 +7,7 @@
 
 import { Theme, ToolButton } from "theme.slint";
 import { SimLeft, SimLeftPanel } from "sim_left.slint";
+import { SimInspectorPanel } from "sim_inspector.slint";
 
 export component SimulatorPage inherits Rectangle {
     in property <image> view;
@@ -41,25 +42,44 @@ export component SimulatorPage inherits Rectangle {
     /// panneau de gauche (bibliothèque et liste Scène) ouvert
     in property <bool> left-open: true;
     callback set-left(bool);
+    /// inspecteur (à droite) ouvert
+    in property <bool> right-open: true;
+    callback set-right(bool);
     background: Theme.bg;
 
     HorizontalLayout {
     if root.left-open: SimLeftPanel { width: 310px; }
     if root.left-open: Rectangle { width: 1px; background: Theme.line; }
     VerticalLayout {
-        HorizontalLayout {
+        // barre d'outils : défile de côté quand la place manque (fenêtre étroite, panneaux ouverts)
+        bar := Flickable {
+        height: 44px;
+        content-width: tools.width;
+        tools := HorizontalLayout {
+            width: max(bar.width, self.preferred-width);
+            height: 44px;
             padding: 8px;
             spacing: 6px;
-            height: 44px;
             ToolButton { text: @tr("Bibliothèque"); active: root.left-open; tip: @tr("Bibliothèque d'ARKLIGHT (projecteurs, pieds, grip, décor) et liste de la scène"); clicked => { root.set-left(!root.left-open); } }
             Rectangle { width: 6px; }
             ToolButton { text: "3D"; active: !root.plan; tip: @tr("Vue 3D de la scène"); clicked => { root.set-plan(false); } }
             ToolButton { text: @tr("Plan 2D"); active: root.plan; tip: @tr("Plan de feu vu de dessus (celui d'ARKLIGHT) : choisir et déplacer les projecteurs au sol"); clicked => { root.set-plan(true); } }
             Rectangle { width: 8px; }
-            if !root.plan: ToolButton { tip: @tr("Vue en perspective"); text: @tr("Perspective"); clicked => { root.preset("persp"); } }
-            if !root.plan: ToolButton { tip: @tr("Vue de face, depuis le public"); text: @tr("Face"); clicked => { root.preset("front"); } }
-            if !root.plan: ToolButton { tip: @tr("Vue de dessus"); text: @tr("Dessus"); clicked => { root.preset("top"); } }
-            if !root.plan: ToolButton { tip: @tr("Vue de côté"); text: @tr("Côté"); clicked => { root.preset("side"); } }
+            if !root.plan: ToolButton {
+                text: @tr("Vue…");
+                tip: @tr("Perspective, face, dessus, côté ; cadrer la sélection");
+                clicked => { view-menu.show({ x: 0, y: self.height }); }
+                view-menu := ContextMenuArea {
+                    Menu {
+                        MenuItem { title: @tr("Perspective"); activated => { root.preset("persp"); } }
+                        MenuItem { title: @tr("Face (depuis le public)"); activated => { root.preset("front"); } }
+                        MenuItem { title: @tr("Dessus"); activated => { root.preset("top"); } }
+                        MenuItem { title: @tr("Côté"); activated => { root.preset("side"); } }
+                        MenuSeparator {}
+                        MenuItem { title: @tr("Cadrer la sélection"); activated => { root.preset("frame"); } }
+                    }
+                }
+            }
             Rectangle { width: 8px; }
             if root.plan: ToolButton {
                 text: @tr("Fond de plan…");
@@ -119,8 +139,8 @@ export component SimulatorPage inherits Rectangle {
                     }
                 }
             }
+            ToolButton { text: @tr("Inspecteur"); active: root.right-open; tip: @tr("Réglages de l'élément choisi : patch, position, support, accessoires, état simulé (l'inspecteur d'ARKLIGHT)"); clicked => { root.set-right(!root.right-open); } }
             ToolButton { text: @tr("Écran vidéo"); active: root.screen; tip: @tr("Projette l'image de la sortie vidéo sur un écran au lointain de la scène"); clicked => { root.set-screen(!root.screen); } }
-            if root.selection != "": Text { text: @tr("Choisi : {}", root.selection); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; overflow: elide; min-width: 0; max-width: 260px; horizontal-stretch: 1; }
             Text {
                 min-width: 0;
                 horizontal-stretch: 1;
@@ -131,6 +151,7 @@ export component SimulatorPage inherits Rectangle {
                 font-size: Theme.small;
                 text: @tr("{} projecteurs · DMX envoyé par le moteur · {}", root.fixtures, root.gpu);
             }
+        }
         }
         area := Rectangle {
             background: Theme.output-bg;
@@ -197,6 +218,8 @@ export component SimulatorPage inherits Rectangle {
             }
         }
     }
+    if root.right-open: Rectangle { width: 1px; background: Theme.line; }
+    if root.right-open: SimInspectorPanel { width: 330px; }
     }
     // élément de la bibliothèque en cours de glisser
     if SimLeft.drag-label != "": Rectangle {

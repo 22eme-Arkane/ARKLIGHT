@@ -1,0 +1,416 @@
+// Inspecteur de la page Simulateur, repris d'ARKLIGHT (inspector.slint) : réglages de l'élément
+// choisi ; libellé à gauche, réglage à droite ; sections titrées. Les champs viennent de
+// ui/src/sim_inspector.rs.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Icon, ToolButton, Keys } from "theme.slint";
+
+/// Un champ de l'inspecteur (genre : « head », « head-title », « sub », « header », « info »,
+/// « mono », « warn », « link », « number », « xyz », « slider », « combo », « toggle », « action »,
+/// « buttons », « item », « color »).
+export struct SimField {
+    key: string,
+    label: string,
+    kind: string,
+    text: string,
+    value: float,
+    min: float,
+    max: float,
+    step: float,
+    options: [string],
+    keys: [string],
+    index: int,
+    on: bool,
+    tip: string,
+    swatch: color,
+}
+
+export global SimInsp {
+    in property <[SimField]> fields;
+    in property <string> title;
+    callback field-text(string, string);
+    callback field-value(string, float);
+    callback field-index(string, int);
+    callback field-toggle(string, bool);
+    callback field-button(string);
+    callback select-row(string, bool);
+}
+
+/// Libellé d'une ligne (colonne de gauche).
+component RowLabel inherits Text {
+    width: 96px;
+    color: Theme.muted;
+    font-size: Theme.small;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+/// Champ de saisie validé par Entrée ou en quittant le champ.
+component FieldEdit inherits Rectangle {
+    in property <string> text;
+    in property <bool> mono;
+    callback accepted(string);
+    property <bool> dirty;
+    height: 26px;
+    min-width: 30px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.teal : Theme.line-bright;
+    background: Theme.panel;
+    input := TextInput {
+        x: 6px;
+        width: parent.width - 12px;
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.small;
+        font-family: root.mono ? Theme.mono : Theme.ui-font;
+        vertical-alignment: center;
+        single-line: true;
+        edited => { root.dirty = true; }
+        accepted => {
+            root.dirty = false;
+            root.accepted(self.text);
+        }
+        changed has-focus => {
+            Keys.typing = self.has-focus;
+            if (!self.has-focus && root.dirty) {
+                root.dirty = false;
+                root.accepted(self.text);
+            }
+        }
+    }
+}
+
+/// Liste de choix : le choix actuel, un menu au clic.
+component Choice inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index;
+    callback selected(int);
+    min-width: 60px;
+    height: 26px;
+    border-radius: 4px;
+    background: choice-touch.has-hover ? Theme.panel-3 : Theme.panel-2;
+    border-width: 1px;
+    border-color: choice-touch.has-hover ? Theme.muted : Theme.line-bright;
+    choice-menu := ContextMenuArea {
+        enabled: false;
+        Menu {
+            for o[i] in root.model: MenuItem {
+                title: (i == root.current-index ? "• " : "   ") + o;
+                activated => { root.selected(i); }
+            }
+        }
+    }
+    choice-touch := TouchArea {
+        clicked => { choice-menu.show({ x: 0, y: root.height + 2px }); }
+    }
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 6px;
+        spacing: 4px;
+        Text {
+            text: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "—";
+            color: Theme.text;
+            font-size: Theme.small;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { width: 12px; height: 12px; name: "chevron-down"; tint: Theme.muted; }
+        }
+    }
+}
+
+/// Case à cocher.
+component Check inherits Rectangle {
+    in property <bool> checked;
+    callback toggled(bool);
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: root.checked ? Theme.accent : Theme.panel-3;
+    border-width: 1px;
+    border-color: root.checked ? Theme.accent : Theme.line-bright;
+    Rectangle {
+        x: root.checked ? parent.width - self.width - 3px : 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: root.checked ? Theme.on-accent : Theme.muted;
+    }
+    TouchArea {
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+/// Curseur fin : la valeur suit la souris, la modification part au relâché (une étape d'annulation).
+component ThinSlider inherits Rectangle {
+    in property <float> minimum;
+    in property <float> maximum: 1;
+    in property <float> step;
+    in property <float> value;
+    callback changed(float);
+    property <float> dragged;
+    property <float> shown: touch.pressed ? self.dragged : root.value;
+    height: 20px;
+    function at(x: length) -> float {
+        let v = root.minimum + clamp(x / self.width, 0, 1) * (root.maximum - root.minimum);
+        return root.step > 0 ? round(v / root.step) * root.step : v;
+    }
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.panel-3;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp((root.shown - root.minimum) / max(0.0001, root.maximum - root.minimum), 0, 1);
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) * clamp((root.shown - root.minimum) / max(0.0001, root.maximum - root.minimum), 0, 1);
+        y: (parent.height - self.height) / 2;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: Theme.text;
+    }
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.dragged = root.at(self.mouse-x);
+            }
+            if (e.kind == PointerEventKind.up) {
+                root.changed(root.dragged);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.dragged = root.at(self.mouse-x);
+            }
+        }
+    }
+}
+
+/// Une ligne de réglage.
+component FieldLine inherits VerticalLayout {
+    in property <SimField> field;
+    // en-tête : nom modifiable, dupliquer, supprimer (et grouper, sélection multiple)
+    if field.kind == "head" || field.kind == "head-title": HorizontalLayout {
+        spacing: 6px;
+        if field.kind == "head": FieldEdit {
+            horizontal-stretch: 1;
+            text: field.text;
+            accepted(t) => { SimInsp.field-text("name", t); }
+        }
+        if field.kind == "head-title": Text {
+            horizontal-stretch: 1;
+            text: field.text;
+            color: Theme.text;
+            font-size: Theme.font;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        for k[i] in field.keys: ToolButton {
+            text: k == "dup" ? @tr("Dupliquer") : k == "del" ? @tr("Supprimer") : @tr("Grouper");
+            tip: field.options[i];
+            height: 26px;
+            clicked => { SimInsp.field-button(k); }
+        }
+    }
+    // titre de section
+    if field.kind == "header": VerticalLayout {
+        padding-top: 8px;
+        spacing: 4px;
+        Rectangle { height: 1px; background: Theme.line; }
+        Text { text: field.label; color: Theme.accent; font-size: Theme.tiny; font-weight: 700; letter-spacing: 0.9px; }
+    }
+    if field.kind == "sub" || field.kind == "info": Text {
+        text: field.text;
+        color: Theme.muted;
+        font-size: Theme.small;
+        wrap: word-wrap;
+    }
+    if field.kind == "mono": Text {
+        text: field.text;
+        color: Theme.muted;
+        font-family: Theme.mono;
+        font-size: Theme.tiny;
+        wrap: word-wrap;
+    }
+    if field.kind == "warn": Text {
+        text: field.text;
+        color: Theme.accent-2;
+        font-size: Theme.small;
+        wrap: word-wrap;
+    }
+    if field.kind == "link": Text {
+        text: field.label + " : " + field.text;
+        color: Theme.dim;
+        font-size: Theme.tiny;
+        wrap: word-wrap;
+    }
+    if field.kind == "number": HorizontalLayout {
+        spacing: 6px;
+        RowLabel { text: field.label; }
+        FieldEdit {
+            horizontal-stretch: 1;
+            mono: true;
+            text: field.text;
+            accepted(t) => { SimInsp.field-text(field.key, t); }
+        }
+    }
+    if field.kind == "xyz": HorizontalLayout {
+        spacing: 4px;
+        RowLabel { text: field.label; }
+        for i in 3: FieldEdit {
+            horizontal-stretch: 1;
+            mono: true;
+            text: field.options[i];
+            accepted(t) => { SimInsp.field-text(field.key + "." + i, t); }
+        }
+    }
+    if field.kind == "slider": HorizontalLayout {
+        spacing: 6px;
+        RowLabel { text: field.label; }
+        ThinSlider {
+            horizontal-stretch: 1;
+            minimum: field.min;
+            maximum: field.max;
+            step: field.step;
+            value: field.value;
+            changed(v) => { SimInsp.field-value(field.key, v); }
+        }
+        Text {
+            min-width: 46px;
+            text: field.text;
+            color: Theme.muted;
+            font-family: Theme.mono;
+            font-size: Theme.tiny;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    if field.kind == "combo": HorizontalLayout {
+        spacing: 6px;
+        RowLabel { text: field.label; }
+        Choice {
+            horizontal-stretch: 1;
+            model: field.options;
+            current-index: field.index;
+            selected(i) => { SimInsp.field-index(field.key, i); }
+        }
+    }
+    if field.kind == "toggle": HorizontalLayout {
+        spacing: 6px;
+        RowLabel { text: field.label; }
+        VerticalLayout {
+            alignment: center;
+            Check {
+                checked: field.on;
+                toggled(on) => { SimInsp.field-toggle(field.key, on); }
+            }
+        }
+        Rectangle { }
+    }
+    // libellé à gauche, un bouton à droite (CRMX)
+    if field.kind == "action": HorizontalLayout {
+        spacing: 6px;
+        RowLabel { text: field.label; }
+        ToolButton {
+            horizontal-stretch: 1;
+            height: 26px;
+            text: field.text;
+            clicked => { SimInsp.field-button(field.key); }
+        }
+    }
+    // rangée de boutons : modes CCT / HSI / RVB, Viser, Poser au sol…
+    if field.kind == "buttons": HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        for label[i] in field.options: Rectangle {
+            property <bool> active: i == field.index;
+            property <bool> primary: field.on && i == 0;
+            height: 26px;
+            width: btn-label.preferred-width + 18px;
+            border-radius: Theme.radius;
+            background: self.primary ? Theme.accent : btn-touch.has-hover ? Theme.panel-3 : Theme.panel-2;
+            border-width: 1px;
+            border-color: self.primary || self.active ? Theme.accent : Theme.line-bright;
+            btn-touch := TouchArea {
+                clicked => { SimInsp.field-button(field.keys[i]); }
+            }
+            btn-label := Text {
+                text: label;
+                color: parent.primary ? Theme.on-accent : parent.active ? Theme.accent : Theme.text;
+                font-size: Theme.small;
+                font-weight: parent.primary ? 600 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    // un projecteur de la sélection multiple : un clic n'affiche que lui
+    if field.kind == "item": Rectangle {
+        height: 26px;
+        border-radius: 4px;
+        background: item-touch.has-hover ? Theme.panel-3 : transparent;
+        item-touch := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    if (e.modifiers.control) {
+                        SimInsp.select-row(field.key, true);
+                    } else {
+                        SimInsp.field-button("select:" + field.key);
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: field.label; color: Theme.text; font-size: Theme.small; vertical-alignment: center; overflow: elide; }
+            Text { text: field.text; color: field.on ? Theme.accent-2 : Theme.muted; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; }
+        }
+    }
+    // couleur du décor : pastille et code « #rrggbb »
+    if field.kind == "color": HorizontalLayout {
+        spacing: 6px;
+        RowLabel { text: field.label; }
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 22px; height: 22px; border-radius: 4px; background: field.swatch; border-width: 1px; border-color: Theme.line-bright; }
+        }
+        FieldEdit {
+            horizontal-stretch: 1;
+            mono: true;
+            text: field.text;
+            accepted(t) => { SimInsp.field-text(field.key, t); }
+        }
+    }
+}
+
+export component SimInspectorPanel inherits Rectangle {
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        Text { text: @tr("INSPECTEUR"); color: Theme.accent; font-size: Theme.small; font-weight: 700; letter-spacing: 1px; }
+        insp-scroll := ScrollView {
+            vertical-stretch: 1;
+            // une marge : les textes sur plusieurs lignes sont parfois mesurés trop courts
+            content-height: max(self.visible-height, insp-body.preferred-height + 120px);
+            insp-body := VerticalLayout {
+                width: insp-scroll.visible-width - 10px;
+                spacing: 7px;
+                alignment: start;
+                for f in SimInsp.fields: FieldLine { field: f; }
+            }
+        }
+    }
+}

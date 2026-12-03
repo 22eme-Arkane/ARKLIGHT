@@ -508,6 +508,10 @@ pub fn refresh(app: &AppWindow) {
         g.set_scene_sort(st.prefs.scene_sort as i32);
         g.set_selected_count(selection.len() as i32);
     });
+    // l'inspecteur suit la sélection et le show
+    if app.get_sim_right() {
+        crate::sim_inspector::refresh(app);
+    }
 }
 
 /// Bibliothèque : « tab », « sort », « fold », « search ».

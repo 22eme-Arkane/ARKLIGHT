@@ -30,6 +30,7 @@ mod shortcuts;
 mod setlist;
 mod settings;
 mod show_view;
+mod sim_inspector;
 mod sim_panels;
 mod simulator;
 mod stage;
@@ -730,6 +731,56 @@ fn main() -> Result<(), slint::PlatformError> {
     // simulateur : bibliothèque et liste Scène d'ARKLIGHT (panneau de gauche)
     sim_panels::init(&app, settings.borrow().sim_panels.clone());
     app.set_sim_left(settings.borrow().sim_left);
+    app.set_sim_right(settings.borrow().sim_right);
+    {
+        let settings = settings.clone();
+        let weak = app.as_weak();
+        app.on_sim_set_right(move |on| {
+            if let Some(a) = weak.upgrade() {
+                a.set_sim_right(on);
+                sim_inspector::refresh(&a);
+            }
+            let mut s = settings.borrow_mut();
+            s.sim_right = on;
+            s.save();
+        });
+    }
+    // simulateur : inspecteur d'ARKLIGHT
+    {
+        let g = app.global::<SimInsp>();
+        let (l1, l2, l3, l4, l5) = (link.clone(), link.clone(), link.clone(), link.clone(), link.clone());
+        let (w1, w2, w3, w4, w5, w6) = (app.as_weak(), app.as_weak(), app.as_weak(), app.as_weak(), app.as_weak(), app.as_weak());
+        g.on_field_text(move |k, t| {
+            if let Some(a) = w1.upgrade() {
+                sim_inspector::field_text(&a, &l1, &k, &t);
+            }
+        });
+        g.on_field_value(move |k, v| {
+            if let Some(a) = w2.upgrade() {
+                sim_inspector::field_value(&a, &l2, &k, v);
+            }
+        });
+        g.on_field_index(move |k, i| {
+            if let Some(a) = w3.upgrade() {
+                sim_inspector::field_index(&a, &l3, &k, i.max(0) as usize);
+            }
+        });
+        g.on_field_toggle(move |k, on| {
+            if let Some(a) = w4.upgrade() {
+                sim_inspector::field_toggle(&a, &l4, &k, on);
+            }
+        });
+        g.on_field_button(move |k| {
+            if let Some(a) = w5.upgrade() {
+                sim_inspector::field_button(&a, &l5, &k);
+            }
+        });
+        g.on_select_row(move |id, add| {
+            if let Some(a) = w6.upgrade() {
+                sim_panels::select_row(&a, &id, add);
+            }
+        });
+    }
     {
         let settings = settings.clone();
         let weak = app.as_weak();
@@ -908,7 +959,7 @@ fn main() -> Result<(), slint::PlatformError> {
             if let Some(app) = weak.upgrade() {
                 simulator::tick(&app);
                 // liste Scène : pastilles de couleur et show modifié ailleurs, 2 fois par seconde
-                if app.get_current_page() == "simulator" && app.get_sim_left() && n % 15 == 0 {
+                if app.get_current_page() == "simulator" && n % 15 == 0 {
                     sim_panels::refresh(&app);
                 }
                 // moniteur DMX de la page Lumière : trames du moteur, 10 fois par seconde

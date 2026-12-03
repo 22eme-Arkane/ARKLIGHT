@@ -30,6 +30,7 @@ mod setlist;
 mod settings;
 mod show_view;
 mod simulator;
+mod stage;
 mod updates;
 
 use arklight_live_protocol::{Action, ClockSource};

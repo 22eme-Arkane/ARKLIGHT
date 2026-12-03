@@ -31,8 +31,13 @@ pub struct Show {
     /// et la ligne de commande
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub positions: Vec<PositionPalette>,
-    /// objets de scène (praticables, colonnes, pieds de micro, musiciens…) : décor du simulateur
-    /// 3D et du plan de feu, comme les objets d'ARKLIGHT
+    /// scène du simulateur : un projet ARKLIGHT (placement 3D et réglages physiques des
+    /// projecteurs de la bibliothèque, objets, grip, ambiance, plan 2D), voir `ui/src/stage.rs` ;
+    /// absente : construite depuis le patch
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<serde_json::Value>,
+    /// objets de scène des shows d'avant la scène ARKLIGHT (repris dans `stage` à la première
+    /// modification)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stage_objects: Vec<StageObject>,
     /// macros : suites de commandes déclenchées d'un bouton (Console, MIDI, OSC)
@@ -1195,6 +1200,7 @@ impl Show {
             positions: Vec::new(),
             macros: Vec::new(),
             stage_objects: Vec::new(),
+            stage: None,
             underlay: None,
             fixture_types: Vec::new(),
             markers: Vec::new(),
@@ -1365,6 +1371,7 @@ impl Show {
         self.palettes = src.palettes.clone();
         self.positions = src.positions.clone();
         self.stage_objects = src.stage_objects.clone();
+        self.stage = src.stage.clone();
         self.macros = src.macros.clone();
         self.underlay = src.underlay.clone();
         self.midi_map = src.midi_map.clone();

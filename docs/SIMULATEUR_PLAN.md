@@ -34,7 +34,7 @@ adapté à ArkLight, au thème PANDORA et à la navigation d'ArkLight.
 
 | Lot | Contenu (ARKLIGHT PC) | État |
 |---|---|---|
-| S1 | Scène ARKLIGHT dans le show (`Show::stage`, `Document`), patch synchronisé, migration | ⏳ |
+| S1 | Scène ARKLIGHT dans le show (`Show::stage`, `Document`), patch synchronisé, migration (`ui/src/stage.rs`) | ✅ |
 | S2 | Bibliothèque complète (Lumières par marque / type / puissance, Pieds, Grip, Décor), recherche, glisser dans la vue ; liste Scène (groupes, projecteurs, objets, recherche, tri) | ⏳ |
 | S3 | Inspecteur du simulateur : nom, dupliquer, supprimer, face avant, position et support, hauteur, accessoires, zoom, gélatines (nuancier), état simulé, patch | ⏳ |
 | S4 | Vue 3D : poignées déplacer / pivoter, aimant 10 cm / 5°, cadrer, vues, voir par la caméra, surbrillance, affichage (faisceaux, halo, noms, adresses, Fix, grille, i/s), ambiance (sol, cyclo, clip, brume, exposition), plein écran | ⏳ |

@@ -1,0 +1,92 @@
+// Fenêtre « Nouveautés » (comme celle d'ARKLIGHT) : les changements de chaque version, la plus
+// récente en tête ; « Ne plus afficher jusqu'à la prochaine version ».
+
+import { Theme, ToolButton } from "theme.slint";
+
+export struct NewsLine {
+    /// « lead » (chapeau), « p » (paragraphe) ou « li » (puce)
+    kind: string,
+    text: string,
+}
+
+export struct NewsEntry {
+    version: string,
+    date: string,
+    lines: [NewsLine],
+}
+
+export component NewsDialog inherits Rectangle {
+    in property <[NewsEntry]> entries;
+    in-out property <bool> hide;
+    callback close(bool);
+    background: #000000a0;
+    TouchArea { }
+    Rectangle {
+        width: min(680px, root.width - 80px);
+        height: min(620px, root.height - 80px);
+        border-radius: 10px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line-bright;
+        TouchArea { }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            Text { text: @tr("Nouveautés"); color: Theme.text; font-size: 18px; font-weight: 700; }
+            Flickable {
+                vertical-stretch: 1;
+                content-height: col.preferred-height;
+                col := VerticalLayout {
+                    width: parent.width;
+                    spacing: 8px;
+                    alignment: start;
+                    for e[i] in root.entries: VerticalLayout {
+                        spacing: 6px;
+                        padding-bottom: 10px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text { text: e.version; color: Theme.accent; font-size: 15px; font-weight: 700; }
+                            Text { text: e.date; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        for l in e.lines: HorizontalLayout {
+                            spacing: 6px;
+                            if l.kind == "li": Text { text: "•"; color: Theme.accent; font-size: Theme.small; }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: l.text;
+                                color: l.kind == "lead" ? Theme.text : Theme.muted;
+                                font-size: Theme.small;
+                                font-weight: l.kind == "lead" ? 700 : 400;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 3px;
+                    border-width: 1px;
+                    border-color: root.hide ? Theme.accent : Theme.line-bright;
+                    background: root.hide ? Theme.accent : transparent;
+                    if root.hide: Rectangle { x: 5px; y: 5px; width: 8px; height: 8px; border-radius: 2px; background: Theme.panel; }
+                    TouchArea { clicked => { root.hide = !root.hide; } }
+                }
+                Text {
+                    text: @tr("Ne plus afficher jusqu'à la prochaine version");
+                    color: Theme.muted;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    TouchArea { clicked => { root.hide = !root.hide; } }
+                }
+                ToolButton { text: @tr("Fermer"); active: true; clicked => { root.close(root.hide); } }
+            }
+        }
+    }
+}

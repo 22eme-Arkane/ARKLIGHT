@@ -2506,3 +2506,12 @@ msgstr "Songs of the project: click to choose one"
 
 msgid "Morceau suivant de la setlist (Ctrl+Alt+→) ; le morceau quitté est enregistré"
 msgstr "Next song of the setlist (Ctrl+Alt+→); the song you leave is saved"
+
+msgid "Nouveautés de la version…"
+msgstr "What's new in this version…"
+
+msgid "Nouveautés"
+msgstr "What's new"
+
+msgid "Ne plus afficher jusqu'à la prochaine version"
+msgstr "Don't show again until the next version"

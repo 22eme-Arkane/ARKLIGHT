@@ -9,6 +9,7 @@ import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton, M
 import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from "console.slint";
 import { AssistantPanel, AiLine } from "assistant.slint";
 import { LoopDialog } from "loop_gen.slint";
+import { NewsDialog, NewsEntry, NewsLine } from "news.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
 import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
@@ -351,6 +352,11 @@ export component AppWindow inherits Window {
     in property <string> ai-dictated;
     in property <int> ai-dictated-seq;
     callback ai(string, string);
+    /// fenêtre « Nouveautés »
+    in-out property <bool> news-open;
+    in property <[NewsEntry]> news-entries;
+    in-out property <bool> news-hide;
+    callback news-close(bool);
     /// « Générer une loop »
     in-out property <bool> loop-open;
     in property <bool> loop-has-key;
@@ -443,6 +449,7 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Nouveau projet…"); activated => { root.command("file.new"); } }
             MenuItem { title: @tr("Ouvrir un projet…"); activated => { root.command("file.open"); } }
             MenuItem { title: @tr("Projets récents"); activated => { root.command("page.projects"); } }
+            MenuItem { title: @tr("Nouveautés de la version…"); activated => { root.command("help.news"); } }
             MenuSeparator {}
             MenuItem { title: @tr("Enregistrer"); activated => { root.command("file.save"); } }
             MenuItem { title: @tr("Enregistrer sous…"); activated => { root.command("file.save_as"); } }
@@ -1561,6 +1568,13 @@ export component AppWindow inherits Window {
         }
     }
 
+    if root.news-open: NewsDialog {
+        width: root.width;
+        height: root.height;
+        entries: root.news-entries;
+        hide <=> root.news-hide;
+        close(h) => { root.news-open = false; root.news-close(h); }
+    }
     if root.loop-open: LoopDialog {
         width: root.width;
         height: root.height;

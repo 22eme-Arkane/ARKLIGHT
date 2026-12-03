@@ -47,6 +47,9 @@ pub struct Settings {
     /// panneau de l'assistant IA ouvert
     #[serde(default)]
     pub assistant: bool,
+    /// version dont la fenêtre « Nouveautés » a été écartée (« Ne plus afficher… »)
+    #[serde(default)]
+    pub news_seen: String,
 }
 
 fn left_width() -> f32 {

@@ -299,6 +299,8 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Setlist (`ui/src/setlist.rs`, menu « Setlist », sélecteur dans la barre du haut) : un projet = plusieurs morceaux
   (un show chacun, ordre dans `setlist.json`) au même plateau (`Show::copy_rig_from`, `Show::new_song`) ;
   morceau suivant / précédent (Ctrl+Alt+→ / ←) : le morceau quitté est enregistré, le suivant envoyé au moteur.
+- Nouveautés de chaque version (`arkane-common::news`, `ui/src/news.rs`, notes `ui/notes/nouveautes_fr.md` et
+  `whats_new_en.md`) : **à chaque nouvelle version, écrire l'entrée FR et EN** (un essai vérifie qu'elle est en tête).
 - Console (bouton Console, Ctrl+6, `ui/slint/console.slint`) : un fader par piste (niveau en
   direct dans le moteur, `set_track_level`) et les réglages de l'élément choisi. MIDI learn de tout
   par clic droit (global `MidiLearn` de `theme.slint`, `LearnArea`, `MidiTag`) : `ControlAction`

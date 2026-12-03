@@ -52,6 +52,7 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             Err(e) => error(e),
         },
         "file.import" => show_view::media_import(app, link),
+        "help.news" => crate::news::open(app),
         // ── Setlist (morceaux du projet)
         "setlist.prev" | "setlist.next" | "setlist.new" | "setlist.up" | "setlist.remove" | "setlist.rig_all" => crate::setlist::action(app, link, &id["setlist.".len()..]),
         "file.quit" => {

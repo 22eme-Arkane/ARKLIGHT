@@ -13,6 +13,7 @@ mod engine_link;
 mod ffmpeg;
 mod inspector;
 mod lighting_view;
+mod news;
 mod loop_gen;
 mod mapping_view;
 mod onboard;
@@ -453,6 +454,18 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_monitors_open(s.monitors);
         app.set_console_open(s.console);
         app.set_assistant_open(s.assistant);
+        // nouveautés de la version, tant qu'elles n'ont pas été écartées
+        news::at_start(&app, &s.news_seen);
+    }
+    {
+        let ctx = ctx.clone();
+        app.on_news_close(move |hide| {
+            if hide {
+                let mut s = ctx.settings.borrow_mut();
+                s.news_seen = env!("CARGO_PKG_VERSION").to_string();
+                s.save();
+            }
+        });
     }
     {
         let ctx = ctx.clone();

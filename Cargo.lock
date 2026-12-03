@@ -241,7 +241,7 @@ dependencies = [
 
 [[package]]
 name = "arkane-common"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "arklight-ai",
  "serde_json",
@@ -273,7 +273,7 @@ dependencies = [
 
 [[package]]
 name = "arklight-live-engine"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ab_glyph",
  "arkane-common",
@@ -295,14 +295,14 @@ dependencies = [
 
 [[package]]
 name = "arklight-live-media"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "snap",
 ]
 
 [[package]]
 name = "arklight-live-protocol"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "arklight-live-ui"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "arkane-common",
  "arklight-ai",

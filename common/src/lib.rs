@@ -3,6 +3,7 @@
 //! ARKLIGHT pourra s'en servir à son tour (à décider avec Matthieu : ARKLIGHT n'est pas modifié ici).
 
 pub mod crash;
+pub mod news;
 #[cfg(feature = "orakle")]
 pub mod orakle;
 pub mod single;

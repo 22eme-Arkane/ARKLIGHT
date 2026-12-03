@@ -313,7 +313,7 @@ impl App {
                 if let Some((n, _)) = &target {
                     used.push(*n);
                 }
-                let mut attrs = Window::default_attributes().with_title(format!("ARKLIGHT LIVE — {}", o.name)).with_inner_size(LogicalSize::new(960.0, 540.0));
+                let mut attrs = Window::default_attributes().with_title(format!("ArkLight — {}", o.name)).with_inner_size(LogicalSize::new(960.0, 540.0));
                 let label = match &target {
                     Some((n, m)) => {
                         attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(Some(m.clone()))));

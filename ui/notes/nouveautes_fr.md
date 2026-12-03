@@ -1,11 +1,11 @@
-# Nouveautés d'ARKLIGHT LIVE
+# Nouveautés d'ArkLight
 
 <!-- Une section « ## X.Y.Z · AAAA-MM-JJ » par version, la plus récente en tête. À CHAQUE
      nouvelle version : écrire l'entrée ici ET dans whats_new_en.md. -->
 
-## 0.7.0 · 2026-12-03
+## 2.0.0 · 2026-12-03
 
-**La lumière façon console, l'assistant IA et tout ARKLIGHT qui arrive : le chantier des retours du 30 novembre, d'un seul tenant.**
+**ARKLIGHT 2.0, « ArkLight » : ARKLIGHT devient un logiciel de live vidéo et lumière sur une timeline calée sur la musique, et reprend les projecteurs d'ARKLIGHT avec leurs menus. ARKLIGHT 1.0 reste installé à côté.**
 
 - **Vidéos de tous formats.** Les vidéos qui ne sont pas en HAP se lisent directement et se convertissent en Hap Q en tâche de fond ; FFmpeg est fourni.
 - **Clips façon FilmCraft.** Transformation, cadrage, fusion, vitesse, lecture à l'envers, vignettes dans la timeline, effets glissés sur un clip.

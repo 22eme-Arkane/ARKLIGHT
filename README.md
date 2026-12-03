@@ -1,9 +1,10 @@
-# ARKLIGHT LIVE
+# ArkLight — ARKLIGHT 2
 
-> Nom provisoire : le programme absorbe ARKLIGHT et en prendra le nom.
+> ArkLight (ARKLIGHT 2.0) absorbe ARKLIGHT : live vidéo et lumière sur timeline musicale, avec les
+> projecteurs d'ARKLIGHT et leurs menus.
 >
-> **Ce dépôt est celui d'ARKLIGHT.** Depuis le 03/12/2026, sa branche `main` est ARKLIGHT LIVE,
-> la nouvelle version. **ARKLIGHT 1.0 (version PC précédente) reste dans la branche
+> **Ce dépôt est celui d'ARKLIGHT.** Depuis le 03/12/2026, sa branche `main` est ArkLight
+> (ARKLIGHT 2.0). **ARKLIGHT 1.0 (version PC précédente) reste dans la branche
 > [`ancienne-version`](https://github.com/22eme-Arkane/ARKLIGHT/tree/ancienne-version)** ; ses
 > Releases (dont la 1.0.0) restent téléchargeables.
 
@@ -73,10 +74,10 @@ Essais : `.\scripts\essai-v0.ps1` à `essai-v2.ps1` ; validations : `scripts/val
 
 ---
 
-# ARKLIGHT LIVE (English)
+# ArkLight — ARKLIGHT 2 (English)
 
-> **This is the ARKLIGHT repository.** Since December 3, 2026 its `main` branch is ARKLIGHT LIVE,
-> the new version (it will take the ARKLIGHT name). **ARKLIGHT 1.0, the previous PC version, lives
+> **This is the ARKLIGHT repository.** Since December 3, 2026 its `main` branch is ArkLight
+> (ARKLIGHT 2.0). **ARKLIGHT 1.0, the previous PC version, lives
 > on in the [`ancienne-version`](https://github.com/22eme-Arkane/ARKLIGHT/tree/ancienne-version)
 > branch**; its Releases (1.0.0 included) stay available.
 

@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 use video::output::Screen;
 
 const HELP: &str = "\
-ARKLIGHT LIVE — moteur
+ArkLight — moteur
 
 Utilisation : arklight-live-engine [options]
 
@@ -232,7 +232,7 @@ fn main() {
             std::process::exit(2);
         }
     };
-    println!("ARKLIGHT LIVE — moteur {}", env!("CARGO_PKG_VERSION"));
+    println!("ArkLight — moteur {}", env!("CARGO_PKG_VERSION"));
     priority::raise_process();
 
     // Un seul moteur à la fois : le port de commandes fait office de verrou.

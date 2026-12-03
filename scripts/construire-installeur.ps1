@@ -1,4 +1,4 @@
-﻿# Construit l'installeur Windows d'ARKLIGHT LIVE : target\installer\ARKLIGHT-LIVE-Setup-<version>.exe
+﻿# Construit l'installeur Windows d'ARKLIGHT LIVE : target\installer\ARKLIGHT-Setup-<version>.exe
 # (Inno Setup 6, comme celui d'ARKLIGHT : installer\arklight-live.iss).
 #
 #   .\scripts\construire-installeur.ps1                 compile puis emballe
@@ -53,7 +53,7 @@ New-Item -ItemType Directory -Force $tmp | Out-Null
     "/DWizardImages=$($pages.large -join ',')" "/DWizardSmallImages=$($pages.small -join ',')" `
     (Join-Path $racine 'installer\arklight-live.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup a échoué' }
-$nom = "ARKLIGHT-LIVE-Setup-$version.exe"
+$nom = "ARKLIGHT-Setup-$version.exe"
 $final = Join-Path $sortie $nom
 if (Test-Path $final) { Remove-Item -Force $final }
 Move-Item (Join-Path $tmp $nom) $final

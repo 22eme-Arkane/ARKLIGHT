@@ -1,11 +1,11 @@
-# What's new in ARKLIGHT LIVE
+# What's new in ArkLight
 
 <!-- One « ## X.Y.Z · YYYY-MM-DD » section per version, newest first. For EVERY new version:
      write the entry here AND in nouveautes_fr.md. -->
 
-## 0.7.0 · 2026-12-03
+## 2.0.0 · 2026-12-03
 
-**Console-style lighting, the AI assistant and everything from ARKLIGHT on its way: the whole round of fixes from the November 30 test.**
+**ARKLIGHT 2.0, “ArkLight”: ARKLIGHT becomes live video and lighting software built on a music-synced timeline, and brings ARKLIGHT's fixtures with their menus. ARKLIGHT 1.0 stays installed alongside.**
 
 - **Videos in any format.** Non-HAP videos play directly and are converted to Hap Q in the background; FFmpeg is included.
 - **FilmCraft-style clips.** Transform, crop, blend, speed, reverse playback, thumbnails in the timeline, effects dropped onto a clip.

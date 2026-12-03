@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// Dépôt des versions publiées. À confirmer : avec la fusion, ce sera sans doute le dépôt
 /// d'ARKLIGHT lui-même quand le programme prendra ce nom.
-const SOURCE: Source = Source { repo: "22eme-Arkane/ARKLIGHT-LIVE", app: "ARKLIGHT-LIVE" };
+const SOURCE: Source = Source { repo: "22eme-Arkane/ARKLIGHT", app: "ArkLight" };
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// États affichés (même numérotation que `update-state` dans app.slint ; 0 : rien à dire).

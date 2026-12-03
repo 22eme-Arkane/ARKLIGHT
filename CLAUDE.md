@@ -309,6 +309,15 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   FFmpeg de PANDORA détecté (sans HAP), dépôt depuis l'explorateur à l'endroit visé (`ui/src/os_drop.rs`),
   vidéos non HAP acceptées, sélection multiple du stockage Médias, média optimisé utilisé par le moteur.
 
+## Installeur 0.7.0 : construit (03/12/2026)
+
+`target\installer\ARKLIGHT-LIVE-Setup-0.7.0.exe` (45 Mo, FFmpeg compris), encore sous le nom
+« ARKLIGHT LIVE » (choix de Matthieu) ; programmes « release » validés par `validation-v1.py` (11/11).
+Pas installé sur ce PC. Construire depuis Bash (`powershell -File scripts/construire-installeur.ps1`) :
+lancé avec `*>` sous PowerShell 5.1, le texte de cargo sur stderr arrête le script.
+Reste : mise sur GitHub (option A, `docs/GITHUB.md`) avec le feu vert de Matthieu, puis renommage
+en « ArkLight » 2.0.0 ; Bluetooth et plans de tournage d'ARKLIGHT avec la fusion.
+
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 
 Bilan complet (fait / pas fait et pourquoi) : `docs/V6_PLAN.md`.

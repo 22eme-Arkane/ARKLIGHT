@@ -710,7 +710,20 @@ fn main() -> Result<(), slint::PlatformError> {
     app.on_sim_orbit(|dx, dy| simulator::orbit(dx, dy));
     app.on_sim_pan(|dx, dy, h| simulator::pan(dx, dy, h));
     app.on_sim_zoom(|s| simulator::zoom(s));
-    app.on_sim_preset(|n| simulator::preset(&n));
+    {
+        let weak = app.as_weak();
+        app.on_sim_preset(move |n| {
+            let Some(a) = weak.upgrade() else { return };
+            if n == "look" {
+                if !simulator::look(&a, None) {
+                    a.set_engine_error(lang::tr("Ajoute d'abord une caméra : bibliothèque › Décor", "Add a camera first: library › Set").into());
+                }
+            } else {
+                simulator::stop_look(&a, false);
+                simulator::preset(&n);
+            }
+        });
+    }
     // simulateur : choisir et déplacer les projecteurs, plan 2D, écran vidéo
     {
         let weak = app.as_weak();

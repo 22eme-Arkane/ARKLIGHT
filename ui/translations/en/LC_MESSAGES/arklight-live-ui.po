@@ -2719,3 +2719,12 @@ msgstr "Exit full screen (Esc)"
 
 msgid "Aucun projecteur : ajoute-les depuis la bibliothèque (à gauche) ou la page Lumière."
 msgstr "No fixtures: add them from the library (on the left) or the Light page."
+
+msgid "Voir par cette caméra"
+msgstr "Look through this camera"
+
+msgid "Voir par la caméra (C)"
+msgstr "Look through the camera (C)"
+
+msgid "Voir par la caméra (simulateur)"
+msgstr "Look through the camera (simulator)"

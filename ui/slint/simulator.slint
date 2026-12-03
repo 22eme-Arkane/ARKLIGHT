@@ -80,6 +80,7 @@ export component SimulatorPage inherits Rectangle {
                         MenuItem { title: @tr("Côté"); activated => { root.preset("side"); } }
                         MenuSeparator {}
                         MenuItem { title: @tr("Cadrer la sélection"); activated => { root.preset("frame"); } }
+                        MenuItem { title: @tr("Voir par la caméra (C)"); activated => { root.preset("look"); } }
                     }
                 }
             }
@@ -276,6 +277,26 @@ export component SimulatorPage inherits Rectangle {
                         root.zoom(e.delta-y / 60px);
                     }
                     accept
+                }
+            }
+            // voir par la caméra : cadre de l'image (16/9 selon le capteur), le reste assombri
+            if SimView.look-label != "" && !root.plan: Rectangle {
+                property <length> fw: parent.width * SimView.look-w;
+                property <length> fh: parent.height * SimView.look-h;
+                property <length> fx: (parent.width - self.fw) / 2;
+                property <length> fy: (parent.height - self.fh) / 2;
+                Rectangle { x: 0; y: 0; height: parent.fy; background: #00000099; }
+                Rectangle { x: 0; y: parent.fy + parent.fh; height: parent.height - parent.fy - parent.fh; background: #00000099; }
+                Rectangle { x: 0; y: parent.fy; width: parent.fx; height: parent.fh; background: #00000099; }
+                Rectangle { x: parent.fx + parent.fw; y: parent.fy; width: parent.width - parent.fx - parent.fw; height: parent.fh; background: #00000099; }
+                Rectangle {
+                    x: parent.fx;
+                    y: parent.fy;
+                    width: parent.fw;
+                    height: parent.fh;
+                    border-width: 1px;
+                    border-color: #ffffff59;
+                    Text { x: 10px; y: parent.height - self.height - 8px; text: SimView.look-label; color: #f2f4f7; font-size: 11px; font-weight: 600; }
                 }
             }
             if root.full: ToolButton {

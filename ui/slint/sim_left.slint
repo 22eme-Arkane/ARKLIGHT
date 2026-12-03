@@ -34,6 +34,8 @@ export struct SimSceneRow {
     partial: bool,
     icon: string,
     count: int,
+    /// objet caméra (voir par elle)
+    camera: bool,
     folded: bool,
 }
 
@@ -89,6 +91,10 @@ export global SimView {
     in property <[SimLabel]> labels;
     /// images rendues par seconde
     in property <string> fps;
+    /// voir par la caméra : légende du cadre (vide : vue libre), cadre en part de la vue
+    in property <string> look-label;
+    in property <float> look-w: 1;
+    in property <float> look-h: 1;
     callback set-env(string, float);
     callback set-flag(string, bool);
     /// outil de la vue : Tourner (sinon Déplacer) ; aimant : pas de 10 cm et de 5°
@@ -396,6 +402,10 @@ component SceneLine inherits Rectangle {
                 if line.kind == "fixture": MenuItem {
                     title: SimLeft.selected-count > 1 ? @tr("Grouper la sélection") : @tr("Créer un groupe");
                     activated => { SimLeft.row-action("group", ""); }
+                }
+                if line.camera: MenuItem {
+                    title: @tr("Voir par cette caméra");
+                    activated => { SimLeft.row-action("look", line.id); }
                 }
                 if line.kind == "object": MenuItem {
                     title: @tr("Tourner de 90°");

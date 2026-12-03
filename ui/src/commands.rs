@@ -106,6 +106,9 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             if app.get_sim_full() {
                 crate::simulator::set_full(app, false);
             }
+            if crate::simulator::looking() {
+                crate::simulator::stop_look(app, true);
+            }
             app.set_selected_clip("".into());
             app.set_live_sel_track("".into());
             app.set_live_sel_scene("".into());
@@ -172,6 +175,12 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         "view.left_panel" => app.set_left_panel(!app.get_left_panel()),
         "view.inspector" => app.set_inspector_open(!app.get_inspector_open()),
         "view.monitors" => app.set_monitors_open(!app.get_monitors_open()),
+        // voir par la caméra de la scène (simulateur ; ARKLIGHT : C)
+        "view.camera" => {
+            if app.get_current_page() == "simulator" && !crate::simulator::look(app, None) {
+                app.set_engine_error(crate::lang::tr("Ajoute d'abord une caméra : bibliothèque › Décor", "Add a camera first: library › Set").into());
+            }
+        }
         // plein écran : la vue du simulateur (ARKLIGHT : F11)
         "view.fullscreen" => {
             if app.get_current_page() != "simulator" {

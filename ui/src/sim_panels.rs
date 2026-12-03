@@ -427,9 +427,10 @@ pub fn scene_rows(show: &Show, objects: &[arklight_core::project::SceneObject], 
             ..Default::default()
         });
         if !folded {
+            let cameras = crate::simulator::camera_ids();
             for o in objects {
                 let (icon, short) = object_kind(&o.type_id);
-                out.push(SimSceneRow { kind: "object".into(), id: o.id.as_str().into(), name: o.name.as_str().into(), sub: short.into(), icon: icon.into(), selected: selected(&o.id), ..Default::default() });
+                out.push(SimSceneRow { kind: "object".into(), id: o.id.as_str().into(), name: o.name.as_str().into(), sub: short.into(), icon: icon.into(), selected: selected(&o.id), camera: cameras.contains(&o.id), ..Default::default() });
             }
         }
     }
@@ -705,6 +706,9 @@ pub fn row_action(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
         "duplicate" => duplicate(app, link, &show, &sel),
         "delete" => delete(app, link, &show, &sel),
         "rotate" => crate::simulator::objects(app, link, "rotate"),
+        "look" => {
+            crate::simulator::look(app, Some(arg));
+        }
         _ => {}
     }
     refresh(app);

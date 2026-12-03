@@ -28,6 +28,7 @@ use arklight_render::glam::{Mat4, Vec3};
 use arklight_render::models::standard;
 use arklight_render::stage::scene_from_project;
 use arklight_render::{Beam, Camera, FloorImage, Item, Light, LightKind, Material, Pick, Renderer, Scene, mesh};
+use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -115,6 +116,8 @@ struct Sim {
     /// images rendues pendant la dernière seconde (i/s)
     frames: u32,
     fps_since: Instant,
+    /// voir par la caméra (C) : caméra de la scène suivie et vue libre à retrouver
+    look: Option<(String, Camera)>,
 }
 
 /// Déplacement de projecteurs : positions de départ, point saisi et plan de glissement.
@@ -162,6 +165,7 @@ thread_local! {
         names: HashMap::new(),
         frames: 0,
         fps_since: Instant::now(),
+        look: None,
     });
 }
 
@@ -271,7 +275,124 @@ pub fn tick(app: &AppWindow) {
     });
     if visible && app.get_current_page() == "simulator" {
         draw_plan(app);
+        follow_lens(app);
         labels(app);
+    }
+}
+
+/// Voir par la caméra (comme ARKLIGHT, touche C) : `id` donnée, sinon la caméra choisie, sinon la
+/// première de la scène ; sans `id` et déjà en vue caméra : retour à la vue libre. Faux : aucune
+/// caméra dans la scène.
+pub fn look(app: &AppWindow, id: Option<&str>) -> bool {
+    let found = SIM.with_borrow_mut(|sim| {
+        if sim.look.is_some() && id.is_none() {
+            if let Some((_, saved)) = sim.look.take() {
+                sim.camera = saved;
+            }
+            sim.dirty = true;
+            return true;
+        }
+        let target = match id {
+            Some(id) => Some(id.to_owned()),
+            None => sim.selection.iter().find(|s| sim.scene.lenses.iter().any(|l| &l.id == *s)).cloned().or_else(|| sim.scene.lenses.first().map(|l| l.id.clone())),
+        };
+        let Some(target) = target else { return false };
+        sim.plan = false;
+        let saved = sim.look.take().map_or(sim.camera, |l| l.1);
+        sim.look = Some((target, saved));
+        true
+    });
+    app.set_sim_plan(SIM.with_borrow(|sim| sim.plan));
+    follow_lens(app);
+    app.window().request_redraw();
+    found
+}
+
+/// Vue caméra quittée (Échap, vue choisie, orbite) : la vue reste où elle est, sauf `restore`.
+pub fn stop_look(app: &AppWindow, restore: bool) {
+    SIM.with_borrow_mut(|sim| {
+        if let Some((_, saved)) = sim.look.take() {
+            if restore {
+                sim.camera = saved;
+            }
+            sim.dirty = true;
+        }
+    });
+    let v = slint::ComponentHandle::global::<crate::SimView>(app);
+    if !v.get_look_label().is_empty() {
+        v.set_look_label("".into());
+    }
+}
+
+pub fn looking() -> bool {
+    SIM.with_borrow(|sim| sim.look.is_some())
+}
+
+/// Ids des caméras de la scène.
+pub fn camera_ids() -> Vec<String> {
+    SIM.with_borrow(|sim| sim.scene.lenses.iter().map(|l| l.id.clone()).collect())
+}
+
+/// La vue suit l'objectif de la caméra regardée (ARKLIGHT `follow_lens`) : position, visée, champ
+/// selon la focale et le capteur ; cadre 16/9 dans la vue.
+fn follow_lens(app: &AppWindow) {
+    let v = slint::ComponentHandle::global::<crate::SimView>(app);
+    let (vw, vh) = (app.get_sim_width(), app.get_sim_height().max(1.0));
+    let out = SIM.with_borrow_mut(|sim| {
+        let (id, _) = sim.look.clone()?;
+        let lens = sim.scene.lenses.iter().find(|l| l.id == id).cloned();
+        let o = sim.project.objects.iter().find(|o| o.id == id).cloned();
+        let (Some(lens), Some(o)) = (lens, o) else {
+            if let Some((_, saved)) = sim.look.take() {
+                sim.camera = saved;
+                sim.dirty = true;
+            }
+            return Some(None);
+        };
+        let props = o.props.as_object().cloned().unwrap_or_default();
+        let sensor = props.get("sensor").and_then(Value::as_str);
+        // capteurs en millimètres (16/9)
+        let (sw, sh) = match sensor {
+            Some("ff") => (36.0f32, 20.25f32),
+            Some("m43") => (17.3, 9.73),
+            _ => (24.89, 14.0),
+        };
+        let focal = props.get("focal").and_then(Value::as_f64).unwrap_or(35.0).max(4.0) as f32;
+        let (hfov, vfov) = (2.0 * (sw / (2.0 * focal)).atan(), 2.0 * (sh / (2.0 * focal)).atan());
+        let aspect = sw / sh;
+        let view = vw / vh;
+        let wide = view >= aspect;
+        let fov = if wide { vfov } else { 2.0 * ((hfov / 2.0).tan() / view).atan() };
+        let f = lens.forward.normalize_or(Vec3::Z);
+        let cam = Camera { target: lens.position + f, yaw: (-f.x).atan2(-f.z), pitch: (-f.y).clamp(-1.0, 1.0).asin(), distance: 1.0, fov: fov.to_degrees() };
+        let c = &sim.camera;
+        if (cam.target - c.target).length() > 1e-5 || (cam.fov - c.fov).abs() > 1e-4 || (cam.yaw - c.yaw).abs() > 1e-5 || (cam.pitch - c.pitch).abs() > 1e-5 || c.distance != 1.0 {
+            sim.camera = cam;
+            sim.dirty = true;
+        }
+        let name = match sensor {
+            Some("ff") => crate::lang::tr("Plein format", "Full frame"),
+            Some("m43") => "Micro 4/3",
+            _ => "Super 35",
+        };
+        let label = format!("{} · {} mm · {name} — {}", o.name, focal.round(), crate::lang::tr("Échap pour sortir", "Esc to leave"));
+        Some(Some((label, if wide { aspect / view } else { 1.0 }, if wide { 1.0 } else { view / aspect })))
+    });
+    match out {
+        Some(Some((label, w, h))) => {
+            if v.get_look_label() != label.as_str() {
+                v.set_look_label(label.into());
+            }
+            v.set_look_w(w);
+            v.set_look_h(h);
+            app.window().request_redraw();
+        }
+        Some(None) => v.set_look_label("".into()),
+        None => {
+            if !v.get_look_label().is_empty() {
+                v.set_look_label("".into());
+            }
+        }
     }
 }
 
@@ -848,6 +969,9 @@ fn selection_text(app: &AppWindow) {
 
 /// Vue 3D ou plan 2D ; écran vidéo affiché ou non.
 pub fn set_plan(app: &AppWindow, on: bool) {
+    if on {
+        stop_look(app, true);
+    }
     SIM.with_borrow_mut(|sim| {
         sim.plan = on;
         sim.dirty = true;
@@ -1035,6 +1159,7 @@ fn add_custom(scene: &mut Scene, c: &Custom, views: &[FixtureView]) {
 /// Souris : tourner autour (glisser), zoom (molette), vues prédéfinies.
 pub fn orbit(dx: f32, dy: f32) {
     SIM.with_borrow_mut(|sim| {
+        sim.look = None;
         sim.camera.orbit(dx, dy);
         sim.dirty = true;
     });
@@ -1042,6 +1167,7 @@ pub fn orbit(dx: f32, dy: f32) {
 
 pub fn pan(dx: f32, dy: f32, height: f32) {
     SIM.with_borrow_mut(|sim| {
+        sim.look = None;
         sim.camera.pan(dx, dy, height);
         sim.dirty = true;
     });
@@ -1049,6 +1175,7 @@ pub fn pan(dx: f32, dy: f32, height: f32) {
 
 pub fn zoom(steps: f32) {
     SIM.with_borrow_mut(|sim| {
+        sim.look = None;
         sim.camera.zoom(steps);
         sim.dirty = true;
     });
@@ -1056,10 +1183,12 @@ pub fn zoom(steps: f32) {
 
 pub fn preset(name: &str) {
     if name == "frame" {
+        SIM.with_borrow_mut(|sim| sim.look = None);
         frame_selection();
         return;
     }
     SIM.with_borrow_mut(|sim| {
+        sim.look = None;
         sim.camera = camera(name);
         sim.dirty = true;
     });

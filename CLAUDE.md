@@ -329,6 +329,7 @@ poussée sur GitHub et le site. Plan et lots S1 à S9 : `docs/SIMULATEUR_PLAN.md
 - ✅ S3 : inspecteur d'ARKLIGHT (`ui/src/sim_inspector.rs`, `ui/slint/sim_inspector.slint`) ; textes des
   données d'ARKLIGHT traduits par son dictionnaire (`ui/data/arklight-en.json`, `lang::t`).
 - ✅ S4 : vue 3D (outils Déplacer / Tourner / Aimant, ambiance, Affichage…, étiquettes, plein écran F11).
+- ✅ S5 : grip et décor (cadres, toiles, drapeaux, pieds, caméras…) ; « Voir par la caméra » (C).
   Essais : reconstruire aussi le moteur (`cargo build -p arklight-live-engine`), sinon un ancien moteur
   renvoie le show sans `stage` et les réglages de la scène semblent ne pas tenir.
 

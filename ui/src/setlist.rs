@@ -66,6 +66,12 @@ pub fn file_for(name: &str) -> String {
     format!("{}.json", if s.is_empty() { "Morceau" } else { &s })
 }
 
+/// Nom court pour la barre du haut (14 caractères au plus, « … » au-delà) ; la liste des
+/// morceaux garde les noms entiers.
+pub fn short_name(name: &str) -> String {
+    if name.chars().count() <= 14 { name.to_string() } else { format!("{}…", name.chars().take(13).collect::<String>().trim_end()) }
+}
+
 /// Barre du haut : « 2 / 5 · Titre » et la liste des morceaux.
 pub fn refresh(app: &AppWindow) {
     let Some((dir, file)) = here() else {
@@ -75,7 +81,7 @@ pub fn refresh(app: &AppWindow) {
     };
     let s = Setlist::load(&dir, Some(&file));
     let i = s.index_of(&file).unwrap_or(0);
-    let name = file.trim_end_matches(".json").to_string();
+    let name = short_name(file.trim_end_matches(".json"));
     app.set_setlist_label(if s.songs.len() > 1 { format!("{} / {} · {name}", i + 1, s.songs.len()) } else { name }.into());
     let names: Vec<SharedString> = s.songs.iter().map(|f| SharedString::from(f.trim_end_matches(".json"))).collect();
     app.set_setlist_songs(ModelRc::new(VecModel::from(names)));
@@ -203,6 +209,8 @@ mod tests {
         assert_eq!(back.songs[0], "Drop.json");
         assert_eq!(file_for("Final: rappel?"), "Final_ rappel_.json");
         assert_eq!(file_for("  "), "Morceau.json");
+        assert_eq!(short_name("Intro"), "Intro");
+        assert_eq!(short_name("Le très long morceau final"), "Le très long…");
         s.songs.clear();
         let _ = std::fs::remove_dir_all(&dir);
     }

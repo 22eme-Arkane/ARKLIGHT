@@ -1,0 +1,47 @@
+# Portage d'ARKLIGHT PC dans le simulateur d'ArkLight
+
+Décision de Matthieu (03/12/2026) : **tout ARKLIGHT PC** (le simulateur de plateau, « hyper
+poussé ») est repris **dans la page Simulateur** d'ArkLight, une seule interface. ArkLight
+devient ARKLIGHT 2.0 : le live vidéo et lumière **et** le simulateur complet. Après le portage :
+installeur 2.0.0 « ArkLight », poussée sur GitHub, site de 22eme ARKANE.
+
+Source : `..\ARKLIGHT PC\rust\crates\arklight-desktop` (branche `ancienne-version`), ~11 300
+lignes de Rust et ~10 400 lignes de Slint. Les crates (`arklight-core`, `-render`, `-plot`,
+`-onboard`, `-ai`, `-net`, `-midi`) sont déjà utilisées ; c'est l'**application** qui est portée.
+ARKLIGHT 1.0 n'est pas modifié : son code d'interface est repris (même auteur, Apache-2.0) et
+adapté à ArkLight, au thème PANDORA et à la navigation d'ArkLight.
+
+## Architecture
+
+- **La scène dans le show.** `Show::stage` garde un **projet ARKLIGHT** (`arklight_core::project::Project`
+  en JSON) : placement 3D et réglages physiques des projecteurs (support, hauteur, accessoires,
+  gélatines, état simulé), objets, grip, ambiance, plan 2D (formes, cotes, image de fond,
+  cartouche), séquences et plans. Le protocole le garde en `serde_json::Value` (le moteur n'en a
+  pas besoin).
+- **Le patch reste la vérité du DMX.** `Show::fixtures` (adresses, univers, modes) pilote le
+  moteur ; les projecteurs de la scène ont les mêmes identifiants. Ajouter un projecteur dans le
+  simulateur l'ajoute au patch ; changer une adresse d'un côté la change de l'autre.
+- **Édition comme dans ARKLIGHT.** L'interface reconstruit un `arklight_core::document::Document`
+  sur la scène ; chaque geste est une `Edit` d'ARKLIGHT, rangée dans le show (une étape
+  d'annulation d'ArkLight, envoyée au moteur comme toute modification).
+- **Lumière.** En show, les projecteurs suivent le DMX du moteur d'ArkLight (comme aujourd'hui) ;
+  en mode « console extérieure », ils suivent le DMX reçu d'une autre console (Art-Net / sACN),
+  comme ARKLIGHT 1.0.
+- **Migration.** Un show sans scène en reçoit une, construite depuis le patch, les objets et
+  l'image de fond actuels (`simulator::show_changed`).
+
+## Lots
+
+| Lot | Contenu (ARKLIGHT PC) | État |
+|---|---|---|
+| S1 | Scène ARKLIGHT dans le show (`Show::stage`, `Document`), patch synchronisé, migration | ⏳ |
+| S2 | Bibliothèque complète (Lumières par marque / type / puissance, Pieds, Grip, Décor), recherche, glisser dans la vue ; liste Scène (groupes, projecteurs, objets, recherche, tri) | ⏳ |
+| S3 | Inspecteur du simulateur : nom, dupliquer, supprimer, face avant, position et support, hauteur, accessoires, zoom, gélatines (nuancier), état simulé, patch | ⏳ |
+| S4 | Vue 3D : poignées déplacer / pivoter, aimant 10 cm / 5°, cadrer, vues, voir par la caméra, surbrillance, affichage (faisceaux, halo, noms, adresses, Fix, grille, i/s), ambiance (sol, cyclo, clip, brume, exposition), plein écran | ⏳ |
+| S5 | Grip et lumière physique : cadres 6×6 à 20×20 et leurs toiles, drapeaux, réflecteurs, sacs de sable, pieds, poser au sol ; personnages, caméra, véhicules, mobilier | ⏳ |
+| S6 | Plan 2D complet : outils de dessin (formes, textes, flèches, cotes), volumes en 3D, fond et cartouche, caler l'image de fond (deux points), affichage, « Imprimer / PDF » (plan + liste + patch) | ⏳ |
+| S7 | Console canal par canal (projecteurs choisis, relâcher), DMX d'une console extérieure (Art-Net / sACN entrant, RDM), sélection : copier, coller, dupliquer, groupes, ré-adressage automatique | ⏳ |
+| S8 | Séquences et plans, projets d'exemple (tournage de nuit, studio, clip), plan dessiné lu par l'IA (photo, HEIC), outils de l'assistant sur la scène | ⏳ |
+| S9 | Commandes d'ARKLIGHT au MIDI, clavier AZERTY dessiné ; Bluetooth (fausse AsteraBox) quand ARKLIGHT l'aura fini | ⏳ |
+
+Chaque lot : porté, essayé à l'écran, tests, commit. Rien n'est poussé avant la fin du portage.

@@ -12,6 +12,7 @@ mod commands;
 mod engine_link;
 mod ffmpeg;
 mod inspector;
+mod lang;
 mod lighting_view;
 mod news;
 mod loop_gen;
@@ -29,6 +30,7 @@ mod shortcuts;
 mod setlist;
 mod settings;
 mod show_view;
+mod sim_panels;
 mod simulator;
 mod stage;
 mod updates;
@@ -68,6 +70,7 @@ fn main() -> Result<(), slint::PlatformError> {
     if language == "en" {
         let _ = slint::select_bundled_translation("en");
     }
+    lang::set(&language);
     app.set_language(language.into());
     app.global::<Theme>().set_light(settings.borrow().light);
     // essais : page d'ouverture imposée (« timeline », « sequencer », « media », « settings »…)
@@ -100,6 +103,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let settings = settings.clone();
         app.on_set_language(move |lang| {
             let _ = slint::select_bundled_translation(lang.as_str());
+            crate::lang::set(lang.as_str());
             let mut s = settings.borrow_mut();
             s.language = Some(lang.to_string());
             s.save();
@@ -719,7 +723,72 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
-    on_edit!(on_sim_release, |a, l, x, y| simulator::release(&a, &l, x, y));
+    on_edit!(on_sim_release, |a, l, x, y| {
+        simulator::release(&a, &l, x, y);
+        sim_panels::refresh(&a);
+    });
+    // simulateur : bibliothèque et liste Scène d'ARKLIGHT (panneau de gauche)
+    sim_panels::init(&app, settings.borrow().sim_panels.clone());
+    app.set_sim_left(settings.borrow().sim_left);
+    {
+        let settings = settings.clone();
+        let weak = app.as_weak();
+        app.on_sim_set_left(move |on| {
+            if let Some(a) = weak.upgrade() {
+                a.set_sim_left(on);
+            }
+            let mut s = settings.borrow_mut();
+            s.sim_left = on;
+            s.save();
+        });
+    }
+    {
+        let g = app.global::<SimLeft>();
+        let (s1, s2) = (settings.clone(), settings.clone());
+        let (w1, w2, w3) = (app.as_weak(), app.as_weak(), app.as_weak());
+        g.on_lib_action(move |what, arg| {
+            if let Some(a) = w1.upgrade()
+                && sim_panels::lib_action(&a, &what, &arg)
+            {
+                let mut s = s1.borrow_mut();
+                s.sim_panels = sim_panels::prefs();
+                s.save();
+            }
+        });
+        g.on_scene_action(move |what, arg| {
+            if let Some(a) = w2.upgrade()
+                && sim_panels::scene_action(&a, &what, &arg)
+            {
+                let mut s = s2.borrow_mut();
+                s.sim_panels = sim_panels::prefs();
+                s.save();
+            }
+        });
+        g.on_select_row(move |id, add| {
+            if let Some(a) = w3.upgrade() {
+                sim_panels::select_row(&a, &id, add);
+            }
+        });
+        let (l1, l2, l3) = (link.clone(), link.clone(), link.clone());
+        let (w4, w5, w6) = (app.as_weak(), app.as_weak(), app.as_weak());
+        g.on_add_item(move |kind, id| {
+            if let Some(a) = w4.upgrade() {
+                sim_panels::add_item(&a, &l1, &kind, &id, None);
+            }
+        });
+        g.on_drop_item(move |kind, id, x, y| {
+            if let Some(a) = w5.upgrade()
+                && let Some(at) = simulator::floor_point(&a, x, y)
+            {
+                sim_panels::add_item(&a, &l2, &kind, &id, Some(at));
+            }
+        });
+        g.on_row_action(move |what, arg| {
+            if let Some(a) = w6.upgrade() {
+                sim_panels::row_action(&a, &l3, &what, &arg);
+            }
+        });
+    }
     {
         let weak = app.as_weak();
         app.on_sim_set_plan(move |on| {
@@ -838,6 +907,10 @@ fn main() -> Result<(), slint::PlatformError> {
         sim_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(33), move || {
             if let Some(app) = weak.upgrade() {
                 simulator::tick(&app);
+                // liste Scène : pastilles de couleur et show modifié ailleurs, 2 fois par seconde
+                if app.get_current_page() == "simulator" && app.get_sim_left() && n % 15 == 0 {
+                    sim_panels::refresh(&app);
+                }
                 // moniteur DMX de la page Lumière : trames du moteur, 10 fois par seconde
                 if app.get_current_page() == "light" && app.get_dmx_view() && n % 3 == 0 {
                     lighting_view::dmx_monitor(&app);

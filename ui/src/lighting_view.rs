@@ -323,6 +323,37 @@ pub fn patch_series(show: &mut Show, id: &str, spec: &str) {
     show.fixtures.extend(added);
 }
 
+/// Canaux occupés par un projecteur du patch (liste Scène du simulateur).
+pub(crate) fn footprint_of(show: &Show, f: &FixturePatch) -> usize {
+    footprint(show, f)
+}
+
+/// Problèmes de patch de chaque projecteur (liste Scène du simulateur) : chevauchements, canal
+/// 512 dépassé.
+pub(crate) fn fixture_conflicts(show: &Show) -> std::collections::HashMap<String, Vec<String>> {
+    let en = crate::lang::english();
+    let mut out: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for (i, a) in show.fixtures.iter().enumerate() {
+        let ua = a.universe.unwrap_or(show.dmx.universe);
+        let a1 = a.address as usize + footprint(show, a).max(1) - 1;
+        if a1 > 512 {
+            out.entry(a.id.clone()).or_default().push(if en { format!("goes past channel 512 (ends at {a1})") } else { format!("dépasse le canal 512 (fin à {a1})") });
+        }
+        for b in show.fixtures.iter().skip(i + 1) {
+            if b.universe.unwrap_or(show.dmx.universe) != ua {
+                continue;
+            }
+            let b1 = b.address as usize + footprint(show, b).max(1) - 1;
+            if (a.address as usize) <= b1 && (b.address as usize) <= a1 {
+                let say = |o: &str| if en { format!("overlaps “{o}”") } else { format!("chevauche « {o} »") };
+                out.entry(a.id.clone()).or_default().push(say(&b.name));
+                out.entry(b.id.clone()).or_default().push(say(&a.name));
+            }
+        }
+    }
+    out
+}
+
 /// Conflits d'adresses du patch : projecteurs dont les canaux se chevauchent (texte de l'alerte,
 /// vide s'il n'y en a pas).
 pub fn conflicts(show: &Show) -> String {
@@ -809,7 +840,7 @@ pub fn fresh_profile_id(show: &Show) -> String {
     (1..).map(|n| format!("profil{n}")).find(|id| !show.fixture_types.iter().any(|t| &t.id == id)).unwrap_or_else(|| "profil".into())
 }
 
-fn next_address(show: &Show, universe: u16) -> u16 {
+pub(crate) fn next_address(show: &Show, universe: u16) -> u16 {
     show.fixtures
         .iter()
         .filter(|f| f.universe.unwrap_or(show.dmx.universe) == universe)

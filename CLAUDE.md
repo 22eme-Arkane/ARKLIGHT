@@ -318,6 +318,15 @@ lancé avec `*>` sous PowerShell 5.1, le texte de cargo sur stderr arrête le sc
 Reste : mise sur GitHub (option A, `docs/GITHUB.md`) avec le feu vert de Matthieu, puis renommage
 en « ArkLight » 2.0.0 ; Bluetooth et plans de tournage d'ARKLIGHT avec la fusion.
 
+## Portage d'ARKLIGHT PC dans le simulateur : en cours (03/12/2026)
+
+Décision de Matthieu : tout ARKLIGHT PC dans la page Simulateur, avant l'installeur 2.0.0, la
+poussée sur GitHub et le site. Plan et lots S1 à S9 : `docs/SIMULATEUR_PLAN.md`.
+- ✅ S1 : scène ARKLIGHT dans le show (`Show::stage`, `ui/src/stage.rs`), éditée par le `Document`
+  d'ARKLIGHT, patch synchronisé (le patch reste la vérité du DMX).
+- ✅ S2 : bibliothèque et liste Scène (`ui/src/sim_panels.rs`, `ui/slint/sim_left.slint`, icônes
+  `ui/slint/icons/lib/`) ; textes Rust traduits par `ui/src/lang.rs`.
+
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 
 Bilan complet (fait / pas fait et pourquoi) : `docs/V6_PLAN.md`.

@@ -23,6 +23,8 @@ import { ProjectsPage, ProjectCard } from "projects.slint";
 import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
+import { SimLeft, SimLibRow, SimSceneRow } from "sim_left.slint";
+export { SimLeft, SimLibRow, SimSceneRow }
 import { OutputsSections, Card } from "outputs.slint";
 export { Theme, Keys, OsDrop }
 
@@ -597,6 +599,8 @@ export component AppWindow inherits Window {
     callback sim-export(string);
     in property <[string]> sim-object-labels;
     callback sim-objects(string);
+    in-out property <bool> sim-left: true;
+    callback sim-set-left(bool);
     in property <bool> sim-has-underlay;
     callback sim-underlay(string);
     out property <length> sim-height: sim-page.view-height;
@@ -1280,6 +1284,8 @@ export component AppWindow inherits Window {
                 export(w) => { root.sim-export(w); }
                 object-labels: root.sim-object-labels;
                 objects(w) => { root.sim-objects(w); }
+                left-open: root.sim-left;
+                set-left(on) => { root.sim-set-left(on); }
                 has-underlay: root.sim-has-underlay;
                 underlay(w) => { root.sim-underlay(w); }
             }

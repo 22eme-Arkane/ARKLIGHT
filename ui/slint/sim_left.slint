@@ -1,0 +1,512 @@
+// Panneau de gauche de la page Simulateur, repris d'ARKLIGHT (left.slint) : la bibliothèque en
+// haut (recherche, tri, onglets Lumières / Pieds / Grip / Décor, marques repliables, « + » ou
+// glisser dans la vue), la liste Scène en dessous (recherche, tri, groupes, projecteurs, objets).
+// Données et gestes : ui/src/sim_panels.rs.
+import { ListView } from "std-widgets.slint";
+import { Theme, Icon, ToolButton, TextField } from "theme.slint";
+
+/// Ligne de la bibliothèque : « brand » (en-tête repliable), « cat », « note », « empty »,
+/// ou élément à ajouter (« fixture », « grip », « prop »).
+export struct SimLibRow {
+    kind: string,
+    id: string,
+    label: string,
+    sub: string,
+    icon: string,
+    badge: string,
+    count: int,
+    folded: bool,
+}
+
+/// Ligne de la liste Scène : « section », « group », « fixture », « fold », « object », « empty ».
+export struct SimSceneRow {
+    kind: string,
+    id: string,
+    name: string,
+    sub: string,
+    patch: string,
+    warn: bool,
+    tip: string,
+    swatch: color,
+    lit: bool,
+    selected: bool,
+    primary: bool,
+    partial: bool,
+    icon: string,
+    count: int,
+    folded: bool,
+}
+
+export global SimLeft {
+    in property <[SimLibRow]> library;
+    in property <[int]> lib-counts: [0, 0, 0, 0];
+    in property <int> lib-tab;
+    in property <int> lib-sort;
+    in property <[SimSceneRow]> scene-rows;
+    in property <string> scene-count;
+    in property <int> scene-sort;
+    in property <int> selected-count;
+    /// coin de la vue 3D dans la fenêtre (pour poser un élément glissé)
+    in-out property <length> view-x;
+    in-out property <length> view-y;
+    /// élément de la bibliothèque en cours de glisser (vide : aucun) et position (fenêtre)
+    in-out property <string> drag-label;
+    in-out property <length> drag-x;
+    in-out property <length> drag-y;
+    callback lib-action(string, string);
+    callback add-item(string, string);
+    /// déposé dans la vue : (genre, modèle, x, y dans la vue)
+    callback drop-item(string, string, length, length);
+    callback scene-action(string, string);
+    callback select-row(string, bool);
+    callback row-action(string, string);
+}
+
+/// Icône d'un élément de la bibliothèque (icônes d'ARKLIGHT, en couleurs).
+export component LibIcon inherits Image {
+    in property <string> name;
+    width: 26px;
+    height: 18px;
+    image-fit: contain;
+    source: root.name == "fixture-bulb" ? @image-url("icons/lib/fixture-bulb.svg")
+        : root.name == "fixture-fresnel" ? @image-url("icons/lib/fixture-fresnel.svg")
+        : root.name == "fixture-multi" ? @image-url("icons/lib/fixture-multi.svg")
+        : root.name == "fixture-open-face" ? @image-url("icons/lib/fixture-open-face.svg")
+        : root.name == "fixture-panel" ? @image-url("icons/lib/fixture-panel.svg")
+        : root.name == "fixture-par" ? @image-url("icons/lib/fixture-par.svg")
+        : root.name == "fixture-spot" ? @image-url("icons/lib/fixture-spot.svg")
+        : root.name == "fixture-tube" ? @image-url("icons/lib/fixture-tube.svg")
+        : root.name == "grip-bag" ? @image-url("icons/lib/grip-bag.svg")
+        : root.name == "grip-bounce" ? @image-url("icons/lib/grip-bounce.svg")
+        : root.name == "grip-box" ? @image-url("icons/lib/grip-box.svg")
+        : root.name == "grip-flag" ? @image-url("icons/lib/grip-flag.svg")
+        : root.name == "grip-frame" ? @image-url("icons/lib/grip-frame.svg")
+        : root.name == "grip-stand" ? @image-url("icons/lib/grip-stand.svg")
+        : root.name == "prop-animals" ? @image-url("icons/lib/prop-animals.svg")
+        : root.name == "prop-filmset" ? @image-url("icons/lib/prop-filmset.svg")
+        : root.name == "prop-furniture" ? @image-url("icons/lib/prop-furniture.svg")
+        : root.name == "prop-outdoor" ? @image-url("icons/lib/prop-outdoor.svg")
+        : root.name == "prop-people" ? @image-url("icons/lib/prop-people.svg")
+        : root.name == "prop-props" ? @image-url("icons/lib/prop-props.svg")
+        : root.name == "prop-set" ? @image-url("icons/lib/prop-set.svg")
+        : @image-url("icons/lib/prop-vehicles.svg");
+}
+
+/// Flèche d'un groupe repliable (vers la droite : replié).
+component Chevron inherits Icon {
+    in property <bool> folded;
+    name: "chevron-down";
+    width: 12px;
+    height: 12px;
+    tint: Theme.muted;
+    transform-rotation: root.folded ? -90deg : 0deg;
+}
+
+/// Bouton de tri : choix actuel en abrégé ; menu des tris.
+component SortButton inherits Rectangle {
+    in property <[string]> labels;
+    in property <[string]> shorts;
+    in property <int> current;
+    in property <string> tip;
+    callback chosen(int);
+    width: 84px;
+    height: 28px;
+    sort-button := ToolButton {
+        width: parent.width;
+        height: parent.height;
+        text: root.shorts[root.current];
+        tip: root.tip;
+        clicked => { sort-menu.show({ x: 0, y: self.height + 2px }); }
+    }
+    sort-menu := ContextMenuArea {
+        enabled: false;
+        Menu {
+            for l[i] in root.labels: MenuItem {
+                title: (i == root.current ? "• " : "   ") + l;
+                activated => { root.chosen(i); }
+            }
+        }
+    }
+}
+
+/// Une ligne de la bibliothèque.
+component LibLine inherits Rectangle {
+    in property <SimLibRow> line;
+    property <bool> addable: line.kind == "fixture" || line.kind == "grip" || line.kind == "prop";
+    property <length> press-x;
+    property <length> press-y;
+    property <bool> dragging;
+    height: line.kind == "cat" ? 26px : line.kind == "note" ? 50px : line.kind == "empty" ? 32px : 28px;
+
+    if line.kind == "brand": Rectangle {
+        y: 4px;
+        height: parent.height - 6px;
+        border-radius: 4px;
+        background: brand-touch.has-hover ? Theme.panel-3 : transparent;
+        brand-touch := TouchArea {
+            clicked => { SimLeft.lib-action("fold", line.id); }
+        }
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 12px;
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                Chevron { folded: line.folded; }
+            }
+            Text { text: line.label; color: Theme.text; font-weight: 700; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Text { text: line.count; color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; }
+        }
+    }
+    if line.kind == "cat": Text {
+        x: 4px;
+        y: 8px;
+        height: parent.height - 10px;
+        text: line.label;
+        color: Theme.dim;
+        font-size: Theme.tiny;
+        letter-spacing: 0.9px;
+        vertical-alignment: center;
+    }
+    if line.kind == "note" || line.kind == "empty": Text {
+        x: 4px;
+        width: parent.width - 8px;
+        text: line.label;
+        color: Theme.dim;
+        font-size: Theme.tiny;
+        font-italic: line.kind == "empty";
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+    if addable: Rectangle {
+        border-radius: 4px;
+        background: item-touch.has-hover || root.dragging ? Theme.panel-3 : transparent;
+        // double-clic : ajouter ; glisser vers la vue : poser à cet endroit
+        item-touch := TouchArea {
+            mouse-cursor: root.dragging ? MouseCursor.grabbing : MouseCursor.grab;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    root.press-x = self.mouse-x;
+                    root.press-y = self.mouse-y;
+                }
+                if (e.kind == PointerEventKind.up && root.dragging) {
+                    root.dragging = false;
+                    SimLeft.drag-label = "";
+                    SimLeft.drop-item(line.kind, line.id, self.absolute-position.x + self.mouse-x - SimLeft.view-x, self.absolute-position.y + self.mouse-y - SimLeft.view-y);
+                }
+            }
+            moved => {
+                if (self.pressed && !root.dragging && abs(self.mouse-x - root.press-x) + abs(self.mouse-y - root.press-y) > 6px) {
+                    root.dragging = true;
+                    SimLeft.drag-label = line.label;
+                }
+                if (root.dragging) {
+                    SimLeft.drag-x = self.absolute-position.x + self.mouse-x;
+                    SimLeft.drag-y = self.absolute-position.y + self.mouse-y;
+                }
+            }
+            double-clicked => { SimLeft.add-item(line.kind, line.id); }
+        }
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 12px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                LibIcon { name: line.icon; }
+            }
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 5px;
+                Text { text: line.label; color: Theme.text; font-size: Theme.small; vertical-alignment: center; overflow: elide; min-width: 40px; }
+                if line.sub != "": Text { text: line.sub; color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                if line.sub == "": Rectangle { horizontal-stretch: 1; }
+            }
+            if line.badge != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 15px;
+                    width: badge-text.preferred-width + 10px;
+                    border-radius: 3px;
+                    background: Theme.panel-3;
+                    badge-text := Text { text: line.badge; color: Theme.accent-2; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            // « + » : ajouter à une place proposée
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 22px;
+                    border-radius: 4px;
+                    background: add-touch.has-hover ? Theme.panel-3 : Theme.panel-2;
+                    border-width: 1px;
+                    border-color: add-touch.has-hover ? Theme.accent : Theme.line-bright;
+                    opacity: item-touch.has-hover || add-touch.has-hover ? 1 : 0.35;
+                    add-touch := TouchArea {
+                        clicked => { SimLeft.add-item(line.kind, line.id); }
+                    }
+                    Text { text: "+"; color: Theme.text; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+/// Une ligne de la liste Scène.
+component SceneLine inherits Rectangle {
+    in property <SimSceneRow> line;
+    height: line.kind == "section" ? 24px : line.kind == "fold" ? 28px : line.kind == "empty" ? 44px : line.kind == "fixture" && line.sub != "" ? 38px : 30px;
+
+    if line.kind == "section": Text {
+        x: 4px;
+        y: 6px;
+        height: parent.height - 6px;
+        text: line.name;
+        color: Theme.dim;
+        font-size: 10px;
+        letter-spacing: 0.8px;
+        vertical-alignment: center;
+    }
+    if line.kind == "empty": Text {
+        x: 6px;
+        width: parent.width - 12px;
+        text: line.name;
+        color: Theme.dim;
+        font-size: Theme.small;
+        font-italic: true;
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+    if line.kind == "fold": Rectangle {
+        y: 4px;
+        height: parent.height - 4px;
+        border-radius: 4px;
+        background: fold-touch.has-hover ? Theme.panel-3 : transparent;
+        fold-touch := TouchArea {
+            clicked => { SimLeft.scene-action("fold", ""); }
+        }
+        HorizontalLayout {
+            padding-left: 2px;
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                Chevron { folded: line.folded; }
+            }
+            Text { text: line.name; color: Theme.dim; font-size: Theme.tiny; letter-spacing: 0.6px; vertical-alignment: center; }
+        }
+    }
+    if line.kind == "group": Rectangle {
+        y: 1px;
+        height: parent.height - 2px;
+        border-radius: 4px;
+        background: line.selected ? Theme.panel-3 : group-touch.has-hover ? Theme.panel-2 : transparent;
+        border-width: line.selected || line.partial ? 1px : 0;
+        border-color: line.partial ? Theme.line-bright : Theme.accent;
+        group-touch := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    SimLeft.row-action(e.modifiers.control || e.modifiers.shift ? "group-select-add" : "group-select", line.id);
+                }
+            }
+        }
+        group-menu := ContextMenuArea {
+            Menu {
+                MenuItem { title: @tr("Sélectionner le groupe"); enabled: line.count > 0; activated => { SimLeft.row-action("group-select", line.id); } }
+                MenuItem { title: @tr("Ajouter à la sélection"); enabled: line.count > 0; activated => { SimLeft.row-action("group-select-add", line.id); } }
+                MenuSeparator { }
+                MenuItem { title: @tr("Ajouter la sélection au groupe"); enabled: SimLeft.selected-count > 0 && !line.selected; activated => { SimLeft.row-action("group-add", line.id); } }
+                MenuItem { title: @tr("Retirer la sélection du groupe"); enabled: line.selected || line.partial; activated => { SimLeft.row-action("group-remove", line.id); } }
+                MenuSeparator { }
+                MenuItem { title: @tr("Supprimer le groupe (les projecteurs restent)"); activated => { SimLeft.row-action("group-delete", line.id); } }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 12px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Icon { width: 14px; height: 14px; name: "grid"; tint: Theme.accent; }
+            }
+            Text { text: line.name; color: Theme.text; font-weight: 600; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 16px;
+                    width: max(22px, group-count.preferred-width + 12px);
+                    border-radius: 8px;
+                    background: Theme.panel-2;
+                    group-count := Text { text: line.count > 0 ? line.count : @tr("vide"); color: Theme.muted; font-family: Theme.mono; font-size: Theme.tiny; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+    if line.kind == "fixture" || line.kind == "object": Rectangle {
+        y: 1px;
+        height: parent.height - 2px;
+        border-radius: 4px;
+        background: line.selected ? Theme.panel-3 : item-touch.has-hover ? Theme.panel-2 : transparent;
+        border-width: line.selected ? 1px : 0;
+        border-color: line.primary ? Theme.teal : Theme.accent;
+        item-touch := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && (e.button == PointerEventButton.left || (e.button == PointerEventButton.right && !line.selected))) {
+                    SimLeft.select-row(line.id, e.button == PointerEventButton.left && (e.modifiers.control || e.modifiers.shift));
+                }
+            }
+        }
+        item-menu := ContextMenuArea {
+            Menu {
+                if line.kind == "fixture": MenuItem {
+                    title: SimLeft.selected-count > 1 ? @tr("Grouper la sélection") : @tr("Créer un groupe");
+                    activated => { SimLeft.row-action("group", ""); }
+                }
+                if line.kind == "object": MenuItem {
+                    title: @tr("Tourner de 90°");
+                    activated => { SimLeft.row-action("rotate", ""); }
+                }
+                MenuItem {
+                    title: SimLeft.selected-count > 1 ? @tr("Dupliquer la sélection") : @tr("Dupliquer");
+                    activated => { SimLeft.row-action("duplicate", ""); }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: SimLeft.selected-count > 1 ? @tr("Supprimer la sélection") : @tr("Supprimer");
+                    activated => { SimLeft.row-action("delete", ""); }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 12px;
+            spacing: 8px;
+            // pastille : couleur actuelle du projecteur
+            if line.kind == "fixture": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 3px;
+                    background: line.lit ? line.swatch : Theme.panel-2;
+                    border-width: 1px;
+                    border-color: Theme.line-bright;
+                }
+            }
+            if line.kind == "object" && line.icon != "": VerticalLayout {
+                alignment: center;
+                LibIcon { width: 22px; height: 15px; name: line.icon; }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Text { text: line.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+                if line.kind == "fixture" && line.sub != "": Text { text: line.sub; color: Theme.dim; font-size: 10px; overflow: elide; }
+            }
+            Text {
+                text: line.kind == "fixture" ? line.patch : line.sub;
+                color: line.warn ? Theme.accent-2 : line.kind == "fixture" ? Theme.muted : Theme.dim;
+                font-family: line.kind == "fixture" ? Theme.mono : Theme.ui-font;
+                font-size: Theme.tiny;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+/// Titre d'une partie du panneau.
+component PartTitle inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> count;
+    spacing: 6px;
+    height: 18px;
+    Text { text: root.text; color: Theme.accent; font-size: Theme.small; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; }
+    Text { text: root.count; color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
+}
+
+export component SimLeftPanel inherits Rectangle {
+    background: Theme.panel;
+    VerticalLayout {
+        // ---- bibliothèque
+        VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            vertical-stretch: 0.75;
+            PartTitle { text: @tr("BIBLIOTHÈQUE"); }
+            HorizontalLayout {
+                spacing: 6px;
+                TextField {
+                    horizontal-stretch: 1;
+                    height: 28px;
+                    font-size: Theme.small;
+                    placeholder: SimLeft.lib-tab == 0 ? @tr("Rechercher un projecteur…") : SimLeft.lib-tab == 1 ? @tr("Rechercher un pied…") : SimLeft.lib-tab == 2 ? @tr("Rechercher dans le grip…") : @tr("Personnage, voiture, canapé…");
+                    edited(t) => { SimLeft.lib-action("search", t); }
+                }
+                if SimLeft.lib-tab == 0: SortButton {
+                    labels: [@tr("Par marque"), @tr("Par type (panneaux, fresnels, tubes…)"), @tr("Par nom (A → Z)"), @tr("Par puissance (lux à 1 m)")];
+                    shorts: [@tr("Marque"), @tr("Type"), @tr("Nom"), @tr("Puissance")];
+                    current: SimLeft.lib-sort;
+                    tip: @tr("Trier les projecteurs");
+                    chosen(i) => { SimLeft.lib-action("sort", i); }
+                }
+            }
+            // onglets : Lumières, Pieds, Grip, Décor (nombre d'éléments)
+            HorizontalLayout {
+                spacing: 3px;
+                for t[i] in [@tr("Lumières"), @tr("Pieds"), @tr("Grip"), @tr("Décor")]: tab-btn := Rectangle {
+                    property <bool> active: SimLeft.lib-tab == i;
+                    horizontal-stretch: 1;
+                    height: 26px;
+                    border-radius: Theme.radius;
+                    background: self.active ? Theme.panel-3 : tab-touch.has-hover ? Theme.panel-3 : Theme.panel-2;
+                    border-width: 1px;
+                    border-color: self.active ? Theme.accent : Theme.line-bright;
+                    tab-touch := TouchArea {
+                        clicked => { SimLeft.lib-action("tab", i); }
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 3px;
+                        Text { text: t; color: tab-btn.active ? Theme.accent : Theme.text; font-size: Theme.small; vertical-alignment: center; overflow: elide; }
+                        Text { text: SimLeft.lib-counts[i]; color: Theme.dim; font-size: 10px; vertical-alignment: center; }
+                    }
+                }
+            }
+            ListView {
+                min-height: 120px;
+                vertical-stretch: 1;
+                for line in SimLeft.library: LibLine { line: line; }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+
+        // ---- scène
+        VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            vertical-stretch: 1;
+            PartTitle { text: @tr("SCÈNE"); count: SimLeft.scene-count; }
+            HorizontalLayout {
+                spacing: 6px;
+                TextField {
+                    horizontal-stretch: 1;
+                    height: 28px;
+                    font-size: Theme.small;
+                    placeholder: @tr("Rechercher dans la scène…");
+                    edited(t) => { SimLeft.scene-action("search", t); }
+                }
+                SortButton {
+                    labels: [@tr("Ordre du patch"), @tr("Nom (A → Z)"), @tr("Adresse DMX (univers, adresse)"), @tr("Modèle")];
+                    shorts: [@tr("Patch"), @tr("Nom"), @tr("DMX"), @tr("Modèle")];
+                    current: SimLeft.scene-sort;
+                    tip: @tr("Trier les projecteurs");
+                    chosen(i) => { SimLeft.scene-action("sort", i); }
+                }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for line in SimLeft.scene-rows: SceneLine { line: line; }
+            }
+        }
+    }
+}

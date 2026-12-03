@@ -6,6 +6,7 @@
 // (ui/src/simulator.rs).
 
 import { Theme, ToolButton } from "theme.slint";
+import { SimLeft, SimLeftPanel } from "sim_left.slint";
 
 export component SimulatorPage inherits Rectangle {
     in property <image> view;
@@ -37,15 +38,21 @@ export component SimulatorPage inherits Rectangle {
     /// objets de scène : modèles proposés, et (« add:<rang> », « rotate », « delete »)
     in property <[string]> object-labels;
     callback objects(string);
+    /// panneau de gauche (bibliothèque et liste Scène) ouvert
+    in property <bool> left-open: true;
+    callback set-left(bool);
     background: Theme.bg;
 
+    HorizontalLayout {
+    if root.left-open: SimLeftPanel { width: 310px; }
+    if root.left-open: Rectangle { width: 1px; background: Theme.line; }
     VerticalLayout {
         HorizontalLayout {
             padding: 8px;
             spacing: 6px;
             height: 44px;
-            Text { text: @tr("Simulateur 3D"); color: Theme.text; font-weight: 700; vertical-alignment: center; }
-            Rectangle { width: 12px; }
+            ToolButton { text: @tr("Bibliothèque"); active: root.left-open; tip: @tr("Bibliothèque d'ARKLIGHT (projecteurs, pieds, grip, décor) et liste de la scène"); clicked => { root.set-left(!root.left-open); } }
+            Rectangle { width: 6px; }
             ToolButton { text: "3D"; active: !root.plan; tip: @tr("Vue 3D de la scène"); clicked => { root.set-plan(false); } }
             ToolButton { text: @tr("Plan 2D"); active: root.plan; tip: @tr("Plan de feu vu de dessus (celui d'ARKLIGHT) : choisir et déplacer les projecteurs au sol"); clicked => { root.set-plan(true); } }
             Rectangle { width: 8px; }
@@ -113,9 +120,12 @@ export component SimulatorPage inherits Rectangle {
                 }
             }
             ToolButton { text: @tr("Écran vidéo"); active: root.screen; tip: @tr("Projette l'image de la sortie vidéo sur un écran au lointain de la scène"); clicked => { root.set-screen(!root.screen); } }
-            Rectangle { horizontal-stretch: 1; }
-            if root.selection != "": Text { text: @tr("Choisi : {}", root.selection); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; overflow: elide; max-width: 260px; }
+            if root.selection != "": Text { text: @tr("Choisi : {}", root.selection); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; overflow: elide; min-width: 0; max-width: 260px; horizontal-stretch: 1; }
             Text {
+                min-width: 0;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
                 vertical-alignment: center;
                 color: Theme.muted;
                 font-size: Theme.small;
@@ -125,6 +135,12 @@ export component SimulatorPage inherits Rectangle {
         area := Rectangle {
             background: Theme.output-bg;
             clip: true;
+            // coin de la vue dans la fenêtre : un élément de la bibliothèque y est déposé
+            property <length> ax: self.absolute-position.x;
+            property <length> ay: self.absolute-position.y;
+            init => { SimLeft.view-x = self.ax; SimLeft.view-y = self.ay; }
+            changed ax => { SimLeft.view-x = self.ax; }
+            changed ay => { SimLeft.view-y = self.ay; }
             Image {
                 width: parent.width;
                 height: parent.height;
@@ -176,9 +192,23 @@ export component SimulatorPage inherits Rectangle {
                 }
             }
             if root.fixtures == 0: Text {
-                text: @tr("Aucun projecteur patché : ajoute-les dans la page Lumière.");
+                text: @tr("Aucun projecteur : ajoute-les depuis la bibliothèque (à gauche) ou la page Lumière.");
                 color: Theme.muted;
             }
         }
+    }
+    }
+    // élément de la bibliothèque en cours de glisser
+    if SimLeft.drag-label != "": Rectangle {
+        x: SimLeft.drag-x - root.absolute-position.x + 12px;
+        y: SimLeft.drag-y - root.absolute-position.y + 6px;
+        width: ghost.preferred-width + 16px;
+        height: 24px;
+        border-radius: 4px;
+        background: Theme.panel-3;
+        border-width: 1px;
+        border-color: Theme.accent;
+        opacity: 0.92;
+        ghost := Text { text: SimLeft.drag-label; color: Theme.text; font-size: Theme.small; horizontal-alignment: center; vertical-alignment: center; }
     }
 }

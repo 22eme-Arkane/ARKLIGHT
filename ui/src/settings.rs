@@ -50,6 +50,11 @@ pub struct Settings {
     /// version dont la fenêtre « Nouveautés » a été écartée (« Ne plus afficher… »)
     #[serde(default)]
     pub news_seen: String,
+    /// page Simulateur : panneau de gauche ouvert, choix de la bibliothèque et de la liste Scène
+    #[serde(default = "yes")]
+    pub sim_left: bool,
+    #[serde(default)]
+    pub sim_panels: crate::sim_panels::Prefs,
 }
 
 fn left_width() -> f32 {

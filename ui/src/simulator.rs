@@ -465,6 +465,83 @@ pub fn object_labels() -> Vec<slint::SharedString> {
     OBJECT_KINDS.iter().map(|k| arklight_core::library().prop(k).map(|t| t.name.clone()).unwrap_or_else(|| k.to_string()).into()).collect()
 }
 
+/// Projecteurs et objets choisis (ids du show et de la scène).
+pub fn selection() -> Vec<String> {
+    SIM.with_borrow(|sim| sim.selection.clone())
+}
+
+/// Choisit ces projecteurs / objets (liste Scène, groupes, éléments ajoutés).
+pub fn select(app: &AppWindow, ids: Vec<String>) {
+    SIM.with_borrow_mut(|sim| {
+        sim.selection = ids;
+        sim.dirty = true;
+    });
+    selection_text(app);
+    app.window().request_redraw();
+}
+
+/// Couleur actuelle de chaque projecteur (linéaire, niveau compris) : pastilles de la liste Scène.
+pub fn colors() -> Vec<(String, [f64; 3])> {
+    SIM.with_borrow(|sim| {
+        let mut out: Vec<(String, [f64; 3])> = sim.project.fixtures.iter().map(|f| (f.id.clone(), sim.lights.get(&f.id).map_or([0.0; 3], |l| l.average()))).collect();
+        out.extend(sim.customs.iter().map(|c| {
+            let v = sim.views.iter().find(|v| v.id == c.id);
+            (c.id.clone(), v.map_or([0.0; 3], |v| v.color.map(|x| x * v.level)))
+        }));
+        out
+    })
+}
+
+/// Objets de la scène (liste Scène).
+pub fn objects_of_stage() -> Vec<arklight_core::project::SceneObject> {
+    SIM.with_borrow(|sim| sim.project.objects.clone())
+}
+
+/// Projecteurs de la scène et objets parmi ces identifiants.
+pub fn stage_items(ids: &[String]) -> (Vec<arklight_core::Fixture>, Vec<arklight_core::project::SceneObject>) {
+    SIM.with_borrow(|sim| {
+        (
+            sim.project.fixtures.iter().filter(|f| ids.contains(&f.id)).cloned().collect(),
+            sim.project.objects.iter().filter(|o| ids.contains(&o.id)).cloned().collect(),
+        )
+    })
+}
+
+/// Identifiants des projecteurs et objets de la scène (pour retrouver ceux qu'une modification crée).
+pub fn stage_ids() -> Vec<String> {
+    SIM.with_borrow(|sim| sim.project.fixtures.iter().map(|f| f.id.clone()).chain(sim.project.objects.iter().map(|o| o.id.clone())).collect())
+}
+
+/// Identifiants apparus depuis `before` (la scène est relue du show modifié).
+pub fn stage_ids_after(before: &[String]) -> Vec<String> {
+    if let Some(show) = crate::show_view::current() {
+        show_changed(&show);
+    }
+    stage_ids().into_iter().filter(|id| !before.contains(id)).collect()
+}
+
+/// Point du sol sous la souris (vue 3D, coordonnées de la vue), pour un élément glissé de la
+/// bibliothèque ; aucun en plan 2D, hors de la vue ou au-dessus de l'horizon.
+pub fn floor_point(app: &AppWindow, x: f32, y: f32) -> Option<[f64; 3]> {
+    let (w, h) = view_size(app);
+    if x < 0.0 || y < 0.0 || x > w || y > h {
+        return None;
+    }
+    SIM.with_borrow(|sim| {
+        if sim.plan {
+            let p = to_plan_world(&sim.plan_view, x, y);
+            return Some([p[0].clamp(-30.0, 30.0), 0.0, p[1].clamp(-30.0, 30.0)]);
+        }
+        let (origin, dir) = sim.camera.ray(x, y, w, h);
+        if dir.y >= -1e-4 {
+            return None;
+        }
+        let p = origin + dir * (-origin.y / dir.y);
+        let r = |v: f32| ((v.clamp(-30.0, 30.0) as f64) * 100.0).round() / 100.0;
+        Some([r(p.x), 0.0, r(p.z)])
+    })
+}
+
 /// Texte de la sélection (barre de la page).
 fn selection_text(app: &AppWindow) {
     let text = SIM.with_borrow(|sim| {

@@ -16,6 +16,17 @@ en ligne. Tout est préparé ici ; **rien n'est poussé sans son feu vert**.
 Le dernier point est le seul vrai obstacle : un dépôt dont `main` est ArkLight ne se compile plus
 chez quelqu'un qui le clone seul, puisque les crates d'ARKLIGHT n'y sont plus.
 
+## Fait le 03/12/2026 (feu vert de Matthieu)
+
+1. ✅ Branche `ancienne-version` créée dans le dépôt ARKLIGHT, au commit de `main` d'ARKLIGHT 1.0
+   (`1da1e87`) ; tag `v1.0.0` et Releases inchangés.
+2. ✅ Crates d'ARKLIGHT en dépendance git vers `ancienne-version` (`Cargo.toml`) ;
+   `.cargo/config.toml.exemple` pour les prendre dans le dossier voisin. Un clone neuf se compile seul.
+3. ✅ README : le dépôt est celui d'ARKLIGHT, l'ancienne version est dans `ancienne-version`.
+4. ✅ Historique d'ARKLIGHT fusionné (`merge -s ours`), `main` du dépôt = ARKLIGHT LIVE.
+5. ⏳ Mise à jour automatique (`SOURCE`) et version 2.0.0 : avec le renommage en « ArkLight »
+   (l'installeur 0.7.0 garde le nom « ARKLIGHT LIVE », choix du 03/12).
+
 ## Marche à suivre (dans l'ordre)
 
 1. **Garder l'ancienne version** : dans `..\ARKLIGHT PC`, créer la branche `ancienne-version` à

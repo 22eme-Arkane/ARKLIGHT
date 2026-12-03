@@ -1,6 +1,11 @@
 # ARKLIGHT LIVE
 
-> Nom provisoire : le programme absorbera ARKLIGHT et en prendra le nom.
+> Nom provisoire : le programme absorbe ARKLIGHT et en prendra le nom.
+>
+> **Ce dépôt est celui d'ARKLIGHT.** Depuis le 03/12/2026, sa branche `main` est ARKLIGHT LIVE,
+> la nouvelle version. **ARKLIGHT 1.0 (version PC précédente) reste dans la branche
+> [`ancienne-version`](https://github.com/22eme-Arkane/ARKLIGHT/tree/ancienne-version)** ; ses
+> Releases (dont la 1.0.0) restent téléchargeables.
 
 Logiciel Windows de live vidéo et de lumière construit sur une timeline calée sur la musique.
 Il réunit le VJing (grille live), le pilotage lumière DMX et le montage sur timeline (façon
@@ -41,12 +46,14 @@ Workspace Rust, deux programmes qui communiquent en local :
 | `common/` | `arkane-common` | Mécaniques communes avec ARKLIGHT (mise à jour automatique) |
 
 Si l'interface plante, le moteur continue de jouer le show. Les modules d'ARKLIGHT (3D, projecteurs,
-DMX, MIDI) sont utilisés depuis le dossier voisin `..\ARKLIGHT PC`.
+DMX, MIDI, IA, plan de feu, faces avant) sont pris dans la branche `ancienne-version` de ce dépôt.
 
 ## Construire
 
-Prérequis : [Rust](https://rustup.rs) 1.92 ou plus récent, et le dépôt d'ARKLIGHT dans le dossier
-voisin `..\ARKLIGHT PC`.
+Prérequis : [Rust](https://rustup.rs) 1.92 ou plus récent. Cargo va chercher les modules
+d'ARKLIGHT dans la branche `ancienne-version`. Pour travailler aussi sur ARKLIGHT, copier
+`.cargo/config.toml.exemple` en `.cargo/config.toml` : ils sont alors pris dans le dossier voisin
+`..\ARKLIGHT PC`.
 
 ```
 cargo run -p arklight-live-engine -- --help
@@ -68,6 +75,11 @@ Essais : `.\scripts\essai-v0.ps1` à `essai-v2.ps1` ; validations : `scripts/val
 
 # ARKLIGHT LIVE (English)
 
+> **This is the ARKLIGHT repository.** Since December 3, 2026 its `main` branch is ARKLIGHT LIVE,
+> the new version (it will take the ARKLIGHT name). **ARKLIGHT 1.0, the previous PC version, lives
+> on in the [`ancienne-version`](https://github.com/22eme-Arkane/ARKLIGHT/tree/ancienne-version)
+> branch**; its Releases (1.0.0 included) stay available.
+
 Windows software for live video and lighting built around a music-synced timeline. It combines
 VJing (live clip grid), DMX lighting control and timeline editing (DaVinci Resolve style), with a
 16/32/64 step sequencer, projection mapping, pixel mapping and a 3D simulator taken from ARKLIGHT.
@@ -79,5 +91,6 @@ French and English interface. Apache 2.0 license.
 - **Interface** (`arklight-live`, Slint) edits and drives the show through a local socket
   (`docs/PROTOCOLE.md`).
 
-Build with Rust 1.92+ (`cargo run -p arklight-live-ui`); ARKLIGHT must sit in the sibling folder
-`..\ARKLIGHT PC`. See `CONTRIBUTING.md` for the stability rules.
+Build with Rust 1.92+ (`cargo run -p arklight-live-ui`); Cargo fetches the ARKLIGHT modules from the
+`ancienne-version` branch (copy `.cargo/config.toml.exemple` to `.cargo/config.toml` to use a sibling
+`..\ARKLIGHT PC` checkout instead). See `CONTRIBUTING.md` for the stability rules.

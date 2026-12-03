@@ -25,6 +25,8 @@ import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { SimLeft, SimLibRow, SimSceneRow } from "sim_left.slint";
 export { SimLeft, SimLibRow, SimSceneRow }
+import { SimView, SimLabel } from "sim_left.slint";
+export { SimView, SimLabel }
 import { SimInsp, SimField } from "sim_inspector.slint";
 export { SimInsp, SimField }
 import { OutputsSections, Card } from "outputs.slint";
@@ -602,6 +604,9 @@ export component AppWindow inherits Window {
     in property <[string]> sim-object-labels;
     callback sim-objects(string);
     in-out property <bool> sim-left: true;
+    /// simulateur en plein écran (F11) : barres du haut, d'état et de navigation masquées
+    in-out property <bool> sim-full;
+    property <bool> chrome: !(root.sim-full && root.current-page == "simulator");
     callback sim-set-left(bool);
     in-out property <bool> sim-right: true;
     callback sim-set-right(bool);
@@ -808,7 +813,8 @@ export component AppWindow inherits Window {
     VerticalLayout {
         // ── Barre du haut ──────────────────────────────────────────────
         Rectangle {
-            height: 44px;
+            height: root.chrome ? 44px : 0;
+            visible: root.chrome;
             background: Theme.panel;
             HorizontalLayout {
                 padding-left: 12px;
@@ -1289,6 +1295,7 @@ export component AppWindow inherits Window {
                 object-labels: root.sim-object-labels;
                 objects(w) => { root.sim-objects(w); }
                 left-open: root.sim-left;
+                full: root.sim-full;
                 set-left(on) => { root.sim-set-left(on); }
                 right-open: root.sim-right;
                 set-right(on) => { root.sim-set-right(on); }
@@ -1445,7 +1452,8 @@ export component AppWindow inherits Window {
 
         // ── Barre d'état ──────────────────────────────────────────────
         Rectangle {
-            height: 24px;
+            height: root.chrome ? 24px : 0;
+            visible: root.chrome;
             background: Theme.panel;
             Rectangle { y: 0; height: 1px; background: Theme.line; }
             HorizontalLayout {
@@ -1520,7 +1528,8 @@ export component AppWindow inherits Window {
 
         // ── Barre de navigation (en bas, façon Resolve / PANDORA) ─────
         Rectangle {
-            height: 64px;
+            height: root.chrome ? 64px : 0;
+            visible: root.chrome;
             background: Theme.panel;
             Rectangle { y: 0; height: 1px; background: Theme.line; }
             HorizontalLayout {

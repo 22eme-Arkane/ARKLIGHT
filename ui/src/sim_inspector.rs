@@ -661,7 +661,7 @@ fn live_text(f: &Fixture, t: &FixtureType, live: &Live) -> String {
         };
         let mut out = tr_owned(format!("INPUT SELECT = {sel} · entrée active : {name}"), format!("INPUT SELECT = {sel} · active input: {name}"));
         if matches!(rt.input, Some(Input::Crmx | Input::Wired)) {
-            out += &if rt.signal { tr_owned(format!(" — signal de {from}"), format!(" — signal from {from}")) } else { tr(" — pas de signal", " — no signal").to_owned() };
+            out += &if rt.signal { tr_owned(format!(" — signal reçu : {from}"), format!(" — signal received: {from}")) } else { tr(" — pas de signal", " — no signal").to_owned() };
         }
         return out;
     }
@@ -1201,7 +1201,7 @@ pub fn refresh(app: &AppWindow) {
             let live = Live {
                 has_data: first.is_some_and(|f| universes.contains(&f.settings.universe.unwrap_or(0))),
                 live: first.is_some_and(|f| universes.contains(&f.settings.universe.unwrap_or(0))),
-                sources: vec![tr("le moteur d'ArkLight", "the ArkLight engine").to_owned()],
+                sources: vec!["ArkLight".to_owned()],
                 runtime: first.and_then(|f| crate::simulator::runtime(&f.id)),
                 bottom: None,
                 front_panel: first.is_some_and(|f| crate::onboard::has_panel(&show, &f.id)),

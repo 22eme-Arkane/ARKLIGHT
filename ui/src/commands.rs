@@ -103,6 +103,9 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             show_view::split_at(app, link, &app.get_selected_track(), &app.get_selected_clip(), at, keep);
         }
         "edit.deselect" => {
+            if app.get_sim_full() {
+                crate::simulator::set_full(app, false);
+            }
             app.set_selected_clip("".into());
             app.set_live_sel_track("".into());
             app.set_live_sel_scene("".into());
@@ -169,6 +172,13 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         "view.left_panel" => app.set_left_panel(!app.get_left_panel()),
         "view.inspector" => app.set_inspector_open(!app.get_inspector_open()),
         "view.monitors" => app.set_monitors_open(!app.get_monitors_open()),
+        // plein écran : la vue du simulateur (ARKLIGHT : F11)
+        "view.fullscreen" => {
+            if app.get_current_page() != "simulator" {
+                app.set_current_page("simulator".into());
+            }
+            crate::simulator::set_full(app, !app.get_sim_full());
+        }
         "view.follow" => app.set_tl_follow(!app.get_tl_follow()),
         // jeu live : écrire dans la timeline ce qui a été joué sur la grille, ou l'oublier
         "live.keep" => show_view::live_keep(app, link),

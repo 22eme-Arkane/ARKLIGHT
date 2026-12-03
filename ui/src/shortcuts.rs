@@ -77,6 +77,7 @@ pub const ACTIONS: &[ActionDef] = &[
     a("view.masters", "Affichage", "Masters", &["ctrl+5"]),
     a("view.console", "Affichage", "Console (faders, MIDI)", &["ctrl+6"]),
     a("view.assistant", "Affichage", "Assistant IA", &["ctrl+7"]),
+    a("view.fullscreen", "Affichage", "Plein écran (simulateur)", &["f11"]),
     a("setlist.prev", "Setlist", "Morceau précédent", &["ctrl+alt+left"]),
     a("setlist.next", "Setlist", "Morceau suivant", &["ctrl+alt+right"]),
     a("setlist.new", "Setlist", "Nouveau morceau (même plateau)", &[]),

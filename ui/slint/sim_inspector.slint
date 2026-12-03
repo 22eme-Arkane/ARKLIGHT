@@ -145,7 +145,7 @@ component Check inherits Rectangle {
 }
 
 /// Curseur fin : la valeur suit la souris, la modification part au relâché (une étape d'annulation).
-component ThinSlider inherits Rectangle {
+export component ThinSlider inherits Rectangle {
     in property <float> minimum;
     in property <float> maximum: 1;
     in property <float> step;
@@ -184,6 +184,7 @@ component ThinSlider inherits Rectangle {
                 root.dragged = root.at(self.mouse-x);
             }
             if (e.kind == PointerEventKind.up) {
+                root.dragged = root.at(self.mouse-x);
                 root.changed(root.dragged);
             }
         }

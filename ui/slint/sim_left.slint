@@ -62,6 +62,41 @@ export global SimLeft {
     callback row-action(string, string);
 }
 
+/// Vue 3D : ambiance de la scène (rangée dans le show) et affichage.
+/// Étiquette d'un projecteur sur la vue 3D (position dans la vue).
+export struct SimLabel {
+    x: length,
+    y: length,
+    name: string,
+    sub: string,
+    selected: bool,
+}
+
+export global SimView {
+    in property <float> haze;
+    /// exposition en IL (−10 … +3)
+    in property <float> exposure-ev;
+    in property <float> ambient;
+    in property <bool> floor;
+    in property <bool> cyc;
+    in property <bool> stands;
+    in property <bool> highlight;
+    in property <bool> bloom;
+    in property <bool> beams: true;
+    /// étiquettes : noms, ligne de patch (Fix, adresse DMX)
+    in property <bool> show-labels;
+    in property <bool> show-patch;
+    in property <[SimLabel]> labels;
+    /// images rendues par seconde
+    in property <string> fps;
+    callback set-env(string, float);
+    callback set-flag(string, bool);
+    /// outil de la vue : Tourner (sinon Déplacer) ; aimant : pas de 10 cm et de 5°
+    in-out property <bool> rotate;
+    in-out property <bool> snap;
+    callback set-tool(bool, bool);
+}
+
 /// Icône d'un élément de la bibliothèque (icônes d'ARKLIGHT, en couleurs).
 export component LibIcon inherits Image {
     in property <string> name;

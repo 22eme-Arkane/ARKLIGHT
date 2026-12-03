@@ -96,7 +96,7 @@ fn initial(show: &Show) -> Project {
         .collect();
     serde_json::from_value(json!({
         "name": show.name,
-        "environment": { "floor": true, "cyc": false, "stands": false, "haze": HAZE, "ambient": 0.18, "exposure": 0.5 },
+        "environment": { "floor": true, "cyc": false, "stands": false, "haze": HAZE, "ambient": 0.25, "exposure": 1.0 },
         "objects": objects,
         "fixtures": [],
     }))
@@ -241,6 +241,24 @@ pub fn edit<R>(app: &AppWindow, link: &EngineLink, f: impl FnOnce(&mut Document)
 mod tests {
     use super::*;
     use arklight_core::document::{Changes, Edit};
+
+    /// La scène rangée dans le show se relit telle quelle (ambiance, objets, rotations).
+    #[test]
+    fn stage_reads_back() {
+        let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        let mut doc = Document::new(project_of(&show), None);
+        let mut m = serde_json::Map::new();
+        m.insert("ambient".into(), json!(0.3));
+        m.insert("cyc".into(), json!(false));
+        doc.apply(Edit::Environment(m));
+        apply_to_show(&mut show, &doc.project);
+        let stored = show.stage.clone().expect("scène");
+        let back: Result<Project, _> = serde_json::from_value(stored);
+        assert!(back.is_ok(), "{:?}", back.err());
+        let p = project_of(&show);
+        assert_eq!(p.environment.ambient, 0.3);
+        assert!(!p.environment.cyc);
+    }
 
     /// Un show sans scène en reçoit une depuis le patch ; une modification de la scène revient
     /// dans le patch (position, adresse), un projecteur ajouté dans la scène entre au patch, un

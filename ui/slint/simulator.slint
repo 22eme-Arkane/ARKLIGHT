@@ -6,8 +6,8 @@
 // (ui/src/simulator.rs).
 
 import { Theme, ToolButton } from "theme.slint";
-import { SimLeft, SimLeftPanel } from "sim_left.slint";
-import { SimInspectorPanel } from "sim_inspector.slint";
+import { SimLeft, SimLeftPanel, SimView } from "sim_left.slint";
+import { SimInspectorPanel, ThinSlider } from "sim_inspector.slint";
 
 export component SimulatorPage inherits Rectangle {
     in property <image> view;
@@ -41,6 +41,8 @@ export component SimulatorPage inherits Rectangle {
     callback objects(string);
     /// panneau de gauche (bibliothèque et liste Scène) ouvert
     in property <bool> left-open: true;
+    /// plein écran : la vue seule (F11, Échap pour sortir)
+    in property <bool> full;
     callback set-left(bool);
     /// inspecteur (à droite) ouvert
     in property <bool> right-open: true;
@@ -48,12 +50,13 @@ export component SimulatorPage inherits Rectangle {
     background: Theme.bg;
 
     HorizontalLayout {
-    if root.left-open: SimLeftPanel { width: 310px; }
-    if root.left-open: Rectangle { width: 1px; background: Theme.line; }
+    if root.left-open && !root.full: SimLeftPanel { width: 310px; }
+    if root.left-open && !root.full: Rectangle { width: 1px; background: Theme.line; }
     VerticalLayout {
         // barre d'outils : défile de côté quand la place manque (fenêtre étroite, panneaux ouverts)
         bar := Flickable {
-        height: 44px;
+        height: root.full ? 0 : 44px;
+        visible: !root.full;
         content-width: tools.width;
         tools := HorizontalLayout {
             width: max(bar.width, self.preferred-width);
@@ -80,6 +83,31 @@ export component SimulatorPage inherits Rectangle {
                     }
                 }
             }
+            if !root.plan: ToolButton {
+                text: @tr("Affichage…");
+                tip: @tr("Sol, cyclo, pieds, surbrillance, halo, faisceaux, noms et adresses des projecteurs, plein écran");
+                clicked => { display-menu.show({ x: 0, y: self.height }); }
+                display-menu := ContextMenuArea {
+                    Menu {
+                        MenuItem { title: (SimView.floor ? "• " : "   ") + @tr("Sol"); activated => { SimView.set-flag("floor", !SimView.floor); } }
+                        MenuItem { title: (SimView.cyc ? "• " : "   ") + @tr("Cyclo"); activated => { SimView.set-flag("cyc", !SimView.cyc); } }
+                        MenuItem { title: (SimView.stands ? "• " : "   ") + @tr("Pieds des projecteurs"); activated => { SimView.set-flag("stands", !SimView.stands); } }
+                        MenuSeparator {}
+                        MenuItem { title: (SimView.highlight ? "• " : "   ") + @tr("Surbrillance des projecteurs"); activated => { SimView.set-flag("highlight", !SimView.highlight); } }
+                        MenuItem { title: (SimView.bloom ? "• " : "   ") + @tr("Halo des sources"); activated => { SimView.set-flag("bloom", !SimView.bloom); } }
+                        MenuItem { title: (SimView.beams ? "• " : "   ") + @tr("Faisceaux dans la brume"); activated => { SimView.set-flag("beams", !SimView.beams); } }
+                        MenuSeparator {}
+                        MenuItem { title: (SimView.show-labels ? "• " : "   ") + @tr("Noms des projecteurs"); activated => { SimView.set-flag("labels", !SimView.show-labels); } }
+                        MenuItem { title: (SimView.show-patch ? "• " : "   ") + @tr("Fix et adresses DMX"); activated => { SimView.set-flag("labelPatch", !SimView.show-patch); } }
+                        MenuSeparator {}
+                        MenuItem { title: @tr("Plein écran (F11)"); activated => { SimView.set-flag("full", true); } }
+                    }
+                }
+            }
+            Rectangle { width: 8px; }
+            ToolButton { text: @tr("Déplacer"); active: root.plan || !SimView.rotate; tip: @tr("Glisser déplace la sélection (Maj : en hauteur)"); clicked => { SimView.rotate = false; SimView.set-tool(false, SimView.snap); } }
+            if !root.plan: ToolButton { text: @tr("Tourner"); active: SimView.rotate; tip: @tr("Glisser tourne la sélection : de côté le pan, de haut en bas l'inclinaison"); clicked => { SimView.rotate = true; SimView.set-tool(true, SimView.snap); } }
+            ToolButton { text: @tr("Aimant"); active: SimView.snap; tip: @tr("Pas de 10 cm et de 5°"); clicked => { SimView.snap = !SimView.snap; SimView.set-tool(SimView.rotate, SimView.snap); } }
             Rectangle { width: 8px; }
             if root.plan: ToolButton {
                 text: @tr("Fond de plan…");
@@ -149,9 +177,25 @@ export component SimulatorPage inherits Rectangle {
                 vertical-alignment: center;
                 color: Theme.muted;
                 font-size: Theme.small;
-                text: @tr("{} projecteurs · DMX envoyé par le moteur · {}", root.fixtures, root.gpu);
+                text: @tr("{} projecteurs · DMX envoyé par le moteur · {} · {}", root.fixtures, root.gpu, SimView.fps);
             }
         }
+        }
+        // ambiance (comme la barre d'ARKLIGHT) : brume, exposition, lumière d'ambiance ; affichage
+        if !root.plan && !root.full: HorizontalLayout {
+            height: 30px;
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 6px;
+            Text { text: @tr("Brume"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: 0; maximum: 1; step: 0.01; value: SimView.haze; changed(v) => { SimView.set-env("haze", v); } }
+            Text { text: round(SimView.haze * 100) + " %"; color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; min-width: 34px; }
+            Text { text: @tr("Exposition"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: -10; maximum: 3; step: 0.5; value: SimView.exposure-ev; changed(v) => { SimView.set-env("exposure", v); } }
+            Text { text: @tr("{} IL", (SimView.exposure-ev > 0 ? "+" : "") + round(SimView.exposure-ev * 10) / 10); color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; min-width: 40px; }
+            Text { text: @tr("Ambiance"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: 0; maximum: 0.5; step: 0.005; value: SimView.ambient; changed(v) => { SimView.set-env("ambient", v); } }
+            Rectangle { horizontal-stretch: 0.01; }
         }
         area := Rectangle {
             background: Theme.output-bg;
@@ -167,6 +211,28 @@ export component SimulatorPage inherits Rectangle {
                 height: parent.height;
                 source: root.view;
                 image-fit: fill;
+            }
+            // étiquettes des projecteurs (comme ARKLIGHT) : nom, Fix et adresse au-dessus de chacun
+            if (SimView.show-labels || SimView.show-patch) && !root.plan: Rectangle {
+                for l in SimView.labels: Rectangle {
+                    x: l.x - self.width / 2;
+                    y: l.y - self.height - 4px;
+                    width: label-box.preferred-width;
+                    height: label-box.preferred-height;
+                    border-radius: 4px;
+                    background: l.selected ? Theme.panel-3 : Theme.panel;
+                    opacity: 0.88;
+                    border-width: 1px;
+                    border-color: l.selected ? Theme.accent : Theme.line;
+                    label-box := VerticalLayout {
+                        padding-left: 5px;
+                        padding-right: 5px;
+                        padding-top: 1px;
+                        padding-bottom: 1px;
+                        if SimView.show-labels: Text { text: l.name; color: Theme.text; font-size: 11px; horizontal-alignment: center; }
+                        if SimView.show-patch && l.sub != "": Text { text: l.sub; color: Theme.accent; font-family: Theme.mono; font-size: 10px; horizontal-alignment: center; }
+                    }
+                }
             }
             touch := TouchArea {
                 property <length> last-x;
@@ -212,14 +278,21 @@ export component SimulatorPage inherits Rectangle {
                     accept
                 }
             }
+            if root.full: ToolButton {
+                width: self.preferred-width;
+                x: parent.width - self.width - 12px;
+                y: 12px;
+                text: @tr("Quitter le plein écran (Échap)");
+                clicked => { SimView.set-flag("full", false); }
+            }
             if root.fixtures == 0: Text {
                 text: @tr("Aucun projecteur : ajoute-les depuis la bibliothèque (à gauche) ou la page Lumière.");
                 color: Theme.muted;
             }
         }
     }
-    if root.right-open: Rectangle { width: 1px; background: Theme.line; }
-    if root.right-open: SimInspectorPanel { width: 330px; }
+    if root.right-open && !root.full: Rectangle { width: 1px; background: Theme.line; }
+    if root.right-open && !root.full: SimInspectorPanel { width: 330px; }
     }
     // élément de la bibliothèque en cours de glisser
     if SimLeft.drag-label != "": Rectangle {

@@ -29,7 +29,7 @@ use arklight_render::models::standard;
 use arklight_render::stage::scene_from_project;
 use arklight_render::{Beam, Camera, FloorImage, Item, Light, LightKind, Material, Pick, Renderer, Scene, mesh};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -102,11 +102,26 @@ struct Sim {
     /// écran vidéo au lointain, et dernière image posée
     screen: bool,
     screen_seq: u64,
+    /// affichage (réglages de la fenêtre, pas du show) : halo des sources, surbrillance
+    bloom: bool,
+    highlight: bool,
+    /// outil Tourner (pan / tilt) au lieu de Déplacer ; aimant : pas de 10 cm et de 5°
+    rotate: bool,
+    snap: bool,
+    /// faisceaux dans la brume (affichage)
+    beams: bool,
+    /// étiquettes : nom et ligne de patch (« Fix 3 · DMX 0.010–020 ») de chaque projecteur
+    names: HashMap<String, (String, String)>,
+    /// images rendues pendant la dernière seconde (i/s)
+    frames: u32,
+    fps_since: Instant,
 }
 
 /// Déplacement de projecteurs : positions de départ, point saisi et plan de glissement.
 struct Drag {
     start: Vec<(String, [f64; 3])>,
+    /// rotations de départ (outil Tourner)
+    rot: Vec<(String, [f64; 3])>,
     /// point saisi (monde) et position de la souris à l'appui
     grab: Vec3,
     x0: f32,
@@ -139,6 +154,14 @@ thread_local! {
         plan_drawn: Instant::now(),
         screen: true,
         screen_seq: 0,
+        bloom: true,
+        highlight: false,
+        rotate: false,
+        snap: false,
+        beams: true,
+        names: HashMap::new(),
+        frames: 0,
+        fps_since: Instant::now(),
     });
 }
 
@@ -166,6 +189,20 @@ pub fn show_changed(show: &Show) {
         }
         // projecteurs de la bibliothèque, objets, ambiance, plan : la scène ARKLIGHT du show
         sim.project = crate::stage::project_of(show);
+        sim.names = show
+            .fixtures
+            .iter()
+            .map(|f| {
+                let mut sub = Vec::new();
+                if let Some(n) = sim.project.fixtures.iter().find(|x| x.id == f.id).and_then(|x| x.settings.fixture_number) {
+                    sub.push(format!("Fix {n}"));
+                }
+                let n = crate::lighting_view::footprint_of(show, f).max(1);
+                let u = f.universe.unwrap_or(show.dmx.universe);
+                sub.push(if n > 1 { format!("DMX {u}.{:03}–{:03}", f.address, f.address as usize + n - 1) } else { format!("DMX {u}.{:03}", f.address) });
+                (f.id.clone(), (f.name.clone(), sub.join(" · ")))
+            })
+            .collect();
         sim.lights.clear();
         let (project, customs) = (&sim.project, &sim.customs);
         let keep: Vec<String> = sim.selection.iter().filter(|id| project.fixtures.iter().any(|f| &f.id == *id) || project.objects.iter().any(|o| &o.id == *id) || customs.iter().any(|c| &c.id == *id)).cloned().collect();
@@ -213,6 +250,11 @@ pub fn tick(app: &AppWindow) {
         if changed || sim.dirty || screen_changed {
             sim.screen_seq = seq;
             sim.scene = scene_from_project(&sim.project, &sim.lights);
+            sim.scene.bloom = sim.bloom;
+            sim.scene.highlight = sim.highlight;
+            if !sim.beams {
+                sim.scene.beams.clear();
+            }
             // fond de scène centré (le cyclo d'ARKLIGHT est fait pour un plateau de tournage)
             let backdrop = Material { receive_shadow: true, double_sided: true, ..standard(0x2a2d33, 0.95, 0.0) };
             sim.scene.items.push(Item { mesh: mesh::plane(16.0, 8.0), transform: Mat4::from_translation(Vec3::new(0.0, 4.0, -3.0)), material: backdrop });
@@ -229,7 +271,57 @@ pub fn tick(app: &AppWindow) {
     });
     if visible && app.get_current_page() == "simulator" {
         draw_plan(app);
+        labels(app);
     }
+}
+
+/// Étiquettes des projecteurs (comme ARKLIGHT) : nom, numéro et adresse au-dessus de chacun, à
+/// leur place dans la vue 3D.
+fn labels(app: &AppWindow) {
+    use slint::Model;
+    let v = slint::ComponentHandle::global::<crate::SimView>(app);
+    let (w, h) = (app.get_sim_width(), app.get_sim_height());
+    let on = (v.get_show_labels() || v.get_show_patch()) && w >= 2.0 && h >= 2.0;
+    let list: Vec<crate::SimLabel> = if !on {
+        Vec::new()
+    } else {
+        SIM.with_borrow(|sim| {
+            if sim.plan {
+                return Vec::new();
+            }
+            let vp = sim.camera.view_proj(w / h);
+            sim.scene
+                .picks
+                .iter()
+                .filter(|p| !p.object)
+                .filter_map(|p| {
+                    let (name, sub) = sim.names.get(&p.id)?;
+                    let top = Vec3::new((p.lo.x + p.hi.x) / 2.0, p.hi.y + 0.05, (p.lo.z + p.hi.z) / 2.0);
+                    let c = vp * top.extend(1.0);
+                    if c.w <= 0.01 {
+                        return None;
+                    }
+                    let (x, y) = ((c.x / c.w * 0.5 + 0.5) * w, (0.5 - c.y / c.w * 0.5) * h);
+                    if !(0.0..=w).contains(&x) || !(0.0..=h).contains(&y) {
+                        return None;
+                    }
+                    Some(crate::SimLabel { x, y, name: name.as_str().into(), sub: sub.as_str().into(), selected: sim.selection.contains(&p.id) })
+                })
+                .collect()
+        })
+    };
+    let model = v.get_labels();
+    let same = model.row_count() == list.len() && list.iter().enumerate().all(|(i, l)| model.row_data(i).is_some_and(|m| m == *l));
+    if !same {
+        v.set_labels(slint::ModelRc::new(slint::VecModel::from(list)));
+    }
+}
+
+/// Plein écran de la vue (F11 ; Échap en sort) : fenêtre en plein écran, barres masquées.
+pub fn set_full(app: &AppWindow, on: bool) {
+    app.window().set_fullscreen(on);
+    app.set_sim_full(on);
+    SIM.with_borrow_mut(|sim| sim.dirty = true);
 }
 
 /// Écran vidéo au lointain : la dernière image de la sortie (avant mapping), en 16:9 ou aux
@@ -269,7 +361,6 @@ fn is_object(sim: &Sim, id: &str) -> bool {
 fn set_world(sim: &mut Sim, id: &str, p: [f64; 3]) {
     if let Some(f) = sim.project.fixtures.iter_mut().find(|f| f.id == id) {
         f.position = p;
-        f.rotation = [rest_tilt(p[1]) as f64, 0.0, 0.0];
     }
     if let Some(c) = sim.customs.iter_mut().find(|c| c.id == id) {
         c.position = Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
@@ -339,7 +430,12 @@ pub fn press(app: &AppWindow, x: f32, y: f32, ctrl: bool, shift: bool) -> bool {
                 let start = sim.selection.iter().filter_map(|s| world_of(sim, s).map(|p| (s.clone(), p))).collect();
                 let vertical = shift && !sim.plan;
                 let k = 2.0 * (point - sim.camera.eye()).length() * (sim.camera.fov.to_radians() / 2.0).tan() / h.max(1.0);
-                sim.drag = Some(Drag { start, grab: point, x0: x, y0: y, k, vertical, moved: false });
+                let rot = sim
+                    .selection
+                    .iter()
+                    .filter_map(|s| sim.project.fixtures.iter().find(|f| &f.id == s).map(|f| f.rotation).or_else(|| sim.project.objects.iter().find(|o| &o.id == s).map(|o| o.rotation)).map(|r| (s.clone(), r)))
+                    .collect();
+                sim.drag = Some(Drag { start, rot, grab: point, x0: x, y0: y, k, vertical, moved: false });
                 true
             }
             _ => false,
@@ -351,12 +447,34 @@ pub fn press(app: &AppWindow, x: f32, y: f32, ctrl: bool, shift: bool) -> bool {
 pub fn drag_to(app: &AppWindow, x: f32, y: f32) {
     SIM.with_borrow_mut(|sim| {
         let Some(d) = sim.drag.take() else { return };
-        let delta = drag_delta(sim, &d, x, y);
-        for (id, s) in &d.start {
-            // un objet reste au sol (Maj : en hauteur, jusqu'à 10 m), un projecteur au-dessus de 20 cm
-            let low = if is_object(sim, id) { 0.0 } else { 0.2 };
-            let to = [s[0] + delta.x as f64, (s[1] + delta.y as f64).clamp(low, 12.0), (s[2] + delta.z as f64).clamp(-20.0, 20.0)];
-            set_world(sim, id, to);
+        if sim.rotate && !sim.plan {
+            // Tourner : la souris de côté fait le pan (Y), de haut en bas le tilt (X)
+            let step = 5f64.to_radians();
+            for (id, r) in &d.rot {
+                let mut yaw = r[1] - (x - d.x0) as f64 * 0.01;
+                let mut tilt = r[0] + (y - d.y0) as f64 * 0.01;
+                if sim.snap {
+                    yaw = (yaw / step).round() * step;
+                    tilt = (tilt / step).round() * step;
+                }
+                if let Some(f) = sim.project.fixtures.iter_mut().find(|f| &f.id == id) {
+                    f.rotation = [tilt, yaw, r[2]];
+                } else if let Some(o) = sim.project.objects.iter_mut().find(|o| &o.id == id) {
+                    o.rotation = [r[0], yaw, r[2]];
+                }
+            }
+        } else {
+            let delta = drag_delta(sim, &d, x, y);
+            let snap = sim.snap;
+            for (id, s) in &d.start {
+                // un objet reste au sol (Maj : en hauteur, jusqu'à 10 m), un projecteur au-dessus de 20 cm
+                let low = if is_object(sim, id) { 0.0 } else { 0.2 };
+                let mut to = [s[0] + delta.x as f64, (s[1] + delta.y as f64).clamp(low, 12.0), (s[2] + delta.z as f64).clamp(-20.0, 20.0)];
+                if snap {
+                    to = to.map(|v| (v * 10.0).round() / 10.0);
+                }
+                set_world(sim, id, to);
+            }
         }
         sim.dirty = true;
         sim.drag = Some(Drag { moved: true, ..d });
@@ -367,10 +485,15 @@ pub fn drag_to(app: &AppWindow, x: f32, y: f32) {
 /// Relâché : un clic sans glisser choisit (Ctrl : ajoute / retire) ; un déplacement est écrit
 /// dans le show (position du plan et profondeur).
 pub fn release(app: &AppWindow, link: &crate::engine_link::EngineLink, x: f32, y: f32) {
+    let mut rotated: Vec<String> = Vec::new();
     let moved: Vec<(String, [f64; 3])> = SIM.with_borrow_mut(|sim| {
         let drag = sim.drag.take();
         if let Some(d) = drag.filter(|d| d.moved) {
             sim.press = None;
+            if sim.rotate && !sim.plan {
+                rotated = d.rot.iter().map(|(id, _)| id.clone()).collect();
+                return Vec::new();
+            }
             return d.start.iter().filter_map(|(id, _)| world_of(sim, id).map(|p| (id.clone(), p))).collect();
         }
         if let Some((px, py, hit, ctrl)) = sim.press.take()
@@ -405,7 +528,7 @@ pub fn release(app: &AppWindow, link: &crate::engine_link::EngineLink, x: f32, y
                         if objects.contains(id) {
                             Edit::UpdateObject { id: id.clone(), changes: Changes::moved(p, None) }
                         } else {
-                            Edit::UpdateFixture { id: id.clone(), changes: Changes::moved(p, Some([rest_tilt(p[1]) as f64, 0.0, 0.0])) }
+                            Edit::UpdateFixture { id: id.clone(), changes: Changes::moved(p, None) }
                         }
                     })
                     .collect();
@@ -424,8 +547,35 @@ pub fn release(app: &AppWindow, link: &crate::engine_link::EngineLink, x: f32, y
             });
         }
     }
+    if !rotated.is_empty() {
+        use arklight_core::document::{Changes, Edit};
+        let edits: Vec<Edit> = SIM.with_borrow(|sim| {
+            rotated
+                .iter()
+                .filter_map(|id| {
+                    let r3 = |r: [f64; 3]| r.map(|v| (v * 1000.0).round() / 1000.0);
+                    if let Some(f) = sim.project.fixtures.iter().find(|f| &f.id == id) {
+                        Some(Edit::UpdateFixture { id: id.clone(), changes: Changes { rotation: Some(r3(f.rotation)), ..Changes::default() } })
+                    } else {
+                        sim.project.objects.iter().find(|o| &o.id == id).map(|o| Edit::UpdateObject { id: id.clone(), changes: Changes { rotation: Some(r3(o.rotation)), ..Changes::default() } })
+                    }
+                })
+                .collect()
+        });
+        if !edits.is_empty() {
+            crate::stage::edit(app, link, |doc| doc.apply(Edit::Batch(edits)));
+        }
+    }
     selection_text(app);
     app.window().request_redraw();
+}
+
+/// Outil (« rotate » : Tourner, sinon Déplacer) et aimant.
+pub fn set_tool(rotate: bool, snap: bool) {
+    SIM.with_borrow_mut(|sim| {
+        sim.rotate = rotate;
+        sim.snap = snap;
+    });
 }
 
 /// Objets proposés dans « + Objet » (identifiants de la bibliothèque d'objets d'ARKLIGHT).
@@ -624,6 +774,38 @@ pub fn frame_selection() -> bool {
         sim.camera.distance = size * 1.8 + 0.6;
         sim.dirty = true;
         true
+    })
+}
+
+/// Affichage : « bloom » (halo des sources), « highlight » (surbrillance des projecteurs).
+pub fn set_display(key: &str, on: bool) {
+    SIM.with_borrow_mut(|sim| {
+        match key {
+            "bloom" => sim.bloom = on,
+            "highlight" => sim.highlight = on,
+            "beams" => sim.beams = on,
+            _ => return,
+        }
+        sim.dirty = true;
+    });
+}
+
+/// (halo, surbrillance, faisceaux)
+pub fn display() -> (bool, bool, bool) {
+    SIM.with_borrow(|sim| (sim.bloom, sim.highlight, sim.beams))
+}
+
+/// Images rendues par seconde (compteur de la barre d'état du simulateur).
+pub fn fps() -> Option<u32> {
+    SIM.with_borrow_mut(|sim| {
+        let dt = sim.fps_since.elapsed().as_secs_f32();
+        if dt < 1.0 {
+            return None;
+        }
+        let n = (sim.frames as f32 / dt).round() as u32;
+        sim.frames = 0;
+        sim.fps_since = Instant::now();
+        Some(n)
     })
 }
 
@@ -915,6 +1097,7 @@ pub fn install(app: &AppWindow) -> Result<(), slint::SetRenderingNotifierError> 
                     }
                     sim.dirty = false;
                     sim.size = size;
+                    sim.frames += 1;
                     Some(r.render(&device, &queue, size, &sim.scene, &sim.camera))
                 });
                 if let Some(texture) = texture

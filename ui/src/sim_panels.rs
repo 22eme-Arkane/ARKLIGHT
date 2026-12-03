@@ -508,6 +508,24 @@ pub fn refresh(app: &AppWindow) {
         g.set_scene_sort(st.prefs.scene_sort as i32);
         g.set_selected_count(selection.len() as i32);
     });
+    // ambiance et affichage de la vue 3D
+    let env = crate::simulator::project().environment;
+    let (bloom, highlight, beams) = crate::simulator::display();
+    let v = app.global::<crate::SimView>();
+    v.set_haze(env.haze as f32);
+    v.set_exposure_ev(env.exposure.max(1e-6).log2() as f32);
+    v.set_ambient(env.ambient as f32);
+    v.set_floor(env.floor);
+    v.set_cyc(env.cyc);
+    v.set_stands(env.extra.get("stands").and_then(Value::as_bool).unwrap_or(true));
+    v.set_bloom(bloom);
+    v.set_highlight(highlight);
+    v.set_beams(beams);
+    v.set_show_labels(env.extra.get("labels") == Some(&Value::Bool(true)));
+    v.set_show_patch(env.extra.get("labelPatch") == Some(&Value::Bool(true)));
+    if let Some(n) = crate::simulator::fps() {
+        v.set_fps(format!("{n} i/s").into());
+    }
     // l'inspecteur suit la sélection et le show
     if app.get_sim_right() {
         crate::sim_inspector::refresh(app);
@@ -595,6 +613,31 @@ pub fn add_item(app: &AppWindow, link: &EngineLink, kind: &str, id: &str, at: Op
         crate::simulator::select(app, vec![new]);
     }
     refresh(app);
+}
+
+/// Ambiance de la scène (« haze », « exposure » en IL, « ambient ») : rangée dans le show.
+pub fn set_env(app: &AppWindow, link: &EngineLink, key: &str, v: f32) {
+    let value = if key == "exposure" { 2f64.powf(v as f64) } else { v as f64 };
+    let mut m = serde_json::Map::new();
+    m.insert(key.to_owned(), json!((value * 1000.0).round() / 1000.0));
+    crate::stage::edit(app, link, |doc| doc.apply(Edit::Environment(m)));
+    refresh(app);
+}
+
+/// Affichage : sol, cyclo, pieds, noms, adresses (dans le show) ; surbrillance, halo, faisceaux,
+/// plein écran (dans la fenêtre).
+pub fn set_flag(app: &AppWindow, link: &EngineLink, key: &str, on: bool) {
+    if key == "full" {
+        crate::simulator::set_full(app, on);
+    } else if matches!(key, "bloom" | "highlight" | "beams") {
+        crate::simulator::set_display(key, on);
+    } else {
+        let mut m = serde_json::Map::new();
+        m.insert(key.to_owned(), json!(on));
+        crate::stage::edit(app, link, |doc| doc.apply(Edit::Environment(m)));
+    }
+    refresh(app);
+    app.window().request_redraw();
 }
 
 /// Clic sur une ligne de la liste Scène : choisit (Ctrl / Maj : ajoute ou retire).

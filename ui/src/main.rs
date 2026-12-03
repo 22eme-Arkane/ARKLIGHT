@@ -745,6 +745,23 @@ fn main() -> Result<(), slint::PlatformError> {
             s.save();
         });
     }
+    // simulateur : ambiance et affichage de la vue 3D
+    {
+        let v = app.global::<SimView>();
+        let (l1, l2) = (link.clone(), link.clone());
+        let (w1, w2) = (app.as_weak(), app.as_weak());
+        v.on_set_env(move |k, x| {
+            if let Some(a) = w1.upgrade() {
+                sim_panels::set_env(&a, &l1, &k, x);
+            }
+        });
+        v.on_set_flag(move |k, on| {
+            if let Some(a) = w2.upgrade() {
+                sim_panels::set_flag(&a, &l2, &k, on);
+            }
+        });
+        v.on_set_tool(simulator::set_tool);
+    }
     // simulateur : inspecteur d'ARKLIGHT
     {
         let g = app.global::<SimInsp>();

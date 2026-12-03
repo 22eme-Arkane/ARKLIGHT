@@ -2515,3 +2515,207 @@ msgstr "What's new"
 
 msgid "Ne plus afficher jusqu'à la prochaine version"
 msgstr "Don't show again until the next version"
+
+msgid "Grouper"
+msgstr "Group"
+
+msgid "Sélectionner le groupe"
+msgstr "Select the group"
+
+msgid "Ajouter à la sélection"
+msgstr "Add to the selection"
+
+msgid "Ajouter la sélection au groupe"
+msgstr "Add the selection to the group"
+
+msgid "Retirer la sélection du groupe"
+msgstr "Remove the selection from the group"
+
+msgid "Supprimer le groupe (les projecteurs restent)"
+msgstr "Delete the group (fixtures stay)"
+
+msgid "vide"
+msgstr "empty"
+
+msgid "Grouper la sélection"
+msgstr "Group the selection"
+
+msgid "Créer un groupe"
+msgstr "Create a group"
+
+msgid "Dupliquer la sélection"
+msgstr "Duplicate the selection"
+
+msgid "Supprimer la sélection"
+msgstr "Delete the selection"
+
+msgid "BIBLIOTHÈQUE"
+msgstr "LIBRARY"
+
+msgid "Rechercher un projecteur…"
+msgstr "Search a fixture…"
+
+msgid "Rechercher un pied…"
+msgstr "Search a stand…"
+
+msgid "Rechercher dans le grip…"
+msgstr "Search the grip…"
+
+msgid "Personnage, voiture, canapé…"
+msgstr "Person, car, sofa…"
+
+msgid "Par marque"
+msgstr "By brand"
+
+msgid "Par type (panneaux, fresnels, tubes…)"
+msgstr "By type (panels, fresnels, tubes…)"
+
+msgid "Par nom (A → Z)"
+msgstr "By name (A → Z)"
+
+msgid "Par puissance (lux à 1 m)"
+msgstr "By output (lux at 1 m)"
+
+msgid "Marque"
+msgstr "Brand"
+
+msgid "Type"
+msgstr "Type"
+
+msgid "Nom"
+msgstr "Name"
+
+msgid "Puissance"
+msgstr "Output"
+
+msgid "Trier les projecteurs"
+msgstr "Sort the fixtures"
+
+msgid "Lumières"
+msgstr "Lights"
+
+msgid "Pieds"
+msgstr "Stands"
+
+msgid "Grip"
+msgstr "Grip"
+
+msgid "Décor"
+msgstr "Set"
+
+msgid "SCÈNE"
+msgstr "SCENE"
+
+msgid "Rechercher dans la scène…"
+msgstr "Search the scene…"
+
+msgid "Ordre du patch"
+msgstr "Patch order"
+
+msgid "Nom (A → Z)"
+msgstr "Name (A → Z)"
+
+msgid "Adresse DMX (univers, adresse)"
+msgstr "DMX address (universe, address)"
+
+msgid "Patch"
+msgstr "Patch"
+
+msgid "DMX"
+msgstr "DMX"
+
+msgid "Bibliothèque"
+msgstr "Library"
+
+msgid "Bibliothèque d'ARKLIGHT (projecteurs, pieds, grip, décor) et liste de la scène"
+msgstr "ARKLIGHT library (fixtures, stands, grip, set) and scene list"
+
+msgid "Vue…"
+msgstr "View…"
+
+msgid "Perspective, face, dessus, côté ; cadrer la sélection"
+msgstr "Perspective, front, top, side; frame the selection"
+
+msgid "Face (depuis le public)"
+msgstr "Front (from the audience)"
+
+msgid "Cadrer la sélection"
+msgstr "Frame the selection"
+
+msgid "Affichage…"
+msgstr "Display…"
+
+msgid "Sol, cyclo, pieds, surbrillance, halo, faisceaux, noms et adresses des projecteurs, plein écran"
+msgstr "Floor, cyc, stands, highlight, glow, beams, fixture names and addresses, full screen"
+
+msgid "Sol"
+msgstr "Floor"
+
+msgid "Cyclo"
+msgstr "Cyc"
+
+msgid "Pieds des projecteurs"
+msgstr "Fixture stands"
+
+msgid "Surbrillance des projecteurs"
+msgstr "Fixture highlight"
+
+msgid "Halo des sources"
+msgstr "Source glow"
+
+msgid "Faisceaux dans la brume"
+msgstr "Beams in the haze"
+
+msgid "Noms des projecteurs"
+msgstr "Fixture names"
+
+msgid "Fix et adresses DMX"
+msgstr "Fix and DMX addresses"
+
+msgid "Plein écran (F11)"
+msgstr "Full screen (F11)"
+
+msgid "Plein écran (simulateur)"
+msgstr "Full screen (simulator)"
+
+msgid "Déplacer"
+msgstr "Move"
+
+msgid "Glisser déplace la sélection (Maj : en hauteur)"
+msgstr "Dragging moves the selection (Shift: height)"
+
+msgid "Tourner"
+msgstr "Rotate"
+
+msgid "Glisser tourne la sélection : de côté le pan, de haut en bas l'inclinaison"
+msgstr "Dragging rotates the selection: sideways for pan, up and down for tilt"
+
+msgid "Aimant"
+msgstr "Snap"
+
+msgid "Pas de 10 cm et de 5°"
+msgstr "Steps of 10 cm and 5°"
+
+msgid "Réglages de l'élément choisi : patch, position, support, accessoires, état simulé (l'inspecteur d'ARKLIGHT)"
+msgstr "Settings of the chosen item: patch, position, support, accessories, simulated state (the ARKLIGHT inspector)"
+
+msgid "{} projecteurs · DMX envoyé par le moteur · {} · {}"
+msgstr "{} fixtures · DMX sent by the engine · {} · {}"
+
+msgid "Brume"
+msgstr "Haze"
+
+msgid "Exposition"
+msgstr "Exposure"
+
+msgid "{} IL"
+msgstr "{} EV"
+
+msgid "Ambiance"
+msgstr "Ambient"
+
+msgid "Quitter le plein écran (Échap)"
+msgstr "Exit full screen (Esc)"
+
+msgid "Aucun projecteur : ajoute-les depuis la bibliothèque (à gauche) ou la page Lumière."
+msgstr "No fixtures: add them from the library (on the left) or the Light page."

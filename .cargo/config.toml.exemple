@@ -1,0 +1,10 @@
+# Travail sur ArkLight et ARKLIGHT à la fois : les crates d'ARKLIGHT sont prises dans le dossier
+# voisin au lieu de la branche « ancienne-version » du dépôt. Copier en .cargo/config.toml (non versionné).
+[patch."https://github.com/22eme-Arkane/ARKLIGHT.git"]
+arklight-core = { path = "../ARKLIGHT PC/rust/crates/arklight-core" }
+arklight-render = { path = "../ARKLIGHT PC/rust/crates/arklight-render" }
+arklight-net = { path = "../ARKLIGHT PC/rust/crates/arklight-net" }
+arklight-midi = { path = "../ARKLIGHT PC/rust/crates/arklight-midi" }
+arklight-ai = { path = "../ARKLIGHT PC/rust/crates/arklight-ai" }
+arklight-plot = { path = "../ARKLIGHT PC/rust/crates/arklight-plot" }
+arklight-onboard = { path = "../ARKLIGHT PC/rust/crates/arklight-onboard" }

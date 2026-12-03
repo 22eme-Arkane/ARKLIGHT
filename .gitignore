@@ -13,3 +13,6 @@ dist/
 
 # FFmpeg fourni avec ArkLight (scripts\preparer-ffmpeg.ps1)
 tools/ffmpeg/
+
+# chemins locaux vers ARKLIGHT (voir .cargo/config.toml.exemple)
+.cargo/config.toml

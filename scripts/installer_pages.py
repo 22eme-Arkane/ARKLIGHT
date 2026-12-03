@@ -26,7 +26,7 @@ spec.loader.exec_module(pages)
 
 
 def large(logo: Image.Image, size: tuple) -> Image.Image:
-    """Grande image : celle d'ARKLIGHT (logo dans son halo, faisceau), nommée ARKLIGHT LIVE."""
+    """Grande image : celle d'ARKLIGHT (logo dans son halo, faisceau), sans sous-titre."""
     w, h = size
     shade = Image.linear_gradient("L").resize(size)
     image = Image.composite(Image.new("RGB", size, pages.BG), Image.new("RGB", size, pages.PANEL), shade)
@@ -46,7 +46,6 @@ def large(logo: Image.Image, size: tuple) -> Image.Image:
     image.paste(emblem, (round(cx - side / 2), round(cy - side / 2)), emblem)
     draw = ImageDraw.Draw(image)
     pages._spaced(draw, cx, cy + side / 2 + w * 0.08, "ARKLIGHT", pages._font(round(w * 0.105)), w * 0.018, pages.TEXT)
-    pages._spaced(draw, cx, cy + side / 2 + w * 0.22, "2", pages._font(round(w * 0.085)), w * 0.05, pages.ORANGE)
     pages._spaced(draw, cx, cy + side / 2 + w * 0.36, "22eme ARKANE", pages._font(round(w * 0.045)), w * 0.012, pages.TEXT)
     return image
 

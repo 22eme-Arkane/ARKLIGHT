@@ -299,7 +299,7 @@ component SettingsPage inherits Rectangle {
 
 export component AppWindow inherits Window {
     // nom du projet dans la barre de titre de Windows
-    title: root.show-name != "" ? root.show-name + " — ArkLight" : "ArkLight";
+    title: root.show-name != "" ? "ArkLight — " + root.show-name : "ArkLight";
     icon: @image-url("logo.png");
     preferred-width: 1440px;
     preferred-height: 900px;

@@ -22,7 +22,7 @@
 [Setup]
 ; Identifiant fixe : une nouvelle version remplace la précédente au lieu de s'y ajouter
 AppId={{DE4ED1A0-B192-4D3C-95DB-6C714EB86A2E}
-AppName=ArkLight 2
+AppName=ArkLight
 AppVersion={#AppVersion}
 AppVerName=ArkLight {#AppVersion}
 AppPublisher=22eme Arkane
@@ -37,7 +37,7 @@ OutputDir={#OutDir}
 OutputBaseFilename=ARKLIGHT-Setup-{#AppVersion}
 SetupIconFile={#Icon}
 UninstallDisplayIcon={app}\arklight-live.ico
-UninstallDisplayName=ArkLight 2
+UninstallDisplayName=ArkLight
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern dark
@@ -57,9 +57,9 @@ Name: "en"; MessagesFile: "compiler:Default.isl"; LicenseFile: "{#LegalEn}"
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"; LicenseFile: "{#LegalFr}"
 
 [Messages]
-fr.WelcomeLabel1=Bienvenue dans ArkLight 2
+fr.WelcomeLabel1=Bienvenue dans ArkLight
 fr.WelcomeLabel2=ArkLight joue en live la vidéo et la lumière d'un spectacle, construites sur une timeline calée sur la musique : clips HAP, cues lumière, séquenceur à pas, grille live de scènes, mapping sur vidéoprojecteurs et murs d'écrans, pixel mapping, simulateur 3D.%n%nIl pilote les projecteurs en Art-Net, suit le tempo par MIDI clock, Ableton Link ou le son du micro, et se commande au contrôleur MIDI, à la tablette ou en OSC. Tout tourne sur ton ordinateur, sans compte ni abonnement.%n%nCet assistant va installer [name/ver] sur ton ordinateur.
-en.WelcomeLabel1=Welcome to ArkLight 2
+en.WelcomeLabel1=Welcome to ArkLight
 en.WelcomeLabel2=ArkLight plays a show's video and lighting live, built on a timeline locked to the music: HAP clips, light cues, step sequencer, live grid of scenes, mapping onto projectors and screen walls, pixel mapping, 3D simulator.%n%nIt drives fixtures over Art-Net, follows the tempo from MIDI clock, Ableton Link or the microphone, and is controlled from a MIDI controller, a tablet or OSC. Everything runs on your computer, with no account and no subscription.%n%nThis wizard will install [name/ver] on your computer.
 fr.WizardLicense=Charte et conditions d'utilisation
 fr.LicenseLabel=Lis-les avant de continuer.
@@ -89,8 +89,8 @@ fr.StopEngineComment=Le moteur continue de jouer quand l'interface est fermée :
 en.StopEngineComment=The engine keeps playing when the interface is closed: this shortcut stops it.
 fr.ReadMe=Lisez-moi
 en.ReadMe=Read me
-fr.FinishedLabel=ArkLight est installé. Il s'ouvre si la case ci-dessous reste cochée. Les démos sont dans le menu Démarrer, dossier ArkLight 2. Au premier lancement, Windows peut demander d'autoriser le moteur sur le réseau privé : accepter (Art-Net, tablette, OSC, Link).
-en.FinishedLabel=ArkLight is installed. It opens if the box below stays checked. The demos are in the Start menu, ArkLight 2 folder. On first launch, Windows may ask to allow the engine on private networks: accept (Art-Net, tablet, OSC, Link).
+fr.FinishedLabel=ArkLight est installé. Il s'ouvre si la case ci-dessous reste cochée. Les démos sont dans le menu Démarrer, dossier ArkLight. Au premier lancement, Windows peut demander d'autoriser le moteur sur le réseau privé : accepter (Art-Net, tablette, OSC, Link).
+en.FinishedLabel=ArkLight is installed. It opens if the box below stays checked. The demos are in the Start menu, ArkLight folder. On first launch, Windows may ask to allow the engine on private networks: accept (Art-Net, tablet, OSC, Link).
 fr.DeleteSettings=Supprimer aussi tes réglages d'ArkLight (langue, apparence) ? Tes shows ne sont jamais supprimés.
 en.DeleteSettings=Also delete your ArkLight settings (language, appearance)? Your shows are never deleted.
 
@@ -113,18 +113,18 @@ Source: "{#Root}\media\test.mov"; DestDir: "{app}\media"; Flags: ignoreversion
 Source: "{#Root}\tools\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion skipifsourcedoesntexist
 
 [InstallDelete]
-; raccourcis des versions d'essai « ARKLIGHT LIVE » (0.6, 0.7), remplacés par « ArkLight 2 »
+; raccourcis des versions d'essai « ARKLIGHT LIVE » (0.6, 0.7), remplacés par « ArkLight »
 Type: filesandordirs; Name: "{userprograms}\ARKLIGHT LIVE"
 Type: files; Name: "{userdesktop}\ARKLIGHT LIVE.lnk"
 
 [Icons]
-Name: "{userprograms}\ArkLight 2\ArkLight"; Filename: "{app}\arklight-live.exe"; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"; Comment: "{cm:AppComment}"
-Name: "{userprograms}\ArkLight 2\{cm:DemoSong}"; Filename: "{app}\arklight-live.exe"; Parameters: """{app}\shows\demo-morceau.json"""; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"
-Name: "{userprograms}\ArkLight 2\{cm:DemoLight}"; Filename: "{app}\arklight-live.exe"; Parameters: """{app}\shows\demo-lumiere.json"""; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"
-Name: "{userprograms}\ArkLight 2\{cm:DemoMapping}"; Filename: "{app}\arklight-live.exe"; Parameters: """{app}\shows\demo-mapping.json"""; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"
-Name: "{userprograms}\ArkLight 2\{cm:StopEngine}"; Filename: "{sys}\taskkill.exe"; Parameters: "/IM arklight-live-engine.exe /F"; Comment: "{cm:StopEngineComment}"; Flags: runminimized
-Name: "{userprograms}\ArkLight 2\{cm:ReadMe}"; Filename: "{app}\LISEZ-MOI.txt"
-Name: "{userdesktop}\ArkLight 2"; Filename: "{app}\arklight-live.exe"; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"; Comment: "{cm:AppComment}"; Tasks: desktopicon
+Name: "{userprograms}\ArkLight\ArkLight"; Filename: "{app}\arklight-live.exe"; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"; Comment: "{cm:AppComment}"
+Name: "{userprograms}\ArkLight\{cm:DemoSong}"; Filename: "{app}\arklight-live.exe"; Parameters: """{app}\shows\demo-morceau.json"""; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"
+Name: "{userprograms}\ArkLight\{cm:DemoLight}"; Filename: "{app}\arklight-live.exe"; Parameters: """{app}\shows\demo-lumiere.json"""; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"
+Name: "{userprograms}\ArkLight\{cm:DemoMapping}"; Filename: "{app}\arklight-live.exe"; Parameters: """{app}\shows\demo-mapping.json"""; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"
+Name: "{userprograms}\ArkLight\{cm:StopEngine}"; Filename: "{sys}\taskkill.exe"; Parameters: "/IM arklight-live-engine.exe /F"; Comment: "{cm:StopEngineComment}"; Flags: runminimized
+Name: "{userprograms}\ArkLight\{cm:ReadMe}"; Filename: "{app}\LISEZ-MOI.txt"
+Name: "{userdesktop}\ArkLight"; Filename: "{app}\arklight-live.exe"; WorkingDir: "{app}"; IconFilename: "{app}\arklight-live.ico"; Comment: "{cm:AppComment}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\arklight-live.exe"; Parameters: """{app}\shows\demo-morceau.json"""; Description: "{cm:LaunchProgram,ArkLight}"; Flags: nowait postinstall skipifsilent

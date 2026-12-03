@@ -45,7 +45,7 @@ component RowLabel inherits Text {
 }
 
 /// Champ de saisie validé par Entrée ou en quittant le champ.
-component FieldEdit inherits Rectangle {
+export component FieldEdit inherits Rectangle {
     in property <string> text;
     in property <bool> mono;
     callback accepted(string);
@@ -81,7 +81,7 @@ component FieldEdit inherits Rectangle {
 }
 
 /// Liste de choix : le choix actuel, un menu au clic.
-component Choice inherits Rectangle {
+export component Choice inherits Rectangle {
     in property <[string]> model;
     in property <int> current-index;
     callback selected(int);
@@ -123,7 +123,7 @@ component Choice inherits Rectangle {
 }
 
 /// Case à cocher.
-component Check inherits Rectangle {
+export component Check inherits Rectangle {
     in property <bool> checked;
     callback toggled(bool);
     width: 36px;

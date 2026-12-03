@@ -1,0 +1,358 @@
+// Plan de feu 2D du simulateur : outils de dessin, affichage, élément choisi, fond et cartouche,
+// calage de l'image de fond — l'interface du plan d'ARKLIGHT (`view.slint`), réglée depuis
+// `ui/src/plan2d.rs`.
+
+import { Theme, ToolButton } from "theme.slint";
+import { FieldEdit, Choice, Check, ThinSlider } from "sim_inspector.slint";
+
+export global SimPlan {
+    /// outil (rang de `Tool::ALL` : sélection, rectangle, ellipse, polygone, main levée, ligne,
+    /// flèche, texte, cote)
+    in property <int> tool;
+    in property <string> hint;
+    /// réglages d'affichage, dans l'ordre de `PLOT_FLAGS`
+    in property <[bool]> flags;
+    /// élément du plan choisi (vide : aucun)
+    in property <string> item-kind;
+    in property <string> item-text;
+    in property <bool> item-closed;
+    in property <bool> item-filled;
+    in property <bool> item-is-text;
+    in property <string> item-color;
+    in property <bool> item-dash;
+    in property <int> item-width;
+    in property <int> item-size;
+    in property <string> item-height;
+    /// fond et cartouche
+    in-out property <bool> meta-open;
+    in property <string> bg;
+    in property <bool> has-underlay;
+    in property <string> u-width;
+    in property <string> u-rotation;
+    in property <float> u-opacity;
+    in property <bool> u-floor;
+    in property <string> production;
+    in property <string> author;
+    /// calage de l'image de fond : en cours, deux points posés
+    in property <bool> calib-active;
+    in property <bool> calib-ready;
+    callback set-tool(int);
+    callback flag(string);
+    callback item(string, string);
+    callback meta(string, string);
+    /// « underlay-import », « underlay-remove », « calibrate », « calib-cancel », « print »
+    callback option(string);
+    callback calib-apply(string);
+    callback double();
+}
+
+/// Outils de dessin et affichage du plan (sous la barre d'outils, à la place de l'ambiance).
+export component PlanToolsRow inherits HorizontalLayout {
+    height: 32px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    spacing: 4px;
+    for t[i] in [
+        { label: @tr("Sélection"), tip: @tr("Sélection : clic, Ctrl+clic, cadre de sélection ; glisser pour déplacer") },
+        { label: @tr("Rectangle"), tip: @tr("Rectangle (maison, décor…)") },
+        { label: @tr("Ellipse"), tip: @tr("Ellipse ou cercle") },
+        { label: @tr("Polygone"), tip: @tr("Polygone : un clic par sommet, double-clic ou Entrée pour finir") },
+        { label: @tr("Main levée"), tip: @tr("Tracé à main levée") },
+        { label: @tr("Ligne"), tip: @tr("Ligne") },
+        { label: @tr("Flèche"), tip: @tr("Flèche") },
+        { label: @tr("Texte"), tip: @tr("Texte : clic pour le poser, puis écrire dans la barre") },
+        { label: @tr("Cote"), tip: @tr("Cote : mesure une distance en mètres") },
+    ]: ToolButton {
+        height: 24px;
+        text: t.label;
+        tip: t.tip;
+        active: SimPlan.tool == i;
+        clicked => { SimPlan.set-tool(i); }
+    }
+    Rectangle { width: 6px; }
+    ToolButton {
+        height: 24px;
+        text: @tr("Affichage du plan…");
+        tip: @tr("Noms, numéros, adresses, supports, faisceaux, grille, image de fond, matériel, décor");
+        clicked => { flags-menu.show({ x: 0, y: self.height }); }
+        flags-menu := ContextMenuArea {
+            enabled: false;
+            Menu {
+                MenuItem { title: @tr("Tout afficher"); activated => { SimPlan.flag("all"); } }
+                MenuItem { title: @tr("Matériel seulement"); activated => { SimPlan.flag("equipment"); } }
+                MenuItem { title: @tr("Sans texte"); activated => { SimPlan.flag("no-text"); } }
+                MenuItem { title: @tr("Projecteurs seuls"); activated => { SimPlan.flag("none"); } }
+                MenuSeparator { }
+                for f[i] in [
+                    { key: "names", label: @tr("Noms") },
+                    { key: "fixtures", label: @tr("Numéros (Fix)") },
+                    { key: "addresses", label: @tr("Adresses DMX") },
+                    { key: "supports", label: @tr("Supports et hauteurs") },
+                    { key: "beams", label: @tr("Faisceaux") },
+                    { key: "grid", label: @tr("Grille") },
+                    { key: "underlay", label: @tr("Image de fond") },
+                    { key: "stands", label: @tr("Pieds") },
+                    { key: "grip", label: @tr("Grip") },
+                    { key: "sandbags", label: @tr("Sacs de sable") },
+                    { key: "studio", label: @tr("Studio") },
+                    { key: "annotations", label: @tr("Dessins et textes") },
+                    { key: "people", label: @tr("Personnages") },
+                    { key: "animals", label: @tr("Animaux") },
+                    { key: "vehicles", label: @tr("Véhicules") },
+                    { key: "furniture", label: @tr("Mobilier") },
+                    { key: "set", label: @tr("Décor") },
+                    { key: "outdoor", label: @tr("Extérieur") },
+                    { key: "props", label: @tr("Accessoires") },
+                    { key: "filmset", label: @tr("Plateau (caméra, son…)") },
+                ]: MenuItem {
+                    title: (i < SimPlan.flags.length && SimPlan.flags[i] ? "• " : "   ") + f.label;
+                    activated => { SimPlan.flag(f.key); }
+                }
+            }
+        }
+    }
+    ToolButton {
+        height: 24px;
+        text: @tr("Fond et cartouche…");
+        active: SimPlan.meta-open;
+        tip: @tr("Couleur du fond, image de fond (importer, caler l'échelle), cartouche de l'impression");
+        clicked => { SimPlan.meta-open = !SimPlan.meta-open; }
+    }
+    Text {
+        min-width: 0;
+        horizontal-stretch: 1;
+        text: SimPlan.hint;
+        color: Theme.muted;
+        font-size: Theme.small;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        overflow: elide;
+    }
+}
+
+/// Élément du plan choisi : texte, couleur, remplissage, trait, hauteur du volume 3D.
+export component PlanItemBar inherits Rectangle {
+    height: item-col.preferred-height;
+    border-radius: 6px;
+    background: Theme.panel;
+    opacity: 0.96;
+    border-width: 1px;
+    border-color: Theme.line;
+    TouchArea { }
+    item-col := VerticalLayout {
+        padding: 6px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        // 1re ligne : genre, texte, couleur, dupliquer, supprimer
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Text { text: SimPlan.item-kind; color: Theme.accent; font-weight: 600; vertical-alignment: center; }
+            VerticalLayout {
+                alignment: center;
+                FieldEdit { width: 120px; text: SimPlan.item-text; accepted(t) => { SimPlan.item("text", t); } }
+            }
+            HorizontalLayout {
+                spacing: 5px;
+                for c in [{ col: #ffad3b, hex: "#ffad3b" }, { col: #ffffff, hex: "#ffffff" }, { col: #ff5c5c, hex: "#ff5c5c" }, { col: #4d8dff, hex: "#4d8dff" }, { col: #43c25b, hex: "#43c25b" }, { col: #b06bff, hex: "#b06bff" }]: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 18px;
+                        height: 18px;
+                        border-radius: 9px;
+                        background: c.col;
+                        border-width: SimPlan.item-color == c.hex ? 2px : 1px;
+                        border-color: SimPlan.item-color == c.hex ? Theme.accent : #00000080;
+                        TouchArea { clicked => { SimPlan.item("color", c.hex); } }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                ToolButton { height: 24px; text: @tr("Dupliquer"); clicked => { SimPlan.item("duplicate", ""); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                ToolButton { height: 24px; text: @tr("Supprimer"); tip: @tr("Supprimer (Suppr)"); clicked => { SimPlan.item("delete", ""); } }
+            }
+        }
+        // 2e ligne : rempli, pointillés, trait ou taille, hauteur 3D
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            if SimPlan.item-closed: Text { text: @tr("Rempli"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            if SimPlan.item-closed: VerticalLayout {
+                alignment: center;
+                Check { checked: SimPlan.item-filled; toggled(on) => { SimPlan.item("filled", on ? "1" : "0"); } }
+            }
+            if !SimPlan.item-is-text: Text { text: @tr("Pointillés"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            if !SimPlan.item-is-text: VerticalLayout {
+                alignment: center;
+                Check { checked: SimPlan.item-dash; toggled(on) => { SimPlan.item("dash", on ? "1" : "0"); } }
+            }
+            Text { text: SimPlan.item-is-text ? @tr("Taille") : @tr("Trait"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            if !SimPlan.item-is-text: VerticalLayout {
+                alignment: center;
+                Choice {
+                    width: 56px;
+                    model: ["1", "2", "3", "5", "8"];
+                    current-index: SimPlan.item-width;
+                    selected(i) => { SimPlan.item("width", ["1", "2", "3", "5", "8"][i]); }
+                }
+            }
+            if SimPlan.item-is-text: VerticalLayout {
+                alignment: center;
+                Choice {
+                    width: 62px;
+                    model: ["12", "16", "20", "28", "40", "60"];
+                    current-index: SimPlan.item-size;
+                    selected(i) => { SimPlan.item("size", ["12", "16", "20", "28", "40", "60"][i]); }
+                }
+            }
+            if SimPlan.item-closed: Text { text: @tr("Hauteur 3D (m)"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            if SimPlan.item-closed: VerticalLayout {
+                alignment: center;
+                FieldEdit { width: 52px; mono: true; text: SimPlan.item-height; accepted(t) => { SimPlan.item("height", t); } }
+            }
+        }
+    }
+}
+
+component SectionTitle inherits Text {
+    color: Theme.text;
+    font-weight: 600;
+}
+
+component Note inherits Text {
+    color: Theme.dim;
+    font-size: Theme.small;
+    wrap: word-wrap;
+}
+
+/// Fenêtre « Fond et cartouche » : couleur du fond, image de fond, cartouche de l'impression.
+export component PlanMetaPanel inherits Rectangle {
+    width: 300px;
+    height: panel-col.preferred-height;
+    border-radius: 8px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    TouchArea { }
+    panel-col := VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            Text { text: @tr("FOND ET CARTOUCHE"); color: Theme.muted; font-size: Theme.small; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
+            ToolButton { height: 22px; text: "×"; clicked => { SimPlan.meta-open = false; } }
+        }
+        SectionTitle { text: @tr("Couleur du fond"); }
+        HorizontalLayout {
+            spacing: 6px;
+            for b in [
+                { value: "", label: @tr("Auto"), col: #0f1216 },
+                { value: "#000000", label: @tr("Noir"), col: #000000 },
+                { value: "#2b2f36", label: @tr("Gris foncé"), col: #2b2f36 },
+                { value: "#c9ccd1", label: @tr("Gris clair"), col: #c9ccd1 },
+                { value: "#ffffff", label: @tr("Blanc"), col: #ffffff },
+            ]: Rectangle {
+                height: 44px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: SimPlan.bg == b.value ? Theme.accent : bg-touch.has-hover ? Theme.muted : Theme.line;
+                bg-touch := TouchArea { clicked => { SimPlan.meta("bg", b.value); } }
+                VerticalLayout {
+                    padding: 4px;
+                    spacing: 3px;
+                    alignment: center;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle { width: 18px; height: 18px; border-radius: 9px; background: b.col; border-width: 1px; border-color: #ffffff40; }
+                    }
+                    Text { text: b.label; color: Theme.muted; font-size: 9px; horizontal-alignment: center; overflow: elide; }
+                }
+            }
+        }
+        Note { text: @tr("Auto : sombre à l'écran, blanc à l'export. Une couleur choisie sert aussi à l'export."); }
+        Rectangle { height: 1px; background: Theme.line; }
+        SectionTitle { text: @tr("Image de fond"); }
+        Note { text: @tr("Photo ou plan vu de dessus. Cale-le à l'échelle avec deux points dont tu connais la distance."); }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            ToolButton { height: 26px; text: SimPlan.has-underlay ? @tr("Changer d'image…") : @tr("Importer une image…"); clicked => { SimPlan.option("underlay-import"); } }
+            if SimPlan.has-underlay: ToolButton { height: 26px; active: true; text: @tr("Caler l'échelle"); clicked => { SimPlan.option("calibrate"); } }
+        }
+        if SimPlan.has-underlay: GridLayout {
+            spacing: 6px;
+            Row {
+                Text { text: @tr("Largeur (m)"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                FieldEdit { mono: true; text: SimPlan.u-width; accepted(t) => { SimPlan.meta("u-width", t); } }
+            }
+            Row {
+                Text { text: @tr("Rotation (°)"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                FieldEdit { mono: true; text: SimPlan.u-rotation; accepted(t) => { SimPlan.meta("u-rotation", t); } }
+            }
+            Row {
+                Text { text: @tr("Opacité"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                ThinSlider { minimum: 0.05; maximum: 1; step: 0.05; value: SimPlan.u-opacity; changed(v) => { SimPlan.meta("u-opacity", v); } }
+            }
+        }
+        if SimPlan.has-underlay: HorizontalLayout {
+            spacing: 8px;
+            Check { checked: SimPlan.u-floor; toggled(on) => { SimPlan.meta("u-floor", on ? "1" : "0"); } }
+            Text { text: @tr("Afficher au sol dans la vue 3D"); color: Theme.text; font-size: Theme.small; vertical-alignment: center; }
+        }
+        if SimPlan.has-underlay: HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            ToolButton { height: 26px; text: @tr("Centrer sur la vue"); clicked => { SimPlan.meta("u-center", ""); } }
+            ToolButton { height: 26px; text: @tr("Retirer l'image"); clicked => { SimPlan.option("underlay-remove"); } }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        SectionTitle { text: @tr("Cartouche (impression, PDF)"); }
+        GridLayout {
+            spacing: 6px;
+            Row {
+                Text { text: @tr("Production"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                FieldEdit { text: SimPlan.production; accepted(t) => { SimPlan.meta("production", t); } }
+            }
+            Row {
+                Text { text: @tr("Chef électro"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                FieldEdit { text: SimPlan.author; accepted(t) => { SimPlan.meta("author", t); } }
+            }
+        }
+        ToolButton { height: 26px; text: @tr("Imprimer / PDF (plan + liste + patch)…"); clicked => { SimPlan.option("print"); } }
+    }
+}
+
+/// Calage de l'image de fond : deux clics sur le plan, puis la distance réelle entre eux.
+export component PlanCalibration inherits Rectangle {
+    height: 40px;
+    width: calib-row.preferred-width + 20px;
+    border-radius: 6px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.accent;
+    calib-row := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: SimPlan.calib-ready ? @tr("Distance réelle entre les deux points (m)") : @tr("Caler l'échelle : clique deux points dont tu connais la distance");
+            color: Theme.text;
+            font-size: Theme.small;
+            vertical-alignment: center;
+        }
+        if SimPlan.calib-ready: VerticalLayout {
+            alignment: center;
+            dist := FieldEdit { width: 70px; mono: true; text: ""; accepted(t) => { SimPlan.calib-apply(t); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            ToolButton { height: 24px; text: @tr("Annuler"); clicked => { SimPlan.option("calib-cancel"); } }
+        }
+    }
+}

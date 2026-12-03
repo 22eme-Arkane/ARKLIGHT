@@ -332,6 +332,9 @@ poussée sur GitHub et le site. Plan et lots S1 à S9 : `docs/SIMULATEUR_PLAN.md
 - ✅ S5 : grip et décor (cadres, toiles, drapeaux, pieds, caméras…) ; « Voir par la caméra » (C).
   Essais : reconstruire aussi le moteur (`cargo build -p arklight-live-engine`), sinon un ancien moteur
   renvoie le show sans `stage` et les réglages de la scène semblent ne pas tenir.
+- ✅ S6 : éditeur de plan 2D d'`arklight-plot` (`ui/src/plan2d.rs`, `ui/slint/sim_plan.slint`) : formes, textes,
+  cotes, hauteur 3D (volume dans la vue 3D), fond et cartouche, image de fond calée (`Underlay::floor3d`),
+  « Imprimer / PDF » (plan + liste du matériel + patch, feuille HTML ouverte dans le navigateur).
 
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 

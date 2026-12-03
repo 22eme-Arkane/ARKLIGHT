@@ -1045,7 +1045,7 @@ pub fn underlay_edit(app: &AppWindow, link: &EngineLink, what: &str) {
             let keep = show.underlay.take();
             show.underlay = Some(match keep {
                 Some(u) => Underlay { path, ..u },
-                None => Underlay { path, x: 0.0, z: 0.0, width: 14.0, rotation: 0.0, opacity: 0.6 },
+                None => Underlay { path, x: 0.0, z: 0.0, width: 14.0, rotation: 0.0, opacity: 0.6, floor3d: false },
             });
         });
     } else {

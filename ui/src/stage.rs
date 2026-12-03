@@ -84,7 +84,7 @@ fn underlay_json(show: &Show) -> Value {
             (url, aspect)
         }
     };
-    json!({ "url": url, "x": u.x, "z": u.z, "width": u.width.max(0.5), "aspect": aspect, "rotation": u.rotation, "opacity": u.opacity.clamp(0.05, 1.0) })
+    json!({ "url": url, "x": u.x, "z": u.z, "width": u.width.max(0.5), "aspect": aspect, "rotation": u.rotation, "opacity": u.opacity.clamp(0.05, 1.0), "floor3d": u.floor3d })
 }
 
 /// Scène neuve d'un show qui n'en a pas encore : ambiance d'une scène de concert, objets du show.
@@ -220,6 +220,22 @@ pub fn apply_to_show(show: &mut Show, project: &Project) {
                 ..Default::default()
             }),
         }
+    }
+    // image de fond réglée sur le plan (largeur, place, rotation, opacité, calage) : dans le show
+    match project.extra.get("plot").and_then(|p| p.get("underlay")) {
+        Some(Value::Null) => show.underlay = None,
+        Some(u) if u.is_object() => {
+            if let Some(su) = show.underlay.as_mut() {
+                let n = |k: &str, d: f64| u.get(k).and_then(Value::as_f64).unwrap_or(d);
+                su.x = n("x", su.x);
+                su.z = n("z", su.z);
+                su.width = n("width", su.width).max(0.5);
+                su.rotation = n("rotation", su.rotation);
+                su.opacity = n("opacity", su.opacity).clamp(0.05, 1.0);
+                su.floor3d = u.get("floor3d").and_then(Value::as_bool).unwrap_or(su.floor3d);
+            }
+        }
+        _ => {}
     }
     show.stage = stored(project);
     // les objets vivent désormais dans la scène

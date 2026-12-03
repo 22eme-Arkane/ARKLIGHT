@@ -940,6 +940,9 @@ pub struct Underlay {
     pub rotation: f64,
     #[serde(default = "underlay_opacity")]
     pub opacity: f64,
+    /// aussi au sol de la vue 3D du simulateur
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub floor3d: bool,
 }
 
 fn underlay_opacity() -> f64 {

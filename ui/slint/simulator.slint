@@ -8,6 +8,7 @@
 import { Theme, ToolButton } from "theme.slint";
 import { SimLeft, SimLeftPanel, SimView } from "sim_left.slint";
 import { SimInspectorPanel, ThinSlider } from "sim_inspector.slint";
+import { SimPlan, PlanToolsRow, PlanItemBar, PlanMetaPanel, PlanCalibration } from "sim_plan.slint";
 
 export component SimulatorPage inherits Rectangle {
     in property <image> view;
@@ -110,27 +111,6 @@ export component SimulatorPage inherits Rectangle {
             if !root.plan: ToolButton { text: @tr("Tourner"); active: SimView.rotate; tip: @tr("Glisser tourne la sélection : de côté le pan, de haut en bas l'inclinaison"); clicked => { SimView.rotate = true; SimView.set-tool(true, SimView.snap); } }
             ToolButton { text: @tr("Aimant"); active: SimView.snap; tip: @tr("Pas de 10 cm et de 5°"); clicked => { SimView.snap = !SimView.snap; SimView.set-tool(SimView.rotate, SimView.snap); } }
             Rectangle { width: 8px; }
-            if root.plan: ToolButton {
-                text: @tr("Fond de plan…");
-                tip: @tr("Image de fond du plan de feu (plan de la salle, PNG ou JPEG), sous les projecteurs et dans les exports");
-                clicked => {
-                    if (root.has-underlay) {
-                        underlay-menu.show({ x: 0, y: self.height });
-                    } else {
-                        root.underlay("choose");
-                    }
-                }
-                underlay-menu := ContextMenuArea {
-                    Menu {
-                        MenuItem { title: @tr("Changer l'image…"); activated => { root.underlay("choose"); } }
-                        MenuItem { title: @tr("Plus large (+1 m)"); activated => { root.underlay("wider"); } }
-                        MenuItem { title: @tr("Moins large (−1 m)"); activated => { root.underlay("narrower"); } }
-                        MenuItem { title: @tr("Tourner de 90°"); activated => { root.underlay("rotate"); } }
-                        MenuSeparator {}
-                        MenuItem { title: @tr("Retirer le fond"); activated => { root.underlay("remove"); } }
-                    }
-                }
-            }
             ToolButton {
                 text: @tr("+ Objet…");
                 tip: @tr("Ajoute un objet de scène (praticable, colonne, rideau, pied de micro, musicien…), posé au centre ; choisis-le pour le déplacer");
@@ -165,6 +145,8 @@ export component SimulatorPage inherits Rectangle {
                         MenuItem { title: @tr("Liste du matériel (CSV)…"); activated => { root.export("equipment"); } }
                         MenuItem { title: @tr("Patch DMX (CSV)…"); activated => { root.export("patch"); } }
                         MenuItem { title: @tr("Scène MVR (GrandMA, Vectorworks, Capture…)…"); activated => { root.export("mvr"); } }
+                        MenuSeparator {}
+                        MenuItem { title: @tr("Imprimer / PDF (plan + liste + patch)…"); activated => { root.export("print"); } }
                     }
                 }
             }
@@ -183,6 +165,11 @@ export component SimulatorPage inherits Rectangle {
         }
         }
         // ambiance (comme la barre d'ARKLIGHT) : brume, exposition, lumière d'ambiance ; affichage
+        if root.plan && !root.full: plan-bar := Flickable {
+            height: 32px;
+            content-width: plan-tools.width;
+            plan-tools := PlanToolsRow { width: max(plan-bar.width, self.preferred-width); }
+        }
         if !root.plan && !root.full: HorizontalLayout {
             height: 30px;
             padding-left: 10px;
@@ -236,6 +223,11 @@ export component SimulatorPage inherits Rectangle {
                 }
             }
             touch := TouchArea {
+                double-clicked => {
+                    if root.plan {
+                        SimPlan.double();
+                    }
+                }
                 property <length> last-x;
                 property <length> last-y;
                 property <bool> panning;
@@ -298,6 +290,20 @@ export component SimulatorPage inherits Rectangle {
                     border-color: #ffffff59;
                     Text { x: 10px; y: parent.height - self.height - 8px; text: SimView.look-label; color: #f2f4f7; font-size: 11px; font-weight: 600; }
                 }
+            }
+            // plan 2D : élément choisi, fond et cartouche, calage de l'image de fond
+            if root.plan && SimPlan.item-kind != "": PlanItemBar {
+                x: 10px;
+                y: parent.height - self.height - 10px;
+                width: min(parent.width - 20px, self.preferred-width);
+            }
+            if root.plan && SimPlan.meta-open: PlanMetaPanel {
+                x: parent.width - self.width - 10px;
+                y: 10px;
+            }
+            if root.plan && SimPlan.calib-active: PlanCalibration {
+                x: 10px;
+                y: 10px;
             }
             if root.full: ToolButton {
                 width: self.preferred-width;

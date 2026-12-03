@@ -527,6 +527,9 @@ pub fn refresh(app: &AppWindow) {
     if let Some(n) = crate::simulator::fps() {
         v.set_fps(format!("{n} i/s").into());
     }
+    if crate::simulator::plan_on() {
+        crate::plan2d::refresh(app);
+    }
     // l'inspecteur suit la sélection et le show
     if app.get_sim_right() {
         crate::sim_inspector::refresh(app);

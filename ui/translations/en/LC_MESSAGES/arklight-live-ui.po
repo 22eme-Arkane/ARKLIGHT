@@ -2728,3 +2728,204 @@ msgstr "Look through the camera (C)"
 
 msgid "Voir par la caméra (simulateur)"
 msgstr "Look through the camera (simulator)"
+
+msgid "Sélection"
+msgstr "Select"
+
+msgid "Sélection : clic, Ctrl+clic, cadre de sélection ; glisser pour déplacer"
+msgstr "Select: click, Ctrl+click, marquee; drag to move"
+
+msgid "Rectangle"
+msgstr "Rectangle"
+
+msgid "Rectangle (maison, décor…)"
+msgstr "Rectangle (house, set piece…)"
+
+msgid "Ellipse"
+msgstr "Ellipse"
+
+msgid "Ellipse ou cercle"
+msgstr "Ellipse or circle"
+
+msgid "Polygone"
+msgstr "Polygon"
+
+msgid "Polygone : un clic par sommet, double-clic ou Entrée pour finir"
+msgstr "Polygon: one click per corner, double-click or Enter to finish"
+
+msgid "Main levée"
+msgstr "Freehand"
+
+msgid "Tracé à main levée"
+msgstr "Freehand drawing"
+
+msgid "Ligne"
+msgstr "Line"
+
+msgid "Flèche"
+msgstr "Arrow"
+
+msgid "Texte"
+msgstr "Text"
+
+msgid "Texte : clic pour le poser, puis écrire dans la barre"
+msgstr "Text: click to place it, then type in the bar"
+
+msgid "Cote"
+msgstr "Dimension"
+
+msgid "Cote : mesure une distance en mètres"
+msgstr "Dimension: measures a distance in metres"
+
+msgid "Affichage du plan…"
+msgstr "Plot display…"
+
+msgid "Noms, numéros, adresses, supports, faisceaux, grille, image de fond, matériel, décor"
+msgstr "Names, numbers, addresses, supports, beams, grid, background image, gear, set"
+
+msgid "Tout afficher"
+msgstr "Show everything"
+
+msgid "Matériel seulement"
+msgstr "Gear only"
+
+msgid "Sans texte"
+msgstr "No text"
+
+msgid "Projecteurs seuls"
+msgstr "Fixtures only"
+
+msgid "Noms"
+msgstr "Names"
+
+msgid "Numéros (Fix)"
+msgstr "Numbers (Fix)"
+
+msgid "Adresses DMX"
+msgstr "DMX addresses"
+
+msgid "Supports et hauteurs"
+msgstr "Supports and heights"
+
+msgid "Faisceaux"
+msgstr "Beams"
+
+msgid "Grille"
+msgstr "Grid"
+
+msgid "Image de fond"
+msgstr "Background image"
+
+msgid "Sacs de sable"
+msgstr "Sandbags"
+
+msgid "Studio"
+msgstr "Studio"
+
+msgid "Dessins et textes"
+msgstr "Drawings and text"
+
+msgid "Personnages"
+msgstr "People"
+
+msgid "Animaux"
+msgstr "Animals"
+
+msgid "Véhicules"
+msgstr "Vehicles"
+
+msgid "Mobilier"
+msgstr "Furniture"
+
+msgid "Extérieur"
+msgstr "Outdoor"
+
+msgid "Accessoires"
+msgstr "Props"
+
+msgid "Plateau (caméra, son…)"
+msgstr "Set crew (camera, sound…)"
+
+msgid "Fond et cartouche…"
+msgstr "Background and title block…"
+
+msgid "Couleur du fond, image de fond (importer, caler l'échelle), cartouche de l'impression"
+msgstr "Background colour, background image (import, set the scale), print title block"
+
+msgid "Supprimer (Suppr)"
+msgstr "Delete (Del)"
+
+msgid "Rempli"
+msgstr "Filled"
+
+msgid "Pointillés"
+msgstr "Dashed"
+
+msgid "Trait"
+msgstr "Stroke"
+
+msgid "Hauteur 3D (m)"
+msgstr "3D height (m)"
+
+msgid "FOND ET CARTOUCHE"
+msgstr "BACKGROUND AND TITLE BLOCK"
+
+msgid "Couleur du fond"
+msgstr "Background colour"
+
+msgid "Noir"
+msgstr "Black"
+
+msgid "Gris foncé"
+msgstr "Dark grey"
+
+msgid "Gris clair"
+msgstr "Light grey"
+
+msgid "Auto : sombre à l'écran, blanc à l'export. Une couleur choisie sert aussi à l'export."
+msgstr "Auto: dark on screen, white when exported. A chosen colour is also used for exports."
+
+msgid "Photo ou plan vu de dessus. Cale-le à l'échelle avec deux points dont tu connais la distance."
+msgstr "Photo or plan seen from above. Set its scale with two points whose distance you know."
+
+msgid "Changer d'image…"
+msgstr "Change image…"
+
+msgid "Importer une image…"
+msgstr "Import an image…"
+
+msgid "Caler l'échelle"
+msgstr "Set the scale"
+
+msgid "Largeur (m)"
+msgstr "Width (m)"
+
+msgid "Rotation (°)"
+msgstr "Rotation (°)"
+
+msgid "Afficher au sol dans la vue 3D"
+msgstr "Show on the floor in the 3D view"
+
+msgid "Centrer sur la vue"
+msgstr "Centre on the view"
+
+msgid "Retirer l'image"
+msgstr "Remove the image"
+
+msgid "Cartouche (impression, PDF)"
+msgstr "Title block (print, PDF)"
+
+msgid "Production"
+msgstr "Production"
+
+msgid "Chef électro"
+msgstr "Gaffer"
+
+msgid "Imprimer / PDF (plan + liste + patch)…"
+msgstr "Print / PDF (plot + list + patch)…"
+
+msgid "Distance réelle entre les deux points (m)"
+msgstr "Real distance between the two points (m)"
+
+msgid "Caler l'échelle : clique deux points dont tu connais la distance"
+msgstr "Set the scale: click two points whose distance you know"

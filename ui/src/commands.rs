@@ -28,6 +28,18 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
     let link = &ctx.link;
     let page = app.get_current_page().to_string();
     let error = |e: String| app.set_engine_error(e.into());
+    // plan 2D du simulateur : Échap, Suppr, Entrée (fin d'un polygone) pour l'éditeur d'ARKLIGHT
+    if page == "simulator" && crate::simulator::plan_on() {
+        let key = match id {
+            "edit.deselect" => "escape",
+            "edit.delete" => "delete",
+            "play.start" if crate::plan2d::busy() => "enter",
+            _ => "",
+        };
+        if !key.is_empty() && crate::plan2d::key(app, link, key) {
+            return true;
+        }
+    }
     match id {
         // ── Fichier
         "file.new" => crate::ask_name(app, "new_project", "", &slint::SharedString::from("Nom du nouveau projet"), "Nouveau projet"),

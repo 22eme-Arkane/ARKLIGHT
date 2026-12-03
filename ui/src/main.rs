@@ -32,6 +32,7 @@ mod settings;
 mod show_view;
 mod sim_inspector;
 mod sim_panels;
+mod plan2d;
 mod simulator;
 mod stage;
 mod updates;
@@ -727,20 +728,90 @@ fn main() -> Result<(), slint::PlatformError> {
     // simulateur : choisir et déplacer les projecteurs, plan 2D, écran vidéo
     {
         let weak = app.as_weak();
-        app.on_sim_press(move |x, y, ctrl, shift| weak.upgrade().is_some_and(|a| simulator::press(&a, x, y, ctrl, shift)));
+        app.on_sim_press(move |x, y, ctrl, shift| {
+            weak.upgrade().is_some_and(|a| {
+                // plan 2D : l'éditeur d'ARKLIGHT (sauf les projecteurs définis dans le show)
+                if simulator::plan_on() && !simulator::custom_at(&a, x, y) {
+                    plan2d::down(&a, x, y, ctrl, shift)
+                } else {
+                    simulator::press(&a, x, y, ctrl, shift)
+                }
+            })
+        });
     }
     {
         let weak = app.as_weak();
         app.on_sim_drag_to(move |x, y| {
             if let Some(a) = weak.upgrade() {
-                simulator::drag_to(&a, x, y);
+                if plan2d::active() {
+                    plan2d::moved(&a, x, y);
+                } else {
+                    simulator::drag_to(&a, x, y);
+                }
             }
         });
     }
     on_edit!(on_sim_release, |a, l, x, y| {
-        simulator::release(&a, &l, x, y);
+        if plan2d::active() {
+            plan2d::up(&a, &l, x, y);
+        } else {
+            simulator::release(&a, &l, x, y);
+        }
         sim_panels::refresh(&a);
     });
+    // simulateur : plan 2D d'ARKLIGHT (outils, affichage, élément choisi, fond et cartouche)
+    {
+        let g = app.global::<SimPlan>();
+        let w = app.as_weak();
+        g.on_set_tool(move |i| {
+            if let Some(a) = w.upgrade() {
+                plan2d::set_tool(&a, i.max(0) as usize);
+            }
+        });
+        let w = app.as_weak();
+        g.on_flag(move |k| {
+            if let Some(a) = w.upgrade() {
+                plan2d::toggle_flag(&a, &k);
+            }
+        });
+        let (w, l) = (app.as_weak(), link.clone());
+        g.on_item(move |k, v| {
+            if let Some(a) = w.upgrade() {
+                plan2d::item_change(&a, &l, &k, &v);
+            }
+        });
+        let (w, l) = (app.as_weak(), link.clone());
+        g.on_meta(move |k, v| {
+            if let Some(a) = w.upgrade() {
+                plan2d::meta_change(&a, &l, &k, &v);
+            }
+        });
+        let (w, l) = (app.as_weak(), link.clone());
+        g.on_option(move |k| {
+            let Some(a) = w.upgrade() else { return };
+            match k.as_str() {
+                "underlay-import" => show_view::underlay_edit(&a, &l, "choose"),
+                "underlay-remove" => show_view::underlay_edit(&a, &l, "remove"),
+                "calibrate" => plan2d::start_calibration(&a),
+                "calib-cancel" => plan2d::cancel_calibration(&a),
+                "print" => a.set_engine_error(simulator::print_sheet().into()),
+                _ => {}
+            }
+            plan2d::refresh(&a);
+        });
+        let (w, l) = (app.as_weak(), link.clone());
+        g.on_calib_apply(move |t| {
+            if let Some(a) = w.upgrade() {
+                plan2d::apply_calibration(&a, &l, &t);
+            }
+        });
+        let (w, l) = (app.as_weak(), link.clone());
+        g.on_double(move || {
+            if let Some(a) = w.upgrade() {
+                plan2d::double_click(&a, &l);
+            }
+        });
+    }
     // simulateur : bibliothèque et liste Scène d'ARKLIGHT (panneau de gauche)
     sim_panels::init(&app, settings.borrow().sim_panels.clone());
     app.set_sim_left(settings.borrow().sim_left);
@@ -973,7 +1044,8 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let weak = app.as_weak();
         app.on_sim_export(move |what| {
-            if let (Some(a), Some(msg)) = (weak.upgrade(), simulator::export(&what)) {
+            let msg = if what == "print" { Some(simulator::print_sheet()) } else { simulator::export(&what) };
+            if let (Some(a), Some(msg)) = (weak.upgrade(), msg) {
                 a.set_engine_error(msg.into());
             }
         });

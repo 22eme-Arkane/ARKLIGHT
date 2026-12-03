@@ -118,6 +118,8 @@ struct Sim {
     fps_since: Instant,
     /// voir par la caméra (C) : caméra de la scène suivie et vue libre à retrouver
     look: Option<(String, Camera)>,
+    /// image de fond du plan au sol de la vue 3D : (adresse, pixels, largeur, hauteur)
+    floor_cache: Option<(String, std::sync::Arc<Vec<u8>>, u32, u32)>,
 }
 
 /// Déplacement de projecteurs : positions de départ, point saisi et plan de glissement.
@@ -166,6 +168,7 @@ thread_local! {
         frames: 0,
         fps_since: Instant::now(),
         look: None,
+        floor_cache: None,
     });
 }
 
@@ -268,6 +271,8 @@ pub fn tick(app: &AppWindow) {
             sim.scene.items.extend(outlines);
             if sim.screen {
                 sim.scene.floor_image = screen_image(seq);
+            } else {
+                sim.scene.floor_image = underlay_floor(&mut sim.floor_cache, &sim.project);
             }
             sim.dirty = true;
             app.window().request_redraw();
@@ -443,6 +448,35 @@ pub fn set_full(app: &AppWindow, on: bool) {
     app.window().set_fullscreen(on);
     app.set_sim_full(on);
     SIM.with_borrow_mut(|sim| sim.dirty = true);
+}
+
+/// Image de fond du plan au sol de la vue 3D (« Afficher au sol dans la vue 3D », ARKLIGHT
+/// `floor_image`) : décodée une fois (2048 pixels de large au plus), placée et tournée comme sur le plan.
+fn underlay_floor(cache: &mut Option<(String, std::sync::Arc<Vec<u8>>, u32, u32)>, project: &Project) -> Option<FloorImage> {
+    let u = project.extra.get("plot")?.get("underlay")?;
+    if u.get("floor3d").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    let url = u.get("url")?.as_str()?.to_owned();
+    let num = |k: &str, d: f64| u.get(k).and_then(Value::as_f64).unwrap_or(d);
+    let aspect = num("aspect", 1.0).max(0.01);
+    if cache.as_ref().map(|c| c.0.as_str()) != Some(url.as_str()) {
+        let w: u32 = 2048;
+        let h = ((w as f64 / aspect).round() as u32).clamp(1, 2048);
+        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}"><image width="{w}" height="{h}" preserveAspectRatio="none" xlink:href="{url}"/></svg>"#);
+        let rgba = arklight_plot::rasterize(&svg, w, h);
+        if rgba.len() != (w * h * 4) as usize {
+            return None;
+        }
+        *cache = Some((url.clone(), std::sync::Arc::new(rgba), w, h));
+    }
+    let (_, rgba, w, h) = cache.as_ref()?;
+    let (cx, cz, width) = (num("x", 0.0) as f32, num("z", 0.0) as f32, num("width", 20.0) as f32);
+    let height = width / aspect as f32;
+    let r = (num("rotation", 0.0) as f32).to_radians();
+    let at = |u: f32, v: f32| Vec3::new(cx + u * r.cos() + v * r.sin(), 0.004, cz + u * r.sin() - v * r.cos());
+    let (hw, hh) = (width / 2.0, height / 2.0);
+    Some(FloorImage { key: format!("fond-{}-{}", url.len(), url.get(url.len().saturating_sub(32)..).unwrap_or("")), rgba: rgba.clone(), width: *w, height: *h, corners: [at(-hw, hh), at(hw, hh), at(hw, -hh), at(-hw, -hh)], opacity: num("opacity", 0.8) as f32 })
 }
 
 /// Écran vidéo au lointain : la dernière image de la sortie (avant mapping), en 16:9 ou aux
@@ -1006,9 +1040,23 @@ fn draw_plan(app: &AppWindow) {
             }
             sim.plan_fitted = true;
         }
-        let sel = arklight_plot::Selection { fixtures: sim.selection.clone(), ..Default::default() };
-        let opts = arklight_plot::RenderOptions { theme: arklight_plot::ThemeName::Screen, sel, ..Default::default() };
+        // l'éditeur du plan d'ARKLIGHT : affichage, sélection, poignées, tracé en cours
+        let decor = crate::plan2d::decor(&sim.project, sim.plan_view, &sim.selection);
+        let live = Live(&sim.lights);
+        let opts = arklight_plot::RenderOptions {
+            theme: arklight_plot::ThemeName::Screen,
+            options: decor.options,
+            sel: decor.sel,
+            preview: decor.preview,
+            handles: decor.handles,
+            viewport: Some(&live),
+            tr: Some(&crate::plan2d::translate),
+            underlay_href: None,
+        };
         let mut body = arklight_plot::render_plot(&sim.project, &sim.plan_view, &opts);
+        if let Some(m) = decor.marquee {
+            body.push_str(&m);
+        }
         // projecteurs du show (lyres, matrices) : un rond et leur nom
         let v = sim.plan_view;
         for c in &sim.customs {
@@ -1032,32 +1080,86 @@ fn draw_plan(app: &AppWindow) {
 /// du matériel et patch DMX (CSV), scène MVR (GrandMA, Vectorworks, Capture…). Message pour la
 /// barre d'état, ou rien si l'enregistrement est annulé.
 pub fn export(what: &str) -> Option<String> {
-    let project = SIM.with_borrow(|sim| sim.project.clone());
-    let base = arklight_plot::slug(&project);
-    let opts = || arklight_plot::PlotSvgOptions { date: arklight_plot::Stamp::now_utc().date(), ..Default::default() };
-    let (name, filter, ext, bytes): (String, &str, &str, Vec<u8>) = match what {
-        "svg" => (format!("{base}-plan.svg"), "SVG", "svg", arklight_plot::plot_svg(&project, &opts()).into_bytes()),
-        "png" => (format!("{base}-plan.png"), "PNG", "png", arklight_plot::svg_to_png(&arklight_plot::plot_svg(&project, &opts()), 3508, 2480)?),
-        "pdf" => (format!("{base}-plan.pdf"), "PDF", "pdf", arklight_plot::plot_pdf(&project, &opts())),
-        "equipment" => {
-            let list = arklight_plot::build_equipment_list(&project, None);
-            (format!("{base}-materiel.csv"), "CSV", "csv", arklight_plot::equipment_csv(&list, None).into_bytes())
-        }
-        "patch" => (format!("{base}-patch.csv"), "CSV", "csv", arklight_plot::patch_csv(&arklight_plot::build_patch(&project), None).into_bytes()),
-        "mvr" => {
-            let mvr = arklight_plot::build_mvr(&project, &arklight_plot::MvrOptions { provider: "ArkLight".into(), provider_version: env!("CARGO_PKG_VERSION").into(), ..Default::default() });
-            if mvr.fixtures == 0 {
-                return Some("MVR : aucun projecteur de la bibliothèque à exporter".into());
+    let options = crate::plan2d::options();
+    // fichier préparé pendant la lecture de la scène ; la fenêtre d'enregistrement vient après
+    let made: Result<(String, &str, &str, Vec<u8>), Option<String>> = SIM.with_borrow(|sim| {
+        let (project, live) = (&sim.project, Live(&sim.lights));
+        let base = arklight_plot::slug(project);
+        let opts = || arklight_plot::PlotSvgOptions { options: options.clone(), date: arklight_plot::Stamp::now_utc().date(), viewport: Some(&live), tr: Some(&crate::plan2d::translate), ..Default::default() };
+        Ok(match what {
+            "svg" => (format!("{base}-plan.svg"), "SVG", "svg", arklight_plot::plot_svg(project, &opts()).into_bytes()),
+            "png" => (format!("{base}-plan.png"), "PNG", "png", arklight_plot::svg_to_png(&arklight_plot::plot_svg(project, &opts()), 3508, 2480).ok_or(None)?),
+            "pdf" => (format!("{base}-plan.pdf"), "PDF", "pdf", arklight_plot::plot_pdf(project, &opts())),
+            "equipment" => {
+                let list = arklight_plot::build_equipment_list(project, Some(&live));
+                (format!("{base}-materiel.csv"), "CSV", "csv", arklight_plot::equipment_csv(&list, Some(&crate::plan2d::translate)).into_bytes())
             }
-            (format!("{base}.mvr"), "MVR", "mvr", mvr.bytes)
-        }
-        _ => return None,
+            "patch" => (format!("{base}-patch.csv"), "CSV", "csv", arklight_plot::patch_csv(&arklight_plot::build_patch(project), Some(&crate::plan2d::translate)).into_bytes()),
+            "mvr" => {
+                let mvr = arklight_plot::build_mvr(project, &arklight_plot::MvrOptions { provider: "ArkLight".into(), provider_version: env!("CARGO_PKG_VERSION").into(), ..Default::default() });
+                if mvr.fixtures == 0 {
+                    return Err(Some("MVR : aucun projecteur de la bibliothèque à exporter".into()));
+                }
+                (format!("{base}.mvr"), "MVR", "mvr", mvr.bytes)
+            }
+            _ => return Err(None),
+        })
+    });
+    let (name, filter, ext, bytes) = match made {
+        Ok(m) => m,
+        Err(msg) => return msg,
     };
     let path = rfd::FileDialog::new().set_title("Exporter").add_filter(filter, &[ext]).set_file_name(name).save_file()?;
     Some(match std::fs::write(&path, bytes) {
         Ok(()) => format!("Exporté : {}", path.display()),
         Err(e) => format!("Échec de l'export : {e}"),
     })
+}
+
+/// Sortie des projecteurs (teinte des faisceaux sur le plan, liste du matériel).
+struct Live<'a>(&'a Lights);
+
+impl arklight_plot::Viewport for Live<'_> {
+    fn output(&self, id: &str) -> Option<Vec<f64>> {
+        self.0.get(id).map(|l| l.pixels.clone())
+    }
+}
+
+/// Plan 2D : la scène, la vue et la sélection, pour l'éditeur du plan (`plan2d`) ; la vue est
+/// redessinée ensuite.
+pub(crate) fn with_plan<R>(f: impl FnOnce(&mut Project, &mut arklight_plot::View, &mut Vec<String>) -> R) -> R {
+    SIM.with_borrow_mut(|sim| {
+        let Sim { project, plan_view, selection, .. } = sim;
+        let r = f(project, plan_view, selection);
+        sim.dirty = true;
+        r
+    })
+}
+
+/// Point du plan (mètres) sous la souris (pixels de la vue).
+pub fn plan_point(x: f32, y: f32) -> [f64; 2] {
+    SIM.with_borrow(|sim| to_plan_world(&sim.plan_view, x, y))
+}
+
+pub fn plan_on() -> bool {
+    SIM.with_borrow(|sim| sim.plan)
+}
+
+/// Un projecteur défini dans le show (lyre, matrice) sous la souris, sur le plan : il se déplace
+/// comme avant (l'éditeur d'ARKLIGHT ne connaît que les projecteurs de sa bibliothèque).
+pub fn custom_at(app: &AppWindow, x: f32, y: f32) -> bool {
+    let (w, h) = view_size(app);
+    SIM.with_borrow(|sim| hit(sim, x, y, w, h).is_some_and(|(id, _)| sim.customs.iter().any(|c| c.id == id)))
+}
+
+pub fn redraw(app: &AppWindow) {
+    SIM.with_borrow_mut(|sim| sim.dirty = true);
+    app.window().request_redraw();
+}
+
+/// « Imprimer / PDF (plan + liste + patch) ».
+pub fn print_sheet() -> String {
+    SIM.with_borrow(|sim| crate::plan2d::print_sheet(&sim.project, &Live(&sim.lights)))
 }
 
 fn xml_escape(s: &str) -> String {
@@ -1269,7 +1371,7 @@ mod tests {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#336699"/></svg>"##;
         std::fs::write(&png, arklight_plot::svg_to_png(svg, 40, 20).unwrap()).unwrap();
         let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
-        show.underlay = Some(arklight_live_protocol::show::Underlay { path: png.to_string_lossy().into_owned(), x: 0.0, z: 0.0, width: 12.0, rotation: 0.0, opacity: 0.6 });
+        show.underlay = Some(arklight_live_protocol::show::Underlay { path: png.to_string_lossy().into_owned(), x: 0.0, z: 0.0, width: 12.0, rotation: 0.0, opacity: 0.6, floor3d: false });
         show_changed(&show);
         let project = SIM.with_borrow(|sim| sim.project.clone());
         let svg = arklight_plot::render_plot(&project, &arklight_plot::View { cx: 0.0, cz: 0.0, s: 40.0, w: 800.0, h: 600.0 }, &arklight_plot::RenderOptions::default());

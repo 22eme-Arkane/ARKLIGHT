@@ -415,6 +415,11 @@ component SceneLine inherits Rectangle {
                     title: SimLeft.selected-count > 1 ? @tr("Dupliquer la sélection") : @tr("Dupliquer");
                     activated => { SimLeft.row-action("duplicate", ""); }
                 }
+                MenuItem { title: @tr("Copier (Ctrl+C)"); activated => { SimLeft.row-action("copy", ""); } }
+                MenuItem { title: @tr("Couper (Ctrl+X)"); activated => { SimLeft.row-action("cut", ""); } }
+                MenuItem { title: @tr("Coller (Ctrl+V)"); activated => { SimLeft.row-action("paste", ""); } }
+                if line.kind == "fixture": MenuItem { title: @tr("Ré-adresser la sélection à la suite"); activated => { SimLeft.row-action("readdress", "selection"); } }
+                if line.kind == "fixture": MenuItem { title: @tr("Console (canal par canal)"); activated => { SimLeft.row-action("console", ""); } }
                 MenuSeparator { }
                 MenuItem {
                     title: SimLeft.selected-count > 1 ? @tr("Supprimer la sélection") : @tr("Supprimer");
@@ -546,6 +551,20 @@ export component SimLeftPanel inherits Rectangle {
                     current: SimLeft.scene-sort;
                     tip: @tr("Trier les projecteurs");
                     chosen(i) => { SimLeft.scene-action("sort", i); }
+                }
+                ToolButton {
+                    width: self.preferred-width;
+                    height: 28px;
+                    text: @tr("Adresses…");
+                    tip: @tr("Ré-adresser le patch : corriger les conflits, la sélection ou tout le patch à la suite");
+                    clicked => { readdress-menu.show({ x: 0, y: self.height }); }
+                    readdress-menu := ContextMenuArea {
+                        Menu {
+                            MenuItem { title: @tr("Corriger les conflits d'adresses"); activated => { SimLeft.row-action("readdress", "conflicts"); } }
+                            MenuItem { title: @tr("Ré-adresser la sélection à la suite"); enabled: SimLeft.selected-count > 0; activated => { SimLeft.row-action("readdress", "selection"); } }
+                            MenuItem { title: @tr("Tout ré-adresser à la suite"); activated => { SimLeft.row-action("readdress", "all"); } }
+                        }
+                    }
                 }
             }
             ListView {

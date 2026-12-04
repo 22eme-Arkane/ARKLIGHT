@@ -173,12 +173,83 @@ pub fn artnet_in(shared: &Shared, ip: std::net::IpAddr) {
     }
 }
 
+/// Fil de l'entrée sACN (E1.31) : rejoint les groupes multicast des univers du show
+/// `network.sacn_in` sur l'interface `ip`, et fusionne leurs données comme l'Art-Net reçu.
+pub fn sacn_in(shared: &Shared, ip: std::net::IpAddr) {
+    use arklight_net::sacn;
+    let iface = match ip {
+        std::net::IpAddr::V4(v4) => v4,
+        std::net::IpAddr::V6(_) => std::net::Ipv4Addr::UNSPECIFIED,
+    };
+    let mut socket: Option<UdpSocket> = None;
+    let mut joined: Vec<u16> = Vec::new();
+    let mut buf = [0u8; 1144];
+    let mut retry = Instant::now();
+    while !shared.quitting() {
+        let wanted: Vec<u16> = shared.prepared().show.network.sacn_in.iter().copied().filter(|u| (1..=63999).contains(u)).collect();
+        if wanted.is_empty() {
+            if socket.take().is_some() {
+                joined.clear();
+                lock(&shared.network).sacn_in.clear();
+            }
+            std::thread::sleep(Duration::from_millis(200));
+            continue;
+        }
+        if socket.is_none() {
+            if Instant::now() < retry {
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            }
+            match bind_port(ip, sacn::PORT) {
+                Ok(s) => {
+                    println!("[sacn] entrée {ip}:{} : univers {:?}", sacn::PORT, wanted);
+                    socket = Some(s);
+                }
+                Err(e) => {
+                    lock(&shared.network).last_error = format!("entrée sACN {ip} : {e}");
+                    retry = Instant::now() + Duration::from_secs(3);
+                    continue;
+                }
+            }
+        }
+        let Some(s) = &socket else { continue };
+        // groupes multicast : ceux des univers voulus, et plus les autres
+        for u in &wanted {
+            if !joined.contains(u) && s.join_multicast_v4(&sacn::multicast_group(*u), &iface).is_ok() {
+                joined.push(*u);
+            }
+        }
+        joined.retain(|u| {
+            let keep = wanted.contains(u);
+            if !keep {
+                let _ = s.leave_multicast_v4(&sacn::multicast_group(*u), &iface);
+            }
+            keep
+        });
+        lock(&shared.network).sacn_in = wanted.clone();
+        let Ok((n, _)) = s.recv_from(&mut buf) else { continue };
+        if let Some(sacn::Packet::Dmx { universe, data, .. }) = sacn::parse(&buf[..n])
+            && wanted.contains(&universe)
+        {
+            let mut frame = [0u8; 512];
+            frame[..data.len()].copy_from_slice(data);
+            shared.store_artnet_in(universe, frame);
+            lock(&shared.network).sacn_received += 1;
+        }
+    }
+}
+
 /// Socket Art-Net partagée avec les autres logiciels de l'ordinateur (SO_REUSEADDR).
 fn bind_shared(ip: std::net::IpAddr) -> std::io::Result<UdpSocket> {
+    bind_port(ip, arklight_net::artnet::PORT)
+}
+
+/// Socket UDP partagée (SO_REUSEADDR) sur `ip`:`port`, lecture limitée à 200 ms.
+fn bind_port(ip: std::net::IpAddr, port: u16) -> std::io::Result<UdpSocket> {
     use socket2::{Domain, Protocol, Socket, Type};
     let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
     s.set_reuse_address(true)?;
-    s.bind(&SocketAddr::new(ip, arklight_net::artnet::PORT).into())?;
+    s.bind(&SocketAddr::new(ip, port).into())?;
     s.set_read_timeout(Some(Duration::from_millis(200)))?;
     Ok(s.into())
 }
@@ -186,6 +257,34 @@ fn bind_shared(ip: std::net::IpAddr) -> std::io::Result<UdpSocket> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Entrée sACN sur une vraie socket (boucle locale) : la trame reçue est fusionnée à la sortie.
+    #[test]
+    #[ignore]
+    fn sacn_input_merges_into_the_output() {
+        let shared = std::sync::Arc::new(Shared::new(120.0));
+        shared.edit_show(|s| s.network.sacn_in = vec![7]).expect("show");
+        let s2 = shared.clone();
+        let t = std::thread::spawn(move || sacn_in(&s2, std::net::Ipv4Addr::LOCALHOST.into()));
+        std::thread::sleep(Duration::from_millis(500));
+        let sock = UdpSocket::bind("127.0.0.1:0").expect("socket");
+        let mut data = [0u8; 512];
+        data[9] = 201;
+        let pkt = arklight_net::sacn::build(7, 100, 1, "essai", [3; 16], &data);
+        let mut out = vec![(7u16, [0u8; 512])];
+        for _ in 0..20 {
+            let _ = sock.send_to(&pkt, ("127.0.0.1", arklight_net::sacn::PORT));
+            std::thread::sleep(Duration::from_millis(100));
+            shared.merge_artnet_in(&mut out);
+            if out[0].1[9] == 201 {
+                break;
+            }
+        }
+        shared.request_quit();
+        let _ = t.join();
+        assert_eq!(out[0].1[9], 201, "trame sACN fusionnée");
+        assert!(lock(&shared.network).sacn_received > 0);
+    }
 
     #[test]
     fn osc_encoding_round_trips() {

@@ -335,6 +335,9 @@ poussée sur GitHub et le site. Plan et lots S1 à S9 : `docs/SIMULATEUR_PLAN.md
 - ✅ S6 : éditeur de plan 2D d'`arklight-plot` (`ui/src/plan2d.rs`, `ui/slint/sim_plan.slint`) : formes, textes,
   cotes, hauteur 3D (volume dans la vue 3D), fond et cartouche, image de fond calée (`Underlay::floor3d`),
   « Imprimer / PDF » (plan + liste du matériel + patch, feuille HTML ouverte dans le navigateur).
+- ✅ S7 : console canal par canal (`ui/src/sim_console.rs`, actions moteur `set_console` / `release_console`,
+  par-dessus le programmeur), entrée sACN (`Show::network.sacn_in`, `network::sacn_in`), copier / couper /
+  coller de la scène, « Adresses… » (`sim_panels::readdress`). RDM pas porté (voir le plan).
 
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 

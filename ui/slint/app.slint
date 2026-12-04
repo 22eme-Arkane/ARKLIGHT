@@ -27,7 +27,8 @@ import { SimLeft, SimLibRow, SimSceneRow } from "sim_left.slint";
 export { SimLeft, SimLibRow, SimSceneRow }
 import { SimView, SimLabel } from "sim_left.slint";
 import { SimPlan } from "sim_plan.slint";
-export { SimView, SimLabel, SimPlan }
+import { SimConsole, ConsoleFader } from "sim_console.slint";
+export { SimView, SimLabel, SimPlan, SimConsole, ConsoleFader }
 import { SimInsp, SimField } from "sim_inspector.slint";
 export { SimInsp, SimField }
 import { OutputsSections, Card } from "outputs.slint";
@@ -584,6 +585,8 @@ export component AppWindow inherits Window {
     in property <string> net-osc-sent;
     in property <[string]> net-artnet-in;
     in property <string> net-artnet-received;
+    in property <[string]> net-sacn-in;
+    in property <string> net-sacn-received;
     in property <string> net-error;
     callback net-edit(string, string);
     /// page Simulateur (image rendue côté Rust, taille de la vue)
@@ -1262,6 +1265,8 @@ export component AppWindow inherits Window {
                 osc-sent: root.net-osc-sent;
                 artnet-in: root.net-artnet-in;
                 artnet-received: root.net-artnet-received;
+                sacn-in: root.net-sacn-in;
+                sacn-received: root.net-sacn-received;
                 network-error: root.net-error;
                 link-peers: root.link-peers;
                 link-clock: root.link-clock;
@@ -1271,6 +1276,8 @@ export component AppWindow inherits Window {
                 remove-osc(i) => { root.net-edit("remove_osc", i); }
                 add-artnet(t) => { root.net-edit("add_artnet", t); }
                 remove-artnet(i) => { root.net-edit("remove_artnet", i); }
+                add-sacn(t) => { root.net-edit("add_sacn", t); }
+                remove-sacn(i) => { root.net-edit("remove_sacn", i); }
                 }
             }
             sim-page := SimulatorPage {

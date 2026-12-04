@@ -285,6 +285,7 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_dmx_errors(s.dmx.send_errors.to_string().into());
     app.set_net_osc_sent(s.network.osc_sent.to_string().into());
     app.set_net_artnet_received(s.network.artnet_received.to_string().into());
+    app.set_net_sacn_received(s.network.sacn_received.to_string().into());
     app.set_net_error(s.network.last_error.clone().into());
     crate::simulator::engine_state(&s.dmx.fixtures);
     app.set_map_test_pattern(s.video.test_pattern);

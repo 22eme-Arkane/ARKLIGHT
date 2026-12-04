@@ -43,6 +43,13 @@ pub struct ProgEntry {
     pub position: Option<[f64; 2]>,
 }
 
+/// Console canal par canal (simulateur) : valeurs de chaque canal du mode d'un projecteur.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConsoleEntry {
+    pub id: String,
+    pub values: Vec<u16>,
+}
+
 /// Pas de macro en attente : l'heure où il part, la commande et sa valeur.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MacroPending {
@@ -56,6 +63,8 @@ pub struct Shared {
     pub macro_queue: Mutex<Vec<MacroPending>>,
     /// programmeur : projecteurs réglés à la main, par-dessus le show
     pub programmer: Mutex<Vec<ProgEntry>>,
+    /// console canal par canal : projecteurs pilotés canal par canal, par-dessus le programmeur
+    pub console: Mutex<Vec<ConsoleEntry>>,
     pub started: Instant,
     pub transport: Mutex<Transport>,
     pub dmx: Mutex<DmxState>,
@@ -94,7 +103,7 @@ pub struct Shared {
     pub audio_filter: std::sync::atomic::AtomicBool,
     /// messages OSC à envoyer (scènes lancées…)
     pub osc_events: Mutex<Vec<String>>,
-    /// univers Art-Net reçus d'un autre logiciel : (univers, données, heure)
+    /// univers reçus d'un autre logiciel (Art-Net ou sACN) : (univers, données, heure)
     artnet_in: Mutex<Vec<(u16, [u8; 512], std::time::Instant)>>,
     /// dernières trames DMX envoyées (simulateur 3D de l'interface)
     dmx_frames: Mutex<Vec<(u16, [u8; 512])>>,
@@ -107,6 +116,7 @@ impl Shared {
         Self {
             started: Instant::now(),
             programmer: Mutex::new(Vec::new()),
+            console: Mutex::new(Vec::new()),
             macro_queue: Mutex::new(Vec::new()),
             transport: Mutex::new(Transport { clock: Clock::new(bpm), tap: TapTempo::default(), blackout: false, source: ClockSource::Internal }),
             dmx: Mutex::new(DmxState::default()),

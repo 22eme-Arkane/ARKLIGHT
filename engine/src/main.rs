@@ -52,7 +52,7 @@ Utilisation : arklight-live-engine [options]
   --link-ip IP          interface réseau de Link (par défaut : celle du réseau local)
   --audio               écoute l'entrée audio (niveaux, tempo) dès le démarrage
   --audio-device N      entrée audio n° N (par défaut : celle de Windows)
-  --artnet-in-ip IP     interface de l'entrée Art-Net (univers du show `network.artnet_in`)
+  --artnet-in-ip IP     interface des entrées Art-Net et sACN (univers du show `network.artnet_in`, `network.sacn_in`)
   --port N              port des commandes (47810 par défaut ; deux moteurs sur un ordinateur)
   --web ADRESSE:PORT    interface tablette (0.0.0.0:47811 par défaut : tout le réseau local)
   --no-web              pas d'interface tablette
@@ -401,6 +401,11 @@ fn main() {
         let s = shared.clone();
         let ip = cfg.artnet_in_ip;
         spawn_resilient("artnet-entrée", shared.clone(), move || network::artnet_in(&s, ip));
+    }
+    {
+        let s = shared.clone();
+        let ip = cfg.artnet_in_ip;
+        spawn_resilient("sacn-entrée", shared.clone(), move || network::sacn_in(&s, ip));
     }
     if cfg.test_card {
         shared.test_card.store(true, std::sync::atomic::Ordering::Relaxed);

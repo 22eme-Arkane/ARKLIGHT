@@ -9,6 +9,7 @@ import { Theme, ToolButton } from "theme.slint";
 import { SimLeft, SimLeftPanel, SimView } from "sim_left.slint";
 import { SimInspectorPanel, ThinSlider } from "sim_inspector.slint";
 import { SimPlan, PlanToolsRow, PlanItemBar, PlanMetaPanel, PlanCalibration } from "sim_plan.slint";
+import { SimConsole, SimConsolePanel } from "sim_console.slint";
 
 export component SimulatorPage inherits Rectangle {
     in property <image> view;
@@ -150,6 +151,7 @@ export component SimulatorPage inherits Rectangle {
                     }
                 }
             }
+            ToolButton { text: @tr("Console"); active: SimConsole.open; tip: @tr("Console canal par canal des projecteurs choisis (comme celle d'ARKLIGHT), par-dessus le show"); clicked => { SimConsole.act(SimConsole.open ? "close" : "open", ""); } }
             ToolButton { text: @tr("Inspecteur"); active: root.right-open; tip: @tr("Réglages de l'élément choisi : patch, position, support, accessoires, état simulé (l'inspecteur d'ARKLIGHT)"); clicked => { root.set-right(!root.right-open); } }
             ToolButton { text: @tr("Écran vidéo"); active: root.screen; tip: @tr("Projette l'image de la sortie vidéo sur un écran au lointain de la scène"); clicked => { root.set-screen(!root.screen); } }
             Text {
@@ -317,6 +319,7 @@ export component SimulatorPage inherits Rectangle {
                 color: Theme.muted;
             }
         }
+        if SimConsole.open && !root.full: SimConsolePanel { height: 236px; }
     }
     if root.right-open && !root.full: Rectangle { width: 1px; background: Theme.line; }
     if root.right-open && !root.full: SimInspectorPanel { width: 330px; }

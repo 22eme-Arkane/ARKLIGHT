@@ -89,6 +89,9 @@ pub struct Network {
     /// univers Art-Net reçus d'un autre logiciel, fusionnés à la sortie (HTP)
     #[serde(default)]
     pub artnet_in: Vec<u16>,
+    /// univers sACN (E1.31) reçus d'une console, fusionnés à la sortie (HTP) comme l'Art-Net
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sacn_in: Vec<u16>,
 }
 
 /// Une ligne de la grille live : la lancer lance toutes ses cases d'un coup.

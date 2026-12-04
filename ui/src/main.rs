@@ -30,6 +30,7 @@ mod shortcuts;
 mod setlist;
 mod settings;
 mod show_view;
+mod sim_console;
 mod sim_inspector;
 mod sim_panels;
 mod plan2d;
@@ -759,6 +760,25 @@ fn main() -> Result<(), slint::PlatformError> {
         }
         sim_panels::refresh(&a);
     });
+    // simulateur : console canal par canal (comme celle d'ARKLIGHT)
+    {
+        let g = app.global::<SimConsole>();
+        let (w, l) = (app.as_weak(), link.clone());
+        g.on_fader(move |i, v| {
+            if let Some(a) = w.upgrade() {
+                sim_console::fader(&a, &l, i.max(0) as usize, v);
+            }
+        });
+        let (w, l) = (app.as_weak(), link.clone());
+        g.on_act(move |what, arg| {
+            let Some(a) = w.upgrade() else { return };
+            match what.as_str() {
+                "open" => sim_console::open(&a, true),
+                "close" => sim_console::open(&a, false),
+                _ => sim_console::act(&a, &l, &what, &arg),
+            }
+        });
+    }
     // simulateur : plan 2D d'ARKLIGHT (outils, affichage, élément choisi, fond et cartouche)
     {
         let g = app.global::<SimPlan>();

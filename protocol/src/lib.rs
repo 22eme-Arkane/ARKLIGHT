@@ -78,8 +78,17 @@ pub enum Action {
         #[serde(default)]
         position: Option<[f64; 2]>,
     },
-    /// rend tous les projecteurs au show
+    /// rend tous les projecteurs au show (programmeur et console)
     ClearProgrammer,
+    /// console canal par canal (simulateur, comme dans ARKLIGHT) : ces projecteurs, tous du même
+    /// modèle et du même mode, reçoivent ces valeurs, une par canal de leur mode (16 bits pour les
+    /// canaux fins), par-dessus le show et le programmeur, jusqu'à `release_console`
+    SetConsole { fixtures: Vec<String>, values: Vec<u16> },
+    /// rend ces projecteurs au show (vide : tous)
+    ReleaseConsole {
+        #[serde(default)]
+        fixtures: Vec<String>,
+    },
     /// lance une macro du show (ses pas, chacun après son attente)
     RunMacro { id: String },
     /// abandonne les pas de macro encore en attente
@@ -317,6 +326,11 @@ pub struct NetworkState {
     /// univers Art-Net reçus d'un autre logiciel (fusionnés) et trames reçues
     pub artnet_in: Vec<u16>,
     pub artnet_received: u64,
+    /// univers sACN reçus et trames reçues
+    #[serde(default)]
+    pub sacn_in: Vec<u16>,
+    #[serde(default)]
+    pub sacn_received: u64,
     pub last_error: String,
 }
 

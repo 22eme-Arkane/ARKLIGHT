@@ -77,6 +77,14 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             show_view::undo(app, link, id == "edit.redo");
         }
         "edit.delete" => return delete(app, link, &page),
+        // simulateur (vue 3D) : presse-papiers de la scène, comme ARKLIGHT
+        "edit.copy" | "edit.cut" | "edit.paste" | "edit.duplicate" if page == "simulator" && !crate::simulator::plan_on() => {
+            if id == "edit.duplicate" {
+                crate::sim_panels::row_action(app, link, "duplicate", "");
+                return true;
+            }
+            return crate::sim_panels::clipboard(app, link, &id["edit.".len()..]);
+        }
         "edit.copy" | "edit.cut" => {
             let (track, clip) = (app.get_selected_track().to_string(), app.get_selected_clip().to_string());
             if page != "timeline" || clip.is_empty() {

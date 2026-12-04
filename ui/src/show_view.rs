@@ -215,6 +215,7 @@ fn refresh(app: &AppWindow, show: &Show) {
     let strings = |v: Vec<String>| ModelRc::from(Rc::new(VecModel::from(v.into_iter().map(SharedString::from).collect::<Vec<_>>())));
     app.set_net_osc_out(strings(show.network.osc_out.clone()));
     app.set_net_artnet_in(strings(show.network.artnet_in.iter().map(|u| u.to_string()).collect()));
+    app.set_net_sacn_in(strings(show.network.sacn_in.iter().map(|u| u.to_string()).collect()));
     app.set_video_outputs(strings(show.mapping.outputs.iter().map(|o| o.name.clone()).collect()));
 }
 
@@ -244,6 +245,23 @@ pub fn net_edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) -> Re
                 if !s.network.artnet_in.contains(&u) {
                     s.network.artnet_in.push(u);
                     s.network.artnet_in.sort_unstable();
+                }
+            });
+        }
+        "add_sacn" => {
+            let u: u16 = arg.parse().ok().filter(|u| (1..=63999).contains(u)).ok_or_else(|| format!("« {arg} » : numéro d'univers sACN attendu (1 à 63999)"))?;
+            edit(app, link, |s| {
+                if !s.network.sacn_in.contains(&u) {
+                    s.network.sacn_in.push(u);
+                    s.network.sacn_in.sort_unstable();
+                }
+            });
+        }
+        "remove_sacn" => {
+            let i: usize = arg.parse().map_err(|_| "ligne inconnue".to_string())?;
+            edit(app, link, |s| {
+                if i < s.network.sacn_in.len() {
+                    s.network.sacn_in.remove(i);
                 }
             });
         }

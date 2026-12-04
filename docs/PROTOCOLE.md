@@ -53,7 +53,9 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `set_master` | `master`, `value` | `video` (opacité générale), `light` (intensité générale) ou `crossfade` (crossfader des decks vidéo : 0 = A seul, 0,5 = les deux, 1 = B seul), 0 à 1 |
 | `set_autopilot` | `on`, `phrase_bars` (facultatif) | pilote automatique : une scène au début de chaque phrase de `phrase_bars` mesures (8 par défaut) |
 | `set_programmer` | `fixtures` (identifiants), `level?` 0..1, `color?` [r,g,b] 0..1, `position?` [pan,tilt] 0..1 | programmeur (ligne de commande lumière) : ces projecteurs prennent ce niveau et / ou cette couleur par-dessus le show, même à l'arrêt ; s'ajoute aux réglages déjà faits ; le noir général l'emporte |
-| `clear_programmer` | — | rend tous les projecteurs au show |
+| `clear_programmer` | — | rend tous les projecteurs au show (programmeur et console) |
+| `set_console` | `fixtures` (identifiants, même modèle et même mode), `values` (une valeur par canal du mode : 0..65535 pour un canal fin de la bibliothèque, 0..255 sinon) | console canal par canal du simulateur : ces canaux par-dessus le show et le programmeur, même à l'arrêt ; le noir général l'emporte |
+| `release_console` | `fixtures?` (vide : tous) | rend ces projecteurs au show |
 | `run_macro` | `id` | lance une macro du show : chaque pas (commande du MIDI learn) part après son attente en temps, au tempo du lancement |
 | `stop_macros` | — | abandonne les pas de macro encore en attente |
 | `set_track_level` | `track`, `value` | niveau d'une piste (console), 0..1 : opacité (vidéo) ou intensité (lumière) ; pas enregistré dans le show ; repris dans `live.tracks[].level` |
@@ -184,7 +186,11 @@ listés, envoyés par un autre logiciel lumière, sont fusionnés avec ceux du s
 fort l'emporte) avant l'envoi ; les trames du moteur lui-même sont ignorées. Une entrée muette
 depuis plus de 2 s ne compte plus.
 
-L'état porte `network` : `osc_out`, `osc_sent`, `artnet_in`, `artnet_received`, `last_error`.
+**Entrée sACN** (`"network":{"sacn_in":[1]}`, même option `--artnet-in-ip IP`) : le moteur rejoint
+les groupes multicast E1.31 des univers listés (1 à 63999) et les fusionne comme l'Art-Net reçu.
+
+L'état porte `network` : `osc_out`, `osc_sent`, `artnet_in`, `artnet_received`, `sacn_in`,
+`sacn_received`, `last_error`.
 Options du moteur : `--port N` (socket de commandes, 47810 par défaut ; plusieurs moteurs sur un
 même ordinateur), `--link-ip IP` (interface d'Ableton Link).
 

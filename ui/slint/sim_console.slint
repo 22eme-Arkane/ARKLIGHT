@@ -1,0 +1,163 @@
+// Console du simulateur (comme la console d'ARKLIGHT) : les projecteurs choisis du même modèle et
+// du même mode, canal par canal, en partant de ce qu'ils font déjà ; « Relâcher » les rend au show.
+// Rempli par `ui/src/sim_console.rs`.
+
+import { Theme, ToolButton } from "theme.slint";
+
+export struct ConsoleFader {
+    label: string,
+    channel: string,
+    value: float,
+    max: float,
+    text: string,
+}
+
+export global SimConsole {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <string> sub;
+    in property <string> place;
+    in property <string> note;
+    in property <string> warn;
+    /// plusieurs modèles ou modes choisis : une pastille par famille
+    in property <[string]> chips;
+    in property <int> chip;
+    in property <[ConsoleFader]> faders;
+    /// la console pilote déjà ces projecteurs
+    in property <bool> held;
+    /// des projecteurs sont pilotés par la console (dans tout le patch)
+    in property <int> held-count;
+    in property <bool> can-rainbow;
+    /// valeurs DMX brutes (0–255) au lieu de %, K ou °
+    in-out property <bool> bytes;
+    in-out property <int> page;
+    callback fader(int, float);
+    /// « take », « release », « release-all », « rainbow », « chip » (n°), « bytes », « close »
+    callback act(string, string);
+}
+
+/// Fader vertical : glisser vers le haut monte la valeur.
+component VFader inherits Rectangle {
+    in property <ConsoleFader> f;
+    in property <int> index;
+    property <float> dragged;
+    property <float> shown: touch.pressed ? self.dragged : (root.f.max > 0 ? root.f.value / root.f.max : 0);
+    width: 48px;
+    function at(y: length) -> float {
+        return clamp(1 - (y - 4px) / max(1px, track.height - 8px), 0, 1);
+    }
+    VerticalLayout {
+        spacing: 3px;
+        Text { text: root.f.label; color: Theme.text; font-size: Theme.tiny; horizontal-alignment: center; overflow: elide; }
+        Text { text: root.f.channel; color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; horizontal-alignment: center; }
+        track := Rectangle {
+            vertical-stretch: 1;
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                width: 6px;
+                border-radius: 3px;
+                background: Theme.panel-3;
+                Rectangle {
+                    y: parent.height * (1 - root.shown);
+                    height: parent.height * root.shown;
+                    border-radius: 3px;
+                    background: Theme.accent;
+                }
+            }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) * (1 - root.shown);
+                width: 26px;
+                height: 10px;
+                border-radius: 3px;
+                background: Theme.text;
+            }
+            touch := TouchArea {
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        root.dragged = root.at(self.mouse-y);
+                        SimConsole.fader(root.index, root.dragged * root.f.max);
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        root.dragged = root.at(self.mouse-y);
+                        SimConsole.fader(root.index, root.dragged * root.f.max);
+                    }
+                }
+            }
+        }
+        Text { text: root.f.text; color: Theme.muted; font-family: Theme.mono; font-size: Theme.tiny; horizontal-alignment: center; overflow: elide; }
+    }
+}
+
+export component SimConsolePanel inherits Rectangle {
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    property <int> per-page: max(1, floor((faders.width - 4px) / 50px));
+    property <int> pages: max(1, ceil(SimConsole.faders.length / root.per-page));
+    property <int> first: min(SimConsole.page, root.pages - 1) * root.per-page;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        // titre, place dans le patch, affichage, fermer
+        HorizontalLayout {
+            spacing: 6px;
+            height: 22px;
+            Text { text: SimConsole.title; color: Theme.text; font-weight: 600; vertical-alignment: center; overflow: elide; min-width: 40px; horizontal-stretch: 1; }
+            if SimConsole.sub != "": Text { text: SimConsole.sub; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; min-width: 0px; horizontal-stretch: 1; }
+            if SimConsole.place != "": Text { text: SimConsole.place; color: Theme.dim; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
+            ToolButton { width: self.preferred-width; height: 22px; text: SimConsole.bytes ? "0–255" : "%"; tip: @tr("Valeurs en DMX (0–255) ou en %, K, °"); clicked => { SimConsole.act("bytes", ""); } }
+            ToolButton { width: self.preferred-width; height: 22px; text: "×"; tip: @tr("Fermer la console"); clicked => { SimConsole.act("close", ""); } }
+        }
+        // familles de la sélection et gestes de la console
+        HorizontalLayout {
+            spacing: 6px;
+            height: 22px;
+            alignment: start;
+            for c[i] in SimConsole.chips: ToolButton { width: self.preferred-width; height: 22px; text: c; active: i == SimConsole.chip; clicked => { SimConsole.act("chip", i); } }
+            if SimConsole.faders.length > 0 && !SimConsole.held: ToolButton { width: self.preferred-width; height: 22px; text: @tr("Prendre la main"); tip: @tr("La console pilote ces projecteurs canal par canal, à partir de ce qu'ils envoient"); clicked => { SimConsole.act("take", ""); } }
+            if SimConsole.can-rainbow: ToolButton { width: self.preferred-width; height: 22px; text: @tr("Arc-en-ciel"); tip: @tr("Une couleur par pixel, à pleine intensité"); clicked => { SimConsole.act("rainbow", ""); } }
+            if SimConsole.held: ToolButton { width: self.preferred-width; height: 22px; text: @tr("Relâcher"); tip: @tr("Ces projecteurs reviennent au show"); clicked => { SimConsole.act("release", ""); } }
+            if SimConsole.held-count > 0: ToolButton { width: self.preferred-width; height: 22px; text: @tr("Tout relâcher ({})", SimConsole.held-count); tip: @tr("Tous les projecteurs pilotés par la console reviennent au show"); clicked => { SimConsole.act("release-all", ""); } }
+        }
+        if SimConsole.note != "" || SimConsole.warn != "": HorizontalLayout {
+            spacing: 10px;
+            Text { text: SimConsole.note; color: Theme.dim; font-size: Theme.small; overflow: elide; horizontal-stretch: 1; }
+            if SimConsole.warn != "": Text { text: SimConsole.warn; color: Theme.accent-2; font-size: Theme.small; overflow: elide; }
+        }
+        faders := Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            for f[i] in SimConsole.faders: VFader {
+                x: (i - root.first) * 50px;
+                height: parent.height;
+                visible: i >= root.first && i < root.first + root.per-page;
+                f: f;
+                index: i;
+            }
+            // pages de faders (hors des mises en page : leur nombre dépend de la largeur)
+            if root.pages > 1: Rectangle {
+                x: parent.width - self.width;
+                y: 0;
+                width: 110px;
+                height: 22px;
+                border-radius: 4px;
+                background: Theme.panel-2;
+                ToolButton { x: 0; width: 26px; height: 22px; text: "◀"; clicked => { SimConsole.page = max(0, min(SimConsole.page, root.pages - 1) - 1); } }
+                Text { x: 28px; width: 54px; height: 22px; text: (min(SimConsole.page, root.pages - 1) + 1) + " / " + root.pages; color: Theme.dim; font-size: Theme.small; horizontal-alignment: center; vertical-alignment: center; }
+                ToolButton { x: 84px; width: 26px; height: 22px; text: "▶"; clicked => { SimConsole.page = min(root.pages - 1, SimConsole.page + 1); } }
+            }
+            if SimConsole.faders.length == 0: Text {
+                width: parent.width;
+                height: parent.height;
+                text: @tr("Choisis un ou plusieurs projecteurs (même modèle, même mode) dans la vue ou la liste Scène.");
+                color: Theme.muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

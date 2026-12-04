@@ -82,6 +82,8 @@ export component OutputsSections inherits VerticalLayout {
     in property <string> osc-sent;
     in property <[string]> artnet-in;
     in property <string> artnet-received;
+    in property <[string]> sacn-in;
+    in property <string> sacn-received;
     in property <string> network-error;
     in property <int> link-peers;
     in property <bool> link-clock;
@@ -91,6 +93,8 @@ export component OutputsSections inherits VerticalLayout {
     callback remove-osc(int);
     callback add-artnet(string);
     callback remove-artnet(int);
+    callback add-sacn(string);
+    callback remove-sacn(int);
     spacing: 16px;
     alignment: start;
     Text { text: @tr("Sorties et liaisons"); color: Theme.text; font-size: 16px; font-weight: 700; }
@@ -146,6 +150,23 @@ export component OutputsSections inherits VerticalLayout {
                 }
                 AddField { placeholder: "1"; add(t) => { root.add-artnet(t); } }
                 Info { text: @tr("Trames reçues : {}", root.artnet-received); color: Theme.muted; }
+            }
+
+            Card {
+                SectionTitle { text: @tr("ENTRÉE sACN (E1.31, FUSIONNÉE)"); }
+                Info {
+                    text: @tr("Univers sACN d'une console (multicast, 1 à 63999), fusionnés comme l'Art-Net reçu : le plus fort l'emporte, puis tout part aux projecteurs et au simulateur 3D.");
+                    color: Theme.muted;
+                }
+                for u[i] in root.sacn-in: HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    height: 28px;
+                    Text { text: @tr("Univers {}", u); color: Theme.text; vertical-alignment: center; min-width: 220px; }
+                    ToolButton { text: @tr("Retirer"); clicked => { root.remove-sacn(i); } }
+                }
+                AddField { placeholder: "1"; add(t) => { root.add-sacn(t); } }
+                Info { text: @tr("Trames reçues : {}", root.sacn-received); color: Theme.muted; }
             }
 
             if root.network-error != "": Text { text: root.network-error; color: Theme.accent-2; font-size: Theme.small; wrap: word-wrap; }

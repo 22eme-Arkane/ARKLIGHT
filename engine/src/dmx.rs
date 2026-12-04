@@ -141,6 +141,34 @@ impl Patch {
         Ok(common(label, Kind::Library { mode, slots, base: default_faders(mode), dimmers, emitters }, pixels, pixels.max(1) as u32, 1, false))
     }
 
+    /// Console canal par canal : une valeur par canal du mode (16 bits pour les canaux fins des
+    /// projecteurs de la bibliothèque ; un octet par canal pour ceux définis dans le show).
+    /// Les canaux sans valeur gardent ce qui est déjà écrit.
+    pub fn write_channels(&self, values: &[u16], universe: &mut [u8; 512]) {
+        match &self.kind {
+            Kind::Library { slots, .. } => {
+                for (slot, v) in slots.iter().zip(values) {
+                    let at = self.start + slot.offset;
+                    if slot.bytes() == 2 {
+                        if at + 1 < 512 {
+                            universe[at] = (v >> 8) as u8;
+                            universe[at + 1] = (v & 0xff) as u8;
+                        }
+                    } else if at < 512 {
+                        universe[at] = (*v).min(255) as u8;
+                    }
+                }
+            }
+            Kind::Custom(def) => {
+                for (i, v) in values.iter().take(def.footprint()).enumerate() {
+                    if let Some(b) = universe.get_mut(self.start + i) {
+                        *b = (*v).min(255) as u8;
+                    }
+                }
+            }
+        }
+    }
+
     /// Écrit le projecteur seul, en blanc (essais).
     #[cfg(test)]
     pub fn write(&self, level: f64, universe: &mut [u8; 512]) {
@@ -287,6 +315,7 @@ pub fn run(shared: &Arc<Shared>) {
             let mut used: Vec<u16> = show.patches.iter().map(|p| p.universe).collect();
             used.push(show.universe);
             used.extend(show.show.network.artnet_in.iter().copied());
+            used.extend(show.show.network.sacn_in.iter().copied());
             used.sort_unstable();
             used.dedup();
             universes = used.into_iter().map(|u| (u, [0u8; 512])).collect();
@@ -396,7 +425,20 @@ pub fn run(shared: &Arc<Shared>) {
                 }
             }
         }
-        // univers d'un autre logiciel (entrée Art-Net) : fusion HTP
+        // console canal par canal (simulateur) : par-dessus le show et le programmeur ; le noir
+        // général l'emporte
+        if !t.blackout
+            && let Ok(console) = shared.console.try_lock()
+            && !console.is_empty()
+        {
+            for patch in show.patches.iter() {
+                let Some(e) = console.iter().find(|e| e.id == patch.id) else { continue };
+                if let Some((_, data)) = universes.iter_mut().find(|(u, _)| *u == patch.universe) {
+                    patch.write_channels(&e.values, data);
+                }
+            }
+        }
+        // univers d'un autre logiciel (entrée Art-Net ou sACN) : fusion HTP
         shared.merge_artnet_in(&mut universes);
         shared.store_dmx_frames(&universes);
         let mut errors = 0u64;
@@ -517,6 +559,29 @@ mod tests {
             look.set_raw(k, 0.1);
         }
         assert_eq!(look.raw_n as usize, arklight_live_protocol::show::MAX_RAW_CHANNELS);
+    }
+
+    #[test]
+    fn console_writes_every_channel_of_the_mode() {
+        let cfg = DmxConfig { fixture: "arri.skypanel-s60c".into(), mode: "m2".into(), address: 10, ..Default::default() };
+        let patch = Patch::new(&cfg).unwrap();
+        let mode = arklight_core::library().fixture("arri.skypanel-s60c").and_then(|t| t.mode(Some("m2"))).unwrap();
+        let slots = &mode.compiled().slots;
+        let values: Vec<u16> = slots.iter().map(|s| if s.bytes() == 2 { 0x1234 } else { 77 }).collect();
+        let mut u = [0u8; 512];
+        patch.write_channels(&values, &mut u);
+        for s in slots {
+            let at = 9 + s.offset;
+            if s.bytes() == 2 {
+                assert_eq!((u[at], u[at + 1]), (0x12, 0x34));
+            } else {
+                assert_eq!(u[at], 77);
+            }
+        }
+        // valeurs trop courtes : le reste n'est pas touché
+        let mut u = [5u8; 512];
+        patch.write_channels(&[], &mut u);
+        assert!(u.iter().all(|b| *b == 5));
     }
 
     #[test]

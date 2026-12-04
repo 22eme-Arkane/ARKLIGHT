@@ -494,6 +494,7 @@ fn show_library(app: &AppWindow) {
 
 /// Liste Scène (show courant, sélection et couleurs du simulateur).
 pub fn refresh(app: &AppWindow) {
+    crate::sim_console::refresh(app);
     let Some(show) = crate::show_view::current() else { return };
     let selection = crate::simulator::selection();
     let colors = crate::simulator::colors();
@@ -707,6 +708,20 @@ pub fn row_action(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
             });
         }
         "duplicate" => duplicate(app, link, &show, &sel),
+        "copy" | "cut" | "paste" => {
+            clipboard(app, link, what);
+        }
+        "console" => crate::sim_console::open(app, true),
+        "readdress" => {
+            let mut result = (0, Vec::new());
+            crate::show_view::edit_pub(app, link, |s| result = readdress(s, arg, &sel));
+            let (moved, unplaced) = result;
+            let mut msg = format!("{} : {moved}", tr("Projecteurs ré-adressés", "Fixtures readdressed"));
+            if !unplaced.is_empty() {
+                msg += &format!(" · {} {}", tr("sans place :", "no room:"), unplaced.join(", "));
+            }
+            app.set_engine_error(msg.into());
+        }
         "delete" => delete(app, link, &show, &sel),
         "rotate" => crate::simulator::objects(app, link, "rotate"),
         "look" => {
@@ -722,11 +737,70 @@ pub fn row_action(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
 /// show (lyre, matrice), recopié dans le patch.
 fn duplicate(app: &AppWindow, link: &EngineLink, show: &Show, sel: &[String]) {
     let (fixtures, objects) = crate::simulator::stage_items(sel);
+    let customs: Vec<_> = show.fixtures.iter().filter(|f| sel.contains(&f.id) && arklight_core::library().fixture(&f.fixture).is_none()).cloned().collect();
+    add_copies(app, link, show, &Clip { fixtures, objects, customs, pastes: 0 }, 0.5);
+}
+
+/// Presse-papiers de la scène (comme ARKLIGHT) : chaque collage décale de 30 cm et reçoit des
+/// adresses DMX libres.
+#[derive(Default, Clone)]
+struct Clip {
+    fixtures: Vec<arklight_core::Fixture>,
+    objects: Vec<arklight_core::project::SceneObject>,
+    /// projecteurs définis dans le show (lyres, matrices)
+    customs: Vec<arklight_live_protocol::show::FixturePatch>,
+    pastes: u32,
+}
+
+thread_local! {
+    static CLIP: RefCell<Clip> = RefCell::new(Clip::default());
+}
+
+/// Copier / couper / coller de la scène (« copy », « cut », « paste ») ; faux : rien à faire.
+pub fn clipboard(app: &AppWindow, link: &EngineLink, what: &str) -> bool {
+    let Some(show) = crate::show_view::current() else { return false };
+    let sel = crate::simulator::selection();
+    match what {
+        "copy" | "cut" => {
+            let (fixtures, objects) = crate::simulator::stage_items(&sel);
+            let customs: Vec<_> = show.fixtures.iter().filter(|f| sel.contains(&f.id) && arklight_core::library().fixture(&f.fixture).is_none()).cloned().collect();
+            let n = fixtures.len() + objects.len() + customs.len();
+            if n == 0 {
+                app.set_engine_error(tr("Rien à copier : choisis des projecteurs ou des objets", "Nothing to copy: select fixtures or objects").into());
+                return false;
+            }
+            CLIP.with_borrow_mut(|c| *c = Clip { fixtures, objects, customs, pastes: 0 });
+            if what == "cut" {
+                delete(app, link, &show, &sel);
+            }
+            app.set_engine_error(format!("{n} {}", if what == "cut" { tr("élément(s) coupé(s)", "item(s) cut") } else { tr("élément(s) copié(s)", "item(s) copied") }).into());
+        }
+        "paste" => {
+            let clip = CLIP.with_borrow_mut(|c| {
+                c.pastes += 1;
+                c.clone()
+            });
+            if clip.fixtures.is_empty() && clip.objects.is_empty() && clip.customs.is_empty() {
+                app.set_engine_error(tr("Le presse-papiers est vide : copie d'abord des projecteurs (Ctrl+C)", "The clipboard is empty: copy fixtures first (Ctrl+C)").into());
+                return false;
+            }
+            add_copies(app, link, &show, &clip, 0.3 * clip.pastes as f64);
+        }
+        _ => return false,
+    }
+    refresh(app);
+    true
+}
+
+/// Ajoute des copies décalées de `dx` mètres (adresses libres, en tenant compte des copies
+/// précédentes) et les choisit.
+fn add_copies(app: &AppWindow, link: &EngineLink, show: &Show, clip: &Clip, dx: f64) {
+    let shift = |p: [f64; 3]| [((p[0] + dx) * 1000.0).round() / 1000.0, p[1], p[2]];
     let mut created = Vec::new();
-    if !fixtures.is_empty() || !objects.is_empty() {
-        // adresses libres en tenant compte des copies précédentes
+    if !clip.fixtures.is_empty() || !clip.objects.is_empty() {
         let mut patch = show.clone();
-        let edits: Vec<Edit> = fixtures
+        let edits: Vec<Edit> = clip
+            .fixtures
             .iter()
             .enumerate()
             .map(|(i, f)| {
@@ -741,17 +815,17 @@ fn duplicate(app: &AppWindow, link: &EngineLink, show: &Show, sel: &[String]) {
                 settings.insert("universe".into(), json!(universe));
                 settings.insert("dmxAddress".into(), json!(address));
                 settings.remove("fixtureNumber");
-                Edit::AddFixture { type_id: f.type_id.clone(), position: [f.position[0] + 0.5, f.position[1], f.position[2]], rotation: f.rotation, name: None, settings }
+                Edit::AddFixture { type_id: f.type_id.clone(), position: shift(f.position), rotation: f.rotation, name: None, settings }
             })
-            .chain(objects.iter().map(|o| Edit::AddObject { type_id: o.type_id.clone(), position: [o.position[0] + 0.5, o.position[1], o.position[2]], rotation: o.rotation, name: None, props: o.props.as_object().cloned().unwrap_or_default() }))
+            .chain(clip.objects.iter().map(|o| Edit::AddObject { type_id: o.type_id.clone(), position: shift(o.position), rotation: o.rotation, name: None, props: o.props.as_object().cloned().unwrap_or_default() }))
             .collect();
         let before: Vec<String> = crate::simulator::stage_ids();
         crate::stage::edit(app, link, |doc| doc.apply(Edit::Batch(edits)));
         created = crate::simulator::stage_ids_after(&before);
     }
     // projecteurs du show (lyres, matrices) : recopiés dans le patch
-    let customs: Vec<_> = show.fixtures.iter().filter(|f| sel.contains(&f.id) && arklight_core::library().fixture(&f.fixture).is_none()).cloned().collect();
-    if !customs.is_empty() {
+    if !clip.customs.is_empty() {
+        let customs = clip.customs.clone();
         crate::show_view::edit_pub(app, link, |s| {
             for f in customs {
                 let fp = crate::lighting_view::footprint_of(s, &f);
@@ -773,6 +847,87 @@ fn duplicate(app: &AppWindow, link: &EngineLink, show: &Show, sel: &[String]) {
     if !created.is_empty() {
         crate::simulator::select(app, created);
     }
+}
+
+/// Ré-adressage du patch : « conflicts » (seulement les projecteurs qui chevauchent un précédent
+/// ou dépassent le canal 512), « selection » ou « all » (à la suite, en contournant les autres).
+/// Rend le nombre de projecteurs déplacés et ceux qui n'ont pas trouvé de place.
+pub fn readdress(show: &mut Show, scope: &str, selection: &[String]) -> (usize, Vec<String>) {
+    let base = show.dmx.universe;
+    let fp: Vec<usize> = show.fixtures.iter().map(|f| crate::lighting_view::footprint_of(show, f).max(1)).collect();
+    let uni = |f: &arklight_live_protocol::show::FixturePatch| f.universe.unwrap_or(base);
+    let overlaps = |taken: &[(u16, usize, usize)], u: u16, a: usize, b: usize| taken.iter().any(|(tu, ta, tb)| *tu == u && a <= *tb && *ta <= b);
+    // projecteurs à placer
+    let mut movable = vec![false; show.fixtures.len()];
+    match scope {
+        "conflicts" => {
+            let mut placed: Vec<(u16, usize, usize)> = Vec::new();
+            for (i, f) in show.fixtures.iter().enumerate() {
+                let (a, b) = (f.address.max(1) as usize, f.address.max(1) as usize + fp[i] - 1);
+                if b > 512 || overlaps(&placed, uni(f), a, b) {
+                    movable[i] = true;
+                } else {
+                    placed.push((uni(f), a, b));
+                }
+            }
+        }
+        "selection" => {
+            for (i, f) in show.fixtures.iter().enumerate() {
+                movable[i] = selection.contains(&f.id);
+            }
+        }
+        _ => movable.iter_mut().for_each(|m| *m = true),
+    }
+    let mut taken: Vec<(u16, usize, usize)> = show.fixtures.iter().enumerate().filter(|(i, _)| !movable[*i]).map(|(i, f)| (uni(f), f.address.max(1) as usize, f.address.max(1) as usize + fp[i] - 1)).collect();
+    // départ : univers du show (tout), là où commence la sélection, ou le début de l'univers (conflits)
+    let first = show.fixtures.iter().enumerate().filter(|(i, _)| movable[*i]).map(|(_, f)| (uni(f), f.address.max(1) as usize)).min();
+    let mut cursor: (u16, usize) = match scope {
+        "all" => (base, 1),
+        "selection" => first.unwrap_or((base, 1)),
+        _ => (base, 1),
+    };
+    let (mut moved, mut unplaced) = (0, Vec::new());
+    for i in 0..show.fixtures.len() {
+        if !movable[i] {
+            continue;
+        }
+        let width = fp[i];
+        // un conflit cherche d'abord dans son propre univers
+        let (mut u, mut a) = if scope == "conflicts" { (uni(&show.fixtures[i]), 1) } else { cursor };
+        let mut found = None;
+        for _ in 0..(64 * 512) {
+            if a + width - 1 > 512 {
+                if u >= base.saturating_add(63) {
+                    break;
+                }
+                u += 1;
+                a = 1;
+                continue;
+            }
+            match taken.iter().filter(|(tu, ta, tb)| *tu == u && a <= *tb && *ta <= a + width - 1).map(|t| t.2).max() {
+                Some(end) => a = end + 1,
+                None => {
+                    found = Some((u, a));
+                    break;
+                }
+            }
+        }
+        let Some((u, a)) = found else {
+            unplaced.push(show.fixtures[i].name.clone());
+            continue;
+        };
+        taken.push((u, a, a + width - 1));
+        if scope != "conflicts" {
+            cursor = (u, a + width);
+        }
+        let f = &mut show.fixtures[i];
+        if f.address as usize != a || uni(f) != u {
+            moved += 1;
+        }
+        f.address = a as u16;
+        f.universe = (u != base).then_some(u);
+    }
+    (moved, unplaced)
 }
 
 /// Supprime la sélection : projecteurs (de la scène et du patch), objets.
@@ -801,6 +956,28 @@ fn delete(app: &AppWindow, link: &EngineLink, show: &Show, sel: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ré-adressage : les conflits seuls bougent, le premier garde sa place ; « tout » range le
+    /// patch à la suite sans chevauchement.
+    #[test]
+    fn readdress_fixes_conflicts_then_packs() {
+        let mut show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        let ids: Vec<String> = show.fixtures.iter().map(|f| f.id.clone()).collect();
+        let before = show.fixtures[0].clone();
+        // le deuxième projecteur posé sur le premier
+        show.fixtures[1].address = before.address;
+        show.fixtures[1].universe = before.universe;
+        assert!(!crate::lighting_view::fixture_conflicts(&show).is_empty());
+        let (moved, unplaced) = readdress(&mut show, "conflicts", &[]);
+        assert!(moved >= 1 && unplaced.is_empty());
+        assert!(crate::lighting_view::fixture_conflicts(&show).is_empty(), "plus de conflit");
+        assert_eq!(show.fixtures[0].address, before.address, "le premier garde sa place");
+        let (_, unplaced) = readdress(&mut show, "all", &[]);
+        assert!(unplaced.is_empty());
+        assert!(crate::lighting_view::fixture_conflicts(&show).is_empty());
+        assert_eq!(show.fixtures[0].address, 1, "tout à la suite depuis 1");
+        assert_eq!(show.fixtures.iter().map(|f| f.id.clone()).collect::<Vec<_>>(), ids, "ordre et projecteurs gardés");
+    }
 
     /// La bibliothèque compte les quatre onglets, replie une marque, trouve un projecteur par sa
     /// recherche ; la liste Scène montre les groupes, les projecteurs du patch et leurs conflits.

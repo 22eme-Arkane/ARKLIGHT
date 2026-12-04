@@ -974,6 +974,11 @@ pub fn runtime(id: &str) -> Option<arklight_core::engine::Runtime> {
     SIM.with_borrow(|sim| sim.lights.runtime(id).cloned())
 }
 
+/// Dernière trame envoyée par le moteur dans cet univers.
+pub fn dmx_frame(universe: u16) -> Option<[u8; 512]> {
+    FRAMES.lock().ok().and_then(|g| g.iter().find(|f| f.universe == universe).map(|f| f.bytes()))
+}
+
 /// Univers dont le moteur envoie des trames.
 pub fn live_universes() -> Vec<u32> {
     FRAMES.lock().map(|g| g.iter().map(|f| f.universe as u32).collect()).unwrap_or_default()

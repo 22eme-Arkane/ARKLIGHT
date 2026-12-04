@@ -197,7 +197,29 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
                 }
             }
         }
-        Action::ClearProgrammer => lock(&shared.programmer).clear(),
+        Action::ClearProgrammer => {
+            lock(&shared.programmer).clear();
+            lock(&shared.console).clear();
+        }
+        Action::SetConsole { fixtures, values } => {
+            // au plus un mode DMX complet (512 canaux) ; préparé ici, pas dans la boucle DMX
+            let values: Vec<u16> = values.iter().take(512).copied().collect();
+            let mut console = lock(&shared.console);
+            for id in fixtures.iter().take(4096) {
+                match console.iter_mut().find(|e| &e.id == id) {
+                    Some(e) => e.values.clone_from(&values),
+                    None => console.push(crate::shared::ConsoleEntry { id: id.clone(), values: values.clone() }),
+                }
+            }
+        }
+        Action::ReleaseConsole { fixtures } => {
+            let mut console = lock(&shared.console);
+            if fixtures.is_empty() {
+                console.clear();
+            } else {
+                console.retain(|e| !fixtures.contains(&e.id));
+            }
+        }
         Action::RunMacro { id } => crate::macros::schedule(shared, id, Instant::now()),
         Action::StopMacros => lock(&shared.macro_queue).clear(),
         Action::SetTrackLevel { track, value } => {
@@ -435,6 +457,15 @@ mod tests {
         let prog = lock(&s.programmer).clone();
         assert_eq!(prog, vec![crate::shared::ProgEntry { id: "par1".into(), level: Some(0.5), color: Some([1.0, 0.0, 0.0]), position: Some([0.25, 1.0]) }]);
         apply(&s, &Action::ClearProgrammer);
+        // console : posée, remplacée, rendue au show
+        apply(&s, &Action::SetConsole { fixtures: vec!["par1".into(), "par2".into()], values: vec![255, 10, 20, 30] });
+        apply(&s, &Action::SetConsole { fixtures: vec!["par1".into()], values: vec![0, 1] });
+        assert_eq!(lock(&s.console).len(), 2);
+        assert_eq!(lock(&s.console)[0].values, vec![0, 1]);
+        apply(&s, &Action::ReleaseConsole { fixtures: vec!["par1".into()] });
+        assert_eq!(lock(&s.console).len(), 1);
+        apply(&s, &Action::ClearProgrammer);
+        assert!(lock(&s.console).is_empty());
         assert!(lock(&s.programmer).is_empty());
     }
 

@@ -1399,7 +1399,11 @@ pub fn field_button(app: &AppWindow, link: &EngineLink, key: &str) {
             }
             _ => {}
         },
-        Press::TakeConsole | Press::ReleaseConsole => {}
+        Press::TakeConsole => {
+            crate::sim_console::open(app, true);
+            crate::sim_console::act(app, link, "take", "");
+        }
+        Press::ReleaseConsole => crate::sim_console::release(link, &selection),
     }
     let _ = show;
     after(app);

@@ -2929,3 +2929,69 @@ msgstr "Real distance between the two points (m)"
 
 msgid "Caler l'échelle : clique deux points dont tu connais la distance"
 msgstr "Set the scale: click two points whose distance you know"
+
+msgid "ENTRÉE sACN (E1.31, FUSIONNÉE)"
+msgstr "sACN INPUT (E1.31, MERGED)"
+
+msgid "Univers sACN d'une console (multicast, 1 à 63999), fusionnés comme l'Art-Net reçu : le plus fort l'emporte, puis tout part aux projecteurs et au simulateur 3D."
+msgstr "sACN universes from a console (multicast, 1 to 63999), merged like the received Art-Net: highest wins, then everything goes to the fixtures and the 3D simulator."
+
+msgid "Prendre la main"
+msgstr "Take control"
+
+msgid "La console pilote ces projecteurs canal par canal, à partir de ce qu'ils envoient"
+msgstr "The console drives these fixtures channel by channel, starting from what they send"
+
+msgid "Une couleur par pixel, à pleine intensité"
+msgstr "One colour per pixel, at full intensity"
+
+msgid "Relâcher"
+msgstr "Release"
+
+msgid "Ces projecteurs reviennent au show"
+msgstr "These fixtures go back to the show"
+
+msgid "Tout relâcher ({})"
+msgstr "Release all ({})"
+
+msgid "Tous les projecteurs pilotés par la console reviennent au show"
+msgstr "All fixtures driven by the console go back to the show"
+
+msgid "Valeurs en DMX (0–255) ou en %, K, °"
+msgstr "Values in DMX (0–255) or in %, K, °"
+
+msgid "Fermer la console"
+msgstr "Close the console"
+
+msgid "Choisis un ou plusieurs projecteurs (même modèle, même mode) dans la vue ou la liste Scène."
+msgstr "Select one or more fixtures (same model, same mode) in the view or the Scene list."
+
+msgid "Copier (Ctrl+C)"
+msgstr "Copy (Ctrl+C)"
+
+msgid "Couper (Ctrl+X)"
+msgstr "Cut (Ctrl+X)"
+
+msgid "Coller (Ctrl+V)"
+msgstr "Paste (Ctrl+V)"
+
+msgid "Ré-adresser la sélection à la suite"
+msgstr "Readdress the selection in sequence"
+
+msgid "Console (canal par canal)"
+msgstr "Console (channel by channel)"
+
+msgid "Adresses…"
+msgstr "Addresses…"
+
+msgid "Ré-adresser le patch : corriger les conflits, la sélection ou tout le patch à la suite"
+msgstr "Readdress the patch: fix conflicts, the selection or the whole patch in sequence"
+
+msgid "Corriger les conflits d'adresses"
+msgstr "Fix address conflicts"
+
+msgid "Tout ré-adresser à la suite"
+msgstr "Readdress everything in sequence"
+
+msgid "Console canal par canal des projecteurs choisis (comme celle d'ARKLIGHT), par-dessus le show"
+msgstr "Channel-by-channel console for the selected fixtures (like ARKLIGHT's), over the show"

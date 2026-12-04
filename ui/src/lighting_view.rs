@@ -212,6 +212,7 @@ pub fn run_command(app: &AppWindow, link: &EngineLink, text: &str) {
         Err(e) => format!("⚠ {e}"),
         Ok(LightCommand::Clear) => {
             link.action(arklight_live_protocol::Action::ClearProgrammer);
+            crate::sim_console::forget_all();
             PROGRAMMER.with(|p| p.borrow_mut().clear());
             "Programmeur effacé : les projecteurs suivent le show.".into()
         }
@@ -264,6 +265,7 @@ fn record_programmer(app: &AppWindow, link: &EngineLink, show: &Show) -> String 
         }
     });
     link.action(arklight_live_protocol::Action::ClearProgrammer);
+    crate::sim_console::forget_all();
     PROGRAMMER.with(|p| p.borrow_mut().clear());
     format!("Cue enregistrée sur {track} au temps {} ({} projecteur(s)).", at + 1.0, prog.len())
 }

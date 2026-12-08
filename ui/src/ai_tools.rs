@@ -58,13 +58,59 @@ pub fn defs() -> &'static [Value] {
             json!({ "name": "make_group", "description": "Crée un groupe de projecteurs (visé ensuite par son nom).", "parameters": { "type": "object", "properties": { "name": { "type": "string" }, "targets": { "type": "array", "items": { "type": "string" } } }, "required": ["name", "targets"] } }),
             json!({ "name": "light_command", "description": "Ligne de commande lumière (programmeur, par-dessus le show, comme une console) : « 1 thru 4 @ 50 », « Face @ 80 rouge », « tous @ 0 », « effacer », « enregistrer ».", "parameters": { "type": "object", "properties": { "command": { "type": "string" } }, "required": ["command"] } }),
         ]
+        .into_iter()
+        // outils de la scène du simulateur, ceux d'ARKLIGHT (projecteurs placés en 3D, grip, décor,
+        // ambiance, plan dessiné, séquences et plans)
+        .chain(arklight_ai::tool_defs().iter().filter(|d| d.get("name").and_then(Value::as_str).is_some_and(is_stage_tool)).cloned())
+        .collect()
     })
 }
 
+/// Outil de la scène du simulateur (repris d'ARKLIGHT). « release_control » n'en est pas : la
+/// console du simulateur se relâche depuis son panneau, et le DMX vient du moteur.
+fn is_stage_tool(name: &str) -> bool {
+    name != "release_control" && arklight_ai::tools::tool_names().contains(&name)
+}
+
+/// Outil de la scène : le `Document` d'ARKLIGHT sur la scène du show ; rangé dans le show (une étape
+/// d'annulation) seulement s'il a changé quelque chose.
+fn run_stage_tool(app: &AppWindow, link: &EngineLink, name: &str, args: &Value) -> Value {
+    let aspect = crate::assistant::image_aspect();
+    let result = crate::stage::edit_if(app, link, |doc| {
+        let before = doc.revision;
+        let mut runner = arklight_ai::ToolRunner::new(aspect);
+        let out = runner.run(doc, &mut arklight_ai::NoHooks, name, args);
+        let changed = runner.take_changed().any() || doc.revision != before;
+        (out, changed)
+    })
+    .unwrap_or_else(|| json!({ "error": "aucun show ouvert" }));
+    if name == "place_from_drawing" && !arklight_ai::tools::is_error(&result) {
+        crate::assistant::align_underlay(app, link, args);
+    }
+    crate::sim_panels::refresh(app);
+    result
+}
+
 /// Consignes du modèle, avec un résumé du show.
-pub fn system_prompt(show: &Show, lang: &str) -> String {
+pub fn system_prompt(show: &Show, lang: &str, stage: bool) -> String {
     let answer = if lang == "en" { "Answer in English." } else { "Réponds en français." };
-    format!(
+    // scène du simulateur : consignes et catalogue d'ARKLIGHT (longs : seulement quand on y travaille)
+    let stage_part = if stage {
+        let doc = arklight_core::document::Document::new(crate::stage::project_of(show), None);
+        format!(
+            "
+
+SIMULATEUR 3D — la page Simulateur d'ArkLight est ARKLIGHT : ses outils (get_scene, search_catalog, add_fixtures, update_fixtures, readdress, add_objects, update_objects, remove_items, create_group, set_environment, place_from_drawing, manage_plans) agissent sur la scène et ses plans de feu. Les projecteurs de la scène sont ceux du patch du show (mêmes ids) ; un projecteur ajouté dans la scène entre au patch. Consignes d'ARKLIGHT :
+
+{}",
+            arklight_ai::system_prompt(&doc, lang)
+        )
+    } else {
+        "
+
+La page Simulateur a aussi ses outils (scène 3D, grip, décor, plans de feu : get_scene, add_fixtures, add_objects, place_from_drawing, manage_plans…) ; get_scene la décrit.".to_string()
+    };
+    let base = format!(
         "Tu es l'assistant d'ArkLight, logiciel de live vidéo et lumière sur une timeline musicale. \
          Tu programmes le show avec tes outils : lis-le d'abord (show_summary), puis agis, une étape à la fois. \
          Les mesures commencent à 1 ; une mesure fait {bpb} temps ; le tempo est {bpm} BPM. \
@@ -76,7 +122,8 @@ pub fn system_prompt(show: &Show, lang: &str) -> String {
         tracks = show.tracks.iter().filter(|t| t.kind == TrackKind::Light).map(|t| t.id.as_str()).collect::<Vec<_>>().join(", "),
         fixtures = show.fixtures.len(),
         groups = if show.groups.is_empty() { "aucun".to_string() } else { show.groups.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join(", ") },
-    )
+    );
+    format!("{base}{stage_part}")
 }
 
 fn hex(c: [f64; 3]) -> String {
@@ -221,6 +268,9 @@ fn new_cue() -> LightCue {
 
 /// Exécute un outil (fil de l'interface) ; résultat JSON pour le modèle (« summary » ou « error »).
 pub fn run(app: &AppWindow, link: &EngineLink, name: &str, args: &Value) -> Value {
+    if is_stage_tool(name) {
+        return run_stage_tool(app, link, name, args);
+    }
     match run_inner(app, link, name, args) {
         Ok(v) => v,
         Err(e) => json!({ "error": e }),
@@ -369,7 +419,8 @@ mod tests {
         for d in defs() {
             assert!(d["name"].is_string() && d["description"].is_string() && d["parameters"]["type"] == "object", "{d}");
         }
-        assert_eq!(defs().len(), 11);
+        // 11 outils du show + 12 de la scène d'ARKLIGHT (sans release_control)
+        assert_eq!(defs().len(), 11 + arklight_ai::tools::tool_names().len() - 1);
     }
 
     #[test]
@@ -385,7 +436,32 @@ mod tests {
         let s = summary(&show);
         assert_eq!(s["fixtures"].as_array().map(Vec::len), Some(show.fixtures.len()));
         assert!(s["light_cues"].as_array().is_some_and(|c| !c.is_empty()));
-        assert!(system_prompt(&show, "fr").contains("Réponds en français"));
+        assert!(system_prompt(&show, "fr", false).contains("Réponds en français"));
+    }
+
+    /// Outils de la scène d'ARKLIGHT proposés au modèle (sans « release_control »), et leurs
+    /// consignes sur la page Simulateur ; un outil de la scène agit sur le `Document` du show.
+    #[test]
+    fn stage_tools_of_arklight() {
+        let names: Vec<&str> = defs().iter().filter_map(|d| d.get("name").and_then(Value::as_str)).collect();
+        for n in ["show_summary", "get_scene", "add_fixtures", "place_from_drawing", "manage_plans"] {
+            assert!(names.contains(&n), "{n}");
+        }
+        assert!(!names.contains(&"release_control"));
+        let mut seen = std::collections::HashSet::new();
+        assert!(names.iter().all(|n| seen.insert(*n)), "noms en double");
+        let show: Show = serde_json::from_str(include_str!("../../shows/demo-lumiere.json")).expect("show");
+        assert!(system_prompt(&show, "fr", true).contains("place_from_drawing"));
+        assert!(system_prompt(&show, "fr", false).len() < system_prompt(&show, "fr", true).len());
+        // ajouter des projecteurs par l'outil d'ARKLIGHT : ils entrent au patch
+        let mut doc = arklight_core::document::Document::new(crate::stage::project_of(&show), None);
+        let mut runner = arklight_ai::ToolRunner::new(None);
+        let r = runner.run(&mut doc, &mut arklight_ai::NoHooks, "add_fixtures", &json!({ "type": "arri.skypanel-s60c", "count": 2, "position": [1.0, 2.5, 3.0] }));
+        assert!(!arklight_ai::tools::is_error(&r), "{r}");
+        assert!(runner.take_changed().any());
+        let mut after = show.clone();
+        crate::stage::apply_to_show(&mut after, &doc.project);
+        assert_eq!(after.fixtures.len(), show.fixtures.len() + 2);
     }
 
     #[test]

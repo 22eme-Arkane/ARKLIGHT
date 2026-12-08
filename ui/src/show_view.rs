@@ -1057,8 +1057,28 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
 pub fn underlay_edit(app: &AppWindow, link: &EngineLink, what: &str) {
     use arklight_live_protocol::show::Underlay;
     if what == "choose" {
-        let Some(file) = rfd::FileDialog::new().add_filter("Image", &["png", "jpg", "jpeg", "webp"]).set_title("Image de fond du plan").pick_file() else { return };
-        let path = file.to_string_lossy().into_owned();
+        let Some(file) = crate::picture::pick() else { return };
+        // PNG, JPEG, WebP : tels quels ; les autres (HEIC d'iPhone, TIFF, RAW…) convertis à côté du show
+        let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let path = if ["png", "jpg", "jpeg", "webp"].contains(&ext.as_str()) {
+            file.to_string_lossy().into_owned()
+        } else {
+            let converted = crate::picture::load(&file, 4096).and_then(|pic| {
+                let dir = current_path().and_then(|p| p.parent().map(|d| d.join("Plans dessinés"))).unwrap_or_else(|| std::env::temp_dir().join("ArkLight").join("Plans dessinés"));
+                std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "plan".into());
+                let out = dir.join(format!("{stem}.{}", pic.ext()));
+                std::fs::write(&out, &pic.bytes).map_err(|e| e.to_string())?;
+                Ok(out.to_string_lossy().into_owned())
+            });
+            match converted {
+                Ok(p) => p,
+                Err(e) => {
+                    app.set_engine_error(format!("image de fond : {e}").into());
+                    return;
+                }
+            }
+        };
         edit(app, link, |show| {
             let keep = show.underlay.take();
             show.underlay = Some(match keep {

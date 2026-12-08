@@ -31,6 +31,8 @@ mod setlist;
 mod settings;
 mod show_view;
 mod sim_console;
+mod sim_plans;
+mod picture;
 mod sim_inspector;
 mod sim_panels;
 mod plan2d;
@@ -573,6 +575,7 @@ fn main() -> Result<(), slint::PlatformError> {
             match kind.as_str() {
                 "new_project" => projects::create(&app, &ctx, &value),
                 "rename_project" => projects::card_action(&app, &ctx, "rename", &arg, &value),
+                "sim_plan" => sim_plans::rename(&app, &ctx.link, &arg, &value),
                 other => show_view::rename(&app, &ctx.link, other, &arg, &value),
             }
         });
@@ -776,6 +779,15 @@ fn main() -> Result<(), slint::PlatformError> {
                 "open" => sim_console::open(&a, true),
                 "close" => sim_console::open(&a, false),
                 _ => sim_console::act(&a, &l, &what, &arg),
+            }
+        });
+    }
+    // simulateur : séquences et plans (comme ARKLIGHT)
+    {
+        let (w, l) = (app.as_weak(), link.clone());
+        app.global::<SimPlans>().on_act(move |what, id, arg| {
+            if let Some(a) = w.upgrade() {
+                sim_plans::act(&a, &l, &what, &id, &arg);
             }
         });
     }

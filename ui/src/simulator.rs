@@ -33,7 +33,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Trames DMX reçues du moteur (écrites par le fil de la liaison).
 pub static FRAMES: Mutex<Vec<DmxFrame>> = Mutex::new(Vec::new());
@@ -120,6 +120,10 @@ struct Sim {
     look: Option<(String, Camera)>,
     /// image de fond du plan au sol de la vue 3D : (adresse, pixels, largeur, hauteur)
     floor_cache: Option<(String, std::sync::Arc<Vec<u8>>, u32, u32)>,
+    /// vignette du plan ouvert (PNG en data URL), reprise de la vue 3D après chaque modification
+    thumb: Option<String>,
+    thumb_due: bool,
+    thumb_at: Instant,
 }
 
 /// Déplacement de projecteurs : positions de départ, point saisi et plan de glissement.
@@ -169,6 +173,9 @@ thread_local! {
         fps_since: Instant::now(),
         look: None,
         floor_cache: None,
+        thumb: None,
+        thumb_due: true,
+        thumb_at: Instant::now(),
     });
 }
 
@@ -196,6 +203,7 @@ pub fn show_changed(show: &Show) {
         }
         // projecteurs de la bibliothèque, objets, ambiance, plan : la scène ARKLIGHT du show
         sim.project = crate::stage::project_of(show);
+        sim.thumb_due = true;
         sim.names = show
             .fixtures
             .iter()
@@ -1301,6 +1309,20 @@ pub fn preset(name: &str) {
     });
 }
 
+/// Vignette du plan ouvert (prise sur la vue 3D), s'il y en a une.
+pub fn thumbnail() -> Option<String> {
+    SIM.with_borrow(|sim| sim.thumb.clone())
+}
+
+/// Un autre plan s'ouvre : l'ancienne vignette n'est plus la sienne.
+pub fn forget_thumbnail() {
+    SIM.with_borrow_mut(|sim| {
+        sim.thumb = None;
+        sim.thumb_due = true;
+        sim.thumb_at = Instant::now() - Duration::from_secs(2);
+    });
+}
+
 /// Branche le rendu 3D sur la carte graphique de Slint.
 pub fn install(app: &AppWindow) -> Result<(), slint::SetRenderingNotifierError> {
     let weak = app.as_weak();
@@ -1334,7 +1356,16 @@ pub fn install(app: &AppWindow) -> Result<(), slint::SetRenderingNotifierError> 
                     sim.dirty = false;
                     sim.size = size;
                     sim.frames += 1;
-                    Some(r.render(&device, &queue, size, &sim.scene, &sim.camera))
+                    let texture = r.render(&device, &queue, size, &sim.scene, &sim.camera);
+                    // vignette du plan ouvert (séquences et plans), au plus une fois par seconde
+                    if on_page && sim.thumb_due && sim.thumb_at.elapsed() > Duration::from_secs(1) {
+                        sim.thumb_due = false;
+                        sim.thumb_at = Instant::now();
+                        if let Some(px) = arklight_render::read_rgba(&device, &queue, &texture) {
+                            sim.thumb = crate::sim_plans::thumbnail(&px, texture.width(), texture.height());
+                        }
+                    }
+                    Some(texture)
                 });
                 if let Some(texture) = texture
                     && let Ok(image) = slint::Image::try_from(texture)

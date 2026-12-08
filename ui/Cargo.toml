@@ -34,10 +34,17 @@ rfd = "0.17"
 png = "0.18"
 # simulateur 3D (page Simulateur) : moteur de rendu d'ARKLIGHT, dans la carte graphique de Slint
 arklight-render.workspace = true
+# images importées (plan dessiné pour l'assistant, image de fond du plan) : tous formats → PNG/JPEG,
+# comme ARKLIGHT
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "ico", "tiff", "webp", "tga", "pnm", "qoi", "dds", "hdr"] }
+# photos HEIC/HEIF (iPhone) : décodeur en Rust, sans les extensions payantes de Windows
+zune-heic = "0.5"
 
 [target.'cfg(windows)'.dependencies]
 # position du curseur quand des fichiers sont lâchés depuis l'explorateur (même version que le moteur)
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# autres formats d'image (AVIF, JPEG XL, RAW) : décodeurs de Windows (WIC), comme ARKLIGHT
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Imaging", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
 
 [build-dependencies]
 slint-build.workspace = true

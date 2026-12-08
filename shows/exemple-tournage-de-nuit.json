@@ -1,0 +1,2722 @@
+{
+  "format": 1,
+  "name": "Exemple — tournage de nuit",
+  "bpm": 124.0,
+  "beats_per_bar": 4,
+  "tracks": [
+    {
+      "id": "V4",
+      "kind": "video",
+      "name": "Vidéo 4",
+      "mute": false,
+      "solo": false,
+      "lock": false,
+      "clips": []
+    },
+    {
+      "id": "V3",
+      "kind": "video",
+      "name": "Vidéo 3",
+      "mute": false,
+      "solo": false,
+      "lock": false,
+      "clips": []
+    },
+    {
+      "id": "V2",
+      "kind": "video",
+      "name": "Vidéo 2",
+      "mute": false,
+      "solo": false,
+      "lock": false,
+      "clips": []
+    },
+    {
+      "id": "V1",
+      "kind": "video",
+      "name": "Vidéo 1",
+      "mute": false,
+      "solo": false,
+      "lock": false,
+      "clips": []
+    },
+    {
+      "id": "L1",
+      "kind": "light",
+      "name": "Lumière 1",
+      "mute": false,
+      "solo": false,
+      "lock": false,
+      "clips": []
+    },
+    {
+      "id": "L2",
+      "kind": "light",
+      "name": "Lumière 2",
+      "mute": false,
+      "solo": false,
+      "lock": false,
+      "clips": []
+    },
+    {
+      "id": "A1",
+      "kind": "audio",
+      "name": "Audio de référence",
+      "mute": false,
+      "solo": false,
+      "lock": false,
+      "clips": []
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "fmvqtb56p6whj",
+      "name": "M18 rebond",
+      "fixture": "arri.m18",
+      "mode": "hmi1",
+      "address": 1,
+      "universe": 1,
+      "position": [
+        0.4,
+        0.545
+      ],
+      "depth": 5.0,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56q0726",
+      "name": "S360 face",
+      "fixture": "arri.skypanel-s360c",
+      "mode": "m1",
+      "address": 2,
+      "universe": 1,
+      "position": [
+        1.0,
+        0.6
+      ],
+      "depth": 4.6,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qal1h",
+      "name": "Nova débouchage",
+      "fixture": "aputure.nova-p300c",
+      "mode": "m1",
+      "address": 14,
+      "universe": 1,
+      "position": [
+        0.22,
+        0.764
+      ],
+      "depth": 3.6,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qi9uf",
+      "name": "SL1 regard",
+      "fixture": "dmg-lumiere.sl1-mix",
+      "mode": "m1",
+      "address": 21,
+      "universe": 1,
+      "position": [
+        0.59,
+        0.782
+      ],
+      "depth": 2.4,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qo1ky",
+      "name": "600D contre jardin",
+      "fixture": "aputure.ls-600d-pro",
+      "mode": "m1",
+      "address": 24,
+      "universe": 1,
+      "position": [
+        0.34,
+        0.473
+      ],
+      "depth": -4.4,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qum8m",
+      "name": "600D contre cour",
+      "fixture": "aputure.ls-600d",
+      "mode": "m1",
+      "address": 30,
+      "universe": 1,
+      "position": [
+        0.8,
+        0.436
+      ],
+      "depth": -4.2,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qbjhb",
+      "name": "S60 lune",
+      "fixture": "arri.skypanel-s60c",
+      "mode": "m1",
+      "address": 31,
+      "universe": 1,
+      "position": [
+        1.0,
+        0.509
+      ],
+      "depth": -3.0,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qlhl0",
+      "name": "Titan enseigne 1",
+      "fixture": "astera.titan",
+      "mode": "1",
+      "address": 43,
+      "universe": 1,
+      "position": [
+        0.11,
+        0.655
+      ],
+      "depth": -3.25,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qrixl",
+      "name": "Titan enseigne 2",
+      "fixture": "astera.titan",
+      "mode": "1",
+      "address": 46,
+      "universe": 1,
+      "position": [
+        0.0,
+        0.655
+      ],
+      "depth": -3.25,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56q3uku",
+      "name": "NYX guinguette 1",
+      "fixture": "astera.nyx",
+      "mode": "1",
+      "address": 49,
+      "universe": 1,
+      "position": [
+        0.11,
+        0.618
+      ],
+      "depth": -1.6,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qdiii",
+      "name": "NYX guinguette 2",
+      "fixture": "astera.nyx",
+      "mode": "1",
+      "address": 52,
+      "universe": 1,
+      "position": [
+        0.01,
+        0.618
+      ],
+      "depth": -1.0,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qfyf0",
+      "name": "NYX guinguette 3",
+      "fixture": "astera.nyx",
+      "mode": "1",
+      "address": 55,
+      "universe": 1,
+      "position": [
+        0.0,
+        0.618
+      ],
+      "depth": -0.4,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56q8b20",
+      "name": "Helios voiture",
+      "fixture": "astera.helios",
+      "mode": "1",
+      "address": 58,
+      "universe": 1,
+      "position": [
+        0.53,
+        0.882
+      ],
+      "depth": -1.9,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56qmjlm",
+      "name": "Wasp lampadaire",
+      "fixture": "hive.wasp-100-c",
+      "mode": "m1",
+      "address": 61,
+      "universe": 1,
+      "position": [
+        0.76,
+        0.364
+      ],
+      "depth": -2.5,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "fmvqtb56q604r",
+      "name": "Baby 1K porte du café",
+      "fixture": "mole.baby-1k",
+      "mode": "dim1",
+      "address": 65,
+      "universe": 1,
+      "position": [
+        0.0,
+        0.691
+      ],
+      "depth": -1.4,
+      "canvas_area": null,
+      "calibration": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "stage": {
+    "app": "ARKLIGHT",
+    "current": {
+      "plan": "pmvqtb56ooznj",
+      "seq": "smvqtb56oa7xr"
+    },
+    "environment": {
+      "ambient": 0.035,
+      "cyc": false,
+      "exposure": 0.35,
+      "floor": true,
+      "haze": 0.1,
+      "labelPatch": false,
+      "labels": false,
+      "stands": true
+    },
+    "fixtures": [
+      {
+        "id": "fmvqtb56p6whj",
+        "name": "M18 rebond",
+        "position": [
+          -1.0,
+          3.0,
+          5.0
+        ],
+        "rotation": [
+          -2.756,
+          -1.181,
+          -2.782
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 1,
+          "dmxMode": "hmi1",
+          "fixtureNumber": 1,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600,
+          "zoom": 40
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 0,
+            "intensity": 0.6,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "arri.m18"
+      },
+      {
+        "id": "fmvqtb56q0726",
+        "name": "S360 face",
+        "position": [
+          5.8,
+          2.7,
+          4.6
+        ],
+        "rotation": [
+          2.854,
+          -0.902,
+          2.914
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 2,
+          "dmxMode": "m1",
+          "fixtureNumber": 2,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 4300,
+            "hue": 0,
+            "intensity": 0.45,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "arri.skypanel-s360c"
+      },
+      {
+        "id": "fmvqtb56qal1h",
+        "name": "Nova débouchage",
+        "position": [
+          -2.8,
+          1.8,
+          3.6
+        ],
+        "rotation": [
+          3.039,
+          0.686,
+          -3.076
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 14,
+          "dmxMode": "m1",
+          "fixtureNumber": 3,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 4300,
+            "hue": 0,
+            "intensity": 0.18,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "aputure.nova-p300c"
+      },
+      {
+        "id": "fmvqtb56qi9uf",
+        "name": "SL1 regard",
+        "position": [
+          0.9,
+          1.7,
+          2.4
+        ],
+        "rotation": [
+          3.095,
+          -0.396,
+          3.124
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 21,
+          "dmxMode": "m1",
+          "fixtureNumber": 4,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 4300,
+            "hue": 0,
+            "intensity": 0.08,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "dmg-lumiere.sl1-mix"
+      },
+      {
+        "id": "fmvqtb56qo1ky",
+        "name": "600D contre jardin",
+        "position": [
+          -1.6,
+          3.4,
+          -4.4
+        ],
+        "rotation": [
+          0.373,
+          0.238,
+          -0.092
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 24,
+          "dmxMode": "m1",
+          "fixtureNumber": 5,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 6500,
+            "hue": 0,
+            "intensity": 0.55,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "aputure.ls-600d-pro"
+      },
+      {
+        "id": "fmvqtb56qum8m",
+        "name": "600D contre cour",
+        "position": [
+          3.0,
+          3.6,
+          -4.2
+        ],
+        "rotation": [
+          0.435,
+          -0.468,
+          0.207
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 30,
+          "dmxMode": "m1",
+          "fixtureNumber": 6,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 6500,
+            "hue": 0,
+            "intensity": 0.45,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "aputure.ls-600d"
+      },
+      {
+        "id": "fmvqtb56qbjhb",
+        "name": "S60 lune",
+        "position": [
+          5.2,
+          3.2,
+          -3.0
+        ],
+        "rotation": [
+          0.512,
+          -0.918,
+          0.42
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 31,
+          "dmxMode": "m1",
+          "fixtureNumber": 7,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 215,
+            "intensity": 0.5,
+            "mode": "hsi",
+            "sat": 0.45,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "arri.skypanel-s60c"
+      },
+      {
+        "id": "fmvqtb56qlhl0",
+        "name": "Titan enseigne 1",
+        "position": [
+          -3.9,
+          2.4,
+          -3.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "settings": {
+          "acFailure": "NO ACTION",
+          "ax1Compat": false,
+          "brightness": 100,
+          "crmxLinked": false,
+          "dimmerCurve": "STANDARD",
+          "dimmingCurve": "linear",
+          "dmxAddress": 43,
+          "dmxFail": "HOLD",
+          "dmxMode": "1",
+          "fixtureNumber": 8,
+          "groupAddress": 1,
+          "inputSelect": "AUTO",
+          "posInSet": 1,
+          "radioPin": "0000",
+          "rfRegion": "EU",
+          "runtime": 5,
+          "setAddress": 0,
+          "setSize": 1,
+          "source": "manual",
+          "standalone": {
+            "colors": [
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              },
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              },
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              },
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              }
+            ],
+            "fade": 50,
+            "intensity": 45,
+            "program": 0,
+            "speed": 5
+          },
+          "support": "hanging",
+          "universe": 1,
+          "whitePoint": 5600,
+          "wired": false
+        },
+        "state": {
+          "acceptConfig": false,
+          "battery": 100,
+          "blueMode": false,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 0,
+            "intensity": 0.6,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true,
+          "standby": false
+        },
+        "type": "astera.titan"
+      },
+      {
+        "id": "fmvqtb56qrixl",
+        "name": "Titan enseigne 2",
+        "position": [
+          -5.6,
+          2.4,
+          -3.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "settings": {
+          "acFailure": "NO ACTION",
+          "ax1Compat": false,
+          "brightness": 100,
+          "crmxLinked": false,
+          "dimmerCurve": "STANDARD",
+          "dimmingCurve": "linear",
+          "dmxAddress": 46,
+          "dmxFail": "HOLD",
+          "dmxMode": "1",
+          "fixtureNumber": 9,
+          "groupAddress": 1,
+          "inputSelect": "AUTO",
+          "posInSet": 1,
+          "radioPin": "0000",
+          "rfRegion": "EU",
+          "runtime": 5,
+          "setAddress": 0,
+          "setSize": 1,
+          "source": "manual",
+          "standalone": {
+            "colors": [
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              },
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              },
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              },
+              {
+                "cct": 5600,
+                "hue": 28,
+                "kind": "hsi",
+                "sat": 85
+              }
+            ],
+            "fade": 50,
+            "intensity": 45,
+            "program": 0,
+            "speed": 5
+          },
+          "support": "hanging",
+          "universe": 1,
+          "whitePoint": 5600,
+          "wired": false
+        },
+        "state": {
+          "acceptConfig": false,
+          "battery": 100,
+          "blueMode": false,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 0,
+            "intensity": 0.6,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true,
+          "standby": false
+        },
+        "type": "astera.titan"
+      },
+      {
+        "id": "fmvqtb56q3uku",
+        "name": "NYX guinguette 1",
+        "position": [
+          -3.9,
+          2.6,
+          -1.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "settings": {
+          "acFailure": "NO ACTION",
+          "ax1Compat": false,
+          "brightness": 100,
+          "crmxLinked": false,
+          "dimmerCurve": "STANDARD",
+          "dimmingCurve": "linear",
+          "dmxAddress": 49,
+          "dmxFail": "HOLD",
+          "dmxMode": "1",
+          "fixtureNumber": 10,
+          "groupAddress": 1,
+          "inputSelect": "AUTO",
+          "posInSet": 1,
+          "radioPin": "0000",
+          "rfRegion": "EU",
+          "runtime": 5,
+          "setAddress": 0,
+          "setSize": 1,
+          "source": "manual",
+          "standalone": {
+            "colors": [
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              }
+            ],
+            "fade": 50,
+            "intensity": 35,
+            "program": 0,
+            "speed": 5
+          },
+          "support": "hanging",
+          "universe": 1,
+          "whitePoint": 5600,
+          "wired": false
+        },
+        "state": {
+          "acceptConfig": false,
+          "battery": 100,
+          "blueMode": false,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 0,
+            "intensity": 0.6,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true,
+          "standby": false
+        },
+        "type": "astera.nyx"
+      },
+      {
+        "id": "fmvqtb56qdiii",
+        "name": "NYX guinguette 2",
+        "position": [
+          -4.9,
+          2.6,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "settings": {
+          "acFailure": "NO ACTION",
+          "ax1Compat": false,
+          "brightness": 100,
+          "crmxLinked": false,
+          "dimmerCurve": "STANDARD",
+          "dimmingCurve": "linear",
+          "dmxAddress": 52,
+          "dmxFail": "HOLD",
+          "dmxMode": "1",
+          "fixtureNumber": 11,
+          "groupAddress": 1,
+          "inputSelect": "AUTO",
+          "posInSet": 1,
+          "radioPin": "0000",
+          "rfRegion": "EU",
+          "runtime": 5,
+          "setAddress": 0,
+          "setSize": 1,
+          "source": "manual",
+          "standalone": {
+            "colors": [
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              }
+            ],
+            "fade": 50,
+            "intensity": 35,
+            "program": 0,
+            "speed": 5
+          },
+          "support": "hanging",
+          "universe": 1,
+          "whitePoint": 5600,
+          "wired": false
+        },
+        "state": {
+          "acceptConfig": false,
+          "battery": 100,
+          "blueMode": false,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 0,
+            "intensity": 0.6,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true,
+          "standby": false
+        },
+        "type": "astera.nyx"
+      },
+      {
+        "id": "fmvqtb56qfyf0",
+        "name": "NYX guinguette 3",
+        "position": [
+          -5.9,
+          2.6,
+          -0.4
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "settings": {
+          "acFailure": "NO ACTION",
+          "ax1Compat": false,
+          "brightness": 100,
+          "crmxLinked": false,
+          "dimmerCurve": "STANDARD",
+          "dimmingCurve": "linear",
+          "dmxAddress": 55,
+          "dmxFail": "HOLD",
+          "dmxMode": "1",
+          "fixtureNumber": 12,
+          "groupAddress": 1,
+          "inputSelect": "AUTO",
+          "posInSet": 1,
+          "radioPin": "0000",
+          "rfRegion": "EU",
+          "runtime": 5,
+          "setAddress": 0,
+          "setSize": 1,
+          "source": "manual",
+          "standalone": {
+            "colors": [
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 2400,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              }
+            ],
+            "fade": 50,
+            "intensity": 35,
+            "program": 0,
+            "speed": 5
+          },
+          "support": "hanging",
+          "universe": 1,
+          "whitePoint": 5600,
+          "wired": false
+        },
+        "state": {
+          "acceptConfig": false,
+          "battery": 100,
+          "blueMode": false,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 0,
+            "intensity": 0.6,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true,
+          "standby": false
+        },
+        "type": "astera.nyx"
+      },
+      {
+        "id": "fmvqtb56q8b20",
+        "name": "Helios voiture",
+        "position": [
+          0.3,
+          1.15,
+          -1.9
+        ],
+        "rotation": [
+          0.0,
+          1.571,
+          0.0
+        ],
+        "settings": {
+          "acFailure": "NO ACTION",
+          "ax1Compat": false,
+          "brightness": 100,
+          "crmxLinked": false,
+          "dimmerCurve": "STANDARD",
+          "dimmingCurve": "linear",
+          "dmxAddress": 58,
+          "dmxFail": "HOLD",
+          "dmxMode": "1",
+          "fixtureNumber": 13,
+          "groupAddress": 1,
+          "inputSelect": "AUTO",
+          "posInSet": 1,
+          "radioPin": "0000",
+          "rfRegion": "EU",
+          "runtime": 5,
+          "setAddress": 0,
+          "setSize": 1,
+          "source": "manual",
+          "standalone": {
+            "colors": [
+              {
+                "cct": 3200,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 3200,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 3200,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              },
+              {
+                "cct": 3200,
+                "hue": 0,
+                "kind": "hsi",
+                "sat": 0
+              }
+            ],
+            "fade": 50,
+            "intensity": 25,
+            "program": 0,
+            "speed": 5
+          },
+          "support": "none",
+          "universe": 1,
+          "whitePoint": 5600,
+          "wired": false
+        },
+        "state": {
+          "acceptConfig": false,
+          "battery": 100,
+          "blueMode": false,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 0,
+            "intensity": 0.6,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true,
+          "standby": false
+        },
+        "type": "astera.helios"
+      },
+      {
+        "id": "fmvqtb56qmjlm",
+        "name": "Wasp lampadaire",
+        "position": [
+          2.6,
+          4.0,
+          -2.5
+        ],
+        "rotation": [
+          1.558,
+          0.0,
+          0.0
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 61,
+          "dmxMode": "m1",
+          "fixtureNumber": 14,
+          "source": "manual",
+          "support": "hanging",
+          "universe": 1,
+          "whitePoint": 5600
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 5600,
+            "hue": 32,
+            "intensity": 0.8,
+            "mode": "hsi",
+            "sat": 0.7,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "hive.wasp-100-c"
+      },
+      {
+        "id": "fmvqtb56q604r",
+        "name": "Baby 1K porte du café",
+        "position": [
+          -6.8,
+          2.2,
+          -1.4
+        ],
+        "rotation": [
+          1.292,
+          0.942,
+          -1.231
+        ],
+        "settings": {
+          "dimmingCurve": "linear",
+          "dmxAddress": 65,
+          "dmxMode": "dim1",
+          "fixtureNumber": 15,
+          "source": "manual",
+          "support": "auto",
+          "universe": 1,
+          "whitePoint": 5600,
+          "zoom": 31
+        },
+        "state": {
+          "battery": 100,
+          "charging": false,
+          "manual": {
+            "cct": 3200,
+            "hue": 0,
+            "intensity": 0.7,
+            "mode": "cct",
+            "sat": 1,
+            "tint": 0
+          },
+          "power": true
+        },
+        "type": "mole.baby-1k"
+      }
+    ],
+    "format": 2,
+    "groups": [
+      {
+        "id": "gmvqtb56rbpmk",
+        "ids": [
+          "fmvqtb56p6whj",
+          "fmvqtb56q0726",
+          "fmvqtb56qal1h",
+          "fmvqtb56qi9uf"
+        ],
+        "name": "Face"
+      },
+      {
+        "id": "gmvqtb56s8gs6",
+        "ids": [
+          "fmvqtb56qo1ky",
+          "fmvqtb56qum8m",
+          "fmvqtb56qbjhb"
+        ],
+        "name": "Contres et lune"
+      },
+      {
+        "id": "gmvqtb56s5ttv",
+        "ids": [
+          "fmvqtb56qlhl0",
+          "fmvqtb56qrixl",
+          "fmvqtb56q3uku",
+          "fmvqtb56qdiii",
+          "fmvqtb56qfyf0",
+          "fmvqtb56q8b20",
+          "fmvqtb56qmjlm",
+          "fmvqtb56q604r"
+        ],
+        "name": "Practicals"
+      }
+    ],
+    "objects": [
+      {
+        "id": "omvqtb56rr8vu",
+        "name": "Cadre 20×20 1",
+        "position": [
+          -5.2,
+          3.65,
+          3.4
+        ],
+        "props": {
+          "cloth": "ultrabounce"
+        },
+        "rotation": [
+          0.0,
+          2.122,
+          0.0
+        ],
+        "type": "frame-20x20"
+      },
+      {
+        "id": "omvqtb56ryzjk",
+        "name": "Cadre 12×12 1",
+        "position": [
+          3.8,
+          2.43,
+          3.0
+        ],
+        "props": {
+          "cloth": "grid"
+        },
+        "rotation": [
+          0.0,
+          -2.206,
+          0.0
+        ],
+        "type": "frame-12x12"
+      },
+      {
+        "id": "omvqtb56rx8l3",
+        "name": "Cadre 8×8 1",
+        "position": [
+          2.0,
+          2.4,
+          -3.0
+        ],
+        "props": {
+          "cloth": "net-single"
+        },
+        "rotation": [
+          0.0,
+          -0.424,
+          0.0
+        ],
+        "type": "frame-8x8"
+      },
+      {
+        "id": "omvqtb56rd9uz",
+        "name": "Cadre 6×6 1",
+        "position": [
+          -2.0,
+          1.6,
+          2.9
+        ],
+        "props": {
+          "cloth": "lee-216"
+        },
+        "rotation": [
+          0.0,
+          2.504,
+          0.0
+        ],
+        "type": "frame-6x6"
+      },
+      {
+        "id": "omvqtb56roz82",
+        "name": "Drapeau 24×36 1",
+        "position": [
+          2.6,
+          1.9,
+          1.7
+        ],
+        "props": {
+          "cloth": "solid"
+        },
+        "rotation": [
+          0.0,
+          -2.2,
+          0.0
+        ],
+        "type": "flag-24x36"
+      },
+      {
+        "id": "omvqtb56red36",
+        "name": "Floppy 1",
+        "position": [
+          -1.9,
+          1.4,
+          -0.4
+        ],
+        "props": {
+          "cloth": "solid"
+        },
+        "rotation": [
+          0.0,
+          1.2,
+          0.0
+        ],
+        "type": "floppy"
+      },
+      {
+        "id": "omvqtb56rwyep",
+        "name": "Polystyrène 1",
+        "position": [
+          1.4,
+          1.22,
+          1.9
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          -2.453,
+          0.0
+        ],
+        "type": "poly-4x8"
+      },
+      {
+        "id": "omvqtb56rqek3",
+        "name": "Réflecteur 1",
+        "position": [
+          -1.2,
+          1.0,
+          1.4
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          2.356,
+          0.0
+        ],
+        "type": "reflector-1m"
+      },
+      {
+        "id": "omvqtb56rso9n",
+        "name": "Cube plein 1",
+        "position": [
+          0.9,
+          0.1,
+          4.4
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          0.1,
+          0.0
+        ],
+        "type": "applebox-full"
+      },
+      {
+        "id": "omvqtb56rkpi5",
+        "name": "Demi-cube 1",
+        "position": [
+          1.45,
+          0.05,
+          4.45
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          -0.2,
+          0.0
+        ],
+        "type": "applebox-half"
+      },
+      {
+        "id": "omvqtb56rgfxz",
+        "name": "Galette 1",
+        "position": [
+          1.2,
+          0.0125,
+          4.0
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          0.4,
+          0.0
+        ],
+        "type": "applebox-pancake"
+      },
+      {
+        "id": "omvqtb56rk6mc",
+        "name": "Sac de sable 1",
+        "position": [
+          -6.3,
+          0.06,
+          4.9
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          0.3,
+          0.0
+        ],
+        "type": "sandbag"
+      },
+      {
+        "id": "omvqtb56rpxpo",
+        "name": "Sac de sable 2",
+        "position": [
+          -4.2,
+          0.06,
+          1.8
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          0.3,
+          0.0
+        ],
+        "type": "sandbag"
+      },
+      {
+        "id": "omvqtb56rhemw",
+        "name": "Sac de sable 3",
+        "position": [
+          2.9,
+          0.06,
+          4.5
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          0.3,
+          0.0
+        ],
+        "type": "sandbag"
+      },
+      {
+        "id": "omvqtb56r6u43",
+        "name": "Sac de sable 4",
+        "position": [
+          6.5,
+          0.06,
+          5.3
+        ],
+        "props": {},
+        "rotation": [
+          0.0,
+          0.3,
+          0.0
+        ],
+        "type": "sandbag"
+      },
+      {
+        "id": "omvqtb56r9l8n",
+        "name": "C-stand 1",
+        "position": [
+          6.3,
+          0.0,
+          1.0
+        ],
+        "props": {
+          "height": 2
+        },
+        "rotation": [
+          0.0,
+          0.5,
+          0.0
+        ],
+        "type": "cstand"
+      },
+      {
+        "id": "omvqtb56rka5u",
+        "name": "Comédien",
+        "position": [
+          -0.6,
+          0.0,
+          0.3
+        ],
+        "props": {
+          "build": "man",
+          "hair": "short",
+          "hairColor": "#2b1d14",
+          "height": 180,
+          "pants": "#2a2e35",
+          "pose": "standing",
+          "skin": "#e0aa83",
+          "top": "#3d4f6b"
+        },
+        "rotation": [
+          0.0,
+          0.4,
+          0.0
+        ],
+        "type": "person-man"
+      },
+      {
+        "id": "omvqtb56r8lda",
+        "name": "Comédienne",
+        "position": [
+          0.6,
+          0.0,
+          0.1
+        ],
+        "props": {
+          "build": "woman",
+          "hair": "long",
+          "hairColor": "#5a3a22",
+          "height": 166,
+          "pants": "#2f3340",
+          "pose": "standing",
+          "skin": "#f2cfb3",
+          "top": "#8c3b4a"
+        },
+        "rotation": [
+          0.0,
+          -0.5,
+          0.0
+        ],
+        "type": "person-woman"
+      },
+      {
+        "id": "omvqtb56rh5in",
+        "name": "Passante au téléphone",
+        "position": [
+          4.0,
+          0.0,
+          -1.6
+        ],
+        "props": {
+          "build": "woman",
+          "hair": "long",
+          "hairColor": "#1a1310",
+          "height": 168,
+          "pants": "#3a3f4a",
+          "pose": "phone",
+          "skin": "#b97b55",
+          "top": "#c9b48a"
+        },
+        "rotation": [
+          0.0,
+          -2.4,
+          0.0
+        ],
+        "type": "person-phone"
+      },
+      {
+        "id": "omvqtb56rinkk",
+        "name": "Passant",
+        "position": [
+          -2.9,
+          0.0,
+          2.2
+        ],
+        "props": {
+          "build": "man",
+          "hair": "short",
+          "hairColor": "#2b1d14",
+          "height": 176,
+          "pants": "#2b2f36",
+          "pose": "walking",
+          "skin": "#7d4f35",
+          "top": "#5b6b3a"
+        },
+        "rotation": [
+          0.0,
+          1.5,
+          0.0
+        ],
+        "type": "person-walking"
+      },
+      {
+        "id": "omvqtb56rh166",
+        "name": "Enfant",
+        "position": [
+          3.4,
+          0.0,
+          0.6
+        ],
+        "props": {
+          "build": "child",
+          "hair": "short",
+          "hairColor": "#2b1d14",
+          "height": 125,
+          "pants": "#3b4a6b",
+          "pose": "standing",
+          "skin": "#b97b55",
+          "top": "#d98c2b"
+        },
+        "rotation": [
+          0.0,
+          -1.4,
+          0.0
+        ],
+        "type": "person-child"
+      },
+      {
+        "id": "omvqtb56rensy",
+        "name": "Chien",
+        "position": [
+          4.0,
+          0.0,
+          0.75
+        ],
+        "props": {
+          "color": "#c79a5f"
+        },
+        "rotation": [
+          0.0,
+          -1.4,
+          0.0
+        ],
+        "type": "dog"
+      },
+      {
+        "id": "omvqtb56rfrpt",
+        "name": "Cliente du café",
+        "position": [
+          -4.0,
+          0.0,
+          -1.15
+        ],
+        "props": {
+          "build": "woman",
+          "hair": "long",
+          "hairColor": "#1e1612",
+          "height": 172,
+          "pants": "#34302c",
+          "pose": "sitting",
+          "skin": "#e0aa83",
+          "top": "#2f6f73"
+        },
+        "rotation": [
+          0.0,
+          3.142,
+          0.0
+        ],
+        "type": "person-sitting"
+      },
+      {
+        "id": "omvqtb56rucvz",
+        "name": "Chat",
+        "position": [
+          -3.3,
+          0.0,
+          -2.6
+        ],
+        "props": {
+          "color": "#6f6a66"
+        },
+        "rotation": [
+          0.0,
+          0.7,
+          0.0
+        ],
+        "type": "cat"
+      },
+      {
+        "id": "omvqtb56raqu7",
+        "name": "Pigeon 1",
+        "position": [
+          4.6,
+          0.0,
+          -0.5
+        ],
+        "props": {
+          "color": "#7c8088"
+        },
+        "rotation": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "type": "pigeon"
+      },
+      {
+        "id": "omvqtb56rt67e",
+        "name": "Pigeon 2",
+        "position": [
+          4.9,
+          0.0,
+          -0.8
+        ],
+        "props": {
+          "color": "#7c8088"
+        },
+        "rotation": [
+          0.0,
+          2.4,
+          0.0
+        ],
+        "type": "pigeon"
+      },
+      {
+        "id": "omvqtb56rrniq",
+        "name": "Voiture des comédiens",
+        "position": [
+          0.3,
+          0.0,
+          -1.9
+        ],
+        "props": {
+          "color": "#2c3e5a"
+        },
+        "rotation": [
+          0.0,
+          1.571,
+          0.0
+        ],
+        "type": "car-sedan"
+      },
+      {
+        "id": "omvqtb56rup3x",
+        "name": "Camion régie",
+        "position": [
+          9.0,
+          0.0,
+          -3.8
+        ],
+        "props": {
+          "color": "#f4f4f2"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "van-large"
+      },
+      {
+        "id": "omvqtb56r0e6d",
+        "name": "Groupe électrogène",
+        "position": [
+          10.5,
+          0.0,
+          3.0
+        ],
+        "props": {
+          "color": "#d9a21b"
+        },
+        "rotation": [
+          0.0,
+          0.4,
+          0.0
+        ],
+        "type": "generator"
+      },
+      {
+        "id": "omvqtb56rdifc",
+        "name": "Moto",
+        "position": [
+          4.8,
+          0.0,
+          -0.4
+        ],
+        "props": {
+          "color": "#1d1f24"
+        },
+        "rotation": [
+          0.0,
+          0.5,
+          0.0
+        ],
+        "type": "motorbike"
+      },
+      {
+        "id": "omvqtb56rmet9",
+        "name": "Scooter",
+        "position": [
+          5.6,
+          0.0,
+          -2.0
+        ],
+        "props": {
+          "color": "#8fb8c9"
+        },
+        "rotation": [
+          0.0,
+          -0.6,
+          0.0
+        ],
+        "type": "scooter"
+      },
+      {
+        "id": "omvqtb56ry8fa",
+        "name": "Vélo",
+        "position": [
+          -2.9,
+          0.0,
+          -3.25
+        ],
+        "props": {
+          "color": "#2f6f4f"
+        },
+        "rotation": [
+          0.0,
+          1.571,
+          0.0
+        ],
+        "type": "bicycle"
+      },
+      {
+        "id": "omvqtb56rd3mi",
+        "name": "Réverbère",
+        "position": [
+          2.6,
+          0.0,
+          -3.0
+        ],
+        "props": {
+          "color": "#2b2f33"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "streetlamp"
+      },
+      {
+        "id": "omvqtb56rpipl",
+        "name": "Banc",
+        "position": [
+          3.7,
+          0.0,
+          -2.9
+        ],
+        "props": {
+          "color": "#7a5232"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "bench"
+      },
+      {
+        "id": "omvqtb56rxgb4",
+        "name": "Poubelle",
+        "position": [
+          4.7,
+          0.0,
+          -2.7
+        ],
+        "props": {
+          "color": "#3c5a3c"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "bin"
+      },
+      {
+        "id": "omvqtb56ri124",
+        "name": "Cône 1",
+        "position": [
+          -2.3,
+          0.0,
+          -0.6
+        ],
+        "props": {
+          "color": "#f26a1b"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "traffic-cone"
+      },
+      {
+        "id": "omvqtb56r7eu7",
+        "name": "Cône 2",
+        "position": [
+          -2.3,
+          0.0,
+          -3.0
+        ],
+        "props": {
+          "color": "#f26a1b"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "traffic-cone"
+      },
+      {
+        "id": "omvqtb56r3mie",
+        "name": "Cône 3",
+        "position": [
+          3.0,
+          0.0,
+          -1.0
+        ],
+        "props": {
+          "color": "#f26a1b"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "traffic-cone"
+      },
+      {
+        "id": "omvqtb56r790x",
+        "name": "Panneau",
+        "position": [
+          -2.1,
+          0.0,
+          -4.3
+        ],
+        "props": {
+          "color": "#c8202a"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "road-sign"
+      },
+      {
+        "id": "omvqtb56r4ju7",
+        "name": "Platane 1",
+        "position": [
+          -1.0,
+          0.0,
+          -5.4
+        ],
+        "props": {
+          "color": "#3f6b2f",
+          "height": 5
+        },
+        "rotation": [
+          0.0,
+          0.3,
+          0.0
+        ],
+        "type": "tree"
+      },
+      {
+        "id": "omvqtb56rhro0",
+        "name": "Platane 2",
+        "position": [
+          1.9,
+          0.0,
+          -5.9
+        ],
+        "props": {
+          "color": "#3f6b2f",
+          "height": 5
+        },
+        "rotation": [
+          0.0,
+          1.7,
+          0.0
+        ],
+        "type": "tree"
+      },
+      {
+        "id": "omvqtb56rbpwb",
+        "name": "Pin",
+        "position": [
+          5.4,
+          0.0,
+          -5.6
+        ],
+        "props": {
+          "color": "#2c4a2e",
+          "height": 4.5
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "pine"
+      },
+      {
+        "id": "omvqtb56rj4pp",
+        "name": "Massif 1",
+        "position": [
+          -2.9,
+          0.0,
+          -4.7
+        ],
+        "props": {
+          "color": "#46703a"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "bush"
+      },
+      {
+        "id": "omvqtb56rp0zc",
+        "name": "Massif 2",
+        "position": [
+          4.1,
+          0.0,
+          -4.4
+        ],
+        "props": {
+          "color": "#46703a"
+        },
+        "rotation": [
+          0.0,
+          0.8,
+          0.0
+        ],
+        "type": "bush"
+      },
+      {
+        "id": "omvqtb56rhyaf",
+        "name": "Façade du café",
+        "position": [
+          -4.7,
+          0.0,
+          -3.5
+        ],
+        "props": {
+          "color": "#e0d6c4",
+          "height": 2.6,
+          "width": 2.4
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "wall-window"
+      },
+      {
+        "id": "omvqtb56r9xox",
+        "name": "Porte du café",
+        "position": [
+          -7.1,
+          0.0,
+          -3.5
+        ],
+        "props": {
+          "color": "#cfd8d4",
+          "height": 2.6,
+          "width": 2.4
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "wall-door"
+      },
+      {
+        "id": "omvqtb56rf0xx",
+        "name": "Table 1",
+        "position": [
+          -4.0,
+          0.0,
+          -1.8
+        ],
+        "props": {
+          "color": "#8a5c34"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "table-round"
+      },
+      {
+        "id": "omvqtb56rdltl",
+        "name": "Chaise 1",
+        "position": [
+          -4.0,
+          0.0,
+          -1.15
+        ],
+        "props": {
+          "color": "#9a6a3c"
+        },
+        "rotation": [
+          0.0,
+          3.142,
+          0.0
+        ],
+        "type": "chair"
+      },
+      {
+        "id": "omvqtb56rs7aq",
+        "name": "Chaise 2",
+        "position": [
+          -4.0,
+          0.0,
+          -2.45
+        ],
+        "props": {
+          "color": "#9a6a3c"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "chair"
+      },
+      {
+        "id": "omvqtb56r2277",
+        "name": "Table 2",
+        "position": [
+          -5.6,
+          0.0,
+          -0.5
+        ],
+        "props": {
+          "color": "#8a5c34"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "table-round"
+      },
+      {
+        "id": "omvqtb56rtfe8",
+        "name": "Chaise 3",
+        "position": [
+          -5.6,
+          0.0,
+          0.15
+        ],
+        "props": {
+          "color": "#9a6a3c"
+        },
+        "rotation": [
+          0.0,
+          3.142,
+          0.0
+        ],
+        "type": "chair"
+      },
+      {
+        "id": "omvqtb56rsuxy",
+        "name": "Chaise 4",
+        "position": [
+          -6.25,
+          0.0,
+          -0.5
+        ],
+        "props": {
+          "color": "#9a6a3c"
+        },
+        "rotation": [
+          0.0,
+          1.571,
+          0.0
+        ],
+        "type": "chair"
+      },
+      {
+        "id": "omvqtb56r0r7q",
+        "name": "Plante 1",
+        "position": [
+          -3.3,
+          0.0,
+          -3.1
+        ],
+        "props": {
+          "color": "#b8603a"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "plant"
+      },
+      {
+        "id": "omvqtb56rmoq4",
+        "name": "Plante 2",
+        "position": [
+          -6.0,
+          0.0,
+          -3.1
+        ],
+        "props": {
+          "color": "#b8603a"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "plant"
+      },
+      {
+        "id": "omvqtb56rj3kr",
+        "name": "Cagette",
+        "position": [
+          -6.5,
+          0.0,
+          -2.6
+        ],
+        "props": {
+          "color": "#a77d4f"
+        },
+        "rotation": [
+          0.0,
+          0.3,
+          0.0
+        ],
+        "type": "crate"
+      },
+      {
+        "id": "omvqtb56rgpe2",
+        "name": "Bouteille",
+        "position": [
+          -3.95,
+          0.75,
+          -1.8
+        ],
+        "props": {
+          "color": "#2f6b3a"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "bottle"
+      },
+      {
+        "id": "omvqtb56rm8ll",
+        "name": "Verre 1",
+        "position": [
+          -4.15,
+          0.75,
+          -1.7
+        ],
+        "props": {
+          "color": "#6b1426"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "wine-glass"
+      },
+      {
+        "id": "omvqtb56rm1zc",
+        "name": "Verre 2",
+        "position": [
+          -5.55,
+          0.75,
+          -0.45
+        ],
+        "props": {
+          "color": "#6b1426"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "wine-glass"
+      },
+      {
+        "id": "omvqtb56rmwva",
+        "name": "Caméra A",
+        "position": [
+          0.2,
+          0.0,
+          5.2
+        ],
+        "props": {
+          "color": "#3a3d42",
+          "focal": 40,
+          "sensor": "s35"
+        },
+        "rotation": [
+          0.0,
+          3.142,
+          0.0
+        ],
+        "type": "camera-dolly"
+      },
+      {
+        "id": "omvqtb56ry49z",
+        "name": "Caméra B",
+        "position": [
+          -3.3,
+          0.0,
+          4.0
+        ],
+        "props": {
+          "color": "#25272b",
+          "focal": 85,
+          "lens": 1.45,
+          "sensor": "s35"
+        },
+        "rotation": [
+          0.0,
+          2.427,
+          0.0
+        ],
+        "type": "camera-tripod"
+      },
+      {
+        "id": "omvqtb56rdo07",
+        "name": "Fauteuil réalisatrice",
+        "position": [
+          2.1,
+          0.0,
+          6.8
+        ],
+        "props": {
+          "color": "#141414"
+        },
+        "rotation": [
+          0.0,
+          3.142,
+          0.0
+        ],
+        "type": "director-chair"
+      },
+      {
+        "id": "omvqtb56rsfyg",
+        "name": "Moniteur",
+        "position": [
+          2.9,
+          0.0,
+          5.7
+        ],
+        "props": {
+          "color": "#2b2d31"
+        },
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "type": "monitor-stand"
+      },
+      {
+        "id": "omvqtb56rmq0v",
+        "name": "Perche son",
+        "position": [
+          -1.6,
+          0.0,
+          1.7
+        ],
+        "props": {
+          "color": "#6f6a62"
+        },
+        "rotation": [
+          0.0,
+          2.6,
+          0.0
+        ],
+        "type": "boom-stand"
+      },
+      {
+        "id": "omvqtb56rutrr",
+        "name": "Réalisatrice",
+        "position": [
+          2.7,
+          0.0,
+          6.3
+        ],
+        "props": {
+          "build": "man",
+          "hair": "short",
+          "hairColor": "#2b1d14",
+          "height": 175,
+          "pants": "#2a2e35",
+          "pose": "pointing",
+          "skin": "#e0aa83",
+          "top": "#7a7f88"
+        },
+        "rotation": [
+          0.0,
+          3.142,
+          0.0
+        ],
+        "type": "person-pointing"
+      },
+      {
+        "id": "omvqtb56rao2d",
+        "name": "Cheffe opératrice",
+        "position": [
+          0.9,
+          0.0,
+          6.2
+        ],
+        "props": {
+          "build": "man",
+          "hair": "bald",
+          "hairColor": "#2b1d14",
+          "height": 182,
+          "pants": "#1f2125",
+          "pose": "crossed",
+          "skin": "#4b2e21",
+          "top": "#26282c"
+        },
+        "rotation": [
+          0.0,
+          3.142,
+          0.0
+        ],
+        "type": "person-crossed"
+      },
+      {
+        "id": "omvqtb56r84tk",
+        "name": "Électro",
+        "position": [
+          6.0,
+          0.0,
+          3.6
+        ],
+        "props": {
+          "build": "man",
+          "hair": "short",
+          "hairColor": "#2b1d14",
+          "height": 180,
+          "pants": "#1d1f22",
+          "pose": "standing",
+          "skin": "#e0aa83",
+          "top": "#1d1f22"
+        },
+        "rotation": [
+          0.0,
+          -1.9,
+          0.0
+        ],
+        "type": "person-man"
+      },
+      {
+        "id": "omvqtb56rj346",
+        "name": "Flight 1",
+        "position": [
+          7.4,
+          0.0,
+          -1.4
+        ],
+        "props": {
+          "color": "#1b1c1f"
+        },
+        "rotation": [
+          0.0,
+          0.2,
+          0.0
+        ],
+        "type": "flightcase"
+      },
+      {
+        "id": "omvqtb56r5y56",
+        "name": "Flight 2",
+        "position": [
+          7.6,
+          0.0,
+          -0.5
+        ],
+        "props": {
+          "color": "#1b1c1f"
+        },
+        "rotation": [
+          0.0,
+          -0.1,
+          0.0
+        ],
+        "type": "flightcase"
+      }
+    ],
+    "plot": {
+      "background": null,
+      "items": [
+        {
+          "height": 0,
+          "id": "pmvqtb56siwh1",
+          "kind": "rect",
+          "points": [
+            [
+              -8.4,
+              -3.7
+            ],
+            [
+              -2.9,
+              0.9
+            ]
+          ],
+          "style": {
+            "dash": true,
+            "fill": "none",
+            "size": 16,
+            "stroke": "#c792ea",
+            "width": 2
+          },
+          "text": "Terrasse du café"
+        },
+        {
+          "height": 0,
+          "id": "pmvqtb56s5ysg",
+          "kind": "arrow",
+          "points": [
+            [
+              -7.5,
+              3.1
+            ],
+            [
+              5.5,
+              3.1
+            ]
+          ],
+          "style": {
+            "dash": false,
+            "fill": "none",
+            "size": 16,
+            "stroke": "#3ddc84",
+            "width": 2
+          },
+          "text": "Passage des figurants"
+        },
+        {
+          "height": 0,
+          "id": "pmvqtb56s324d",
+          "kind": "measure",
+          "points": [
+            [
+              0.2,
+              4.4
+            ],
+            [
+              0,
+              0.3
+            ]
+          ],
+          "style": {
+            "dash": false,
+            "fill": "none",
+            "size": 16,
+            "stroke": "#5aa9ff",
+            "width": 2
+          },
+          "text": ""
+        },
+        {
+          "height": 0,
+          "id": "pmvqtb56s9dlg",
+          "kind": "text",
+          "points": [
+            [
+              7.6,
+              -7.2
+            ]
+          ],
+          "style": {
+            "dash": false,
+            "fill": "none",
+            "size": 18,
+            "stroke": "#9aa3ae",
+            "width": 2
+          },
+          "text": "Régie"
+        },
+        {
+          "height": 0,
+          "id": "pmvqtb56suwtf",
+          "kind": "text",
+          "points": [
+            [
+              9.2,
+              5.6
+            ]
+          ],
+          "style": {
+            "dash": false,
+            "fill": "none",
+            "size": 14,
+            "stroke": "#9aa3ae",
+            "width": 2
+          },
+          "text": "Groupe à 50 m"
+        }
+      ],
+      "title": {
+        "author": "",
+        "notes": "Nuit — rue et terrasse de café",
+        "production": "Projet d’exemple ARKLIGHT"
+      }
+    },
+    "sequences": [
+      {
+        "id": "smvqtb56oa7xr",
+        "name": "Séquence 1",
+        "plans": [
+          {
+            "id": "pmvqtb56ooznj",
+            "name": "Plan 1",
+            "scene": null
+          }
+        ]
+      }
+    ],
+    "version": 1
+  },
+  "fixture_types": [],
+  "markers": [],
+  "patterns": [],
+  "midi_map": [],
+  "media": [],
+  "dmx": {
+    "target": "255.255.255.255",
+    "universe": 0
+  },
+  "scenes": [],
+  "live": [],
+  "quantize": "bar",
+  "mapping": {
+    "canvas": [
+      1920,
+      1080
+    ],
+    "outputs": []
+  },
+  "network": {
+    "osc_out": [],
+    "artnet_in": []
+  }
+}

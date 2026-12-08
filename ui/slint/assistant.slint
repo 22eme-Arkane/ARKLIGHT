@@ -26,6 +26,8 @@ export component AssistantPanel inherits Rectangle {
     in property <bool> dictating;
     in property <string> dictated;
     in property <int> dictated-seq;
+    /// photo jointe à la prochaine demande (plan dessiné) : son nom, vide sinon
+    in property <string> photo;
     changed dictated-seq => {
         ask-input.text = ask-input.text == "" ? root.dictated : ask-input.text + " " + root.dictated;
     }
@@ -137,6 +139,28 @@ export component AssistantPanel inherits Rectangle {
         }
         if root.status != "": Text { text: root.status; color: Theme.accent; font-size: Theme.tiny; wrap: word-wrap; }
         // demande
+        // photo d'un plan de feu dessiné (simulateur) : jointe à la prochaine demande
+        HorizontalLayout {
+            spacing: 4px;
+            ToolButton {
+                text: @tr("Plan dessiné…");
+                height: 24px;
+                width: self.preferred-width;
+                enabled: !root.busy;
+                tip: @tr("Photo d'un plan de feu dessiné à la main (HEIC, JPEG, PNG…) : l'assistant le reconstruit dans le plan ouvert du simulateur ; la photo devient l'image de fond du plan");
+                clicked => { root.ai("photo", ""); }
+            }
+            if root.photo != "": Text {
+                text: "📎 " + root.photo;
+                color: Theme.accent;
+                font-size: Theme.small;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if root.photo != "": ToolButton { text: "×"; height: 24px; tip: @tr("Retirer la photo"); clicked => { root.ai("unphoto", ""); } }
+            if root.photo == "": Rectangle { horizontal-stretch: 1; }
+        }
         HorizontalLayout {
             spacing: 4px;
             Rectangle {

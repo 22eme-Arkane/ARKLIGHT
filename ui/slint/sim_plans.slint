@@ -1,0 +1,536 @@
+// Séquences et plans du simulateur (lot S8, repris de `plans.slint` d'ARKLIGHT) : chaque plan a son
+// propre plan de feu (projecteurs, grip, décor, plan 2D). Sélecteur dans la barre du simulateur et
+// fenêtre « Séquences et plans… » : ouvrir, renommer, dupliquer, déplacer, supprimer ; nouveau plan,
+// nouvelle séquence. Supprimer s'annule par Ctrl+Z.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, ToolButton } from "theme.slint";
+
+export struct SimPlanCard {
+    id: string,
+    name: string,
+    sub: string,
+    thumb: image,
+    has-thumb: bool,
+    current: bool,
+}
+
+export struct SimSeqRow {
+    id: string,
+    name: string,
+    index: int,
+    plans: [SimPlanCard],
+}
+
+export global SimPlans {
+    /// plan ouvert (« Séquence 1 › Plan 2 »), tous les plans pour le menu, rang du plan ouvert
+    in property <string> label;
+    in property <[string]> list;
+    in property <int> index;
+    /// fenêtre « Séquences et plans… » ouverte, et son contenu
+    in-out property <bool> open;
+    in property <[SimSeqRow]> seqs;
+    /// (quoi, id, argument) : « open », « prev », « next », « new-plan », « new-seq », « rename »,
+    /// « seq-rename », « duplicate », « move », « seq-move », « delete », « seq-delete », « show »,
+    /// « pick » (rang dans `list`)
+    callback act(string, string, string);
+}
+
+// Bouton « trois points » (options d'une séquence ou d'un plan).
+component MoreButton inherits Rectangle {
+    callback clicked();
+    width: 24px;
+    height: 22px;
+    border-radius: 4px;
+    background: touch.has-hover ? Theme.panel-3 : transparent;
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Text {
+        text: "•••";
+        color: touch.has-hover ? Theme.text : Theme.muted;
+        font-size: 8px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+/// Bouton de la barre du simulateur : le plan ouvert, et un menu pour en changer ou en créer.
+export component SimPlanButton inherits ToolButton {
+    text: SimPlans.label + " …";
+    tip: @tr("Séquences et plans : chaque plan a son propre plan de feu (projecteurs, grip, décor)");
+    clicked => {
+        menu.show({ x: 0, y: self.height });
+    }
+    menu := ContextMenuArea {
+        Menu {
+            for p[i] in SimPlans.list: MenuItem {
+                title: (i == SimPlans.index ? "• " : "   ") + p;
+                activated => {
+                    SimPlans.act("pick", "", i);
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Plan précédent");
+                enabled: SimPlans.index > 0;
+                activated => {
+                    SimPlans.act("prev", "", "");
+                }
+            }
+            MenuItem {
+                title: @tr("Plan suivant");
+                enabled: SimPlans.index < SimPlans.list.length - 1;
+                activated => {
+                    SimPlans.act("next", "", "");
+                }
+            }
+            MenuSeparator { }
+            Menu {
+                title: @tr("Nouveau plan");
+                MenuItem {
+                    title: @tr("Copie du plan actuel");
+                    activated => {
+                        SimPlans.act("new-plan", "", "copy");
+                    }
+                }
+                MenuItem {
+                    title: @tr("Même décor, sans lumière");
+                    activated => {
+                        SimPlans.act("new-plan", "", "decor");
+                    }
+                }
+                MenuItem {
+                    title: @tr("Plan vide");
+                    activated => {
+                        SimPlans.act("new-plan", "", "empty");
+                    }
+                }
+            }
+            Menu {
+                title: @tr("Nouvelle séquence");
+                MenuItem {
+                    title: @tr("Copie du plan actuel");
+                    activated => {
+                        SimPlans.act("new-seq", "", "copy");
+                    }
+                }
+                MenuItem {
+                    title: @tr("Même décor, sans lumière");
+                    activated => {
+                        SimPlans.act("new-seq", "", "decor");
+                    }
+                }
+                MenuItem {
+                    title: @tr("Plan vide");
+                    activated => {
+                        SimPlans.act("new-seq", "", "empty");
+                    }
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Séquences et plans…");
+                activated => {
+                    SimPlans.act("show", "", "");
+                }
+            }
+        }
+    }
+}
+
+/// Fenêtre « Séquences et plans… » : séquences et plans en vignettes.
+export component SimPlansDialog inherits Rectangle {
+    background: #000000b0;
+    TouchArea {
+        clicked => {
+            SimPlans.open = false;
+        }
+    }
+    // vignettes 16/9
+    property <length> card-w: 176px;
+    property <length> card-h: 99px + 46px;
+    property <length> gap: 12px;
+
+    panel := Rectangle {
+        width: min(parent.width - 48px, 980px);
+        height: min(parent.height - 80px, body.preferred-height + 70px);
+        border-radius: 10px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line-bright;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000080;
+        TouchArea { }
+        VerticalLayout {
+            // en-tête : titre, nouvelle séquence, fermer
+            HorizontalLayout {
+                height: 52px;
+                padding-left: 18px;
+                padding-right: 12px;
+                spacing: 8px;
+                Text {
+                    text: @tr("Séquences et plans");
+                    color: Theme.text;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolButton {
+                        text: @tr("+ Nouvelle séquence…");
+                        width: self.preferred-width;
+                        clicked => {
+                            seq-new-menu.show({ x: 0, y: self.height + 2px });
+                        }
+                        seq-new-menu := ContextMenuArea {
+                            Menu {
+                                MenuItem {
+                                    title: @tr("Copie du plan actuel");
+                                    activated => {
+                                        SimPlans.act("new-seq", "", "copy");
+                                    }
+                                }
+                                MenuItem {
+                                    title: @tr("Même décor, sans lumière");
+                                    activated => {
+                                        SimPlans.act("new-seq", "", "decor");
+                                    }
+                                }
+                                MenuItem {
+                                    title: @tr("Plan vide");
+                                    activated => {
+                                        SimPlans.act("new-seq", "", "empty");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 6px;
+                        background: close-touch.has-hover ? Theme.panel-2 : transparent;
+                        close-touch := TouchArea {
+                            clicked => {
+                                SimPlans.open = false;
+                            }
+                        }
+                        Text {
+                            text: "×";
+                            color: Theme.muted;
+                            font-size: 20px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                body := VerticalLayout {
+                    padding: 18px;
+                    spacing: 18px;
+                    for s in SimPlans.seqs: VerticalLayout {
+                        spacing: 8px;
+                        // séquence : nom (double-clic : renommer), nombre de plans, options
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle {
+                                width: seq-name.preferred-width;
+                                seq-name := Text {
+                                    text: s.name;
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                                TouchArea {
+                                    double-clicked => {
+                                        SimPlans.act("seq-rename", s.id, "");
+                                    }
+                                }
+                            }
+                            Text {
+                                text: s.plans.length == 1 ? @tr("1 plan") : @tr("{} plans", s.plans.length);
+                                color: Theme.muted;
+                                font-size: Theme.small;
+                                vertical-alignment: center;
+                            }
+                            MoreButton {
+                                clicked => {
+                                    seq-menu.show({ x: 0, y: self.height + 2px });
+                                }
+                                seq-menu := ContextMenuArea {
+                                    Menu {
+                                        MenuItem {
+                                            title: @tr("Renommer…");
+                                            activated => {
+                                                SimPlans.act("seq-rename", s.id, "");
+                                            }
+                                        }
+                                        Menu {
+                                            title: @tr("Nouveau plan");
+                                            MenuItem {
+                                                title: @tr("Copie du plan actuel");
+                                                activated => {
+                                                    SimPlans.act("new-plan", s.id, "copy");
+                                                }
+                                            }
+                                            MenuItem {
+                                                title: @tr("Même décor, sans lumière");
+                                                activated => {
+                                                    SimPlans.act("new-plan", s.id, "decor");
+                                                }
+                                            }
+                                            MenuItem {
+                                                title: @tr("Plan vide");
+                                                activated => {
+                                                    SimPlans.act("new-plan", s.id, "empty");
+                                                }
+                                            }
+                                        }
+                                        MenuSeparator { }
+                                        MenuItem {
+                                            title: @tr("Monter");
+                                            enabled: s.index > 0;
+                                            activated => {
+                                                SimPlans.act("seq-move", s.id, s.index - 1);
+                                            }
+                                        }
+                                        MenuItem {
+                                            title: @tr("Descendre");
+                                            enabled: s.index < SimPlans.seqs.length - 1;
+                                            activated => {
+                                                SimPlans.act("seq-move", s.id, s.index + 1);
+                                            }
+                                        }
+                                        MenuSeparator { }
+                                        MenuItem {
+                                            title: @tr("Supprimer la séquence");
+                                            enabled: SimPlans.seqs.length > 1;
+                                            activated => {
+                                                SimPlans.act("seq-delete", s.id, "");
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+                        }
+                        // plans en vignettes, à la ligne quand la place manque ; « + » à la fin
+                        cards := Rectangle {
+                            property <int> per-row: max(1, floor((self.width + root.gap) / (root.card-w + root.gap)));
+                            height: ceil((s.plans.length + 1) / self.per-row) * (root.card-h + root.gap) - root.gap;
+                            for p[i] in s.plans: Rectangle {
+                                x: mod(i, cards.per-row) * (root.card-w + root.gap);
+                                y: floor(i / cards.per-row) * (root.card-h + root.gap);
+                                width: root.card-w;
+                                height: root.card-h;
+                                border-radius: 8px;
+                                background: card-touch.has-hover ? Theme.panel-3 : Theme.panel-2;
+                                border-width: p.current ? 2px : 1px;
+                                border-color: p.current ? Theme.accent : card-touch.has-hover ? Theme.line-bright : Theme.line;
+                                card-touch := TouchArea {
+                                    clicked => {
+                                        SimPlans.act("open", p.id, "");
+                                    }
+                                    pointer-event(e) => {
+                                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                                            card-menu.show({ x: self.mouse-x, y: self.mouse-y });
+                                        }
+                                    }
+                                }
+                                // vignette
+                                Rectangle {
+                                    x: 4px;
+                                    y: 4px;
+                                    width: parent.width - 8px;
+                                    height: 99px - 8px;
+                                    border-radius: 5px;
+                                    background: Theme.bg;
+                                    clip: true;
+                                    if p.has-thumb: Image {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        source: p.thumb;
+                                        image-fit: cover;
+                                    }
+                                    if !p.has-thumb: Text {
+                                        text: "🎬";
+                                        color: Theme.dim;
+                                        font-size: 22px;
+                                    }
+                                }
+                                // nom (double-clic : renommer), options
+                                HorizontalLayout {
+                                    x: 10px;
+                                    y: 99px;
+                                    width: parent.width - 14px;
+                                    height: 24px;
+                                    spacing: 4px;
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        Text {
+                                            width: parent.width;
+                                            text: p.name;
+                                            color: Theme.text;
+                                            font-weight: 600;
+                                            overflow: elide;
+                                            vertical-alignment: center;
+                                        }
+                                        // double-clic sur le nom : renommer (un clic simple n'ouvre pas le
+                                        // plan, sinon la vignette reconstruite perdrait le second clic)
+                                        TouchArea {
+                                            double-clicked => {
+                                                SimPlans.act("rename", p.id, "");
+                                            }
+                                        }
+                                    }
+                                    MoreButton {
+                                        clicked => {
+                                            card-menu.show({ x: root.card-w - 30px, y: 99px + 24px });
+                                        }
+                                    }
+                                }
+                                Text {
+                                    x: 10px;
+                                    y: 99px + 22px;
+                                    text: p.sub;
+                                    color: Theme.muted;
+                                    font-size: Theme.small;
+                                }
+                                card-menu := ContextMenuArea {
+                                    Menu {
+                                        MenuItem {
+                                            title: @tr("Ouvrir ce plan");
+                                            enabled: !p.current;
+                                            activated => {
+                                                SimPlans.act("open", p.id, "");
+                                            }
+                                        }
+                                        MenuItem {
+                                            title: @tr("Renommer…");
+                                            activated => {
+                                                SimPlans.act("rename", p.id, "");
+                                            }
+                                        }
+                                        MenuItem {
+                                            title: @tr("Dupliquer");
+                                            activated => {
+                                                SimPlans.act("duplicate", p.id, "");
+                                            }
+                                        }
+                                        MenuSeparator { }
+                                        MenuItem {
+                                            title: @tr("Déplacer vers la gauche");
+                                            enabled: i > 0;
+                                            activated => {
+                                                SimPlans.act("move", p.id, s.id + ":" + (i - 1));
+                                            }
+                                        }
+                                        MenuItem {
+                                            title: @tr("Déplacer vers la droite");
+                                            enabled: i < s.plans.length - 1;
+                                            activated => {
+                                                SimPlans.act("move", p.id, s.id + ":" + (i + 1));
+                                            }
+                                        }
+                                        Menu {
+                                            title: @tr("Déplacer dans la séquence");
+                                            enabled: SimPlans.seqs.length > 1;
+                                            for o in SimPlans.seqs: MenuItem {
+                                                title: o.name;
+                                                enabled: o.id != s.id;
+                                                activated => {
+                                                    SimPlans.act("move", p.id, o.id + ":end");
+                                                }
+                                            }
+                                        }
+                                        MenuSeparator { }
+                                        MenuItem {
+                                            title: @tr("Supprimer le plan");
+                                            activated => {
+                                                SimPlans.act("delete", p.id, "");
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // nouveau plan dans cette séquence
+                            Rectangle {
+                                x: mod(s.plans.length, cards.per-row) * (root.card-w + root.gap);
+                                y: floor(s.plans.length / cards.per-row) * (root.card-h + root.gap);
+                                width: root.card-w;
+                                height: root.card-h;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: add-touch.has-hover ? Theme.accent : Theme.line-bright;
+                                background: add-touch.has-hover ? Theme.panel-2 : transparent;
+                                add-touch := TouchArea {
+                                    clicked => {
+                                        add-menu.show({ x: self.mouse-x, y: self.mouse-y });
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 6px;
+                                    Text {
+                                        text: "+";
+                                        color: add-touch.has-hover ? Theme.accent : Theme.muted;
+                                        font-size: 26px;
+                                        horizontal-alignment: center;
+                                    }
+                                    Text {
+                                        text: @tr("Nouveau plan");
+                                        color: add-touch.has-hover ? Theme.accent : Theme.muted;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                                add-menu := ContextMenuArea {
+                                    Menu {
+                                        MenuItem {
+                                            title: @tr("Copie du plan actuel");
+                                            activated => {
+                                                SimPlans.act("new-plan", s.id, "copy");
+                                            }
+                                        }
+                                        MenuItem {
+                                            title: @tr("Même décor, sans lumière");
+                                            activated => {
+                                                SimPlans.act("new-plan", s.id, "decor");
+                                            }
+                                        }
+                                        MenuItem {
+                                            title: @tr("Plan vide");
+                                            activated => {
+                                                SimPlans.act("new-plan", s.id, "empty");
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: @tr("Clic sur une vignette : ouvrir le plan · double-clic sur un nom : le renommer · clic droit : options · Ctrl+Z annule");
+                        color: Theme.muted;
+                        font-size: Theme.small;
+                    }
+                }
+            }
+        }
+    }
+}

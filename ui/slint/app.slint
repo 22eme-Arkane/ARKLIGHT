@@ -28,7 +28,8 @@ export { SimLeft, SimLibRow, SimSceneRow }
 import { SimView, SimLabel } from "sim_left.slint";
 import { SimPlan } from "sim_plan.slint";
 import { SimConsole, ConsoleFader } from "sim_console.slint";
-export { SimView, SimLabel, SimPlan, SimConsole, ConsoleFader }
+import { SimPlans, SimPlanCard, SimSeqRow } from "sim_plans.slint";
+export { SimView, SimLabel, SimPlan, SimConsole, ConsoleFader, SimPlans, SimPlanCard, SimSeqRow }
 import { SimInsp, SimField } from "sim_inspector.slint";
 export { SimInsp, SimField }
 import { OutputsSections, Card } from "outputs.slint";
@@ -350,6 +351,7 @@ export component AppWindow inherits Window {
     in property <[AiLine]> ai-lines;
     in property <bool> ai-busy;
     in property <string> ai-status;
+    in property <string> ai-photo;
     in property <[string]> ai-providers;
     in property <int> ai-provider;
     in property <string> ai-model;
@@ -457,6 +459,11 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Nouveau projet…"); activated => { root.command("file.new"); } }
             MenuItem { title: @tr("Ouvrir un projet…"); activated => { root.command("file.open"); } }
             MenuItem { title: @tr("Projets récents"); activated => { root.command("page.projects"); } }
+            Menu {
+                title: @tr("Ouvrir un exemple");
+                MenuItem { title: @tr("Tournage de nuit (simulateur)"); activated => { root.command("file.example.night"); } }
+                MenuItem { title: @tr("Clip (simulateur, 3 plans)"); activated => { root.command("file.example.clip"); } }
+            }
             MenuItem { title: @tr("Nouveautés de la version…"); activated => { root.command("help.news"); } }
             MenuSeparator {}
             MenuItem { title: @tr("Enregistrer"); activated => { root.command("file.save"); } }
@@ -954,7 +961,7 @@ export component AppWindow inherits Window {
                     alignment: center;
                     PanelButton { icon: "bpm"; text: @tr("Console"); active: root.console-open; tip: @tr("Console : un fader par piste (opacité, intensité) et les réglages de l'élément choisi ; clic droit sur un fader pour l'apprendre en MIDI (Ctrl+6)"); clicked => { root.command("view.console"); } }
                 }
-                if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
+                if root.current-page == "timeline" || root.current-page == "live" || root.current-page == "simulator": VerticalLayout {
                     alignment: center;
                     PanelButton { icon: "cube"; text: @tr("Assistant"); active: root.assistant-open; tip: @tr("Assistant IA : programme le show en langage naturel (cues, couleurs, scènes, patch, tempo, marqueurs) ; chaque action s'annule (Ctrl+7)"); clicked => { root.command("view.assistant"); } }
                 }
@@ -1426,8 +1433,8 @@ export component AppWindow inherits Window {
             macro(w, id, a) => { root.console-macro(w, id, a); }
             close => { root.command("view.console"); }
         }
-        // assistant IA (pages Timeline et Live)
-        if root.assistant-open && (root.current-page == "timeline" || root.current-page == "live"): AssistantPanel {
+        // assistant IA (pages Timeline, Live et Simulateur)
+        if root.assistant-open && (root.current-page == "timeline" || root.current-page == "live" || root.current-page == "simulator"): AssistantPanel {
             lines: root.ai-lines;
             busy: root.ai-busy;
             status: root.ai-status;
@@ -1440,6 +1447,7 @@ export component AppWindow inherits Window {
             dictating: root.ai-dictating;
             dictated: root.ai-dictated;
             dictated-seq: root.ai-dictated-seq;
+            photo: root.ai-photo;
             ai(w, a) => { root.ai(w, a); }
             close => { root.command("view.assistant"); }
         }
@@ -1621,7 +1629,8 @@ export component AppWindow inherits Window {
         height: root.height;
         title: root.prompt-title;
         value <=> root.prompt-value;
-        accepted(v) => { root.prompt-open = false; root.prompt-done(root.prompt-kind, root.prompt-arg, v); }
-        cancelled => { root.prompt-open = false; }
+        // le champ disparaît avec le focus : la saisie est finie, les raccourcis reprennent
+        accepted(v) => { root.prompt-open = false; Keys.typing = false; root.prompt-done(root.prompt-kind, root.prompt-arg, v); }
+        cancelled => { root.prompt-open = false; Keys.typing = false; }
     }
 }

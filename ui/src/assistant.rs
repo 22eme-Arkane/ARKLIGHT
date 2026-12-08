@@ -28,6 +28,17 @@ const MAX_ROUNDS: usize = 16;
 const MAX_MESSAGES: usize = 60;
 /// Longueur d'un résultat d'outil relu par le modèle.
 const MAX_RESULT: usize = 6000;
+/// Photo envoyée au modèle, et image de fond du plan (plus grand côté, pixels), comme ARKLIGHT.
+const PHOTO_MAX: u32 = 1600;
+const UNDERLAY_MAX: u32 = 4096;
+
+/// Photo d'un plan de feu dessiné, jointe à la prochaine demande.
+struct Photo {
+    name: String,
+    data_url: String,
+    aspect: f64,
+    full: crate::picture::Picture,
+}
 
 struct Ai {
     settings: AiSettings,
@@ -48,6 +59,11 @@ struct Ai {
     /// texte dicté à écrire dans la demande, et son numéro
     dictated: String,
     dictated_seq: i32,
+    /// photo jointe (plan dessiné), proportions de celle de la demande en cours (outils de la scène)
+    photo: Option<Photo>,
+    image_aspect: Option<f64>,
+    /// image de fond posée avec la photo : à caler sur le dessin reconstruit (place_from_drawing)
+    underlay: Option<String>,
 }
 
 thread_local! {
@@ -100,6 +116,9 @@ fn with_ai<R>(f: impl FnOnce(&mut Ai) -> R) -> R {
                 dictation: None,
                 dictated: String::new(),
                 dictated_seq: 0,
+                photo: None,
+                image_aspect: None,
+                underlay: None,
             }
         });
         f(ai)
@@ -131,6 +150,7 @@ pub fn show(app: &AppWindow) {
         app.set_ai_dictating(ai.dictating);
         app.set_ai_dictated(ai.dictated.as_str().into());
         app.set_ai_dictated_seq(ai.dictated_seq);
+        app.set_ai_photo(ai.photo.as_ref().map(|p| p.name.as_str()).unwrap_or("").into());
     });
 }
 
@@ -190,8 +210,79 @@ fn tool_line(name: &str, result: &Value) -> (bool, String) {
     }
 }
 
+/// Proportions (largeur / hauteur) de la photo de la demande en cours, pour `place_from_drawing`.
+pub fn image_aspect() -> Option<f64> {
+    with_ai(|ai| ai.image_aspect)
+}
+
+/// Le dessin a été reconstruit : l'image de fond posée avec la photo est calée dessus (même largeur
+/// réelle, même origine : le premier personnage dessiné, sinon le centre de l'image).
+pub fn align_underlay(app: &AppWindow, link: &EngineLink, args: &Value) {
+    let Some(path) = with_ai(|ai| ai.underlay.take()) else { return };
+    let aspect = image_aspect().filter(|a| a.is_finite() && *a > 0.0).unwrap_or(4.0 / 3.0);
+    let w = args.get("width_m").and_then(Value::as_f64).unwrap_or(10.0).clamp(2.0, 80.0);
+    let person = args.get("items").and_then(Value::as_array).and_then(|l| l.iter().find(|it| it.get("kind").and_then(Value::as_str) == Some("person")));
+    let at = |k: &str| person.and_then(|p| p.get(k)).and_then(Value::as_f64).unwrap_or(0.5).clamp(-0.25, 1.25);
+    let (ox, oy) = (at("x"), at("y"));
+    crate::show_view::edit_pub(app, link, |show| {
+        if let Some(u) = show.underlay.as_mut().filter(|u| u.path == path) {
+            u.width = w;
+            u.x = (0.5 - ox) * w;
+            u.z = (0.5 - oy) * w / aspect;
+            u.rotation = 0.0;
+        }
+    });
+}
+
+/// Pose la photo en image de fond du plan (fichier à côté du show, « Plans dessinés »).
+fn photo_underlay(app: &AppWindow, link: &EngineLink, photo: &Photo) -> Result<String, String> {
+    let dir = crate::show_view::current_path().and_then(|p| p.parent().map(|d| d.join("Plans dessinés"))).unwrap_or_else(|| std::env::temp_dir().join("ArkLight").join("Plans dessinés"));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stem = std::path::Path::new(&photo.name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "plan".into());
+    let mut file = dir.join(format!("{stem}.{}", photo.full.ext()));
+    let mut n = 2;
+    while file.exists() {
+        file = dir.join(format!("{stem} {n}.{}", photo.full.ext()));
+        n += 1;
+    }
+    std::fs::write(&file, &photo.full.bytes).map_err(|e| e.to_string())?;
+    let path = file.to_string_lossy().into_owned();
+    let p = path.clone();
+    crate::show_view::edit_pub(app, link, move |show| {
+        show.underlay = Some(arklight_live_protocol::show::Underlay { path: p, x: 0.0, z: 0.0, width: 10.0, rotation: 0.0, opacity: 0.6, floor3d: false });
+    });
+    Ok(path)
+}
+
 /// Envoie une demande (fil de travail : réseau).
-fn ask(text: String) {
+fn ask(app: &AppWindow, text: String) {
+    let photo = with_ai(|ai| ai.photo.take());
+    let mut text = text;
+    let mut images = Vec::new();
+    if let Some(photo) = &photo {
+        if text.trim().is_empty() {
+            text = crate::lang::tr(
+                "Voici la photo d’un plan de feu dessiné à la main : reconstruis-le dans le plan ouvert du simulateur (projecteurs, grip, décor, personnages, caméra).",
+                "Here is a photo of a hand-drawn lighting plot: rebuild it in the open shot of the simulator (fixtures, grip, set, people, camera).",
+            )
+            .to_owned();
+        }
+        images.push(photo.data_url.clone());
+        let link = UI.with(|u| u.borrow().as_ref().map(|(_, l)| l.clone()));
+        let underlay = link.and_then(|l| match photo_underlay(app, &l, photo) {
+            Ok(p) => Some(p),
+            Err(e) => {
+                with_ai(|ai| ai.log.push(("error".into(), format!("image de fond : {e}"))));
+                None
+            }
+        });
+        with_ai(|ai| {
+            ai.log.push(("note".into(), format!("{} {}", crate::lang::tr("Photo jointe :", "Photo attached:"), photo.name)));
+            ai.image_aspect = Some(photo.aspect);
+            ai.underlay = underlay;
+        });
+    }
+    let has_photo = photo.is_some();
     let (settings, keys, aiodos, messages, stop) = with_ai(|ai| {
         ai.busy = true;
         ai.status = "Réflexion…".into();
@@ -220,7 +311,7 @@ fn ask(text: String) {
         let backend = Backend::new(settings, keys, Some(aiodos));
         {
             let mut m = messages.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            m.push(Message::User { content: text.chars().take(8000).collect(), images: Vec::new() });
+            m.push(Message::User { content: text.chars().take(8000).collect(), images });
             // garder les derniers échanges, coupés au début d'une demande
             if m.len() > MAX_MESSAGES {
                 let mut i = m.len() - MAX_MESSAGES;
@@ -230,7 +321,13 @@ fn ask(text: String) {
                 m.drain(..i);
             }
         }
-        let outcome = converse(&backend, &messages, &stop);
+        let outcome = converse(&backend, &messages, &stop, has_photo);
+        let _ = slint::invoke_from_event_loop(|| {
+            with_ai(|ai| {
+                ai.image_aspect = None;
+                ai.underlay = None;
+            })
+        });
         match outcome {
             Ok(reply) => {
                 post("assistant", reply);
@@ -252,7 +349,7 @@ fn ask(text: String) {
 }
 
 /// La boucle : le modèle répond ou appelle des outils, jusqu'à sa réponse finale.
-fn converse(backend: &Backend, messages: &Arc<Mutex<Vec<Message>>>, stop: &Cancel) -> Result<String, String> {
+fn converse(backend: &Backend, messages: &Arc<Mutex<Vec<Message>>>, stop: &Cancel, photo: bool) -> Result<String, String> {
     let mut think = Some(false);
     let mut round = 0;
     while round < MAX_ROUNDS {
@@ -260,7 +357,13 @@ fn converse(backend: &Backend, messages: &Arc<Mutex<Vec<Message>>>, stop: &Cance
             return Err("Arrêté.".into());
         }
         let lang = if crate::settings::Settings::load().language.as_deref() == Some("en") { "en".to_string() } else { "fr".to_string() };
-        let system = on_ui(move |_, _| crate::show_view::current().map(|s| crate::ai_tools::system_prompt(&s, &lang)).unwrap_or_default()).unwrap_or_default();
+        // scène du simulateur détaillée (consignes et catalogue d'ARKLIGHT) sur la page Simulateur
+        // ou avec une photo de plan dessiné
+        let system = on_ui(move |app, _| {
+            let stage = photo || app.get_current_page() == "simulator";
+            crate::show_view::current().map(|s| crate::ai_tools::system_prompt(&s, &lang, stage)).unwrap_or_default()
+        })
+        .unwrap_or_default();
         let snapshot = messages.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         let res = {
             let mut on_loading = || set_status("Chargement du modèle…".into(), None);
@@ -358,11 +461,42 @@ pub fn action(app: &AppWindow, what: &str, arg: &str) {
     match what {
         "send" => {
             let text = arg.trim().to_string();
-            if text.is_empty() || with_ai(|ai| ai.busy) {
+            if (text.is_empty() && with_ai(|ai| ai.photo.is_none())) || with_ai(|ai| ai.busy) {
                 return;
             }
-            ask(text);
+            ask(app, text);
         }
+        "photo" => {
+            let Some(path) = crate::picture::pick() else { return };
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            with_ai(|ai| ai.status = crate::lang::tr("Lecture de la photo…", "Reading the photo…").into());
+            // une grande photo HEIC prend quelques secondes : sur un fil de travail
+            std::thread::spawn(move || {
+                let r = crate::picture::load(&path, UNDERLAY_MAX).and_then(|full| Ok((crate::picture::shrink(&full, PHOTO_MAX)?, full)));
+                let _ = slint::invoke_from_event_loop(move || {
+                    with_ai(|ai| {
+                        ai.status.clear();
+                        match r {
+                            Ok((small, full)) => {
+                                let aspect = small.width as f64 / small.height.max(1) as f64;
+                                ai.photo = Some(Photo { name, data_url: arklight_plot::data_url(small.mime, &small.bytes), aspect, full });
+                                ai.status = crate::lang::tr("Photo prête : « Envoyer » pour que l’assistant la lise", "Photo ready: “Send” to have the assistant read it").into();
+                            }
+                            Err(e) => ai.log.push(("error".into(), format!("{name} : {e}"))),
+                        }
+                    });
+                    UI.with(|u| {
+                        if let Some(a) = u.borrow().as_ref().and_then(|(w, _)| w.upgrade()) {
+                            show(&a);
+                        }
+                    });
+                });
+            });
+        }
+        "unphoto" => with_ai(|ai| {
+            ai.photo = None;
+            ai.status.clear();
+        }),
         "stop" => with_ai(|ai| ai.stop.cancel()),
         "dictate" => {
             let start = with_ai(|ai| {

@@ -2995,3 +2995,87 @@ msgstr "Readdress everything in sequence"
 
 msgid "Console canal par canal des projecteurs choisis (comme celle d'ARKLIGHT), par-dessus le show"
 msgstr "Channel-by-channel console for the selected fixtures (like ARKLIGHT's), over the show"
+
+msgid "Ouvrir un exemple"
+msgstr "Open a sample"
+
+msgid "Tournage de nuit (simulateur)"
+msgstr "Night shoot (simulator)"
+
+msgid "Clip (simulateur, 3 plans)"
+msgstr "Music video (simulator, 3 shots)"
+
+msgid "Plan dessiné…"
+msgstr "Drawn plot…"
+
+msgid "Photo d'un plan de feu dessiné à la main (HEIC, JPEG, PNG…) : l'assistant le reconstruit dans le plan ouvert du simulateur ; la photo devient l'image de fond du plan"
+msgstr "Photo of a hand-drawn lighting plot (HEIC, JPEG, PNG…): the assistant rebuilds it in the simulator's open shot; the photo becomes the plot's background image"
+
+msgid "Retirer la photo"
+msgstr "Remove the photo"
+
+msgid "Séquences et plans : chaque plan a son propre plan de feu (projecteurs, grip, décor)"
+msgstr "Sequences and shots: each shot has its own lighting plot (fixtures, grip, set)"
+
+msgid "Plan précédent"
+msgstr "Previous shot"
+
+msgid "Plan suivant"
+msgstr "Next shot"
+
+msgid "Nouveau plan"
+msgstr "New shot"
+
+msgid "Copie du plan actuel"
+msgstr "Copy of the current shot"
+
+msgid "Même décor, sans lumière"
+msgstr "Same set, no lights"
+
+msgid "Plan vide"
+msgstr "Empty shot"
+
+msgid "Nouvelle séquence"
+msgstr "New sequence"
+
+msgid "Séquences et plans…"
+msgstr "Sequences and shots…"
+
+msgid "Séquences et plans"
+msgstr "Sequences and shots"
+
+msgid "+ Nouvelle séquence…"
+msgstr "+ New sequence…"
+
+msgid "1 plan"
+msgstr "1 shot"
+
+msgid "{} plans"
+msgstr "{} shots"
+
+msgid "Monter"
+msgstr "Move up"
+
+msgid "Descendre"
+msgstr "Move down"
+
+msgid "Supprimer la séquence"
+msgstr "Delete the sequence"
+
+msgid "Ouvrir ce plan"
+msgstr "Open this shot"
+
+msgid "Déplacer vers la gauche"
+msgstr "Move left"
+
+msgid "Déplacer vers la droite"
+msgstr "Move right"
+
+msgid "Déplacer dans la séquence"
+msgstr "Move to sequence"
+
+msgid "Supprimer le plan"
+msgstr "Delete the shot"
+
+msgid "Clic sur une vignette : ouvrir le plan · double-clic sur un nom : le renommer · clic droit : options · Ctrl+Z annule"
+msgstr "Click a thumbnail: open the shot · double-click a name: rename it · right-click: options · Ctrl+Z undoes"

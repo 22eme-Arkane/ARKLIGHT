@@ -338,6 +338,10 @@ poussée sur GitHub et le site. Plan et lots S1 à S9 : `docs/SIMULATEUR_PLAN.md
 - ✅ S7 : console canal par canal (`ui/src/sim_console.rs`, actions moteur `set_console` / `release_console`,
   par-dessus le programmeur), entrée sACN (`Show::network.sacn_in`, `network::sacn_in`), copier / couper /
   coller de la scène, « Adresses… » (`sim_panels::readdress`). RDM pas porté (voir le plan).
+- ✅ S8 : séquences et plans (`ui/src/sim_plans.rs`, `arklight_core::plans`) : le plan ouvert est dans le patch,
+  les autres attendent dans `Show::stage` ; exemples d'ARKLIGHT en shows (`shows/exemple-*.json`, régénérés par
+  `cargo test -p arklight-live-ui make_examples -- --ignored`), Fichier › Ouvrir un exemple ; outils de scène
+  d'`arklight-ai` dans l'assistant (`ai_tools::run_stage_tool`), « Plan dessiné… » (`ui/src/picture.rs`, HEIC).
 
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 

@@ -495,6 +495,7 @@ fn show_library(app: &AppWindow) {
 /// Liste Scène (show courant, sélection et couleurs du simulateur).
 pub fn refresh(app: &AppWindow) {
     crate::sim_console::refresh(app);
+    crate::sim_plans::refresh(app);
     let Some(show) = crate::show_view::current() else { return };
     let selection = crate::simulator::selection();
     let colors = crate::simulator::colors();

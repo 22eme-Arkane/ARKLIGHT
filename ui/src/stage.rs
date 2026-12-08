@@ -131,6 +131,12 @@ fn fixture_from_patch(show: &Show, f: &FixturePatch, index: usize, count: usize)
 pub fn project_of(show: &Show) -> Project {
     let mut p: Project = show.stage.clone().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_else(|| initial(show));
     p.name = show.name.clone();
+    // séquences et plans (S8) : une scène d'avant les plans est « Séquence 1 › Plan 1 », avec des
+    // identifiants fixes pour qu'ils restent les mêmes d'une lecture à l'autre
+    if !p.extra.get("sequences").and_then(Value::as_array).is_some_and(|s| !s.is_empty()) {
+        p.extra.insert("sequences".into(), json!([{ "id": "s1", "name": "Séquence 1", "plans": [{ "id": "p1", "name": "Plan 1", "scene": null }] }]));
+        p.extra.insert("current".into(), json!({ "seq": "s1", "plan": "p1" }));
+    }
     let lib = arklight_core::library();
     let count = show.fixtures.len();
     let mut kept = Vec::new();
@@ -175,7 +181,34 @@ fn stored(project: &Project) -> Option<Value> {
     if let Some(m) = v.as_object_mut() {
         m.remove("name");
     }
+    // les autres plans non plus ne gardent pas l'image de fond (elle appartient au show)
+    if let Some(seqs) = v.get_mut("sequences").and_then(Value::as_array_mut) {
+        for s in seqs {
+            let Some(plans) = s.get_mut("plans").and_then(Value::as_array_mut) else { continue };
+            for p in plans {
+                if let Some(plot) = p.get_mut("scene").and_then(|s| s.get_mut("plot")).and_then(Value::as_object_mut) {
+                    plot.remove("underlay");
+                }
+            }
+        }
+    }
     Some(v)
+}
+
+/// Projecteurs rangés dans les autres plans du projet (absents du patch tant que leur plan n'est pas
+/// ouvert : ils gardent leurs groupes).
+fn in_other_plans(project: &Project) -> Vec<String> {
+    let mut ids = Vec::new();
+    for s in project.extra.get("sequences").and_then(Value::as_array).into_iter().flatten() {
+        for p in s.get("plans").and_then(Value::as_array).into_iter().flatten() {
+            for f in p.get("scene").and_then(|s| s.get("fixtures")).and_then(Value::as_array).into_iter().flatten() {
+                if let Some(id) = f.get("id").and_then(Value::as_str) {
+                    ids.push(id.to_owned());
+                }
+            }
+        }
+    }
+    ids
 }
 
 /// Range la scène dans le show et reporte ses projecteurs dans le patch : ajoutés, retirés,
@@ -186,8 +219,10 @@ pub fn apply_to_show(show: &mut Show, project: &Project) {
     let ids: Vec<&str> = project.fixtures.iter().map(|f| f.id.as_str()).collect();
     let gone: Vec<String> = show.fixtures.iter().filter(|f| lib.fixture(&f.fixture).is_some() && !ids.contains(&f.id.as_str())).map(|f| f.id.clone()).collect();
     show.fixtures.retain(|f| !gone.contains(&f.id));
+    // retirés pour de bon (pas seulement rangés dans un autre plan) : retirés des groupes
+    let elsewhere = in_other_plans(project);
     for g in &mut show.groups {
-        g.fixtures.retain(|id| !gone.contains(id));
+        g.fixtures.retain(|id| !gone.contains(id) || elsewhere.contains(id));
     }
     for x in &project.fixtures {
         let (position, depth) = unplace(x.position);
@@ -250,6 +285,19 @@ pub fn edit<R>(app: &AppWindow, link: &EngineLink, f: impl FnOnce(&mut Document)
     let out = f(&mut doc);
     let project = doc.project;
     show_view::edit_pub(app, link, |s| apply_to_show(s, &project));
+    Some(out)
+}
+
+/// Comme [`edit`], mais la scène n'est rangée dans le show que si `f` dit l'avoir changée (un outil
+/// qui ne fait que lire ne crée pas d'étape d'annulation).
+pub fn edit_if<R>(app: &AppWindow, link: &EngineLink, f: impl FnOnce(&mut Document) -> (R, bool)) -> Option<R> {
+    let show = show_view::current()?;
+    let mut doc = Document::new(project_of(&show), None);
+    let (out, changed) = f(&mut doc);
+    if changed {
+        let project = doc.project;
+        show_view::edit_pub(app, link, |s| apply_to_show(s, &project));
+    }
     Some(out)
 }
 

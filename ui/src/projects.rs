@@ -156,6 +156,44 @@ pub fn create(app: &AppWindow, ctx: &Ctx, name: &str) {
     }
 }
 
+/// Dossier des shows fournis (démos, exemples) : à côté du programme une fois installé, à la
+/// racine du dépôt pendant le développement.
+fn shows_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    [dir.join("shows"), dir.join("..").join("..").join("shows"), PathBuf::from("shows")].into_iter().find(|d| d.is_dir())
+}
+
+/// Ouvre un projet d'exemple (`shows/<file>`) comme un nouveau projet : copié dans le dossier des
+/// projets (l'original reste intact), ouvert sur la page Simulateur.
+pub fn open_example(app: &AppWindow, ctx: &Ctx, file: &str) {
+    if !crate::commands::confirm_discard(app, ctx) {
+        return;
+    }
+    let result = (|| -> Result<PathBuf, String> {
+        let source = shows_dir().map(|d| d.join(file)).filter(|p| p.is_file()).ok_or_else(|| format!("{file} introuvable"))?;
+        let text = std::fs::read_to_string(&source).map_err(|e| e.to_string())?;
+        let mut show: arklight_live_protocol::show::Show = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        if crate::lang::english() {
+            show.name = show.name.replace("Exemple — tournage de nuit", "Sample — night shoot").replace("Exemple — clip", "Sample — music video");
+        }
+        let folder = free_folder(&projects_dir(), &safe_name(&show.name));
+        let stem = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| show.name.clone());
+        show.name = stem.clone();
+        std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        let path = folder.join(format!("{stem}.json"));
+        std::fs::write(&path, serde_json::to_string_pretty(&show).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        Ok(path)
+    })();
+    match result.and_then(|path| show_view::open_path(app, &ctx.link, &path).map(|_| path)) {
+        Ok(path) => {
+            add_recent(ctx, &path);
+            app.set_current_page("simulator".into());
+        }
+        Err(e) => app.set_engine_error(format!("exemple : {e}").into()),
+    }
+}
+
 /// Actions du clic droit sur une vignette.
 pub fn card_action(app: &AppWindow, ctx: &Ctx, action: &str, path: &str, arg: &str) {
     let p = PathBuf::from(path);

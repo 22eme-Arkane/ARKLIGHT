@@ -10,6 +10,7 @@ import { SimLeft, SimLeftPanel, SimView } from "sim_left.slint";
 import { SimInspectorPanel, ThinSlider } from "sim_inspector.slint";
 import { SimPlan, PlanToolsRow, PlanItemBar, PlanMetaPanel, PlanCalibration } from "sim_plan.slint";
 import { SimConsole, SimConsolePanel } from "sim_console.slint";
+import { SimPlans, SimPlanButton, SimPlansDialog } from "sim_plans.slint";
 
 export component SimulatorPage inherits Rectangle {
     in property <image> view;
@@ -69,6 +70,8 @@ export component SimulatorPage inherits Rectangle {
             Rectangle { width: 6px; }
             ToolButton { text: "3D"; active: !root.plan; tip: @tr("Vue 3D de la scène"); clicked => { root.set-plan(false); } }
             ToolButton { text: @tr("Plan 2D"); active: root.plan; tip: @tr("Plan de feu vu de dessus (celui d'ARKLIGHT) : choisir et déplacer les projecteurs au sol"); clicked => { root.set-plan(true); } }
+            Rectangle { width: 6px; }
+            SimPlanButton { }
             Rectangle { width: 8px; }
             if !root.plan: ToolButton {
                 text: @tr("Vue…");
@@ -323,6 +326,13 @@ export component SimulatorPage inherits Rectangle {
     }
     if root.right-open && !root.full: Rectangle { width: 1px; background: Theme.line; }
     if root.right-open && !root.full: SimInspectorPanel { width: 330px; }
+    }
+    // séquences et plans : fenêtre par-dessus la page
+    if SimPlans.open: SimPlansDialog {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
     }
     // élément de la bibliothèque en cours de glisser
     if SimLeft.drag-label != "": Rectangle {

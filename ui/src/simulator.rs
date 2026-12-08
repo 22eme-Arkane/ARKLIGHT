@@ -246,6 +246,7 @@ pub fn tick(app: &AppWindow) {
     let visible = app.get_current_page() == "simulator" || in_monitor(app);
     // trames DMX demandées au moteur : simulateur, ou moniteur DMX de la page Lumière
     WATCH.store(visible || (app.get_current_page() == "light" && app.get_dmx_view()), Ordering::Relaxed);
+    crate::sim_midi::WATCH.store(app.get_current_page() == "simulator", Ordering::Relaxed);
     if !visible {
         return;
     }

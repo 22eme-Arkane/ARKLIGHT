@@ -1,0 +1,227 @@
+// Contrôleur MIDI d'ARKLIGHT sur la page Simulateur (lot S9, repris de l'onglet MIDI de `drawer.slint`
+// d'ARKLIGHT) : préréglage de la console, canal, apprentissage, assistants, correspondances.
+// Logique : ui/src/sim_midi.rs.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, ToolButton } from "theme.slint";
+import { Choice } from "sim_inspector.slint";
+
+export struct SimMidiRow {
+    id: string,
+    source: string,
+    kind-index: int,
+    params: [string],
+    param-index: int,
+    note: string,
+    learning: bool,
+    preset: bool,
+}
+
+export global SimMidi {
+    in-out property <bool> open;
+    /// un contrôleur est branché (vu par le moteur)
+    in property <bool> on;
+    in property <[string]> presets;
+    in property <int> preset-index;
+    /// préréglage intégré (canal réglable) ou enregistré (supprimable)
+    in property <bool> builtin;
+    in property <bool> user;
+    in property <int> channel: 1;
+    in property <bool> learning;
+    in property <string> devices;
+    in property <string> last;
+    in property <string> status;
+    in property <string> page;
+    in property <string> summary;
+    in property <[string]> kinds;
+    in property <[SimMidiRow]> rows;
+    /// (quoi, argument) : « show », « close », « preset », « channel », « save-preset »,
+    /// « delete-preset », « export », « import », « learn », « stop », « wizard », « clear »,
+    /// « relearn », « remove »
+    callback act(string, string);
+    callback kind(string, int);
+    callback param(string, int);
+}
+
+export component SimMidiDialog inherits Rectangle {
+    background: #000000b0;
+    TouchArea {
+        clicked => { SimMidi.act("close", ""); }
+    }
+    Rectangle {
+        width: min(parent.width - 48px, 1000px);
+        height: min(parent.height - 80px, 620px);
+        border-radius: 10px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line-bright;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000080;
+        TouchArea { }
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: @tr("Contrôleur MIDI");
+                    color: Theme.text;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: SimMidi.devices;
+                    color: SimMidi.on ? Theme.accent : Theme.muted;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                ToolButton { text: @tr("Fermer"); clicked => { SimMidi.act("close", ""); } }
+            }
+            // préréglage, canal, apprentissage, assistants
+            HorizontalLayout {
+                spacing: 8px;
+                height: 28px;
+                Choice {
+                    width: 260px;
+                    model: SimMidi.presets;
+                    current-index: SimMidi.preset-index;
+                    selected(i) => { SimMidi.act("preset", i); }
+                }
+                if SimMidi.builtin: Choice {
+                    width: 96px;
+                    model: [@tr("Canal 1"), @tr("Canal 2"), @tr("Canal 3"), @tr("Canal 4"), @tr("Canal 5"), @tr("Canal 6"), @tr("Canal 7"), @tr("Canal 8"), @tr("Canal 9"), @tr("Canal 10"), @tr("Canal 11"), @tr("Canal 12"), @tr("Canal 13"), @tr("Canal 14"), @tr("Canal 15"), @tr("Canal 16")];
+                    current-index: SimMidi.channel - 1;
+                    selected(i) => { SimMidi.act("channel", i + 1); }
+                }
+                if SimMidi.user: ToolButton {
+                    text: "×";
+                    tip: @tr("Supprimer ce préréglage enregistré");
+                    clicked => { SimMidi.act("delete-preset", ""); }
+                }
+                Rectangle {
+                    width: preset-button.preferred-width;
+                    preset-menu := ContextMenuArea {
+                        enabled: false;
+                        Menu {
+                            MenuItem { title: @tr("Enregistrer comme préréglage…"); activated => { SimMidi.act("save-preset", ""); } }
+                            MenuItem { title: @tr("Exporter…"); activated => { SimMidi.act("export", ""); } }
+                            MenuItem { title: @tr("Importer…"); activated => { SimMidi.act("import", ""); } }
+                        }
+                    }
+                    preset-button := ToolButton {
+                        width: parent.width;
+                        text: @tr("Préréglage") + " …";
+                        clicked => { preset-menu.show({ x: 0, y: self.height + 2px }); }
+                    }
+                }
+                ToolButton {
+                    text: SimMidi.learning ? @tr("Arrêter") : @tr("Apprendre…");
+                    active: SimMidi.learning;
+                    tip: @tr("Puis bouge un fader ou appuie sur une touche du contrôleur");
+                    clicked => { SimMidi.act(SimMidi.learning ? "stop" : "learn", ""); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            // assistants : faders, groupes, projecteurs appris à la suite
+            HorizontalLayout {
+                spacing: 8px;
+                height: 28px;
+                ToolButton { text: @tr("Faders 1 → 8"); tip: @tr("Bouge les faders du contrôleur l'un après l'autre : ils deviennent les faders 1 à 8 de la console"); clicked => { SimMidi.act("wizard", "faders"); } }
+                ToolButton { text: @tr("Touches → groupes"); tip: @tr("Appuie sur une touche par groupe, dans l'ordre de la liste"); clicked => { SimMidi.act("wizard", "groups"); } }
+                ToolButton { text: @tr("Touches → projecteurs"); tip: @tr("Appuie sur une touche par projecteur, dans l'ordre des adresses"); clicked => { SimMidi.act("wizard", "fixtures"); } }
+                ToolButton { text: @tr("Tout effacer"); enabled: SimMidi.rows.length > 0; tip: @tr("Oublie les correspondances apprises (le préréglage reste)"); clicked => { SimMidi.act("clear", ""); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                Text {
+                    text: @tr("Dernier message : {}", SimMidi.last);
+                    color: Theme.muted;
+                    font-size: Theme.small;
+                    overflow: elide;
+                    max-width: 320px;
+                }
+                Text {
+                    text: SimMidi.status != "" ? SimMidi.status : SimMidi.page != "" ? SimMidi.page : SimMidi.summary;
+                    color: SimMidi.status != "" ? Theme.accent : Theme.muted;
+                    font-size: Theme.small;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+            Text {
+                text: @tr("Sur la page Simulateur, le contrôleur pilote la console, la sélection, les plans et l'ambiance (comme dans ARKLIGHT). Les commandes apprises par clic droit dans la Console du show restent actives partout.");
+                color: Theme.dim;
+                font-size: Theme.tiny;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.bg;
+                border-radius: 6px;
+                if SimMidi.rows.length == 0: Text {
+                    text: @tr("Aucune correspondance : choisis un préréglage pour ta console, ou « Apprendre… » puis bouge un fader du contrôleur.");
+                    color: Theme.dim;
+                    font-size: Theme.small;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                ScrollView {
+                    VerticalLayout {
+                        alignment: start;
+                        for m in SimMidi.rows: HorizontalLayout {
+                            height: 32px;
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 8px;
+                            Text {
+                                width: 200px;
+                                text: m.learning ? @tr("Bouge un fader ou appuie sur une touche…") : m.source;
+                                color: m.learning ? Theme.accent : Theme.text;
+                                font-family: Theme.mono;
+                                font-size: Theme.small;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Text { text: "→"; color: Theme.dim; vertical-alignment: center; }
+                            VerticalLayout {
+                                alignment: center;
+                                Choice {
+                                    width: 320px;
+                                    enabled: !m.preset;
+                                    model: SimMidi.kinds;
+                                    current-index: m.kind-index;
+                                    selected(i) => { SimMidi.kind(m.id, i); }
+                                }
+                            }
+                            if m.params.length > 0: VerticalLayout {
+                                alignment: center;
+                                Choice {
+                                    width: 200px;
+                                    enabled: !m.preset;
+                                    model: m.params;
+                                    current-index: m.param-index;
+                                    selected(i) => { SimMidi.param(m.id, i); }
+                                }
+                            }
+                            if m.params.length == 0: Text {
+                                width: 200px;
+                                text: m.note;
+                                color: Theme.dim;
+                                font-size: Theme.tiny;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Réapprendre"); height: 24px; enabled: !m.preset; clicked => { SimMidi.act("relearn", m.id); } } }
+                            VerticalLayout { alignment: center; ToolButton { text: "×"; height: 24px; enabled: !m.preset; clicked => { SimMidi.act("remove", m.id); } } }
+                            Rectangle { }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -21,7 +21,7 @@ import { FacePanel, FaceItem, FaceCell, FaceRow, RemoteKey } from "front_panel.s
 export { FacePanel, FaceItem, FaceCell, FaceRow, RemoteKey }
 import { ProjectsPage, ProjectCard } from "projects.slint";
 import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
-import { ShortcutsPage, ShortcutRow, PromptDialog } from "shortcuts.slint";
+import { ShortcutsPage, ShortcutRow, KbKey, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { SimLeft, SimLibRow, SimSceneRow } from "sim_left.slint";
 export { SimLeft, SimLibRow, SimSceneRow }
@@ -30,6 +30,8 @@ import { SimPlan } from "sim_plan.slint";
 import { SimConsole, ConsoleFader } from "sim_console.slint";
 import { SimPlans, SimPlanCard, SimSeqRow } from "sim_plans.slint";
 export { SimView, SimLabel, SimPlan, SimConsole, ConsoleFader, SimPlans, SimPlanCard, SimSeqRow }
+import { SimMidi, SimMidiRow } from "sim_midi.slint";
+export { SimMidi, SimMidiRow }
 import { SimInsp, SimField } from "sim_inspector.slint";
 export { SimInsp, SimField }
 import { OutputsSections, Card } from "outputs.slint";
@@ -443,6 +445,8 @@ export component AppWindow inherits Window {
     callback projects-search(string);
     /// page Raccourcis clavier
     in property <[ShortcutRow]> shortcut-rows;
+    in property <[KbKey]> kb-keys;
+    in property <string> kb-picked;
     callback shortcut-edit(string, string);
     /// saisie d'un nom (renommer…) : genre, objet visé, valeur
     in-out property <bool> prompt-open;
@@ -992,6 +996,8 @@ export component AppWindow inherits Window {
             }
             if root.current-page == "shortcuts": ShortcutsPage {
                 rows: root.shortcut-rows;
+                keys: root.kb-keys;
+                picked: root.kb-picked;
                 edit(what, id) => { root.shortcut-edit(what, id); }
                 close => { root.current-page = "settings"; }
             }

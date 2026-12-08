@@ -84,8 +84,10 @@ export component FieldEdit inherits Rectangle {
 export component Choice inherits Rectangle {
     in property <[string]> model;
     in property <int> current-index;
+    in property <bool> enabled: true;
     callback selected(int);
     min-width: 60px;
+    opacity: root.enabled ? 1 : 0.5;
     height: 26px;
     border-radius: 4px;
     background: choice-touch.has-hover ? Theme.panel-3 : Theme.panel-2;
@@ -101,6 +103,7 @@ export component Choice inherits Rectangle {
         }
     }
     choice-touch := TouchArea {
+        enabled: root.enabled;
         clicked => { choice-menu.show({ x: 0, y: root.height + 2px }); }
     }
     HorizontalLayout {

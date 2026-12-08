@@ -57,6 +57,8 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     let mut buf = [0u8; 4096];
     let mut next_state = Instant::now();
     let mut watch_dmx = false;
+    // notes et CC suivis (`watch_midi`) : dernier n° envoyé ; rendu au départ du client
+    let mut watch_midi = MidiWatch { shared, after: None };
     loop {
         if shared.quitting() {
             return Ok(());
@@ -68,7 +70,7 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
                     if b == b'\n' {
                         if !discarding {
                             let line = String::from_utf8_lossy(&pending).into_owned();
-                            handle_line(line.trim(), &mut stream, shared, &mut watch_dmx)?;
+                            handle_line(line.trim(), &mut stream, shared, &mut watch_dmx, &mut watch_midi)?;
                         }
                         pending.clear();
                         discarding = false;
@@ -87,6 +89,14 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
             Err(e) if e.raw_os_error() == Some(997) => {}
             Err(e) => return Err(e),
         }
+        // notes et CC dès qu'ils arrivent (le fil lit toutes les 10 ms)
+        if let Some(after) = watch_midi.after {
+            let (messages, last) = shared.midi_since(after);
+            watch_midi.after = Some(last);
+            if !messages.is_empty() {
+                send(&mut stream, &Message::Midi { messages })?;
+            }
+        }
         let now = Instant::now();
         if now >= next_state {
             send(&mut stream, &Message::State(shared.state()))?;
@@ -98,7 +108,37 @@ fn client(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     }
 }
 
-fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &mut bool) -> std::io::Result<()> {
+/// Suivi des notes et CC par un client : le compte des clients qui suivent est rendu à son départ.
+struct MidiWatch<'a> {
+    shared: &'a Shared,
+    /// None : ne suit pas ; sinon dernier n° envoyé
+    after: Option<u64>,
+}
+
+impl MidiWatch<'_> {
+    fn set(&mut self, on: bool) {
+        use std::sync::atomic::Ordering;
+        match (on, self.after.is_some()) {
+            (true, false) => {
+                self.shared.midi_watchers.fetch_add(1, Ordering::Relaxed);
+                self.after = Some(self.shared.midi_since(u64::MAX).1);
+            }
+            (false, true) => {
+                self.shared.midi_watchers.fetch_sub(1, Ordering::Relaxed);
+                self.after = None;
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Drop for MidiWatch<'_> {
+    fn drop(&mut self) {
+        self.set(false);
+    }
+}
+
+fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &mut bool, watch_midi: &mut MidiWatch) -> std::io::Result<()> {
     if line.is_empty() {
         return Ok(());
     }
@@ -144,6 +184,7 @@ fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &
             }
         }
         Command::WatchDmx { on } => *watch_dmx = on,
+        Command::WatchMidi { on } => watch_midi.set(on),
         Command::SetPreview { media } => {
             // ouvert ici (lecture de l'en-tête), jamais dans le rendu
             let clip = media.and_then(|m| match crate::video::Clip::open(std::path::Path::new(&m), 120.0, crate::video::DEFAULT_CANVAS) {

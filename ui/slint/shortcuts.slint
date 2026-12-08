@@ -1,7 +1,26 @@
 // Page « Raccourcis clavier » (Édition › Raccourcis clavier…) et fenêtre de saisie d'un nom
 // (renommer un projet, une ligne du séquenceur, une piste…). Logique : ui/src/shortcut_page.rs.
 
-import { Theme, ToolButton, TextField, Keys } from "theme.slint";
+import { Theme, ToolButton, TextField, Keys, Tip } from "theme.slint";
+
+/// Touche du clavier dessiné (repris d'ARKLIGHT) : rangée, position et largeur en touches.
+export struct KbKey {
+    row: int,
+    x: float,
+    w: float,
+    cap: string,
+    sub: string,
+    // touche prise (action), non attribuable, modificateur (enfoncé), choisie (filtre)
+    bound: bool,
+    action: string,
+    dead: bool,
+    is-mod: bool,
+    mod-on: bool,
+    picked: bool,
+    // combinaison (clic : filtre) ou modificateur (« mod:ctrl »)
+    token: string,
+    tip: string,
+}
 
 export struct ShortcutRow {
     id: string,
@@ -15,16 +34,24 @@ export struct ShortcutRow {
 
 export component ShortcutsPage inherits Rectangle {
     in property <[ShortcutRow]> rows;
+    in property <[KbKey]> keys;
+    /// combinaison choisie sur le clavier (filtre de la liste), vide : aucune
+    in property <string> picked;
+    in-out property <bool> keyboard-shown: true;
+    property <length> kb-unit-h: 34px;
     callback edit(string, string);
     callback close;
     background: Theme.bg;
     VerticalLayout {
         padding: 28px;
         spacing: 12px;
+        // liste courte (filtre d'une touche) : tout reste en haut
+        alignment: start;
         HorizontalLayout {
             spacing: 10px;
             Text { text: @tr("Raccourcis clavier"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
             Rectangle { horizontal-stretch: 1; }
+            ToolButton { text: @tr("Clavier"); active: root.keyboard-shown; tip: @tr("Montre ou cache le clavier dessiné"); clicked => { root.keyboard-shown = !root.keyboard-shown; } }
             ToolButton { tip: @tr("Remet tous les raccourcis par défaut"); text: @tr("Tout rétablir"); clicked => { root.edit("reset_all", ""); } }
             ToolButton { text: @tr("Fermer"); clicked => { Keys.capturing = ""; root.close(); } }
         }
@@ -32,6 +59,62 @@ export component ShortcutsPage inherits Rectangle {
             text: Keys.capturing != "" ? @tr("Appuie sur la nouvelle combinaison… (Échap : annuler)") : @tr("« Modifier » puis appuie sur la combinaison voulue. Une touche déjà prise passe à cette action.");
             color: Keys.capturing != "" ? Theme.accent : Theme.muted;
             font-size: Theme.small;
+        }
+        // clavier AZERTY : touches prises en couleur ; Ctrl / Alt / Maj : touches prises avec ce
+        // modificateur ; clic sur une touche : ses actions seules dans la liste
+        if root.keyboard-shown: kb := Rectangle {
+            property <length> unit: min(self.width / 23, 46px);
+            height: 6 * root.kb-unit-h;
+            for key in root.keys: Rectangle {
+                x: key.x * kb.unit + 1px;
+                y: key.row * root.kb-unit-h + 1px;
+                width: key.w * kb.unit - 2px;
+                height: root.kb-unit-h - 2px;
+                border-radius: 4px;
+                background: key.picked ? Theme.accent.transparentize(0.7) : key.mod-on ? Theme.panel-3 : key.bound ? Theme.accent.transparentize(0.86) : key.dead ? Theme.bg : Theme.panel;
+                border-width: 1px;
+                border-color: key.picked ? Theme.accent : key.mod-on ? Theme.text : key.bound ? Theme.accent.transparentize(0.5) : Theme.line;
+                key-touch := TouchArea {
+                    enabled: !key.dead;
+                    mouse-cursor: pointer;
+                    clicked => { root.edit("kb", key.token); }
+                }
+                property <bool> hovering: key-touch.has-hover;
+                changed hovering => {
+                    if (self.hovering && key.tip != "") {
+                        Tip.text = key.tip;
+                        Tip.x = self.absolute-position.x;
+                        Tip.y = self.absolute-position.y + self.height + 4px;
+                        Tip.shown = true;
+                    } else if (!self.hovering && Tip.text == key.tip) {
+                        Tip.shown = false;
+                    }
+                }
+                Text { x: 4px; y: 2px; text: key.sub; color: Theme.dim; font-size: 8px; }
+                Text {
+                    x: 4px;
+                    y: key.sub != "" ? 11px : 3px;
+                    text: key.cap;
+                    color: key.dead ? Theme.dim : key.bound || key.mod-on ? Theme.text : Theme.muted;
+                    font-size: 10px;
+                    font-weight: key.bound ? 700 : 400;
+                }
+                if key.action != "": Text {
+                    x: 3px;
+                    y: parent.height - self.height - 2px;
+                    width: parent.width - 6px;
+                    text: key.action;
+                    color: Theme.accent;
+                    font-size: 7.5px;
+                    overflow: elide;
+                }
+            }
+        }
+        if root.picked != "": HorizontalLayout {
+            spacing: 10px;
+            Text { text: @tr("Actions de {}", root.picked); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; }
+            ToolButton { text: @tr("Tout montrer"); height: 22px; clicked => { root.edit("kb", ""); } }
+            Rectangle { horizontal-stretch: 1; }
         }
         Flickable {
             vertical-stretch: 1;

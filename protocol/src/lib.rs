@@ -170,6 +170,9 @@ pub enum Command {
     MidiForget { action: show::ControlAction },
     /// trames DMX envoyées (simulateur 3D) : message `dmx` ~30 fois par seconde tant que `on`
     WatchDmx { on: bool },
+    /// notes et CC reçus des contrôleurs MIDI (contrôleur d'ARKLIGHT du simulateur) : message
+    /// `midi` dès qu'il en arrive, tant que `on` (les entrées MIDI sont ouvertes par le moteur)
+    WatchMidi { on: bool },
     /// média montré par le moniteur « Aperçu » (chemin ; absent : aucun), sans toucher à la sortie
     SetPreview {
         #[serde(default)]
@@ -202,6 +205,15 @@ pub enum Message {
     Error { message: String },
     /// trames DMX envoyées (après `watch_dmx`)
     Dmx { universes: Vec<DmxFrame> },
+    /// notes et CC reçus (après `watch_midi`), dans l'ordre d'arrivée
+    Midi { messages: Vec<MidiIn> },
+}
+
+/// Un message MIDI reçu : appareil et octets (statut, numéro, valeur).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MidiIn {
+    pub device: String,
+    pub data: Vec<u8>,
 }
 
 /// Une trame DMX : univers et 512 octets en hexadécimal (1024 caractères).

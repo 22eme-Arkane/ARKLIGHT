@@ -25,6 +25,7 @@ arklight-ai.workspace = true
 arkane-common.workspace = true
 # bibliothèque de projecteurs d'ARKLIGHT (page Lumière : encombrement DMX, noms)
 arklight-core.workspace = true
+arklight-midi.workspace = true
 arklight-net.workspace = true
 serde.workspace = true
 serde_json.workspace = true

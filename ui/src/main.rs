@@ -32,6 +32,7 @@ mod settings;
 mod show_view;
 mod sim_console;
 mod sim_plans;
+mod sim_midi;
 mod picture;
 mod sim_inspector;
 mod sim_panels;
@@ -576,6 +577,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 "new_project" => projects::create(&app, &ctx, &value),
                 "rename_project" => projects::card_action(&app, &ctx, "rename", &arg, &value),
                 "sim_plan" => sim_plans::rename(&app, &ctx.link, &arg, &value),
+                "sim_midi_preset" => sim_midi::save_preset(&app, &value),
                 other => show_view::rename(&app, &ctx.link, other, &arg, &value),
             }
         });
@@ -788,6 +790,29 @@ fn main() -> Result<(), slint::PlatformError> {
         app.global::<SimPlans>().on_act(move |what, id, arg| {
             if let Some(a) = w.upgrade() {
                 sim_plans::act(&a, &l, &what, &id, &arg);
+            }
+        });
+    }
+    // simulateur : contrôleur MIDI d'ARKLIGHT
+    {
+        sim_midi::init(&app, &ctx);
+        let g = app.global::<SimMidi>();
+        let w = app.as_weak();
+        g.on_act(move |what, arg| {
+            if let Some(a) = w.upgrade() {
+                sim_midi::act(&a, &what, &arg);
+            }
+        });
+        let w = app.as_weak();
+        g.on_kind(move |id, i| {
+            if let Some(a) = w.upgrade() {
+                sim_midi::set_kind(&a, &id, i);
+            }
+        });
+        let w = app.as_weak();
+        g.on_param(move |id, i| {
+            if let Some(a) = w.upgrade() {
+                sim_midi::set_param(&a, &id, i);
             }
         });
     }

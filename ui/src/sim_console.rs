@@ -6,7 +6,7 @@
 use crate::lang::tr;
 use crate::{AppWindow, ConsoleFader, SimConsole};
 use crate::engine_link::EngineLink;
-use arklight_core::engine::console::{Look, look_to_values, mode_pixels};
+use arklight_core::engine::console::{ColorChange, Look, adjust_color, console_options, look_to_values, mode_pixels};
 use arklight_core::engine::dmx::{Func, MapKind, Slot};
 use arklight_core::engine::js_round;
 use arklight_core::library::{DmxMode, FixtureType};
@@ -25,6 +25,19 @@ struct Console {
     held: HashMap<String, Vec<u16>>,
     /// sélection vue au dernier affichage (une nouvelle sélection repart de la première famille)
     last: Vec<String>,
+    /// pilotage par le MIDI : ce qui est retenu entre deux messages d'un même geste
+    mem: Memory,
+}
+
+/// Ce que la console retient entre deux messages MIDI d'un même geste (comme dans ARKLIGHT).
+#[derive(Default)]
+struct Memory {
+    /// proportions des couleurs (profils sans gradateur ramenés à 0)
+    colors: HashMap<String, Vec<f64>>,
+    /// réglage de couleur du dernier geste (valeurs → réglage)
+    looks: HashMap<String, (Vec<u16>, Look)>,
+    /// valeurs d'avant le flash (None : le projecteur n'était pas piloté)
+    flashes: HashMap<String, Option<Vec<u16>>>,
 }
 
 thread_local! {
@@ -433,6 +446,131 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
         "close" => g.set_open(false),
         _ => {}
     }
+    refresh(app);
+}
+
+// ------------------------------------------------------------------ pilotage par le MIDI
+// (portage de `console_panel.rs` d'ARKLIGHT : fader, intensité, couleur, flash)
+
+/// Fader n° `index` (0..) à `value` (0..1 de sa course).
+pub fn fader_unit(app: &AppWindow, link: &EngineLink, index: usize, value: f64) {
+    let Some(show) = crate::show_view::current() else { return };
+    let Some(fam) = family(&show) else { return };
+    let max = match &fam.kind {
+        Kind::Library(_, mode) => match mode.compiled().slots.get(index) {
+            Some(s) => s.max() as f64,
+            None => return,
+        },
+        Kind::Custom(def) if index < def.footprint() => 255.0,
+        Kind::Custom(_) => return,
+    };
+    fader(app, link, index, (value.clamp(0.0, 1.0) * max) as f32);
+}
+
+/// Modèle suivant de la sélection (groupe de plusieurs modèles).
+pub fn next_family(app: &AppWindow) {
+    let Some(show) = crate::show_view::current() else { return };
+    let n = families(&show, &crate::simulator::selection()).len().max(1);
+    CON.with_borrow_mut(|c| c.family = (c.family + 1) % n);
+    app.global::<SimConsole>().set_page(0);
+    refresh(app);
+}
+
+/// Valeurs de la console des projecteurs `ids` (bibliothèque) modifiées par `f` ; `f` renvoie
+/// faux pour ne rien écrire.
+fn write_values(show: &Show, ids: &[String], mut f: impl FnMut(&mut Vec<u16>, &FixturePatch, &'static DmxMode, &'static FixtureType) -> bool) -> Vec<(String, Vec<u16>)> {
+    let mut items = Vec::new();
+    for p in ids.iter().filter_map(|id| show.fixtures.iter().find(|f| &f.id == id)) {
+        let Some((_, kind)) = kind_of(show, p) else { continue };
+        let Kind::Library(ty, mode) = kind else { continue };
+        let fam = Family { kind: Kind::Library(ty, mode), fixtures: vec![p.clone()] };
+        let mut values = current(show, &fam, p);
+        if f(&mut values, p, mode, ty) {
+            items.push((p.id.clone(), values));
+        }
+    }
+    items
+}
+
+/// Intensité (0..1) par le gradateur du profil ; sans canal Dimmer, l'intensité passe dans les
+/// couleurs, dans les mêmes proportions (la teinte revient après un passage à zéro).
+pub fn set_intensity(app: &AppWindow, link: &EngineLink, ids: &[String], level: f64) {
+    let Some(show) = crate::show_view::current() else { return };
+    let items = write_values(&show, ids, |values, f, mode, _| {
+        let slots = &mode.compiled().slots;
+        let max = |i: usize| slots[i].max() as f64;
+        let dimmers: Vec<usize> = (0..slots.len()).filter(|i| slots[*i].func() == Func::Dimmer).collect();
+        if !dimmers.is_empty() {
+            for i in dimmers {
+                values[i] = js_round(level * max(i)) as u16;
+            }
+            return true;
+        }
+        let emit: Vec<usize> = (0..slots.len()).filter(|i| slots[*i].func().is_emitter()).collect();
+        if emit.is_empty() {
+            return false;
+        }
+        let top = emit.iter().map(|i| values[*i] as f64 / max(*i)).fold(0.0, f64::max);
+        let ratios = CON.with_borrow_mut(|c| {
+            if top > 0.0 {
+                let r: Vec<f64> = emit.iter().map(|i| values[*i] as f64 / max(*i) / top).collect();
+                c.mem.colors.insert(f.id.clone(), r.clone());
+                r
+            } else {
+                c.mem.colors.get(&f.id).cloned().filter(|r| r.len() == emit.len()).unwrap_or_else(|| vec![1.0; emit.len()])
+            }
+        });
+        for (k, i) in emit.iter().enumerate() {
+            values[*i] = js_round(ratios[k] * level * max(*i)) as u16;
+        }
+        true
+    });
+    send(link, items);
+    refresh(app);
+}
+
+/// Couleur (Kelvin, teinte ±vert, teinte, saturation) à la même intensité ; pendant un geste, le
+/// réglage de départ est retenu au lieu d'être recalculé à chaque message.
+pub fn set_color(app: &AppWindow, link: &EngineLink, ids: &[String], change: ColorChange) {
+    let Some(show) = crate::show_view::current() else { return };
+    let project = crate::simulator::project();
+    let items = write_values(&show, ids, |values, f, mode, ty| {
+        let options = project.fixtures.iter().find(|x| x.id == f.id).map(|x| console_options(x, ty)).unwrap_or_default();
+        let look = CON.with_borrow(|c| c.mem.looks.get(&f.id).filter(|(sig, _)| sig == values).map(|(_, l)| *l));
+        let (next, look) = adjust_color(mode, values, change, ty.pixels, options, look);
+        *values = next;
+        CON.with_borrow_mut(|c| c.mem.looks.insert(f.id.clone(), (values.clone(), look)));
+        true
+    });
+    send(link, items);
+    refresh(app);
+}
+
+/// Flash : plein feu tant que la touche est enfoncée, puis retour à l'état d'avant.
+pub fn flash(app: &AppWindow, link: &EngineLink, ids: &[String], on: bool) {
+    if on {
+        CON.with_borrow_mut(|c| {
+            for id in ids {
+                if !c.mem.flashes.contains_key(id) {
+                    let prev = c.held.get(id).cloned();
+                    c.mem.flashes.insert(id.clone(), prev);
+                }
+            }
+        });
+        set_intensity(app, link, ids, 1.0);
+        return;
+    }
+    let flashes: Vec<(String, Option<Vec<u16>>)> = CON.with_borrow_mut(|c| c.mem.flashes.drain().collect());
+    let mut back = Vec::new();
+    let mut free = Vec::new();
+    for (id, prev) in flashes {
+        match prev {
+            Some(v) => back.push((id, v)),
+            None => free.push(id),
+        }
+    }
+    send(link, back);
+    release(link, &free);
     refresh(app);
 }
 

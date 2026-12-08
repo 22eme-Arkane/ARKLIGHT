@@ -136,6 +136,8 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
     let mut show_rev: Option<u64> = None;
     // trames DMX demandées pour le simulateur 3D (page affichée)
     let mut watching = false;
+    // notes et CC demandés pour le contrôleur MIDI du simulateur
+    let mut watching_midi = false;
     set_link(app, Link::Connected, String::new());
 
     let mut pending: Vec<u8> = Vec::with_capacity(8192);
@@ -160,6 +162,13 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
         if want != watching {
             watching = want;
             if let Err(e) = send(&mut stream, &Command::WatchDmx { on: want }) {
+                return e.to_string();
+            }
+        }
+        let want = crate::sim_midi::WATCH.load(std::sync::atomic::Ordering::Relaxed);
+        if want != watching_midi {
+            watching_midi = want;
+            if let Err(e) = send(&mut stream, &Command::WatchMidi { on: want }) {
                 return e.to_string();
             }
         }
@@ -200,6 +209,9 @@ fn session(mut stream: TcpStream, app: &slint::Weak<AppWindow>, rx: &Receiver<Co
                         }
                         Ok(Message::Hello { .. }) => {}
                         Ok(Message::Error { message }) => warning = message,
+                        Ok(Message::Midi { messages }) => {
+                            let _ = app.upgrade_in_event_loop(move |app| crate::sim_midi::received(&app, messages));
+                        }
                         Ok(Message::Dmx { universes }) => {
                             if let Ok(mut f) = crate::simulator::FRAMES.lock() {
                                 *f = universes;
@@ -255,6 +267,7 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_midi_clock(s.clock_source == arklight_live_protocol::ClockSource::MidiClock);
     app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);
     app.set_link_peers(s.link.peers as i32);
+    crate::sim_midi::engine_devices(app, &s.midi.devices);
     app.set_audio_clock(s.clock_source == arklight_live_protocol::ClockSource::Audio);
     app.set_tc_clock(s.clock_source == arklight_live_protocol::ClockSource::Timecode);
     app.set_tc_text(s.midi.timecode.as_str().into());

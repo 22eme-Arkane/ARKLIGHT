@@ -107,6 +107,9 @@ pub struct Shared {
     artnet_in: Mutex<Vec<(u16, [u8; 512], std::time::Instant)>>,
     /// dernières trames DMX envoyées (simulateur 3D de l'interface)
     dmx_frames: Mutex<Vec<(u16, [u8; 512])>>,
+    /// clients qui suivent les notes et CC (`watch_midi`) ; derniers reçus, numérotés
+    pub midi_watchers: std::sync::atomic::AtomicUsize,
+    midi_in: Mutex<(u64, std::collections::VecDeque<(u64, arklight_live_protocol::MidiIn)>)>,
     /// port d'envoi de notre Art-Net (nos trames reçues en retour sont ignorées)
     artnet_out_port: AtomicU16,
 }
@@ -144,6 +147,8 @@ impl Shared {
             osc_events: Mutex::new(Vec::new()),
             artnet_in: Mutex::new(Vec::new()),
             dmx_frames: Mutex::new(Vec::new()),
+            midi_watchers: std::sync::atomic::AtomicUsize::new(0),
+            midi_in: Mutex::new((0, std::collections::VecDeque::new())),
             artnet_out_port: AtomicU16::new(0),
         }
     }
@@ -194,6 +199,26 @@ impl Shared {
 
     /// Garde une copie des trames envoyées (sans attendre : si un client lit en ce moment,
     /// cette image est sautée). Pas d'allocation tant que le nombre d'univers ne change pas.
+    /// Note ou CC reçu, gardé pour les clients qui suivent le MIDI (les 256 derniers).
+    pub fn push_midi(&self, device: &str, data: &[u8]) {
+        if self.midi_watchers.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+            return;
+        }
+        let mut m = lock(&self.midi_in);
+        m.0 += 1;
+        let seq = m.0;
+        m.1.push_back((seq, arklight_live_protocol::MidiIn { device: device.to_owned(), data: data.to_vec() }));
+        while m.1.len() > 256 {
+            m.1.pop_front();
+        }
+    }
+
+    /// Notes et CC reçus après le n° `after` ; renvoie aussi le dernier n°.
+    pub fn midi_since(&self, after: u64) -> (Vec<arklight_live_protocol::MidiIn>, u64) {
+        let m = lock(&self.midi_in);
+        (m.1.iter().filter(|(s, _)| *s > after).map(|(_, x)| x.clone()).collect(), m.0)
+    }
+
     pub fn store_dmx_frames(&self, universes: &[(u16, [u8; 512])]) {
         let Ok(mut v) = self.dmx_frames.try_lock() else { return };
         if v.len() != universes.len() {
@@ -400,5 +425,26 @@ mod preview_clock_tests {
         assert_eq!(c.beats(0.0, 120.0), paused, "en pause, la position ne bouge plus");
         c.set(None);
         assert_eq!(c.beats(7.0, 120.0), 7.0);
+    }
+
+    /// Notes et CC gardés seulement quand un client les suit, et rendus une seule fois.
+    #[test]
+    fn midi_relayed_to_watchers() {
+        use std::sync::atomic::Ordering;
+        let s = super::Shared::new(120.0);
+        s.push_midi("a", &[0x90, 60, 100]);
+        assert_eq!(s.midi_since(0).0.len(), 0, "personne ne suit : rien de gardé");
+        s.midi_watchers.fetch_add(1, Ordering::Relaxed);
+        let (_, start) = s.midi_since(u64::MAX);
+        s.push_midi("a", &[0x90, 60, 100]);
+        s.push_midi("a", &[0xB0, 7, 64]);
+        let (got, last) = s.midi_since(start);
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[1].data, vec![0xB0, 7, 64]);
+        assert!(s.midi_since(last).0.is_empty());
+        for _ in 0..300 {
+            s.push_midi("a", &[0xB0, 7, 1]);
+        }
+        assert_eq!(s.midi_since(0).0.len(), 256, "les 256 derniers seulement");
     }
 }

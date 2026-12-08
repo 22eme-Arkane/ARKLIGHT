@@ -218,6 +218,8 @@ pub fn run(shared: &Arc<Shared>) {
                     }
                     continue;
                 }
+                // relayé à l'interface (contrôleur d'ARKLIGHT du simulateur)
+                shared.push_midi(&msg.device, &msg.data);
                 // front d'un bouton : une note jouée / relâchée, un CC qui passe la moitié
                 let now_on = value >= 0.5;
                 let edge = (buttons.insert(source, now_on) != Some(now_on)).then_some(now_on);

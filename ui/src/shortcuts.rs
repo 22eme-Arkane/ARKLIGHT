@@ -255,6 +255,155 @@ pub fn display(chord: &str) -> String {
     parts.join("+")
 }
 
+// ------------------------------------------------------------------ clavier AZERTY dessiné
+// Repris d'ARKLIGHT (`arklight-desktop/src/shortcuts.rs`), avec nos noms de touches (« ctrl+z »,
+// « num+ ») et le pavé numérique à droite (Ctrl + / Ctrl − du pavé : zoom).
+
+/// Touche du clavier dessiné : nom de la touche dans nos combinaisons (None : non attribuable ;
+/// « mod:ctrl »… : modificateur), inscription, inscription du haut, largeur (en touches), vide.
+pub struct Cap {
+    pub token: Option<&'static str>,
+    pub cap: &'static str,
+    pub sub: &'static str,
+    pub w: f32,
+    pub gap: bool,
+}
+
+const fn k(token: &'static str, cap: &'static str, w: f32, sub: &'static str) -> Cap {
+    Cap { token: Some(token), cap, sub, w, gap: false }
+}
+
+const fn dead(cap: &'static str, w: f32, sub: &'static str) -> Cap {
+    Cap { token: None, cap, sub, w, gap: false }
+}
+
+const fn gap(w: f32) -> Cap {
+    Cap { token: None, cap: "", sub: "", w, gap: true }
+}
+
+/// Largeur du clavier dessiné, en touches (bloc principal, flèches, pavé numérique) ; la page
+/// la divise par 23.
+#[cfg(test)]
+pub const KEYBOARD_WIDTH: f32 = 23.0;
+
+/// Rangées du clavier : bloc principal, flèches et pavé numérique à droite.
+pub fn keyboard() -> Vec<Vec<Cap>> {
+    const LETTERS: [(&str, &str); 26] = [
+        ("a", "A"), ("z", "Z"), ("e", "E"), ("r", "R"), ("t", "T"), ("y", "Y"), ("u", "U"), ("i", "I"), ("o", "O"), ("p", "P"),
+        ("q", "Q"), ("s", "S"), ("d", "D"), ("f", "F"), ("g", "G"), ("h", "H"), ("j", "J"), ("k", "K"), ("l", "L"), ("m", "M"),
+        ("w", "W"), ("x", "X"), ("c", "C"), ("v", "V"), ("b", "B"), ("n", "N"),
+    ];
+    let letters = |from: usize, to: usize| -> Vec<Cap> { LETTERS[from..to].iter().map(|(t, c)| k(t, c, 1.0, "")).collect() };
+    let mut main: Vec<Vec<Cap>> = vec![
+        {
+            let mut r = vec![k("escape", "Échap", 1.0, ""), gap(1.0)];
+            let fs = [("f1", "F1"), ("f2", "F2"), ("f3", "F3"), ("f4", "F4"), ("f5", "F5"), ("f6", "F6"), ("f7", "F7"), ("f8", "F8"), ("f9", "F9"), ("f10", "F10"), ("f11", "F11"), ("f12", "F12")];
+            for (i, (t, c)) in fs.into_iter().enumerate() {
+                if i == 4 || i == 8 {
+                    r.push(gap(0.5));
+                }
+                r.push(k(t, c, 1.0, ""));
+            }
+            r
+        },
+        {
+            let mut r = vec![k("²", "²", 1.0, "")];
+            for (d, s) in [("1", "&"), ("2", "é"), ("3", "\""), ("4", "'"), ("5", "("), ("6", "-"), ("7", "è"), ("8", "_"), ("9", "ç"), ("0", "à")] {
+                r.push(k(d, d, 1.0, s));
+            }
+            r.extend([k(")", ")", 1.0, "°"), k("=", "=", 1.0, "+"), k("backspace", "Retour", 2.0, "")]);
+            r
+        },
+        {
+            let mut r = vec![k("tab", "Tab", 1.5, "")];
+            r.extend(letters(0, 10));
+            r.extend([dead("^", 1.0, "¨"), k("$", "$", 1.0, "£"), k("enter", "Entrée", 1.5, "")]);
+            r
+        },
+        {
+            let mut r = vec![dead("Verr. Maj", 1.75, "")];
+            r.extend(letters(10, 20));
+            r.extend([k("ù", "ù", 1.0, "%"), k("*", "*", 1.0, "µ"), k("enter", "Entrée", 1.25, "")]);
+            r
+        },
+        {
+            let mut r = vec![k("mod:shift", "Maj", 1.25, ""), k("<", "<", 1.0, ">")];
+            r.extend(letters(20, 26));
+            r.extend([k(",", ",", 1.0, "?"), k(";", ";", 1.0, "."), k(":", ":", 1.0, "/"), k("!", "!", 1.0, "§"), k("mod:shift", "Maj", 2.75, "")]);
+            r
+        },
+        vec![k("mod:ctrl", "Ctrl", 1.5, ""), dead("Win", 1.25, ""), k("mod:alt", "Alt", 1.25, ""), k("space", "Espace", 6.5, ""), dead("Alt Gr", 1.25, ""), dead("Menu", 1.25, ""), k("mod:ctrl", "Ctrl", 2.0, "")],
+    ];
+    let nav: Vec<Vec<Cap>> = vec![
+        vec![gap(3.0)],
+        vec![k("insert", "Inser", 1.0, ""), k("home", "Début", 1.0, ""), k("pageup", "Pg ↑", 1.0, "")],
+        vec![k("delete", "Suppr", 1.0, ""), k("end", "Fin", 1.0, ""), k("pagedown", "Pg ↓", 1.0, "")],
+        vec![gap(3.0)],
+        vec![gap(1.0), k("up", "↑", 1.0, ""), gap(1.0)],
+        vec![k("left", "←", 1.0, ""), k("down", "↓", 1.0, ""), k("right", "→", 1.0, "")],
+    ];
+    // pavé numérique : ses chiffres donnent les mêmes combinaisons que ceux du clavier (non attribuables ici)
+    let pad: Vec<Vec<Cap>> = vec![
+        vec![gap(4.0)],
+        vec![dead("Verr. Num", 1.0, ""), k("num/", "/", 1.0, ""), k("num*", "*", 1.0, ""), k("num-", "−", 1.0, "")],
+        vec![dead("7", 1.0, ""), dead("8", 1.0, ""), dead("9", 1.0, ""), k("num+", "+", 1.0, "")],
+        vec![dead("4", 1.0, ""), dead("5", 1.0, ""), dead("6", 1.0, ""), gap(1.0)],
+        vec![dead("1", 1.0, ""), dead("2", 1.0, ""), dead("3", 1.0, ""), k("enter", "Entrée", 1.0, "")],
+        vec![dead("0", 2.0, ""), dead(".", 1.0, ""), gap(1.0)],
+    ];
+    for ((row, n), p) in main.iter_mut().zip(nav).zip(pad) {
+        let used: f32 = row.iter().map(|c| c.w).sum();
+        row.push(gap(15.0 - used + 0.5));
+        row.extend(n);
+        row.push(gap(0.5));
+        row.extend(p);
+    }
+    main
+}
+
+/// Inscription d'une touche dans la langue de l'interface (le clavier reste AZERTY).
+pub fn cap_label(cap: &'static str) -> &'static str {
+    let en = match cap {
+        "Échap" => "Esc",
+        "Entrée" => "Enter",
+        "Espace" => "Space",
+        "Maj" => "Shift",
+        "Inser" => "Ins",
+        "Début" => "Home",
+        "Suppr" => "Del",
+        "Fin" => "End",
+        "Retour" => "Backspace",
+        "Verr. Maj" => "Caps Lock",
+        "Verr. Num" => "Num Lock",
+        _ => cap,
+    };
+    crate::lang::tr(cap, en)
+}
+
+/// Combinaison montrée par une touche selon les modificateurs choisis ; None : modificateur,
+/// touche non attribuable, ou symbole (Maj en donne un autre caractère, `chord` l'ignore).
+pub fn visual_combo(token: &str, ctrl: bool, alt: bool, shift: bool) -> Option<String> {
+    if token.starts_with("mod:") {
+        return None;
+    }
+    let symbol = !token.chars().all(char::is_alphanumeric) || token.starts_with("num") && token.len() > 3;
+    if shift && symbol {
+        return None;
+    }
+    let mut s = String::new();
+    if ctrl {
+        s.push_str("ctrl+");
+    }
+    if alt {
+        s.push_str("alt+");
+    }
+    if shift {
+        s.push_str("shift+");
+    }
+    s.push_str(token);
+    Some(s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,6 +421,34 @@ mod tests {
         assert_eq!(s.action_for("backspace").map(|a| a.id), Some("edit.delete"));
         assert_eq!(display("ctrl+num+"), "Ctrl+Pavé +");
         assert_eq!(display("ctrl+shift+z"), "Ctrl+Maj+Z");
+    }
+
+    #[test]
+    fn drawn_keyboard() {
+        let rows = keyboard();
+        assert_eq!(rows.len(), 6);
+        for r in &rows {
+            let w: f32 = r.iter().map(|c| c.w).sum();
+            assert!(w <= KEYBOARD_WIDTH + 0.01, "rangée trop large : {w}");
+        }
+        let s = Shortcuts { overrides: BTreeMap::new() };
+        // chaque touche par défaut d'une action se trouve sur le clavier dessiné
+        let tokens: Vec<&str> = rows.iter().flatten().filter_map(|c| c.token).collect();
+        for a in ACTIONS {
+            for k in s.keys(a.id) {
+                let mut key = k.as_str();
+                for p in ["ctrl+", "alt+", "shift+"] {
+                    key = key.strip_prefix(p).unwrap_or(key);
+                }
+                // « + » et « - » : touches d'un clavier QWERTY (sur AZERTY : Maj+= et la touche 6)
+                if key != "+" && key != "-" {
+                    assert!(tokens.contains(&key), "{k} absente du clavier");
+                }
+            }
+        }
+        assert_eq!(visual_combo("z", true, false, true).as_deref(), Some("ctrl+shift+z"));
+        assert_eq!(visual_combo("num+", true, false, false).as_deref(), Some("ctrl+num+"));
+        assert_eq!(visual_combo(",", false, false, true), None);
     }
 
     #[test]

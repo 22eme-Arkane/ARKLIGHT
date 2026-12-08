@@ -3079,3 +3079,123 @@ msgstr "Delete the shot"
 
 msgid "Clic sur une vignette : ouvrir le plan · double-clic sur un nom : le renommer · clic droit : options · Ctrl+Z annule"
 msgstr "Click a thumbnail: open the shot · double-click a name: rename it · right-click: options · Ctrl+Z undoes"
+
+msgid "Clavier"
+msgstr "Keyboard"
+
+msgid "Montre ou cache le clavier dessiné"
+msgstr "Shows or hides the drawn keyboard"
+
+msgid "Actions de {}"
+msgstr "Actions of {}"
+
+msgid "Tout montrer"
+msgstr "Show all"
+
+msgid "Contrôleur MIDI"
+msgstr "MIDI controller"
+
+msgid "Canal 1"
+msgstr "Channel 1"
+
+msgid "Canal 2"
+msgstr "Channel 2"
+
+msgid "Canal 3"
+msgstr "Channel 3"
+
+msgid "Canal 4"
+msgstr "Channel 4"
+
+msgid "Canal 5"
+msgstr "Channel 5"
+
+msgid "Canal 6"
+msgstr "Channel 6"
+
+msgid "Canal 7"
+msgstr "Channel 7"
+
+msgid "Canal 8"
+msgstr "Channel 8"
+
+msgid "Canal 9"
+msgstr "Channel 9"
+
+msgid "Canal 10"
+msgstr "Channel 10"
+
+msgid "Canal 11"
+msgstr "Channel 11"
+
+msgid "Canal 12"
+msgstr "Channel 12"
+
+msgid "Canal 13"
+msgstr "Channel 13"
+
+msgid "Canal 14"
+msgstr "Channel 14"
+
+msgid "Canal 15"
+msgstr "Channel 15"
+
+msgid "Canal 16"
+msgstr "Channel 16"
+
+msgid "Supprimer ce préréglage enregistré"
+msgstr "Delete this saved preset"
+
+msgid "Enregistrer comme préréglage…"
+msgstr "Save as preset…"
+
+msgid "Préréglage"
+msgstr "Preset"
+
+msgid "Apprendre…"
+msgstr "Learn…"
+
+msgid "Puis bouge un fader ou appuie sur une touche du contrôleur"
+msgstr "Then move a fader or press a key on the controller"
+
+msgid "Faders 1 → 8"
+msgstr "Faders 1 → 8"
+
+msgid "Bouge les faders du contrôleur l'un après l'autre : ils deviennent les faders 1 à 8 de la console"
+msgstr "Move the controller's faders one after the other: they become faders 1 to 8 of the console"
+
+msgid "Touches → groupes"
+msgstr "Keys → groups"
+
+msgid "Appuie sur une touche par groupe, dans l'ordre de la liste"
+msgstr "Press one key per group, in list order"
+
+msgid "Touches → projecteurs"
+msgstr "Keys → fixtures"
+
+msgid "Appuie sur une touche par projecteur, dans l'ordre des adresses"
+msgstr "Press one key per fixture, in address order"
+
+msgid "Tout effacer"
+msgstr "Clear all"
+
+msgid "Oublie les correspondances apprises (le préréglage reste)"
+msgstr "Forgets the learned mappings (the preset stays)"
+
+msgid "Dernier message : {}"
+msgstr "Last message: {}"
+
+msgid "Sur la page Simulateur, le contrôleur pilote la console, la sélection, les plans et l'ambiance (comme dans ARKLIGHT). Les commandes apprises par clic droit dans la Console du show restent actives partout."
+msgstr "On the Simulator page, the controller drives the console, the selection, the shots and the atmosphere (as in ARKLIGHT). Controls learned by right-clicking in the show's Console stay active everywhere."
+
+msgid "Aucune correspondance : choisis un préréglage pour ta console, ou « Apprendre… » puis bouge un fader du contrôleur."
+msgstr "No mapping: pick a preset for your console, or “Learn…” then move a fader on the controller."
+
+msgid "Bouge un fader ou appuie sur une touche…"
+msgstr "Move a fader or press a key…"
+
+msgid "Réapprendre"
+msgstr "Relearn"
+
+msgid "Contrôleur MIDI d'ARKLIGHT : préréglages des consoles, apprentissage, faders, flash, couleurs, plans"
+msgstr "ARKLIGHT's MIDI controller: console presets, learning, faders, flash, colours, shots"

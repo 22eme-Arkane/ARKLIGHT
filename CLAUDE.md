@@ -342,6 +342,9 @@ poussée sur GitHub et le site. Plan et lots S1 à S9 : `docs/SIMULATEUR_PLAN.md
   les autres attendent dans `Show::stage` ; exemples d'ARKLIGHT en shows (`shows/exemple-*.json`, régénérés par
   `cargo test -p arklight-live-ui make_examples -- --ignored`), Fichier › Ouvrir un exemple ; outils de scène
   d'`arklight-ai` dans l'assistant (`ai_tools::run_stage_tool`), « Plan dessiné… » (`ui/src/picture.rs`, HEIC).
+- ✅ S9 : contrôleur MIDI d'ARKLIGHT sur la page Simulateur (`ui/src/sim_midi.rs`, bouton « MIDI » ; réglages dans
+  `midi-simulateur.json` du dossier des réglages) : le moteur garde les entrées et relaie notes et CC (`watch_midi`) ;
+  clavier AZERTY dessiné dans Raccourcis clavier (`shortcuts::keyboard`). Bluetooth : quand ARKLIGHT l'aura fini.
 
 ## V6 — Fonctions avancées : en partie faite (29/11/2026)
 

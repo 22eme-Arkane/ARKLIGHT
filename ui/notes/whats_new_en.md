@@ -21,6 +21,7 @@
 - **Setlist.** Several songs on the same rig in one project; next / previous song with Ctrl+Alt+→ / ←.
 - **TC clock.** The timeline follows a sound desk's MIDI timecode.
 - **A single window.** Launching ARKLIGHT a second time hands the show to the window already open.
+- **Quiet start.** No console window on launch; the video output window only opens when you ask for it (View › Video output, Ctrl+4).
 
 ## 0.6.0 · 2026-11-30
 

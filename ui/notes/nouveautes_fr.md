@@ -21,6 +21,7 @@
 - **Setlist.** Plusieurs morceaux au même plateau dans un projet ; morceau suivant / précédent par Ctrl+Alt+→ / ←.
 - **Horloge TC.** La timeline suit le MIDI timecode d'une régie son.
 - **Une seule fenêtre.** Lancer ARKLIGHT une deuxième fois passe le show à la fenêtre déjà ouverte.
+- **Lancement discret.** Plus de console à l'ouverture ; la fenêtre de sortie vidéo ne s'ouvre qu'à la demande (Affichage › Sortie vidéo, Ctrl+4).
 
 ## 0.6.0 · 2026-11-30
 

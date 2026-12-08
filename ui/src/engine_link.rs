@@ -88,7 +88,7 @@ pub fn port() -> u16 {
     std::env::var("ARKLIGHT_LIVE_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(PORT)
 }
 
-/// Lance `arklight-live-engine` placé à côté de l'interface, dans sa propre console.
+/// Lance `arklight-live-engine` placé à côté de l'interface, sans fenêtre de console.
 fn launch_engine() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let name = if cfg!(windows) { "arklight-live-engine.exe" } else { "arklight-live-engine" };
@@ -105,11 +105,20 @@ fn launch_engine() -> Result<(), String> {
         // essais : moteur à part, sans tablette ni OSC (ports déjà pris par la version en service)
         cmd.args(["--port", &port().to_string(), "--no-web", "--no-osc"]);
     }
+    // sans fenêtre de console : son journal va dans moteur.log, dans le dossier des réglages
+    // (réécrit à chaque lancement)
+    if let Some(log) = crate::settings::dir().and_then(|d| std::fs::create_dir_all(&d).ok().map(|_| d.join("moteur.log"))) {
+        if let Ok(file) = std::fs::File::create(&log) {
+            if let Ok(err) = file.try_clone() {
+                cmd.stdout(file).stderr(err);
+            }
+        }
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-        cmd.creation_flags(CREATE_NEW_CONSOLE);
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd.spawn().map(|_| ()).map_err(|e| format!("lancement du moteur : {e}"))
 }

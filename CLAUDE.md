@@ -241,7 +241,7 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - **Médias** façon Resolve (`ui/slint/media.slint`, `ui/src/media_view.rs`) ; FFmpeg cherché aussi
   après une installation par winget, bouton « Installer FFmpeg » (`ui/src/ffmpeg.rs`).
 - **Effets vidéo** rendus par le moteur (`VideoClip::effects`, `shader.wgsl`).
-- **Sortie vidéo activable** (Affichage → Sortie vidéo, Ctrl+4, mémorisé) : action `set_video_output`,
+- **Sortie vidéo activable** (Affichage → Sortie vidéo, Ctrl+4, mémorisé sous `video_output_on`, coupée par défaut depuis le 08/12 ; interface sans console en release, moteur lancé sans fenêtre, journal dans `moteur.log` du dossier des réglages) : action `set_video_output`,
   moteur lancé avec `--output off` ; sortie coupée, le rendu continue hors écran pour les moniteurs.
 - Link fiabilisé : minuteur Windows à 1 ms dans le moteur (`priority.rs`), mesure ratée retentée
   après 2 s ; journal détaillé avec `ARKLIGHT_LINK_TRACE=1`.

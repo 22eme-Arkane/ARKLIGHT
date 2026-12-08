@@ -26,9 +26,11 @@ pub struct Settings {
     pub left_panel: bool,
     #[serde(default = "yes")]
     pub inspector: bool,
-    /// fenêtre de sortie vidéo du moteur (Affichage → Sortie vidéo) ; coupée, le moteur rend
-    /// quand même l'image pour les moniteurs
-    #[serde(default = "yes")]
+    /// fenêtre de sortie vidéo du moteur (Affichage → Sortie vidéo, Ctrl+4) ; coupée, le moteur
+    /// rend quand même l'image pour les moniteurs. Coupée par défaut (demande de Matthieu, 08/12) :
+    /// rien ne s'ouvre au lancement. Rangée sous un nouveau nom pour que l'ancien réglage
+    /// « video_output » (allumé par défaut jusqu'à la 2.0.0) ne la rallume pas.
+    #[serde(default, rename = "video_output_on")]
     pub video_output: bool,
     /// tailles des panneaux (points) et masters affichés : mémorisés d'une séance à l'autre
     #[serde(default = "left_width")]
@@ -120,6 +122,18 @@ mod tests {
     #[test]
     fn panels_are_open_without_a_settings_file() {
         let s: super::Settings = serde_json::from_str("{}").unwrap_or_default();
-        assert!(s.left_panel && s.inspector && s.video_output);
+        assert!(s.left_panel && s.inspector);
+    }
+
+    #[test]
+    fn video_output_is_off_until_turned_on() {
+        let s: super::Settings = serde_json::from_str("{}").unwrap_or_default();
+        assert!(!s.video_output);
+        // ancien réglage (allumé par défaut avant) : ignoré
+        let old: super::Settings = serde_json::from_str(r#"{"video_output": true}"#).unwrap_or_default();
+        assert!(!old.video_output);
+        let on = super::Settings { video_output: true, ..Default::default() };
+        let back: super::Settings = serde_json::from_str(&serde_json::to_string(&on).unwrap_or_default()).unwrap_or_default();
+        assert!(back.video_output);
     }
 }

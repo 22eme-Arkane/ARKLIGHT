@@ -6,6 +6,10 @@
 //! par la socket locale (docs/PROTOCOLE.md) et ne fait aucun temps réel : fermer l'interface
 //! n'arrête pas le show.
 
+// programme Windows sans console (en « release » : celui de l'installeur) ; en mode debug, la
+// console garde les messages pour les essais
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod ai_tools;
 mod assistant;
 mod commands;

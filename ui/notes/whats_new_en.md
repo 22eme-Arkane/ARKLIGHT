@@ -1,11 +1,11 @@
-# What's new in ArkLight
+# What's new in ARKLIGHT
 
 <!-- One « ## X.Y.Z · YYYY-MM-DD » section per version, newest first. For EVERY new version:
      write the entry here AND in nouveautes_fr.md. -->
 
-## 2.0.0 · 2026-12-03
+## 2.0.0 · 2026-12-08
 
-**ARKLIGHT 2.0, “ArkLight”: ARKLIGHT becomes live video and lighting software built on a music-synced timeline, and brings ARKLIGHT's fixtures with their menus. ARKLIGHT 1.0 stays installed alongside.**
+**ARKLIGHT 2.0: ARKLIGHT becomes live video and lighting software built on a music-synced timeline, and all of ARKLIGHT 1.0 moves into its Simulator page. ARKLIGHT 1.0 stays installed alongside.**
 
 - **Videos in any format.** Non-HAP videos play directly and are converted to Hap Q in the background; FFmpeg is included.
 - **FilmCraft-style clips.** Transform, crop, blend, speed, reverse playback, thumbnails in the timeline, effects dropped onto a clip.
@@ -13,13 +13,14 @@
 - **Blackout-style lighting.** Command line (“1 thru 4 @ 50 red”), groups, colour and position palettes, series patching, DMX monitor and address conflicts, profile editor, timed haze machine, macros.
 - **One pattern per clip.** Every clip and cue has its own rhythm, set in the sequencer.
 - **Resolume-style mapping.** Screens and slices, Input / Output tabs, precise settings.
-- **3D simulator and light plot.** Select and move fixtures, 2D plot, background image, exports (PDF, PNG, SVG, equipment, patch, MVR), stage objects (risers, columns, mic stands, musicians…).
+- **ARKLIGHT 1.0 in the Simulator.** The library (fixtures, stands, grip, set) and Scene list, the inspector, the 3D view (move, rotate, snap, haze, exposure, look through the camera, F11 full screen), frames, rags and flags, the editable 2D plot (shapes, text, dimensions, volumes, aligned background image, Print / PDF with equipment list and patch), the channel-by-channel console, sACN input, copy / paste and re-addressing, sequences and shots with their thumbnails, the examples (File › Open an example), a hand-drawn plan read by the AI (photo, HEIC included), the MIDI controller (console presets, learning, faders, flash, colours) and the drawn AZERTY shortcut keyboard.
+- **Light plot exports.** PDF, PNG, SVG, equipment list, patch, MVR; stage objects (risers, columns, mic stands, musicians…).
 - **Astera front panels and remotes.** The chosen fixture's menu, as on the device; the address you set goes back to the patch.
 - **AI assistant** (Ctrl+7). It programs the show in plain language with AIODOS, Ollama or your ARKLIGHT API key; every action can be undone; ORAKLE dictation.
 - **Generate a loop.** A short video from PANDORA's video AI (paid: the cost is shown before sending).
 - **Setlist.** Several songs on the same rig in one project; next / previous song with Ctrl+Alt+→ / ←.
 - **TC clock.** The timeline follows a sound desk's MIDI timecode.
-- **A single window.** Launching ArkLight a second time hands the show to the window already open.
+- **A single window.** Launching ARKLIGHT a second time hands the show to the window already open.
 
 ## 0.6.0 · 2026-11-30
 

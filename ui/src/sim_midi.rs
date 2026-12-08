@@ -340,7 +340,7 @@ pub fn act(app: &AppWindow, what: &str, arg: &str) {
                 return;
             }
             let file = format!("{}.arkmidi.json", name.replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "-"));
-            let Some(p) = rfd::FileDialog::new().set_title("ArkLight").add_filter("ARKLIGHT MIDI", &["json"]).set_file_name(file).save_file() else { return };
+            let Some(p) = rfd::FileDialog::new().set_title("ARKLIGHT").add_filter("ARKLIGHT MIDI", &["json"]).set_file_name(file).save_file() else { return };
             match std::fs::write(&p, serde_json::to_string_pretty(&json).unwrap_or_default()) {
                 Ok(()) => say(&format!("{} {}", tr("Enregistré :", "Saved:"), p.display())),
                 Err(e) => say(&format!("{} {e}", tr("Échec de l'enregistrement :", "Could not save:"))),
@@ -348,7 +348,7 @@ pub fn act(app: &AppWindow, what: &str, arg: &str) {
             return;
         }
         "import" => {
-            let Some(p) = rfd::FileDialog::new().set_title("ArkLight").add_filter("ARKLIGHT MIDI", &["json"]).pick_file() else { return };
+            let Some(p) = rfd::FileDialog::new().set_title("ARKLIGHT").add_filter("ARKLIGHT MIDI", &["json"]).pick_file() else { return };
             let json = std::fs::read_to_string(&p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
             let r = with(|s| match json {
                 Some(j) => s.midi.import_preset(&j),

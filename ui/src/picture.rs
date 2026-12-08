@@ -41,7 +41,7 @@ impl Picture {
 /// Fenêtre « Ouvrir » de Windows pour une image (tous les formats acceptés).
 pub fn pick() -> Option<std::path::PathBuf> {
     rfd::FileDialog::new()
-        .set_title("ArkLight")
+        .set_title("ARKLIGHT")
         .add_filter(tr("Image (photo, plan)", "Image (photo, plot)"), EXTENSIONS)
         .add_filter(tr("Tous les fichiers", "All files"), &["*"])
         .pick_file()

@@ -1,11 +1,11 @@
-# Nouveautés d'ArkLight
+# Nouveautés d'ARKLIGHT
 
 <!-- Une section « ## X.Y.Z · AAAA-MM-JJ » par version, la plus récente en tête. À CHAQUE
      nouvelle version : écrire l'entrée ici ET dans whats_new_en.md. -->
 
-## 2.0.0 · 2026-12-03
+## 2.0.0 · 2026-12-08
 
-**ARKLIGHT 2.0, « ArkLight » : ARKLIGHT devient un logiciel de live vidéo et lumière sur une timeline calée sur la musique, et reprend les projecteurs d'ARKLIGHT avec leurs menus. ARKLIGHT 1.0 reste installé à côté.**
+**ARKLIGHT 2.0 : ARKLIGHT devient un logiciel de live vidéo et lumière sur une timeline calée sur la musique, et tout ARKLIGHT 1.0 entre dans sa page Simulateur. ARKLIGHT 1.0 reste installé à côté.**
 
 - **Vidéos de tous formats.** Les vidéos qui ne sont pas en HAP se lisent directement et se convertissent en Hap Q en tâche de fond ; FFmpeg est fourni.
 - **Clips façon FilmCraft.** Transformation, cadrage, fusion, vitesse, lecture à l'envers, vignettes dans la timeline, effets glissés sur un clip.
@@ -13,13 +13,14 @@
 - **Lumière façon Blackout.** Ligne de commande (« 1 thru 4 @ 50 rouge »), groupes, palettes de couleur et de position, patch en série, moniteur DMX et conflits d'adresses, éditeur de profils, machine à brouillard à minuterie, macros.
 - **Un pattern par clip.** Chaque clip et chaque cue a son propre rythme, réglé dans le séquenceur.
 - **Mapping façon Resolume.** Écrans et tranches, onglets Entrée / Sortie, réglages précis.
-- **Simulateur 3D et plan de feu.** Choisir et déplacer les projecteurs, plan 2D, image de fond, exports (PDF, PNG, SVG, matériel, patch, MVR), objets de scène (praticables, colonnes, pieds de micro, musiciens…).
+- **ARKLIGHT 1.0 dans le Simulateur.** La bibliothèque (projecteurs, pieds, grip, décor) et la liste Scène, l'inspecteur, la vue 3D (déplacer, tourner, aimant, brume, exposition, voir par la caméra, plein écran F11), les cadres, toiles et drapeaux, le plan 2D éditable (formes, textes, cotes, volumes, image de fond calée, Imprimer / PDF avec liste du matériel et patch), la console canal par canal, l'entrée sACN, copier / coller et ré-adressage, les séquences et plans avec leurs vignettes, les exemples (Fichier › Ouvrir un exemple), un plan dessiné à la main lu par l'IA (photo, HEIC compris), le contrôleur MIDI (préréglages de consoles, apprentissage, faders, flash, couleurs) et le clavier AZERTY dessiné des raccourcis.
+- **Exports du plan de feu.** PDF, PNG, SVG, liste du matériel, patch, MVR ; objets de scène (praticables, colonnes, pieds de micro, musiciens…).
 - **Face avant et télécommandes Astera.** Le menu du projecteur choisi, comme sur l'appareil ; l'adresse réglée revient au patch.
 - **Assistant IA** (Ctrl+7). Il programme le show en langage naturel avec AIODOS, Ollama ou ta clé API d'ARKLIGHT ; chaque action s'annule ; dictée par ORAKLE.
 - **Générer une loop.** Une courte vidéo par l'IA vidéo de PANDORA (payant : le coût est affiché avant l'envoi).
 - **Setlist.** Plusieurs morceaux au même plateau dans un projet ; morceau suivant / précédent par Ctrl+Alt+→ / ←.
 - **Horloge TC.** La timeline suit le MIDI timecode d'une régie son.
-- **Une seule fenêtre.** Lancer ArkLight une deuxième fois passe le show à la fenêtre déjà ouverte.
+- **Une seule fenêtre.** Lancer ARKLIGHT une deuxième fois passe le show à la fenêtre déjà ouverte.
 
 ## 0.6.0 · 2026-11-30
 

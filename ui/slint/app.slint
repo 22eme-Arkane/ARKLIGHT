@@ -272,7 +272,7 @@ component SettingsPage inherits Rectangle {
 
         Card {
             SectionTitle { text: @tr("MISES À JOUR"); }
-            Text { text: @tr("ArkLight version {}", root.app-version); color: Theme.text; }
+            Text { text: @tr("ARKLIGHT version {}", root.app-version); color: Theme.text; }
             Text {
                 color: root.update-state == 4 || root.update-state == 7 ? Theme.accent-2 : root.update-state == 5 ? Theme.accent : Theme.muted;
                 wrap: word-wrap;
@@ -301,7 +301,7 @@ component SettingsPage inherits Rectangle {
 
         Card {
             SectionTitle { text: @tr("À PROPOS"); }
-            Text { text: @tr("ArkLight — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."); color: Theme.text; font-size: Theme.small; }
+            Text { text: @tr("ARKLIGHT — 22eme ARKANE — licence Apache 2.0 (fichiers LICENSE et NOTICE)."); color: Theme.text; font-size: Theme.small; }
             Text { text: @tr("Made with Slint — interface sous licence Slint Royalty-free. Modules lumière et 3D d'ARKLIGHT. Ableton Link : protocole implémenté par ARKLIGHT (« Ableton » et « Link » sont des marques d'Ableton AG)."); color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
         }
     }
@@ -310,7 +310,7 @@ component SettingsPage inherits Rectangle {
 
 export component AppWindow inherits Window {
     // nom du projet dans la barre de titre de Windows
-    title: root.show-name != "" ? "ArkLight — " + root.show-name : "ArkLight";
+    title: root.show-name != "" ? "ARKLIGHT — " + root.show-name : "ARKLIGHT";
     icon: @image-url("logo.png");
     preferred-width: 1440px;
     preferred-height: 900px;

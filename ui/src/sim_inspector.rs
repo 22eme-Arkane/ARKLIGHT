@@ -1201,7 +1201,7 @@ pub fn refresh(app: &AppWindow) {
             let live = Live {
                 has_data: first.is_some_and(|f| universes.contains(&f.settings.universe.unwrap_or(0))),
                 live: first.is_some_and(|f| universes.contains(&f.settings.universe.unwrap_or(0))),
-                sources: vec!["ArkLight".to_owned()],
+                sources: vec!["ARKLIGHT".to_owned()],
                 runtime: first.and_then(|f| crate::simulator::runtime(&f.id)),
                 bottom: None,
                 front_panel: first.is_some_and(|f| crate::onboard::has_panel(&show, &f.id)),

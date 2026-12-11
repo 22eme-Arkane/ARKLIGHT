@@ -32,6 +32,7 @@ mod projects;
 mod shortcut_page;
 mod shortcuts;
 mod setlist;
+mod keyframes;
 mod sequencer;
 mod settings;
 mod show_view;

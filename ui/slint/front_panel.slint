@@ -58,6 +58,8 @@ export struct RemoteKey {
     fill: color,
     ink: color,
     empty: bool,
+    /// lettres du mot le plus long : au-delà de 6, la police se réduit (« RAINBOW » était coupé)
+    word: int,
 }
 
 /// Face avant affichée et gestes.
@@ -758,7 +760,7 @@ export component IrRemote inherits VerticalLayout {
                 x: 2px;
                 text: k.label;
                 color: k.ink;
-                font-size: 7.5px;
+                font-size: 7.5px * min(1, 6 / max(1, k.word));
                 font-weight: 700;
                 wrap: word-wrap;
                 horizontal-alignment: center;

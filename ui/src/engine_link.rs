@@ -271,7 +271,11 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
         app.set_bpm(format!("{:.2}", s.bpm).into());
     }
     app.set_position(format!("{:03}.{}.{}", s.bar, s.beat, s.step).into());
-    app.set_playhead(s.beats as f32);
+    if app.get_playhead() != s.beats as f32 {
+        app.set_playhead(s.beats as f32);
+        // keyframes : l'inspecteur et les losanges du clip choisi suivent la tête de lecture
+        crate::keyframes::follow(app);
+    }
     app.set_blackout(s.blackout);
     app.set_midi_clock(s.clock_source == arklight_live_protocol::ClockSource::MidiClock);
     app.set_link_clock(s.clock_source == arklight_live_protocol::ClockSource::Link);

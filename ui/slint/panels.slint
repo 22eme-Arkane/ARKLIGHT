@@ -65,6 +65,8 @@ export struct InspChannel {
 export struct InspEffect {
     name: string,
     amount: float,
+    /// keyframes du réglage (voir `HSlider::key`)
+    key: int,
 }
 
 export struct InspectorView {
@@ -119,6 +121,45 @@ export struct InspectorView {
     blend: string,
     speed: float,
     reverse: bool,
+    /// keyframes de chaque réglage animable (voir `HSlider::key`)
+    k-opacity: int,
+    k-tx: int,
+    k-ty: int,
+    k-scale-x: int,
+    k-scale-y: int,
+    k-rotate: int,
+    k-intensity: int,
+    k-color: int,
+    /// temps de la tête de lecture dans le clip, lisible (« keyframes : 3 · temps 2.5 du clip »)
+    key-info: string,
+}
+
+/// Petit bouton des keyframes d'un réglage (◀ ◆ ▶).
+component KeyNav inherits Rectangle {
+    /// « prev », « next » (flèches), « on » (losange plein), « off » (losange vide)
+    in property <string> shape;
+    in property <string> tip;
+    in property <bool> active: true;
+    callback clicked;
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    background: touch.has-hover ? Theme.panel-3 : transparent;
+    accessible-role: button;
+    accessible-label: root.tip;
+    Path {
+        x: 3px;
+        y: 3px;
+        width: 9px;
+        height: 9px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        commands: root.shape == "prev" ? "M 8 1 L 2 5 L 8 9 Z" : root.shape == "next" ? "M 2 1 L 8 5 L 2 9 Z" : "M 5 0.5 L 9.5 5 L 5 9.5 L 0.5 5 Z";
+        fill: root.shape == "off" ? transparent : (root.active ? Theme.keyframe : Theme.muted);
+        stroke: root.active ? Theme.keyframe : Theme.muted;
+        stroke-width: 1.2px;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 /// Curseur horizontal 0..1 : la valeur suit la souris, l'édition part au relâché.
@@ -130,6 +171,10 @@ export component HSlider inherits Rectangle {
     in property <string> unit;
     in property <int> decimals: 0;
     in property <float> display-scale: 100;
+    /// keyframes (FilmCraft) : -1 réglage non animable ; 0 sans clé ; 1 animé ; 2 clé à la tête de lecture
+    in property <int> key: -1;
+    /// « toggle » (poser / retirer la clé), « prev », « next » (aller à la clé voisine)
+    callback keyed(string);
     callback committed(float);
     property <float> shown: touch.pressed ? self.dragged : root.value;
     property <float> dragged;
@@ -142,6 +187,18 @@ export component HSlider inherits Rectangle {
             Text { text: root.label; color: Theme.muted; font-size: Theme.small; }
             Rectangle { horizontal-stretch: 1; }
             Text { text: round(root.shown * root.display-scale * pow(10, root.decimals)) / pow(10, root.decimals) + root.unit; color: Theme.text; font-family: Theme.mono; font-size: Theme.small; }
+            if root.key >= 0: HorizontalLayout {
+                padding-left: 4px;
+                spacing: 1px;
+                if root.key >= 1: KeyNav { shape: "prev"; tip: @tr("Keyframe précédente"); clicked => { root.keyed("prev"); } }
+                KeyNav {
+                    shape: root.key == 2 ? "on" : "off";
+                    active: root.key >= 1;
+                    tip: root.key == 2 ? @tr("Retirer la keyframe") : @tr("Poser une keyframe à la tête de lecture");
+                    clicked => { root.keyed("toggle"); }
+                }
+                if root.key >= 1: KeyNav { shape: "next"; tip: @tr("Keyframe suivante"); clicked => { root.keyed("next"); } }
+            }
         }
         track := Rectangle {
             height: 8px;
@@ -549,7 +606,7 @@ export component VideoClipSettings inherits VerticalLayout {
     spacing: 8px;
     Section { text: @tr("RYTHME"); }
                     Section { text: @tr("FUSION"); }
-                    HSlider { label: @tr("Opacité"); value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
+                    HSlider { label: @tr("Opacité"); key: root.view.k-opacity - 1; keyed(a) => { root.edit("key." + a, "opacity"); } value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
                     HorizontalLayout {
                         spacing: 3px;
                         for b in [{ key: "normal", label: @tr("Normal") }, { key: "add", label: @tr("Ajout") }, { key: "screen", label: @tr("Écran") }]: ToolButton { text: b.label; height: 24px; active: root.view.blend == b.key; clicked => { root.edit("blend", b.key); } }
@@ -559,11 +616,11 @@ export component VideoClipSettings inherits VerticalLayout {
                         for b in [{ key: "multiply", label: @tr("Produit") }, { key: "lighten", label: @tr("Éclaircir") }, { key: "darken", label: @tr("Assombrir") }]: ToolButton { text: b.label; height: 24px; active: root.view.blend == b.key; clicked => { root.edit("blend", b.key); } }
                     }
                     Section { text: @tr("TRANSFORMATION"); }
-                    HSlider { label: @tr("Position X"); value: root.view.tx; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("tx", v); } }
-                    HSlider { label: @tr("Position Y"); value: root.view.ty; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("ty", v); } }
-                    HSlider { label: @tr("Échelle X"); value: root.view.scale-x; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_x", v); } }
-                    HSlider { label: @tr("Échelle Y"); value: root.view.scale-y; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_y", v); } }
-                    HSlider { label: @tr("Rotation"); value: root.view.rotate; minimum: -180; maximum: 180; display-scale: 1; unit: "°"; committed(v) => { root.edit("rotate", v); } }
+                    HSlider { label: @tr("Position X"); key: root.view.k-tx - 1; keyed(a) => { root.edit("key." + a, "tx"); } value: root.view.tx; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("tx", v); } }
+                    HSlider { label: @tr("Position Y"); key: root.view.k-ty - 1; keyed(a) => { root.edit("key." + a, "ty"); } value: root.view.ty; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("ty", v); } }
+                    HSlider { label: @tr("Échelle X"); key: root.view.k-scale-x - 1; keyed(a) => { root.edit("key." + a, "scale_x"); } value: root.view.scale-x; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_x", v); } }
+                    HSlider { label: @tr("Échelle Y"); key: root.view.k-scale-y - 1; keyed(a) => { root.edit("key." + a, "scale_y"); } value: root.view.scale-y; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_y", v); } }
+                    HSlider { label: @tr("Rotation"); key: root.view.k-rotate - 1; keyed(a) => { root.edit("key." + a, "rotate"); } value: root.view.rotate; minimum: -180; maximum: 180; display-scale: 1; unit: "°"; committed(v) => { root.edit("rotate", v); } }
                     HorizontalLayout {
                         spacing: 3px;
                         ToolButton { text: @tr("Échelle liée"); height: 24px; tip: @tr("Met l'échelle Y égale à l'échelle X"); clicked => { root.edit("scale_y", root.view.scale-x); } }
@@ -633,6 +690,7 @@ export component Inspector inherits Rectangle {
                     spacing: 2px;
                     Text { text: root.view.name; color: Theme.text; font-weight: 700; overflow: elide; }
                     Text { text: root.view.place; color: Theme.muted; font-size: Theme.small; }
+                    if root.view.key-info != "": Text { text: root.view.key-info; color: Theme.keyframe; font-size: Theme.tiny; wrap: word-wrap; }
                 }
 
                 // ── titre
@@ -688,7 +746,10 @@ export component Inspector inherits Rectangle {
                     HorizontalLayout {
                         spacing: 4px;
                         for col[i] in Theme.cue-palette: Rectangle {
-                            width: 24px;
+                            // se resserrent quand l'inspecteur est étroit (la dernière sortait du panneau)
+                            min-width: 14px;
+                            preferred-width: 24px;
+                            max-width: 24px;
                             height: 24px;
                             border-radius: 4px;
                             background: col;
@@ -788,7 +849,10 @@ export component Inspector inherits Rectangle {
                     if root.view.color-mode == "rgb": HorizontalLayout {
                         spacing: 4px;
                         for col[i] in Theme.cue-palette: Rectangle {
-                            width: 24px;
+                            // se resserrent quand l'inspecteur est étroit (la dernière sortait du panneau)
+                            min-width: 14px;
+                            preferred-width: 24px;
+                            max-width: 24px;
                             height: 24px;
                             border-radius: 4px;
                             background: col;
@@ -797,9 +861,23 @@ export component Inspector inherits Rectangle {
                             TouchArea { clicked => { root.edit("color", i); } }
                         }
                     }
+                    // keyframes de la couleur (rouge, vert et bleu ensemble)
+                    if root.view.color-mode == "rgb" && root.view.k-color > 0: HorizontalLayout {
+                        spacing: 2px;
+                        Text { text: root.view.k-color >= 2 ? @tr("Couleur animée") : @tr("Animer la couleur"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        if root.view.k-color >= 2: KeyNav { shape: "prev"; tip: @tr("Keyframe précédente"); clicked => { root.edit("key.prev", "color"); } }
+                        KeyNav {
+                            shape: root.view.k-color == 3 ? "on" : "off";
+                            active: root.view.k-color >= 2;
+                            tip: root.view.k-color == 3 ? @tr("Retirer la keyframe") : @tr("Poser une keyframe à la tête de lecture");
+                            clicked => { root.edit("key.toggle", "color"); }
+                        }
+                        if root.view.k-color >= 2: KeyNav { shape: "next"; tip: @tr("Keyframe suivante"); clicked => { root.edit("key.next", "color"); } }
+                    }
                     if root.view.tone-hint != "": Text { text: root.view.tone-hint; color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
 
-                    HSlider { label: @tr("Intensité"); value: root.view.intensity; unit: " %"; committed(v) => { root.edit("intensity", v); } }
+                    HSlider { label: @tr("Intensité"); key: root.view.k-intensity - 1; keyed(a) => { root.edit("key." + a, "intensity"); } value: root.view.intensity; unit: " %"; committed(v) => { root.edit("intensity", v); } }
 
                     Section { text: @tr("EFFET"); }
                     HorizontalLayout {
@@ -860,7 +938,7 @@ export component Inspector inherits Rectangle {
                     Section { text: @tr("EFFETS VIDÉO"); }
                     for e[i] in root.view.effects: HorizontalLayout {
                         spacing: 6px;
-                        HSlider { horizontal-stretch: 1; label: e.name; value: e.amount; unit: " %"; committed(v) => { root.edit("effect_amount_" + i, v); } }
+                        HSlider { horizontal-stretch: 1; label: e.name; value: e.amount; unit: " %"; key: e.key - 1; keyed(a) => { root.edit("key." + a, "effect_amount_" + i); } committed(v) => { root.edit("effect_amount_" + i, v); } }
                         VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; accessible-label: @tr("Retirer l'effet"); clicked => { root.edit("remove_effect", i); } } }
                     }
                     if root.view.effects.length == 0: Text { text: @tr("Aucun : panneau Effets, double-clic sur un effet."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }

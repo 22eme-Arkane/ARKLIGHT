@@ -84,7 +84,7 @@ pub fn file_name(media: &str) -> String {
     Path::new(media).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| media.to_string())
 }
 
-fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
+fn tracks(show: &Show, kind: TrackKind, playhead: f64) -> ModelRc<TrackInfo> {
     let rows: Vec<TrackInfo> = show
         .tracks
         .iter()
@@ -111,7 +111,7 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                             (format!("{name} · pattern"), None)
                         }
                     };
-                    ClipView {
+                    let mut cv = ClipView {
                         id: c.id.as_str().into(),
                         start: c.start as f32,
                         length: c.length as f32,
@@ -125,7 +125,10 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
                         color: color(tint.unwrap_or([0.0, 0.0, 0.0])),
                         thumb: thumb.clone().unwrap_or_default(),
                         has_thumb: thumb.is_some(),
-                    }
+                        ..Default::default()
+                    };
+                    crate::keyframes::clip_view(c, playhead, &mut cv);
+                    cv
                 })
                 .collect();
             // jeu live : case qui joue sur la piste, passages déjà joués
@@ -174,9 +177,9 @@ fn tracks(show: &Show, kind: TrackKind) -> ModelRc<TrackInfo> {
 fn refresh(app: &AppWindow, show: &Show) {
     app.set_show_name(SharedString::from(show.name.as_str()));
     app.set_beats_per_bar(show.beats_per_bar.max(1) as i32);
-    app.set_video_tracks(tracks(show, TrackKind::Video));
-    app.set_light_tracks(tracks(show, TrackKind::Light));
-    app.set_audio_tracks(tracks(show, TrackKind::Audio));
+    app.set_video_tracks(tracks(show, TrackKind::Video, app.get_playhead() as f64));
+    app.set_light_tracks(tracks(show, TrackKind::Light, app.get_playhead() as f64));
+    app.set_audio_tracks(tracks(show, TrackKind::Audio, app.get_playhead() as f64));
     let markers: Vec<MarkerView> = show.markers.iter().map(|m| MarkerView { beat: m.beat as f32, name: m.name.as_str().into() }).collect();
     app.set_markers(ModelRc::from(Rc::new(VecModel::from(markers))));
     crate::sequencer::refresh(app, show);
@@ -530,7 +533,7 @@ pub fn add_video(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
         let bar = show.beats_per_bar.max(1) as f64;
         let id = next_id(show, "c");
         if let Some(t) = show.track_mut(&target) {
-            t.clips.push(Clip {
+            t.clips.push(Clip { anim: Vec::new(),
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
@@ -555,7 +558,7 @@ pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), St
         let id = next_id(show, "q");
         let name = format!("Cue {}", id.trim_start_matches('q'));
         if let Some(t) = show.track_mut(&target) {
-            t.clips.push(Clip {
+            t.clips.push(Clip { anim: Vec::new(),
                 id,
                 start: playhead.floor(),
                 length: bar,
@@ -589,6 +592,8 @@ pub fn trim_clip_start(app: &AppWindow, link: &EngineLink, track: &str, id: &str
         let delta = start - c.start;
         c.start = start;
         c.length = (c.length - delta).max(1.0);
+        // les keyframes gardent leur place dans le temps
+        arklight_live_protocol::anim::shift(&mut c.anim, delta);
         if let ClipContent::Video(v) = &mut c.content {
             v.offset = (v.offset + delta).max(0.0);
         }
@@ -657,12 +662,15 @@ pub fn split_at(app: &AppWindow, link: &EngineLink, track: &str, clip: &str, at:
         let mut right = original.clone();
         right.start = at;
         right.length = original.start + original.length - at;
+        // keyframes : chaque partie garde sa portion de courbe (valeur tenue à la coupe)
+        right.anim = arklight_live_protocol::anim::slice(&original.anim, at - original.start, original.length);
         if let ClipContent::Video(v) = &mut right.content {
             v.offset += at - original.start;
             v.fade_in = 0.0;
         }
         let mut left = original;
         left.length = at - left.start;
+        left.anim = arklight_live_protocol::anim::slice(&left.anim, 0.0, left.length);
         if let ClipContent::Video(v) = &mut left.content {
             v.fade_out = 0.0;
         }
@@ -767,7 +775,7 @@ pub fn add_title(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), 
         let id = next_id(show, "c");
         if let Some(t) = show.track_mut(&target) {
             let title = arklight_live_protocol::show::Title { text: "TITRE".into(), ..Default::default() };
-            t.clips.push(Clip {
+            t.clips.push(Clip { anim: Vec::new(),
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 2.0 * bar,
@@ -902,7 +910,7 @@ pub fn underlay_edit(app: &AppWindow, link: &EngineLink, what: &str) {
 /// Pistes vidéo et chutiers redessinés (vignette arrivée).
 pub fn refresh_tracks(app: &AppWindow) {
     with_current(|show| {
-        app.set_video_tracks(tracks(show, TrackKind::Video));
+        app.set_video_tracks(tracks(show, TrackKind::Video, app.get_playhead() as f64));
         refresh_bins(app, show);
         refresh_live(app, show);
     });
@@ -976,7 +984,7 @@ pub fn media_add(app: &AppWindow, link: &EngineLink, path: &str) -> Result<(), S
         let bar = show.beats_per_bar.max(1) as f64;
         let id = next_id(show, "c");
         if let Some(t) = show.track_mut(&target) {
-            t.clips.push(Clip {
+            t.clips.push(Clip { anim: Vec::new(),
                 id,
                 start: (playhead / bar).floor() * bar,
                 length: 4.0 * bar,
@@ -1198,8 +1206,8 @@ pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
         CURRENT.with(|c| {
             if let Some(show) = c.borrow().as_ref() {
                 refresh_live(app, show);
-                app.set_video_tracks(tracks(show, TrackKind::Video));
-                app.set_light_tracks(tracks(show, TrackKind::Light));
+                app.set_video_tracks(tracks(show, TrackKind::Video, app.get_playhead() as f64));
+                app.set_light_tracks(tracks(show, TrackKind::Light, app.get_playhead() as f64));
             }
         });
         app.set_live_takes(takes() as i32);
@@ -1434,8 +1442,8 @@ pub fn live_keep(app: &AppWindow, link: &EngineLink) {
 pub fn live_forget(app: &AppWindow) {
     GHOSTS.with(|g| g.borrow_mut().clear());
     with_current(|show| {
-        app.set_video_tracks(tracks(show, TrackKind::Video));
-        app.set_light_tracks(tracks(show, TrackKind::Light));
+        app.set_video_tracks(tracks(show, TrackKind::Video, app.get_playhead() as f64));
+        app.set_light_tracks(tracks(show, TrackKind::Light, app.get_playhead() as f64));
     });
     app.set_live_takes(takes() as i32);
 }

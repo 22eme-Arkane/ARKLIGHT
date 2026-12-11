@@ -5,6 +5,15 @@
 import { Theme, ToolButton, TrackToggle, Icon, Keys, OsDrop } from "theme.slint";
 
 /// Un clip ou une cue posé sur une piste (positions en temps).
+/// Bout de la courbe d'un paramètre animé, dessinée sur le clip (temps depuis son début,
+/// valeur 0..1).
+export struct CurveSeg {
+    t0: float,
+    v0: float,
+    t1: float,
+    v1: float,
+}
+
 export struct ClipView {
     id: string,
     start: float,
@@ -21,6 +30,12 @@ export struct ClipView {
     /// vignette du média (image de la vidéo), répétée sur la longueur du clip
     thumb: image,
     has-thumb: bool,
+    /// keyframes : temps des clés (depuis le début du clip), une seule fois par temps
+    keys: [float],
+    /// la tête de lecture est sur cette clé (losange plein)
+    key-on: [bool],
+    /// courbe de l'opacité (vidéo) ou de l'intensité (cue), si elle est animée
+    curve: [CurveSeg],
 }
 
 /// Marqueur de structure (intro, refrain, drop…), en temps.
@@ -368,6 +383,81 @@ component TrackRow inherits Rectangle {
                     font-size: Theme.small;
                     vertical-alignment: center;
                     overflow: elide;
+                }
+                // keyframes (FilmCraft) : courbe de l'opacité / de l'intensité, comme l'élastique
+                // de Resolve, puis un losange par clé, à glisser ; clic droit : interpolation
+                for g in c.curve: Path {
+                    x: g.t0 * root.px-per-beat * 1px;
+                    y: 4px;
+                    width: max(1px, (g.t1 - g.t0) * root.px-per-beat * 1px);
+                    height: parent.height - 8px;
+                    property <float> vw: max(1, self.width / 1px);
+                    property <float> vh: max(1, self.height / 1px);
+                    viewbox-width: self.vw;
+                    viewbox-height: self.vh;
+                    commands: "M 0 " + (1 - clamp(g.v0, 0, 1)) * self.vh + " L " + (g.t1 > g.t0 ? self.vw : 0) + " " + (1 - clamp(g.v1, 0, 1)) * self.vh;
+                    stroke: Theme.keyframe;
+                    stroke-width: 1.5px;
+                }
+                for k[ki] in c.keys: key-box := Rectangle {
+                    property <float> drag: 0;
+                    property <length> press-x;
+                    property <bool> on: c.key-on[ki];
+                    // dans le clip (une clé au tout début ou à la fin reste visible et saisissable)
+                    x: clamp((k + self.drag) * root.px-per-beat * 1px - self.width / 2, 0px, max(0px, parent.width - self.width));
+                    y: parent.height - self.height - 1px;
+                    width: 11px;
+                    height: 11px;
+                    Path {
+                        width: 100%;
+                        height: 100%;
+                        viewbox-width: 10;
+                        viewbox-height: 10;
+                        commands: "M 5 0.5 L 9.5 5 L 5 9.5 L 0.5 5 Z";
+                        fill: key-box.on ? Theme.keyframe : (key-touch.has-hover ? Theme.text : Theme.panel);
+                        stroke: key-box.on || clip-box.chosen ? Theme.keyframe : Theme.text;
+                        stroke-width: 1.2px;
+                    }
+                    key-touch := TouchArea {
+                        mouse-cursor: root.info.locked ? default : ew-resize;
+                        pointer-event(e) => {
+                            if (e.button != PointerEventButton.left) {
+                                return;
+                            }
+                            if (e.kind == PointerEventKind.down) {
+                                key-box.press-x = key-box.x + self.mouse-x;
+                                root.touched();
+                                root.select-clip(c.id);
+                            }
+                            if (e.kind == PointerEventKind.up) {
+                                if (key-box.drag != 0) {
+                                    root.clip-menu("key.move:" + k + ":" + (k + key-box.drag), c.id);
+                                    key-box.drag = 0;
+                                } else {
+                                    root.clip-menu("key.seek:" + k, c.id);
+                                }
+                            }
+                        }
+                        moved => {
+                            if (self.pressed && !root.info.locked) {
+                                // aimanté au quart de temps, dans le clip
+                                key-box.drag = clamp(round((k + (key-box.x + self.mouse-x - key-box.press-x) / 1px / root.px-per-beat) * 4) / 4, 0, c.length) - k;
+                            }
+                        }
+                    }
+                    ContextMenuArea {
+                        Menu {
+                            MenuItem { title: @tr("Aller à la keyframe"); activated => { root.clip-menu("key.seek:" + k, c.id); } }
+                            MenuSeparator {}
+                            MenuItem { title: @tr("Linéaire"); activated => { root.clip-menu("key.curve.linear:" + k, c.id); } }
+                            MenuItem { title: @tr("Douce (entrée et sortie)"); activated => { root.clip-menu("key.curve.smooth:" + k, c.id); } }
+                            MenuItem { title: @tr("Entrée douce"); activated => { root.clip-menu("key.curve.ease_in:" + k, c.id); } }
+                            MenuItem { title: @tr("Sortie douce"); activated => { root.clip-menu("key.curve.ease_out:" + k, c.id); } }
+                            MenuItem { title: @tr("Maintien (saut à la clé suivante)"); activated => { root.clip-menu("key.curve.hold:" + k, c.id); } }
+                            MenuSeparator {}
+                            MenuItem { title: @tr("Supprimer la keyframe"); activated => { root.clip-menu("key.delete:" + k, c.id); } }
+                        }
+                    }
                 }
             }
             // piste reprise par la grille : la timeline est grisée, la case jouée s'écrit en direct

@@ -232,6 +232,18 @@ Sans client, rien n'est relu.
   une piste vidéo : ses lignes vidéo y allument leur média sur leurs pas (« déclencher » : éclat
   qui décroît pendant le pas ; « maintenir » : plein).
 
+## Keyframes d'un clip
+
+- Tout clip de la timeline (vidéo, titre, cue) : `"anim":[{"param":"opacity","keys":[{"t":0,"v":0},
+  {"t":4,"v":1,"curve":"smooth"}]}]` ; `t` en temps depuis le début du clip (pas de 1/96 de temps),
+  `curve` vers la clé suivante : `linear` (par défaut, omis), `hold`, `smooth`, `ease_in`, `ease_out`.
+  Avant la première clé et après la dernière, la valeur reste celle de la clé du bord.
+- Paramètres : vidéo `opacity`, `tx`, `ty`, `scale_x`, `scale_y`, `rotate` (degrés),
+  `effect_amount_N` (réglage du N-ième effet) ; cue `intensity`, `red`, `green`, `blue` (la couleur
+  animée passe en RVB). Les cases du Live n'ont pas de keyframes.
+- Lues par le moteur au rendu sans allocation (`PreparedAnim`, `engine/src/show.rs`) ; modèle et
+  interpolation partagés : `protocol/src/anim.rs`.
+
 ## Tablette (page web + WebSocket)
 
 Le moteur sert une page web sur `0.0.0.0:47811` (option `--web ADRESSE:PORT`, `--no-web` pour la

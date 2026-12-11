@@ -470,7 +470,8 @@ export component LightingPage inherits Rectangle {
                 VerticalLayout { alignment: center; ToolButton { text: @tr("Moniteur DMX"); active: root.dmx-view; tip: @tr("Les 512 canaux de l'univers tels que le moteur les envoie, ceux de chaque projecteur teintés (dépannage en show)"); clicked => { root.dmx-view = true; root.profile-view = false; root.face-view = false; } } }
                 VerticalLayout { alignment: center; ToolButton { text: @tr("Profils"); active: root.profile-view; tip: @tr("Éditeur de profils : les projecteurs définis dans le show (canaux dans l'ordre, pixels, course des lyres)"); clicked => { root.profile-view = true; root.dmx-view = false; root.face-view = false; } } }
                 VerticalLayout { alignment: center; ToolButton { text: @tr("Face avant"); active: root.face-view; tip: @tr("Face avant simulée du projecteur choisi (Astera, ARRI, Aputure…) : son menu, ses touches et molettes ; l'adresse et le mode réglés ici reviennent au patch"); clicked => { root.face-view = true; root.profile-view = false; root.dmx-view = false; } } }
-                Label { text: root.face-view ? root.face-title : root.profile-view ? @tr("Canaux dans l'ordre de l'adresse DMX.") : root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
+                // aide : passe à la ligne (fenêtre étroite) au lieu d'élargir la page
+                Label { min-width: 0; horizontal-stretch: 1; wrap: word-wrap; text: root.face-view ? root.face-title : root.profile-view ? @tr("Canaux dans l'ordre de l'adresse DMX.") : root.dmx-view ? @tr("Valeurs envoyées en ce moment. Clic : le projecteur de ce canal.") : @tr("Tire un projecteur pour le placer."); }
             }
             // ligne de commande, comme sur une console
             HorizontalLayout {

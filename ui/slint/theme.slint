@@ -115,6 +115,8 @@ export global Theme {
     out property <color> light-clip: light ? #bfe6e2 : #2a7a75;
     out property <color> light-clip-text: light ? #10131f : #ffffff;
     out property <color> audio-track: light ? #5e6898 : #989898;
+    /// keyframes (losanges et courbes des paramètres animés)
+    out property <color> keyframe: light ? #b45309 : #fbbf24;
     /// texte posé sur une couleur choisie par l'utilisateur (cue) : foncé sur clair, clair sur foncé
     out property <color> ink-dark: #1d1c1a;
     out property <color> ink-light: #ffffff;
@@ -207,7 +209,6 @@ export component ToolButton inherits Rectangle {
     callback clicked;
     opacity: root.enabled ? 1 : 0.45;
     height: 28px;
-    min-width: 32px;
     border-radius: Theme.radius;
     border-width: 1px;
     border-color: root.active ? Theme.accent : (touch.has-hover ? Theme.muted : Theme.line-bright);
@@ -217,6 +218,12 @@ export component ToolButton inherits Rectangle {
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;
+        // cale de la largeur du texte : jamais plus étroit que son texte réduit aux 3/4 (avant, une
+        // rangée serrée le coupait : « Chenillar », « Aucun »)
+        if root.icon == "": Rectangle {
+            min-width: max(12px, measure.preferred-width * 0.75 - 8px);
+            preferred-width: measure.preferred-width;
+        }
         if root.icon != "": VerticalLayout {
             alignment: center;
             HorizontalLayout {
@@ -229,14 +236,22 @@ export component ToolButton inherits Rectangle {
                 }
             }
         }
-        if root.icon == "": Text {
-            text: root.text;
-            color: root.active ? Theme.accent : Theme.text;
-            font-size: Theme.font;
-            vertical-alignment: center;
-            horizontal-alignment: center;
-        }
     }
+    // hors de la mise en page (sa taille suit la largeur du bouton) : le texte se resserre
+    // (jusqu'aux 3/4) plutôt que d'être coupé
+    if root.icon == "": Text {
+        x: 4px;
+        y: 0;
+        width: max(0px, root.width - 8px);
+        height: root.height;
+        text: root.text;
+        color: root.active ? Theme.accent : Theme.text;
+        font-size: Theme.font * clamp((root.width - 12px) / max(1px, measure.preferred-width), 0.75, 1);
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+    // largeur du texte à sa taille normale (jamais dessiné)
+    measure := Text { text: root.text; font-size: Theme.font; visible: false; }
     TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
     touch := TouchArea {
         enabled: root.enabled;
@@ -294,6 +309,9 @@ export component PanelButton inherits Rectangle {
     in property <bool> active;
     in property <string> tip;
     callback clicked;
+    /// fenêtre étroite : la barre lui donne moins que sa place, il n'a plus que son icône
+    /// (le nom passe dans la bulle d'aide) au lieu d'un texte coupé
+    property <bool> compact: root.width < 8px + 18px + 6px + label.preferred-width + 10px - 1px;
     height: 30px;
     border-radius: Theme.radius;
     background: touch.pressed ? Theme.panel-3 : (touch.has-hover ? Theme.panel-2 : transparent);
@@ -307,11 +325,20 @@ export component PanelButton inherits Rectangle {
             alignment: center;
             Icon { width: 18px; height: 18px; name: root.icon; tint: root.active ? Theme.accent : Theme.muted; faded: !root.active; }
         }
-        Text { text: root.text; color: root.active ? Theme.accent : Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+        // place du nom : cède en premier quand la barre manque de largeur
+        Rectangle { min-width: 0; preferred-width: label.preferred-width; horizontal-stretch: 0; }
+    }
+    label := Text {
+        x: 32px;
+        visible: !root.compact;
+        text: root.text;
+        color: root.active ? Theme.accent : Theme.muted;
+        font-size: Theme.small;
+        vertical-alignment: center;
     }
     // trait sous le bouton quand le panneau est ouvert
     if root.active: Rectangle { y: parent.height - 2px; height: 2px; background: Theme.accent; border-radius: 1px; }
-    TipTimer { tip: root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
+    TipTimer { tip: root.compact ? root.text + " — " + root.tip : root.tip; hover: touch.has-hover; ax: root.absolute-position.x; ay: root.absolute-position.y; h: root.height; }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
 

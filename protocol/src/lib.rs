@@ -7,6 +7,7 @@
 //! Toute commande qui agit sur le show passe par une [`Action`] : la souris, le clavier, et plus
 //! tard le MIDI, l'OSC ou la tablette produisent les mêmes actions.
 
+pub mod anim;
 pub mod lighting;
 pub mod mapping;
 pub mod show;

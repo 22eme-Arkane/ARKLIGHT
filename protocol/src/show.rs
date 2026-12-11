@@ -227,6 +227,9 @@ pub struct Clip {
     /// durée, en temps
     pub length: f64,
     pub content: ClipContent,
+    /// keyframes (courbes des paramètres animés, temps depuis le début du clip)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub anim: Vec<crate::anim::Channel>,
 }
 
 /// Facteur de fondu (0..1) à l'instant `beat` d'un bloc [start, end[ avec ses fondus.
@@ -1322,7 +1325,7 @@ impl Show {
             other => other,
         };
         let t = &mut self.tracks[track];
-        t.clips.push(Clip { id, start: a, length: b - a, content });
+        t.clips.push(Clip { anim: Vec::new(), id, start: a, length: b - a, content });
         t.clips.sort_by(|x, y| x.start.total_cmp(&y.start));
         true
     }
@@ -1407,7 +1410,7 @@ impl Show {
         let mut show = Show::empty("Démo");
         if let Some(media) = media {
             if let Some(v1) = show.track_mut("V1") {
-                v1.clips.push(Clip {
+                v1.clips.push(Clip { anim: Vec::new(),
                     id: "c1".into(),
                     start: 0.0,
                     length: LONG,
@@ -1416,7 +1419,7 @@ impl Show {
             }
         }
         if let Some(l1) = show.track_mut("L1") {
-            l1.clips.push(Clip {
+            l1.clips.push(Clip { anim: Vec::new(),
                 id: "q1".into(),
                 start: 0.0,
                 length: LONG,
@@ -1623,7 +1626,7 @@ mod tests {
     fn validation_catches_errors() {
         let mut show = Show::empty("t");
         show.bpm = 0.0;
-        show.tracks[4].clips.push(Clip {
+        show.tracks[4].clips.push(Clip { anim: Vec::new(),
             id: "x".into(),
             start: 0.0,
             length: 4.0,
@@ -1650,7 +1653,7 @@ mod tests {
         assert_eq!(p.rows[0].steps[4], 1.0);
         let mut show = Show::empty("t");
         show.patterns.push(p);
-        show.tracks[4].clips.push(Clip { id: "b".into(), start: 0.0, length: 16.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
+        show.tracks[4].clips.push(Clip { anim: Vec::new(), id: "b".into(), start: 0.0, length: 16.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
         assert!(show.validate().is_empty());
         show.tracks[4].clips[0].content = ClipContent::Pattern(PatternRef { pattern: "zz".into() });
         assert_eq!(show.validate().len(), 1);

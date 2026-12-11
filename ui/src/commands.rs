@@ -112,6 +112,12 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             }
             show_view::duplicate_clip(app, link, &track, &clip);
         }
+        "keyframe.toggle" | "keyframe.prev" | "keyframe.next" => {
+            if page != "timeline" {
+                return false;
+            }
+            crate::keyframes::command(app, link, &id["keyframe.".len()..]);
+        }
         "edit.split" | "edit.split_left" | "edit.split_right" => {
             if page != "timeline" {
                 return false;

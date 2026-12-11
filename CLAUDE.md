@@ -254,6 +254,10 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   par le moteur dès qu'il existe). Tous formats et images (`media-probe/src/ffmpeg.rs`). FFmpeg
   fourni avec ArkLight : `scripts/preparer-ffmpeg.ps1` → `tools\ffmpeg\` (hors git), copié dans
   `ffmpeg\` par le build et l'installeur ; cherché d'abord à côté du programme.
+- **Keyframes** façon FilmCraft (11/12) : `Clip::anim` (courbes par paramètre, `protocol/src/anim.rs` : clés en temps depuis
+  le début du clip, interpolation linéaire / maintien / douce / entrée / sortie) ; moteur : `PreparedAnim`, `animate_video`,
+  `animate_cue` (`engine/src/show.rs`) ; interface : `ui/src/keyframes.rs` (losanges ◆ de l'inspecteur, losanges et courbe
+  sur les clips, scinder / rogner gardent les clés, Alt+K, Alt+← / →).
 - Clips vidéo façon FilmCraft : transformation, cadrage, fusion (une pipeline par mode dans
   `video/output.rs`), vitesse et lecture à l'envers (`VideoClip`, inspecteur) ; vignettes dans la
   timeline (`ui/src/thumbs.rs`) ; fantôme du dépôt sur les pistes.

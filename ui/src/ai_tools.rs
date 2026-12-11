@@ -292,7 +292,7 @@ fn run_inner(app: &AppWindow, link: &EngineLink, name: &str, args: &Value) -> Re
             show_view::edit_pub(app, link, |s| {
                 id = s.fresh_id("c");
                 if let Some(t) = s.track_mut(&track) {
-                    t.clips.push(arklight_live_protocol::show::Clip { id: id.clone(), start, length, content: ClipContent::Light(q) });
+                    t.clips.push(arklight_live_protocol::show::Clip { anim: Vec::new(), id: id.clone(), start, length, content: ClipContent::Light(q) });
                     t.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
                 }
             });

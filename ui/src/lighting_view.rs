@@ -260,7 +260,7 @@ fn record_programmer(app: &AppWindow, link: &EngineLink, show: &Show) -> String 
         let fx = arklight_live_protocol::lighting::CueFx { movement, ..Default::default() };
         let cue = LightCue { name: String::new(), fixtures, color, intensity: level, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx, tone: Default::default(), channels: Vec::new(), groups: Vec::new() };
         if let Some(t) = show.track_mut(&track) {
-            t.clips.push(arklight_live_protocol::show::Clip { id, start: at, length: bar, content: ClipContent::Light(cue) });
+            t.clips.push(arklight_live_protocol::show::Clip { anim: Vec::new(), id, start: at, length: bar, content: ClipContent::Light(cue) });
             t.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
         }
     });

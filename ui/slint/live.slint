@@ -29,6 +29,49 @@ export component DashRule inherits Rectangle {
     background: Theme.line;
 }
 
+/// LivePilotGroup : groupe du tableau de bord du Live (sur sa propre ligne quand la place manque).
+component LivePilotGroup inherits HorizontalLayout {
+    in property <bool> autopilot;
+    in property <int> phrase-bars;
+    in property <string> autopilot-scene;
+    callback live-action(string, string);
+    DashGroup {
+        title: @tr("PILOTE AUTOMATIQUE");
+        ToolButton {
+            tip: @tr("Le pilote automatique lance tout seul les scènes de la grille, une nouvelle scène à chaque phrase musicale, toujours au début de la phrase. Avec l'entrée audio, il choisit selon l'énergie de la musique (calme : premières scènes, fort : dernières) ; sans audio, il les prend dans l'ordre. Un lancement à la main est respecté.");
+            min-width: 72px;
+            text: root.autopilot ? @tr("● En marche") : @tr("Arrêté");
+            active: root.autopilot;
+            clicked => { root.live-action("autopilot", ""); }
+        }
+        Choice {
+            width: 170px;
+            property <[int]> bars: [4, 8, 16];
+            model: [@tr("scène toutes les 4 mesures"), @tr("scène toutes les 8 mesures"), @tr("scène toutes les 16 mesures")];
+            current-index: root.phrase-bars == 4 ? 0 : root.phrase-bars == 16 ? 2 : 1;
+            selected(i) => { root.live-action("phrase", self.bars[i]); }
+        }
+        if root.autopilot && root.autopilot-scene != "": Text { text: @tr("scène : {}", root.autopilot-scene); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; }
+    }
+}
+
+/// LivePlayGroup : groupe du tableau de bord du Live (sur sa propre ligne quand la place manque).
+component LivePlayGroup inherits HorizontalLayout {
+    in property <bool> recording;
+    callback live-action(string, string);
+    DashGroup {
+        title: @tr("LECTURE");
+        ToolButton { tip: @tr("Toutes les pistes reprennent la timeline là où elle en est."); text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } }
+        ToolButton { tip: @tr("Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."); text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } }
+        ToolButton {
+            tip: @tr("Enregistre ce que tu lances dans la timeline : chaque passage devient un bloc.");
+            text: root.recording ? @tr("● Enregistrement…") : @tr("● Enregistrer");
+            active: root.recording;
+            clicked => { root.live-action("record", ""); }
+        }
+    }
+}
+
 /// Une case de la grille.
 export struct LiveCell {
     /// identifiant de la case (vide : case libre)
@@ -507,6 +550,8 @@ export component LivePage inherits Rectangle {
     /// largeur de l'inspecteur (poignée) ; mémorisée avec les autres panneaux
     in-out property <length> inspector-width: 260px;
     callback panels-changed;
+    /// place de la grille trop juste pour le tableau de bord sur deux lignes : quatre lignes
+    property <bool> narrow-dash: root.available-width - (root.inspector-open ? root.inspector-width + 5px : 0px) < 940px;
 
     HorizontalLayout {
         // ── grille ──
@@ -549,25 +594,12 @@ export component LivePage inherits Rectangle {
                                 selected(i) => { root.live-edit("seq_play", root.seq-values[i], ""); }
                             }
                         }
-                        DashRule {}
-                        DashGroup {
-                            title: @tr("PILOTE AUTOMATIQUE");
-                            ToolButton {
-                                tip: @tr("Le pilote automatique lance tout seul les scènes de la grille, une nouvelle scène à chaque phrase musicale, toujours au début de la phrase. Avec l'entrée audio, il choisit selon l'énergie de la musique (calme : premières scènes, fort : dernières) ; sans audio, il les prend dans l'ordre. Un lancement à la main est respecté.");
-                                min-width: 72px;
-                                text: root.autopilot ? @tr("● En marche") : @tr("Arrêté");
-                                active: root.autopilot;
-                                clicked => { root.live-action("autopilot", ""); }
-                            }
-                            Choice {
-                                width: 170px;
-                                property <[int]> bars: [4, 8, 16];
-                                model: [@tr("scène toutes les 4 mesures"), @tr("scène toutes les 8 mesures"), @tr("scène toutes les 16 mesures")];
-                                current-index: root.phrase-bars == 4 ? 0 : root.phrase-bars == 16 ? 2 : 1;
-                                selected(i) => { root.live-action("phrase", self.bars[i]); }
-                            }
-                            if root.autopilot && root.autopilot-scene != "": Text { text: @tr("scène : {}", root.autopilot-scene); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; }
-                        }
+                        if !root.narrow-dash: DashRule {}
+                        if !root.narrow-dash: LivePilotGroup { autopilot: root.autopilot; phrase-bars: root.phrase-bars; autopilot-scene: root.autopilot-scene; live-action(a, v) => { root.live-action(a, v); } }
+                    }
+                    if root.narrow-dash: HorizontalLayout {
+                        alignment: start;
+                        LivePilotGroup { autopilot: root.autopilot; phrase-bars: root.phrase-bars; autopilot-scene: root.autopilot-scene; live-action(a, v) => { root.live-action(a, v); } }
                     }
                     HorizontalLayout {
                         spacing: 14px;
@@ -578,18 +610,12 @@ export component LivePage inherits Rectangle {
                             ToolButton { tip: @tr("Ajoute une piste vidéo (une ligne de la grille)."); text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } }
                             ToolButton { tip: @tr("Ajoute une piste lumière (une ligne de la grille)."); text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } }
                         }
-                        DashRule {}
-                        DashGroup {
-                            title: @tr("LECTURE");
-                            ToolButton { tip: @tr("Toutes les pistes reprennent la timeline là où elle en est."); text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } }
-                            ToolButton { tip: @tr("Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."); text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } }
-                            ToolButton {
-                                tip: @tr("Enregistre ce que tu lances dans la timeline : chaque passage devient un bloc.");
-                                text: root.recording ? @tr("● Enregistrement…") : @tr("● Enregistrer");
-                                active: root.recording;
-                                clicked => { root.live-action("record", ""); }
-                            }
-                        }
+                        if !root.narrow-dash: DashRule {}
+                        if !root.narrow-dash: LivePlayGroup { recording: root.recording; live-action(a, v) => { root.live-action(a, v); } }
+                    }
+                    if root.narrow-dash: HorizontalLayout {
+                        alignment: start;
+                        LivePlayGroup { recording: root.recording; live-action(a, v) => { root.live-action(a, v); } }
                     }
                 }
             }
@@ -749,7 +775,11 @@ export component LivePage inherits Rectangle {
             released => { root.panels-changed(); }
         }
         if root.inspector-open: Rectangle {
-            width: root.inspector-width;
+            // resserré quand la place manque (console ouverte, fenêtre étroite) au lieu de passer dessous
+            min-width: 200px;
+            preferred-width: root.inspector-width;
+            max-width: root.inspector-width;
+            clip: true;
             background: Theme.panel;
             Rectangle { x: 0; width: 1px; background: Theme.line; }
             VerticalLayout {

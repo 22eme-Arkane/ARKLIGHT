@@ -3372,3 +3372,45 @@ msgstr "Play"
 
 msgid "Aucune scène : « + Scène » ajoute une colonne à la grille."
 msgstr "No scene: “+ Scene” adds a column to the grid."
+
+msgid "Poser / retirer une keyframe"
+msgstr "Add / remove a keyframe"
+
+msgid "Keyframe précédente"
+msgstr "Previous keyframe"
+
+msgid "Keyframe suivante"
+msgstr "Next keyframe"
+
+msgid "Retirer la keyframe"
+msgstr "Remove the keyframe"
+
+msgid "Poser une keyframe à la tête de lecture"
+msgstr "Add a keyframe at the playhead"
+
+msgid "Couleur animée"
+msgstr "Animated colour"
+
+msgid "Aller à la keyframe"
+msgstr "Go to the keyframe"
+
+msgid "Linéaire"
+msgstr "Linear"
+
+msgid "Douce (entrée et sortie)"
+msgstr "Smooth (ease in and out)"
+
+msgid "Entrée douce"
+msgstr "Ease in"
+
+msgid "Sortie douce"
+msgstr "Ease out"
+
+msgid "Maintien (saut à la clé suivante)"
+msgstr "Hold (jump at the next key)"
+
+msgid "Supprimer la keyframe"
+msgstr "Delete the keyframe"
+
+msgid "Animer la couleur"
+msgstr "Animate the colour"

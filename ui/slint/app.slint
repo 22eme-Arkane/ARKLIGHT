@@ -11,7 +11,8 @@ import { AssistantPanel, AiLine } from "assistant.slint";
 import { LoopDialog } from "loop_gen.slint";
 import { NewsDialog, NewsEntry, NewsLine } from "news.slint";
 export { MidiLearn }
-import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
+import { Timeline, TrackInfo, ClipView, MarkerView, CurveSeg } from "timeline.slint";
+export { CurveSeg }
 import { SequencerPage, SeqLane } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
@@ -314,6 +315,9 @@ export component AppWindow inherits Window {
     icon: @image-url("logo.png");
     preferred-width: 1440px;
     preferred-height: 900px;
+    // en dessous, la barre des pages et la timeline n'ont plus la place (essai du 11/12)
+    min-width: 1024px;
+    min-height: 640px;
     background: Theme.bg;
     default-font-family: Theme.ui-font;
     default-font-size: Theme.font;
@@ -486,6 +490,10 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Scinder à la tête de lecture"); activated => { root.command("edit.split"); } }
             MenuItem { title: @tr("Ajouter un marqueur"); activated => { root.command("marker.add"); } }
             MenuItem { title: @tr("Tout désélectionner"); activated => { root.command("edit.deselect"); } }
+            MenuSeparator {}
+            MenuItem { title: @tr("Poser / retirer une keyframe"); activated => { root.command("keyframe.toggle"); } }
+            MenuItem { title: @tr("Keyframe précédente"); activated => { root.command("keyframe.prev"); } }
+            MenuItem { title: @tr("Keyframe suivante"); activated => { root.command("keyframe.next"); } }
             MenuSeparator {}
             MenuItem { title: @tr("Raccourcis clavier…"); activated => { root.command("edit.shortcuts"); } }
         }
@@ -1017,7 +1025,7 @@ export component AppWindow inherits Window {
                     generate-loop => { root.loop-open-request(); }
                     item-menu(a, p) => { root.bin-menu(a, p); }
                     close => { root.command("view.left_panel"); }
-                    panel-width: root.left-width;
+                    panel-width: min(root.left-width, max(200px, root.width * 0.26));
                 }
                 if root.left-panel: Splitter {
                     moved(d) => { root.left-width = clamp(root.left-width + d, 200px, 640px); }
@@ -1337,7 +1345,7 @@ export component AppWindow inherits Window {
                     item-menu(a, p) => { root.bin-menu(a, p); }
                     add-effect(id) => { root.insp-edit("add_effect", id); }
                     close => { root.command("view.left_panel"); }
-                    panel-width: root.left-width;
+                    panel-width: min(root.left-width, max(200px, root.width * 0.26));
                 }
                 if root.left-panel: Splitter {
                     moved(d) => { root.left-width = clamp(root.left-width + d, 200px, 640px); }
@@ -1401,11 +1409,11 @@ export component AppWindow inherits Window {
                 }
                 }
                 if root.inspector-open: Splitter {
-                    moved(d) => { root.insp-width = clamp(root.insp-width - d, 240px, 640px); }
+                    moved(d) => { root.insp-width = clamp(root.insp-width - d, 280px, 640px); }
                     released => { root.panels-changed(); }
                 }
                 if root.inspector-open: Inspector {
-                    panel-width: root.insp-width;
+                    panel-width: min(root.insp-width, max(280px, root.width * 0.24));
                     view: root.inspector-view;
                     fixtures: root.insp-fixtures;
                     groups: root.insp-groups;
@@ -1420,7 +1428,10 @@ export component AppWindow inherits Window {
         // console (pages Timeline et Live)
         console := ConsolePanel {
             visible: root.console-open && (root.current-page == "timeline" || root.current-page == "live");
-            width: self.visible ? self.preferred-width : 0px;
+            // fenêtre étroite : la place qui reste (la mise en page la resserre jusqu'à 260 px) à côté du chutier, de l'inspecteur et d'une timeline
+            // lisible (ses faders et ses macros défilent à la molette) ; avant, elle sortait de la fenêtre
+            min-width: self.visible ? 260px : 0px;
+            max-width: self.visible ? self.preferred-width : 0px;
             strips: root.console-strips;
             selection: root.inspector-view;
             level(t, v) => { root.track-level(t, v); }

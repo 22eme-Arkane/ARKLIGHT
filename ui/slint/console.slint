@@ -74,7 +74,7 @@ export component ConsolePanel inherits Rectangle {
     property <bool> has-selection: root.selection.kind == "video" || root.selection.kind == "title" || root.selection.kind == "light";
     property <length> strips-width: root.strips.length * 58px;
     property <length> sel-width: !root.has-selection ? 0px : (root.selection.kind == "light" ? 66px : (1 + root.selection.effects.length) * 58px + 8px);
-    width: min(900px, root.strips-width + root.sel-width + 34px + 226px);
+    preferred-width: min(900px, root.strips-width + root.sel-width + 34px + 226px);
     background: Theme.panel;
     Rectangle { x: 0; width: 1px; background: Theme.line; }
     VerticalLayout {

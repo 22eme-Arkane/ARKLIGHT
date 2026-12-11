@@ -349,8 +349,10 @@ pub fn remote_keys(arc3: bool) -> Vec<RemoteKey> {
                     }
                 };
                 let dark_text = arc3 && !(id.contains("BLUE") || id.contains("MAX"));
+                let word = label.split_whitespace().map(|w| w.chars().count()).max().unwrap_or(0) as i32;
                 RemoteKey {
                     id: (*id).into(),
+                    word,
                     label: label.into(),
                     ring: rgb(if arc3 { 0xb7bcc2 } else { arc1_ring(id) }),
                     fill: rgb(if arc3 { arc3_fill(id) } else { 0x08090a }),

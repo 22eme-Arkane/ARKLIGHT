@@ -115,7 +115,110 @@ fn effects_of(list: &[arklight_live_protocol::show::VideoEffect]) -> Effects {
     out
 }
 
+/// Ce qu'anime une courbe de keyframes, résolu au chargement du show.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum AnimTarget {
+    Opacity,
+    X,
+    Y,
+    ScaleX,
+    ScaleY,
+    Rotate,
+    /// réglage de l'effet rendu dans cet emplacement (0..4)
+    Effect(usize),
+    Intensity,
+    Red,
+    Green,
+    Blue,
+}
+
+/// Courbes d'un clip, prêtes à lire (clés rangées par temps) : rien n'est alloué au rendu.
+type PreparedAnim = Vec<(AnimTarget, Vec<arklight_live_protocol::anim::Key>)>;
+
+/// Courbes d'un clip, paramètres reconnus seulement. Les effets inconnus n'ont pas
+/// d'emplacement de rendu (voir `effects_of`) : leurs courbes sont ignorées.
+fn prepare_anim(c: &arklight_live_protocol::show::Clip) -> PreparedAnim {
+    let known: Vec<usize> = match &c.content {
+        ClipContent::Video(v) => v.effects.iter().enumerate().filter(|(_, e)| arklight_live_protocol::show::VIDEO_EFFECTS.iter().any(|x| x.0 == e.kind)).map(|(i, _)| i).take(4).collect(),
+        _ => Vec::new(),
+    };
+    let mut out = PreparedAnim::new();
+    for ch in c.anim.iter().filter(|ch| !ch.keys.is_empty()) {
+        let target = match ch.param.as_str() {
+            "opacity" => AnimTarget::Opacity,
+            "tx" => AnimTarget::X,
+            "ty" => AnimTarget::Y,
+            "scale_x" => AnimTarget::ScaleX,
+            "scale_y" => AnimTarget::ScaleY,
+            "rotate" => AnimTarget::Rotate,
+            "intensity" => AnimTarget::Intensity,
+            "red" => AnimTarget::Red,
+            "green" => AnimTarget::Green,
+            "blue" => AnimTarget::Blue,
+            p => match p.strip_prefix("effect_amount_").and_then(|n| n.parse::<usize>().ok()).and_then(|n| known.iter().position(|k| *k == n)) {
+                Some(slot) => AnimTarget::Effect(slot),
+                None => continue,
+            },
+        };
+        let mut keys = ch.keys.clone();
+        keys.retain(|k| k.t.is_finite() && k.v.is_finite());
+        keys.sort_by(|a, b| a.t.total_cmp(&b.t));
+        if !keys.is_empty() {
+            out.push((target, keys));
+        }
+    }
+    out
+}
+
+/// Opacité, effets et place d'un clip vidéo à `t` temps de son début, keyframes comprises.
+fn animate_video(anim: &PreparedAnim, t: f64, opacity: f64, mut effects: Effects, mut place: Placement) -> (f64, Effects, Placement) {
+    use arklight_live_protocol::anim::value_of;
+    let mut opacity = opacity;
+    let f = |v: f64, lo: f64, hi: f64| v.clamp(lo, hi) as f32;
+    for (target, keys) in anim {
+        match *target {
+            AnimTarget::Opacity => opacity = value_of(keys, t, opacity).clamp(0.0, 1.0),
+            AnimTarget::X => place.x = f(value_of(keys, t, place.x as f64), -4.0, 4.0),
+            AnimTarget::Y => place.y = f(value_of(keys, t, place.y as f64), -4.0, 4.0),
+            AnimTarget::ScaleX => place.sx = f(value_of(keys, t, place.sx as f64), -16.0, 16.0),
+            AnimTarget::ScaleY => place.sy = f(value_of(keys, t, place.sy as f64), -16.0, 16.0),
+            AnimTarget::Rotate => place.rot = f(value_of(keys, t, (place.rot as f64).to_degrees()), -3600.0, 3600.0).to_radians(),
+            AnimTarget::Effect(slot) => {
+                if let Some(e) = effects.get_mut(slot) {
+                    e[1] = f(value_of(keys, t, e[1] as f64), 0.0, 1.0);
+                }
+            }
+            _ => {}
+        }
+    }
+    (opacity, effects, place)
+}
+
+/// Intensité et couleur (RVB, si elle est animée) d'une cue à `t` temps de son début.
+fn animate_cue(anim: &PreparedAnim, t: f64, cue: &LightCue) -> (f64, Option<[f64; 3]>) {
+    use arklight_live_protocol::anim::value_of;
+    let mut level = cue.intensity;
+    let mut color: Option<[f64; 3]> = None;
+    for (target, keys) in anim {
+        let i = match *target {
+            AnimTarget::Intensity => {
+                level = value_of(keys, t, level);
+                continue;
+            }
+            AnimTarget::Red => 0,
+            AnimTarget::Green => 1,
+            AnimTarget::Blue => 2,
+            _ => continue,
+        };
+        let c = color.get_or_insert(cue.color);
+        c[i] = value_of(keys, t, c[i]).clamp(0.0, 1.0);
+    }
+    (if level.is_finite() { level.clamp(0.0, 1.0) } else { 0.0 }, color)
+}
+
 struct PlacedVideo {
+    /// keyframes (vide : réglages fixes)
+    anim: PreparedAnim,
     effects: Effects,
     place: Placement,
     /// vitesse de lecture (négative à l'envers)
@@ -150,6 +253,8 @@ struct PlacedPattern {
 }
 
 struct PlacedCue {
+    /// keyframes (vide : réglages fixes)
+    anim: PreparedAnim,
     track: usize,
     start: f64,
     end: f64,
@@ -309,7 +414,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                         match &c.content {
                             ClipContent::Video(v) => {
                                 if let Some(clip) = open(v, &track.id, &mut warnings) {
-                                    clips.push(PlacedVideo { effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
+                                    clips.push(PlacedVideo { anim: prepare_anim(c), effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                                 }
                             }
                             // pattern à lignes vidéo : chaque ligne allume son média sur ses pas
@@ -338,7 +443,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                 light_tracks.push(ti);
                 for c in &track.clips {
                     match &c.content {
-                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: cue_targets(cue) }),
+                        ClipContent::Light(cue) => cues.push(PlacedCue { anim: prepare_anim(c), track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: cue_targets(cue) }),
                         ClipContent::Pattern(r) => {
                             if let Some(p) = show.patterns.iter().find(|p| p.id == r.pattern) {
                                 let targets = p.rows.iter().map(|row| targets_of(&row.fixtures)).collect();
@@ -484,8 +589,9 @@ impl PreparedShow {
                     .iter()
                     .find(|p| beat >= p.start && beat < p.end)
                     .map(|p| {
-                        let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
-                        (p.clip.clone(), (beat - p.start) * p.rate + p.offset, opacity, p.effects, p.place)
+                        let (opacity, effects, place) = if p.anim.is_empty() { (p.opacity, p.effects, p.place) } else { animate_video(&p.anim, beat - p.start, p.opacity, p.effects, p.place) };
+                        let opacity = clamp(opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
+                        (p.clip.clone(), (beat - p.start) * p.rate + p.offset, opacity, effects, place)
                     })
                     .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat)).map(|(c, l, o)| (c, l, o, [[0.0; 2]; 4], Placement::default()))),
                 TrackMode::Slot { slot: s, start } => match self.slots.get(s as usize) {
@@ -575,7 +681,8 @@ impl PreparedShow {
                 continue;
             }
             let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out) * live.level(p.track) * self.seq_gain(p.track, beat, live);
-            apply_cue(&p.cue, &p.targets, beat, p.start, fade, &ctx, out, pixels);
+            let (level, color) = if p.anim.is_empty() { (p.cue.intensity, None) } else { animate_cue(&p.anim, beat - p.start, &p.cue) };
+            apply_cue(&p.cue, level, color, &p.targets, beat, p.start, fade, &ctx, out, pixels);
         }
         for p in &self.patterns {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
@@ -589,7 +696,7 @@ impl PreparedShow {
             match self.slots.get(slot as usize) {
                 Some(PreparedSlot::Cue { cue, targets }) => {
                     let gain = launch_fade(beat, start, cue.fade_in) * live.level(track) * self.seq_gain(track, beat, live);
-                    apply_cue(cue, targets, beat, start, gain, &ctx, out, pixels)
+                    apply_cue(cue, cue.intensity, None, targets, beat, start, gain, &ctx, out, pixels)
                 }
                 Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, live.level(track) * self.seq_gain(track, beat, live), out),
                 _ => {}
@@ -668,7 +775,10 @@ pub fn tone_rgb(cue: &LightCue) -> [f64; 3] {
     rgb.map(|c| (c / m).clamp(0.0, 1.0))
 }
 
-fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64, ctx: &LightCtx, out: &mut [FixtureLook], pixels: &mut [[f64; 3]]) {
+/// `intensity` et `color` : celles de la cue à cet instant (keyframes comprises ; `None` :
+/// la couleur réglée de la cue).
+#[allow(clippy::too_many_arguments)]
+fn apply_cue(cue: &LightCue, intensity: f64, color: Option<[f64; 3]>, targets: &[usize], beat: f64, start: f64, fade: f64, ctx: &LightCtx, out: &mut [FixtureLook], pixels: &mut [[f64; 3]]) {
     let n = targets.len().max(1);
     let spread = if cue.fx.spread.is_finite() { cue.fx.spread.clamp(-4.0, 4.0) } else { 0.0 };
     for (k, &i) in targets.iter().enumerate() {
@@ -683,15 +793,22 @@ fn apply_cue(cue: &LightCue, targets: &[usize], beat: f64, start: f64, fade: f64
             AudioBand::Kick => ctx.audio.kick,
         };
         let react = if react.is_finite() { react.clamp(0.0, 1.0) } else { 0.0 };
-        let level = (cue.intensity.clamp(0.0, 1.0) * env * fade * react).clamp(0.0, 1.0);
+        let level = (intensity.clamp(0.0, 1.0) * env * fade * react).clamp(0.0, 1.0);
         let Some(look) = out.get_mut(i) else { continue };
         look.level = look.level.max(level);
         look.mapped = false;
         match cue.fx.color_from {
-            ColorFrom::Fixed => {
-                look.tone = (cue.tone.mode != ColorMode::Rgb).then_some(cue.tone);
-                look.color = tone_rgb(cue);
-            }
+            ColorFrom::Fixed => match color {
+                // couleur animée par des keyframes : en RVB
+                Some(c) => {
+                    look.tone = None;
+                    look.color = c;
+                }
+                None => {
+                    look.tone = (cue.tone.mode != ColorMode::Rgb).then_some(cue.tone);
+                    look.color = tone_rgb(cue);
+                }
+            },
             ColorFrom::Rainbow { beats } => {
                 let b = if beats.is_finite() && beats > 0.0 { beats } else { 4.0 };
                 look.color = hue_rgb((beat - start) / b + phase);
@@ -823,7 +940,7 @@ mod tests {
     }
 
     fn cue(start: f64, length: f64, color: [f64; 3], intensity: f64, effect: CueEffect, fixtures: &[&str]) -> ShowClip {
-        ShowClip {
+        ShowClip { anim: Vec::new(),
             id: format!("q{start}"),
             start,
             length,
@@ -924,7 +1041,7 @@ mod tests {
     #[test]
     fn video_edges_include_pending_switches() {
         let mut show = Show::empty("t");
-        show.tracks[3].clips.push(ShowClip {
+        show.tracks[3].clips.push(ShowClip { anim: Vec::new(),
             id: "v".into(),
             start: 8.0,
             length: 8.0,
@@ -943,7 +1060,7 @@ mod tests {
         let path = dir.join("e.mov");
         crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
         let mut show = Show::empty("t");
-        show.tracks[3].clips.push(ShowClip {
+        show.tracks[3].clips.push(ShowClip { anim: Vec::new(),
             id: "v".into(),
             start: 8.0,
             length: 8.0,
@@ -970,10 +1087,10 @@ mod tests {
         v.blend = arklight_live_protocol::show::Blend::Screen;
         v.fit = arklight_live_protocol::show::Fit::Fill;
         let mut show = Show::empty("t");
-        show.tracks[0].clips.push(ShowClip { id: "a".into(), start: 4.0, length: 8.0, content: ClipContent::Video(v.clone()) });
+        show.tracks[0].clips.push(ShowClip { anim: Vec::new(), id: "a".into(), start: 4.0, length: 8.0, content: ClipContent::Video(v.clone()) });
         v.reverse = true;
         v.speed = 1.0;
-        show.tracks[1].clips.push(ShowClip { id: "b".into(), start: 4.0, length: 8.0, content: ClipContent::Video(v) });
+        show.tracks[1].clips.push(ShowClip { anim: Vec::new(), id: "b".into(), start: 4.0, length: 8.0, content: ClipContent::Video(v) });
         let (p, _) = prepare(show, 1, None, None).unwrap();
         let mut out = Vec::new();
         p.layers_at(7.0, &LiveSnapshot::default(), &mut out);
@@ -995,7 +1112,7 @@ mod tests {
         crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
         let media = path.to_string_lossy().into_owned();
         let mut show = Show::empty("t");
-        let clip = |start: f64, opacity: f64| ShowClip {
+        let clip = |start: f64, opacity: f64| ShowClip { anim: Vec::new(),
             id: format!("v{start}"),
             start,
             length: 8.0,
@@ -1034,7 +1151,7 @@ mod tests {
         rouge.steps[0] = 1.0;
         p.rows.push(rouge);
         show.patterns.push(p);
-        show.tracks[4].clips.push(ShowClip { id: "b".into(), start: 4.0, length: 8.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
+        show.tracks[4].clips.push(ShowClip { anim: Vec::new(), id: "b".into(), start: 4.0, length: 8.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
         let (prep, _) = prepare(show, 1, None, None).unwrap();
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
@@ -1078,7 +1195,7 @@ mod tests {
         held.steps[4] = 0.8; // pas 5, maintenu
         p.rows.push(held);
         show.patterns.push(p);
-        show.tracks[3].clips.push(ShowClip { id: "b".into(), start: 0.0, length: 8.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
+        show.tracks[3].clips.push(ShowClip { anim: Vec::new(), id: "b".into(), start: 0.0, length: 8.0, content: ClipContent::Pattern(PatternRef { pattern: "p1".into() }) });
         let (prep, w) = prepare(show, 1, None, None).unwrap();
         assert!(w.is_empty(), "{w:?}");
         let mut out = Vec::new();
@@ -1133,6 +1250,47 @@ mod tests {
         live.seq.current = None;
         p.light_at(0.3, &live, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0, "séquenceur arrêté : la piste joue normalement");
+    }
+
+    #[test]
+    fn keyframes_animate_video_and_light() {
+        use arklight_live_protocol::anim::{set_curve, set_key, Curve};
+        let dir = std::env::temp_dir().join(format!("arklight-live-keys-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("k.mov");
+        crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
+        let mut show = Show::empty("t");
+        let mut v = ShowClip { anim: Vec::new(), id: "v".into(), start: 4.0, length: 8.0, content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), effects: vec![arklight_live_protocol::show::VideoEffect { kind: "blur".into(), amount: 0.5 }], ..Default::default() }) };
+        set_key(&mut v.anim, "opacity", 0.0, 0.0);
+        set_key(&mut v.anim, "opacity", 4.0, 1.0);
+        set_key(&mut v.anim, "rotate", 0.0, 0.0);
+        set_key(&mut v.anim, "rotate", 8.0, 90.0);
+        set_key(&mut v.anim, "effect_amount_0", 0.0, 1.0);
+        show.tracks[3].clips.push(v);
+        let mut q = cue(0.0, 8.0, [1.0, 1.0, 1.0], 1.0, CueEffect::Static, &[]);
+        set_key(&mut q.anim, "intensity", 0.0, 0.0);
+        set_key(&mut q.anim, "intensity", 4.0, 1.0);
+        set_curve(&mut q.anim, 0.0, Curve::Hold);
+        set_key(&mut q.anim, "red", 0.0, 0.2);
+        show.tracks[4].clips.push(q);
+        let (p, w) = prepare(show, 1, None, None).unwrap();
+        assert!(w.is_empty(), "{w:?}");
+        let mut out = Vec::new();
+        p.layers_at(6.0, &NOLIVE, &mut out);
+        assert_eq!(out.len(), 1);
+        assert!((out[0].opacity - 0.5).abs() < 1e-9, "opacité à mi-chemin");
+        assert!((out[0].place.rot - 22.5f32.to_radians()).abs() < 1e-4, "quart du chemin");
+        assert_eq!(out[0].effects[0][1], 1.0, "réglage de l'effet animé");
+        p.layers_at(11.0, &NOLIVE, &mut out);
+        assert_eq!(out[0].opacity, 1.0, "après la dernière clé : sa valeur");
+        let mut look = Vec::new();
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        p.light_at(3.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut look, &mut px);
+        assert_eq!(look[0].level, 0.0, "maintien jusqu'à la clé suivante");
+        assert_eq!(look[0].color, [0.2, 1.0, 1.0], "rouge animé, vert et bleu de la cue");
+        p.light_at(5.0, &NOLIVE, &VideoColors::default(), &Default::default(), &mut look, &mut px);
+        assert_eq!(look[0].level, 1.0);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

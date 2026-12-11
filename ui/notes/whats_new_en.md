@@ -9,6 +9,8 @@
 
 - **Videos in any format.** Non-HAP videos play directly and are converted to Hap Q in the background; FFmpeg is included.
 - **FilmCraft-style clips.** Transform, crop, blend, speed, reverse playback, thumbnails in the timeline, effects dropped onto a clip.
+- **Keyframes.** The ◆ diamond next to an inspector setting adds a key at the playhead (opacity, position, scale, rotation, effects, cue intensity and colour); changing the setting afterwards adds or updates the key. Keys show as diamonds on the clips, with the opacity or intensity curve; drag them, and right-click to pick the interpolation (linear, smooth, ease in / out, hold). Alt+K, Alt+← / Alt+→.
+- **Smaller window.** No more cut-off labels: buttons tighten, panel buttons keep only their icon, the Live dashboard and the simulator toolbar wrap onto several lines, the console and inspectors share the space.
 - **Console and MIDI.** One fader per track, and everything can be MIDI-learned with a right-click: scenes, cells, tracks, faders, macros.
 - **Blackout-style lighting.** Command line (“1 thru 4 @ 50 red”), groups, colour and position palettes, series patching, DMX monitor and address conflicts, profile editor, timed haze machine, macros.
 - **Per-track sequencer.** One row per Live track: a step on puts the track at 100 %, a step off at 0 % (video and light); a switch per row; several patterns (A, B, C…), each launched by a Live scene or from its dashboard.

@@ -9,6 +9,8 @@
 
 - **Vidéos de tous formats.** Les vidéos qui ne sont pas en HAP se lisent directement et se convertissent en Hap Q en tâche de fond ; FFmpeg est fourni.
 - **Clips façon FilmCraft.** Transformation, cadrage, fusion, vitesse, lecture à l'envers, vignettes dans la timeline, effets glissés sur un clip.
+- **Keyframes.** Le losange ◆ à côté d'un réglage de l'inspecteur pose une clé à la tête de lecture (opacité, position, échelle, rotation, effets, intensité et couleur des cues) ; changer ensuite le réglage pose ou met à jour la clé. Les clés se voient en losanges sur les clips, avec la courbe de l'opacité ou de l'intensité ; on les glisse, et le clic droit choisit l'interpolation (linéaire, douce, entrée / sortie douce, maintien). Alt+K, Alt+← / Alt+→.
+- **Fenêtre réduite.** Plus de textes coupés : les boutons se resserrent, ceux des panneaux ne gardent que leur icône, le tableau de bord du Live et la barre du simulateur passent sur plusieurs lignes, la console et les inspecteurs se partagent la place.
 - **Console et MIDI.** Un fader par piste, et tout s'apprend en MIDI par clic droit : scènes, cases, pistes, faders, macros.
 - **Lumière façon Blackout.** Ligne de commande (« 1 thru 4 @ 50 rouge »), groupes, palettes de couleur et de position, patch en série, moniteur DMX et conflits d'adresses, éditeur de profils, machine à brouillard à minuterie, macros.
 - **Séquenceur par piste.** Une ligne par piste du Live : un pas allumé met la piste à 100 %, un pas éteint à 0 % (vidéo et lumière) ; interrupteur par ligne ; plusieurs patterns (A, B, C…), chacun lancé par une scène du Live ou depuis son tableau de bord.

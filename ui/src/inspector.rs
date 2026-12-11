@@ -152,7 +152,7 @@ pub fn place_fixture_cue(app: &AppWindow, link: &EngineLink, track: &str, fixtur
         let bar = show.beats_per_bar.max(1) as f64;
         let id = show.fresh_id("q");
         let Some(t) = show.track_mut(track).filter(|t| t.kind == TrackKind::Light && !t.lock) else { return };
-        t.clips.push(Clip {
+        t.clips.push(Clip { anim: Vec::new(),
             id: id.clone(),
             start: (beat.max(0.0) / bar).floor() * bar,
             length: 4.0 * bar,
@@ -224,7 +224,7 @@ pub fn video_view(vc: &VideoClip, v: &mut InspectorView) {
     let fx: Vec<InspEffect> = vc
         .effects
         .iter()
-        .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32 })
+        .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32, key: 0 })
         .collect();
     v.effects = ModelRc::from(Rc::new(VecModel::from(fx)));
 }
@@ -254,7 +254,7 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                 let fx: Vec<InspEffect> = vc
                     .effects
                     .iter()
-                    .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32 })
+                    .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32, key: 0 })
                     .collect();
                 v.effects = ModelRc::from(Rc::new(VecModel::from(fx)));
                 match &vc.title {
@@ -355,6 +355,9 @@ pub fn inspect(app: &AppWindow, show: &Show) {
     let palettes: Vec<crate::InspPalette> = show.palettes.iter().map(|p| crate::InspPalette { id: p.id.as_str().into(), name: p.name.as_str().into(), color: rgb(p.color) }).collect();
     app.set_insp_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
     app.set_insp_palettes(ModelRc::from(Rc::new(VecModel::from(palettes))));
+    if let Some(c) = clip {
+        crate::keyframes::fill_view(c, app.get_playhead() as f64, &mut v);
+    }
     app.set_inspector_view(v);
     app.set_insp_fixtures(ModelRc::from(Rc::new(VecModel::from(fixtures))));
 }
@@ -388,12 +391,23 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
         show_view::edit_pub(app, link, |show| show.palettes.retain(|p| p.id != value));
         return;
     }
+    // losange d'un réglage (keyframes) : « key.toggle », « key.prev », « key.next »
+    if let Some(what) = field.strip_prefix("key.") {
+        crate::keyframes::inspector_key(app, link, what, value);
+        return;
+    }
     let num = value.parse::<f64>().ok().filter(|v| v.is_finite());
     let bar = app.get_beats_per_bar().max(1) as f64;
+    let playhead = app.get_playhead() as f64;
     show_view::edit_pub(app, link, |show| {
         let fixture_ids: Vec<String> = show.fixtures.iter().map(|f| f.id.clone()).collect();
         let palettes = show.palettes.clone();
         let Some(c) = show.track_mut(&track).and_then(|t| t.clips.iter_mut().find(|c| c.id == id)) else { return };
+        // réglage animé : la nouvelle valeur devient une clé à la tête de lecture
+        let touched = crate::keyframes::before_edit(c, field);
+        if let ("remove_effect", Some(i)) = (field, num) {
+            arklight_live_protocol::anim::effect_removed(&mut c.anim, i as usize);
+        }
         match &mut c.content {
             ClipContent::Video(vc) => match (field, num) {
                 _ if apply_video_field(vc, field, value) => {}
@@ -532,6 +546,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
             },
             _ => {}
         }
+        crate::keyframes::after_edit(c, touched, playhead);
     });
 }
 
@@ -622,7 +637,7 @@ pub fn place_media(app: &AppWindow, link: &EngineLink, track: &str, path: &str, 
         let length = bpm_beats.unwrap_or(4.0 * bar).max(bar);
         placed = length;
         if let Some(t) = show.track_mut(track) {
-            t.clips.push(Clip {
+            t.clips.push(Clip { anim: Vec::new(),
                 id,
                 start: at,
                 length,
@@ -682,6 +697,10 @@ pub fn bin_menu(app: &AppWindow, link: &EngineLink, action: &str, path: &str) {
 pub fn clip_menu(app: &AppWindow, ctx: &Ctx, track: &str, clip: &str, action: &str) {
     app.set_selected_track(track.into());
     app.set_selected_clip(clip.into());
+    // losanges des keyframes (« key.… »)
+    if crate::keyframes::timeline_key(app, &ctx.link, track, clip, action) {
+        return;
+    }
     match action {
         "fade_in" => show_view::cycle_fade(app, &ctx.link, track, clip, false),
         "fade_out" => show_view::cycle_fade(app, &ctx.link, track, clip, true),

@@ -63,7 +63,7 @@ export component SimulatorPage inherits Rectangle {
         visible: !root.full;
         content-width: tools.width;
         tools := HorizontalLayout {
-            width: max(bar.width, self.preferred-width);
+            width: max(bar.width, self.min-width);
             height: 44px;
             padding: 8px;
             spacing: 6px;
@@ -137,6 +137,54 @@ export component SimulatorPage inherits Rectangle {
                     }
                 }
             }
+            Text {
+                min-width: 0;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
+                vertical-alignment: center;
+                color: Theme.muted;
+                font-size: Theme.small;
+                text: @tr("{} projecteurs · DMX envoyé par le moteur · {} · {}", root.fixtures, root.gpu, SimView.fps);
+            }
+        }
+        }
+        // ambiance (comme la barre d'ARKLIGHT) : brume, exposition, lumière d'ambiance ; affichage
+        // 2e ligne : ambiance (vue 3D) ou outils du plan, puis à droite exports et panneaux
+        // (sur la 1re ligne, ils sortaient de la fenêtre quand elle est étroite)
+        if !root.full: HorizontalLayout {
+        height: 34px;
+        if root.plan: plan-bar := Flickable {
+            horizontal-stretch: 1;
+            min-width: 0;
+            content-width: plan-tools.width;
+            plan-tools := PlanToolsRow { width: max(plan-bar.width, self.min-width); }
+        }
+        // l'ambiance cède sa place (et se coupe) avant les boutons de droite
+        if !root.plan: Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0;
+            clip: true;
+            HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 6px;
+            Text { text: @tr("Brume"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: 0; maximum: 1; step: 0.01; value: SimView.haze; changed(v) => { SimView.set-env("haze", v); } }
+            Text { text: round(SimView.haze * 100) + " %"; color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; min-width: 34px; }
+            Text { text: @tr("Exposition"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: -10; maximum: 3; step: 0.5; value: SimView.exposure-ev; changed(v) => { SimView.set-env("exposure", v); } }
+            Text { text: @tr("{} IL", (SimView.exposure-ev > 0 ? "+" : "") + round(SimView.exposure-ev * 10) / 10); color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; min-width: 40px; }
+            Text { text: @tr("Ambiance"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: 0; maximum: 0.5; step: 0.005; value: SimView.ambient; changed(v) => { SimView.set-env("ambient", v); } }
+            Rectangle { horizontal-stretch: 0.01; }
+            }
+        }
+        HorizontalLayout {
+            padding-right: 8px;
+            padding-top: 3px;
+            padding-bottom: 3px;
+            spacing: 6px;
             export-button := ToolButton {
                 text: @tr("Exporter…");
                 tip: @tr("Plan de feu (PDF, PNG, SVG), liste du matériel, patch DMX, scène MVR : les exports d'ARKLIGHT");
@@ -159,38 +207,7 @@ export component SimulatorPage inherits Rectangle {
             ToolButton { text: @tr("Console"); active: SimConsole.open; tip: @tr("Console canal par canal des projecteurs choisis (comme celle d'ARKLIGHT), par-dessus le show"); clicked => { SimConsole.act(SimConsole.open ? "close" : "open", ""); } }
             ToolButton { text: @tr("Inspecteur"); active: root.right-open; tip: @tr("Réglages de l'élément choisi : patch, position, support, accessoires, état simulé (l'inspecteur d'ARKLIGHT)"); clicked => { root.set-right(!root.right-open); } }
             ToolButton { text: @tr("Écran vidéo"); active: root.screen; tip: @tr("Projette l'image de la sortie vidéo sur un écran au lointain de la scène"); clicked => { root.set-screen(!root.screen); } }
-            Text {
-                min-width: 0;
-                horizontal-stretch: 1;
-                horizontal-alignment: right;
-                overflow: elide;
-                vertical-alignment: center;
-                color: Theme.muted;
-                font-size: Theme.small;
-                text: @tr("{} projecteurs · DMX envoyé par le moteur · {} · {}", root.fixtures, root.gpu, SimView.fps);
-            }
         }
-        }
-        // ambiance (comme la barre d'ARKLIGHT) : brume, exposition, lumière d'ambiance ; affichage
-        if root.plan && !root.full: plan-bar := Flickable {
-            height: 32px;
-            content-width: plan-tools.width;
-            plan-tools := PlanToolsRow { width: max(plan-bar.width, self.preferred-width); }
-        }
-        if !root.plan && !root.full: HorizontalLayout {
-            height: 30px;
-            padding-left: 10px;
-            padding-right: 10px;
-            spacing: 6px;
-            Text { text: @tr("Brume"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
-            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: 0; maximum: 1; step: 0.01; value: SimView.haze; changed(v) => { SimView.set-env("haze", v); } }
-            Text { text: round(SimView.haze * 100) + " %"; color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; min-width: 34px; }
-            Text { text: @tr("Exposition"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
-            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: -10; maximum: 3; step: 0.5; value: SimView.exposure-ev; changed(v) => { SimView.set-env("exposure", v); } }
-            Text { text: @tr("{} IL", (SimView.exposure-ev > 0 ? "+" : "") + round(SimView.exposure-ev * 10) / 10); color: Theme.dim; font-family: Theme.mono; font-size: Theme.tiny; vertical-alignment: center; min-width: 40px; }
-            Text { text: @tr("Ambiance"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
-            ThinSlider { min-width: 36px; max-width: 120px; horizontal-stretch: 1; minimum: 0; maximum: 0.5; step: 0.005; value: SimView.ambient; changed(v) => { SimView.set-env("ambient", v); } }
-            Rectangle { horizontal-stretch: 0.01; }
         }
         area := Rectangle {
             background: Theme.output-bg;

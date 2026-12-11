@@ -72,11 +72,9 @@ export component ConsolePanel inherits Rectangle {
     callback macro(string, string, string);
     callback close;
     property <bool> has-selection: root.selection.kind == "video" || root.selection.kind == "title" || root.selection.kind == "light";
-    property <length> strips-width: root.strips.length * 58px;
-    property <length> sel-width: !root.has-selection ? 0px : (root.selection.kind == "light" ? 66px : (1 + root.selection.effects.length) * 58px + 8px);
-    preferred-width: min(900px, root.strips-width + root.sel-width + 34px + 226px);
+    // panneau du bas (comme la console du simulateur) : toute la largeur entre les panneaux
     background: Theme.panel;
-    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    Rectangle { y: 0; height: 1px; background: Theme.line; }
     VerticalLayout {
         padding: 10px;
         spacing: 8px;
@@ -93,8 +91,11 @@ export component ConsolePanel inherits Rectangle {
                 close-touch := TouchArea { clicked => { root.close(); } }
             }
         }
+        HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 6px;
         Flickable {
-            vertical-stretch: 1;
+            horizontal-stretch: 1;
             // pas de défilement au glisser : il prendrait le glisser des faders (molette : défiler)
             interactive: false;
             content-width: max(self.width, row.preferred-width);
@@ -138,10 +139,16 @@ export component ConsolePanel inherits Rectangle {
                     }
                     Text { text: root.selection.name; color: Theme.muted; font-size: Theme.tiny; horizontal-alignment: center; overflow: elide; }
                 }
-                // macros (Blackout) : un bouton lance la suite de commandes ; clic droit : MIDI,
-                // modifier, renommer, supprimer
+            }
+        }
+                // macros (Blackout), toujours visibles à droite (les faders défilent à côté) :
+                // un bouton lance la suite de commandes ; clic droit : MIDI, modifier, renommer, supprimer
                 Rectangle { width: 1px; background: Theme.line; }
-                VerticalLayout {
+                // la hauteur du panneau est comptée : les macros défilent (molette) quand elles dépassent
+                macros-scroll := Flickable {
+                    width: 220px;
+                    content-height: max(self.height, macros-col.preferred-height);
+                macros-col := VerticalLayout {
                     width: 210px;
                     spacing: 4px;
                     alignment: start;
@@ -218,7 +225,7 @@ export component ConsolePanel inherits Rectangle {
                         }
                     }
                 }
-            }
+                }
         }
     }
 }

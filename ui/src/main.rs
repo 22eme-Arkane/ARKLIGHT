@@ -458,6 +458,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_left_width(s.left_width.clamp(200.0, 640.0));
         app.set_insp_width(s.insp_width.clamp(240.0, 640.0));
         app.set_monitors_height(s.monitors_height.clamp(120.0, 900.0));
+        app.set_console_height(s.console_height.clamp(160.0, 900.0));
         app.set_masters_open(s.masters);
         app.set_monitors_open(s.monitors);
         app.set_console_open(s.console);
@@ -1146,9 +1147,9 @@ pub fn ask_name(app: &AppWindow, kind: &str, arg: &str, title: &slint::SharedStr
 /// Panneaux ouverts et leurs tailles, mémorisés quand ils changent.
 fn remember_panels(app: &AppWindow, ctx: &commands::Ctx) {
     let mut s = ctx.settings.borrow_mut();
-    let now = (app.get_left_panel(), app.get_inspector_open(), app.get_left_width(), app.get_insp_width(), app.get_monitors_height(), app.get_masters_open(), app.get_monitors_open(), app.get_console_open(), app.get_assistant_open());
-    if now != (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant) {
-        (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant) = now;
+    let now = (app.get_left_panel(), app.get_inspector_open(), app.get_left_width(), app.get_insp_width(), app.get_monitors_height(), app.get_masters_open(), app.get_monitors_open(), app.get_console_open(), app.get_assistant_open(), app.get_console_height());
+    if now != (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant, s.console_height) {
+        (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant, s.console_height) = now;
         s.save();
     }
 }

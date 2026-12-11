@@ -345,6 +345,8 @@ export component AppWindow inherits Window {
     /// fenêtre de sortie vidéo du moteur ouverte (Affichage → Sortie vidéo)
     in-out property <bool> video-output-on: false;
     in-out property <length> monitors-height: 280px;
+    /// console en bas des pages Timeline et Live (comme celle du simulateur, décision du 11/12)
+    in-out property <length> console-height: 250px;
     /// largeurs des panneaux (poignées) et masters affichés ; mémorisés (`panels-changed`)
     in-out property <length> left-width: 280px;
     in-out property <length> insp-width: 320px;
@@ -1058,7 +1060,7 @@ export component AppWindow inherits Window {
             LivePage {
                 vertical-stretch: 1;
                 // largeur de la fenêtre moins le chutier et les masters (la grille en dépend)
-                available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px) - (root.console-open ? console.width : 0px) - (root.assistant-open ? 340px : 0px);
+                available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px) - (root.assistant-open ? 340px : 0px);
                 left-open <=> root.left-panel;
                 inspector-open <=> root.inspector-open;
                 inspector-width <=> root.insp-width;
@@ -1083,6 +1085,25 @@ export component AppWindow inherits Window {
                 live-action(what, arg) => { root.live-action(what, arg); }
                 live-edit(what, id, arg) => { root.live-edit(what, id, arg); }
                 new-slot(t, s, k) => { root.live-new-slot(t, s, k); }
+            }
+            // console en bas, sous la grille
+            if root.console-open: Splitter {
+                vertical: false;
+                moved(d) => { root.console-height = clamp(root.console-height - d, 160px, root.height * 0.6); }
+                released => { root.panels-changed(); }
+            }
+            if root.console-open: ConsolePanel {
+                height: min(root.console-height, root.height * 0.6);
+                strips: root.console-strips;
+                selection: root.inspector-view;
+                level(t, v) => { root.track-level(t, v); }
+                sel-edit(f, v) => { root.insp-edit(f, v); }
+                macros: root.console-macros;
+                macro-steps: root.console-macro-steps;
+                macro-commands: root.console-macro-commands;
+                macro-editing: root.console-macro-editing;
+                macro(w, id, a) => { root.console-macro(w, id, a); }
+                close => { root.command("view.console"); }
             }
             }
             }
@@ -1407,6 +1428,25 @@ export component AppWindow inherits Window {
                     header-menu(t, a) => { root.header-menu(t, a); }
                     drop-data(t, d, b) => { root.drop-data(t, d, b); }
                 }
+                // console en bas, sous la timeline (entre le chutier et l'inspecteur)
+                if root.console-open: Splitter {
+                    vertical: false;
+                    moved(d) => { root.console-height = clamp(root.console-height - d, 160px, root.height * 0.6); }
+                    released => { root.panels-changed(); }
+                }
+                if root.console-open: ConsolePanel {
+                    height: min(root.console-height, root.height * 0.6);
+                    strips: root.console-strips;
+                    selection: root.inspector-view;
+                    level(t, v) => { root.track-level(t, v); }
+                    sel-edit(f, v) => { root.insp-edit(f, v); }
+                    macros: root.console-macros;
+                    macro-steps: root.console-macro-steps;
+                    macro-commands: root.console-macro-commands;
+                    macro-editing: root.console-macro-editing;
+                    macro(w, id, a) => { root.console-macro(w, id, a); }
+                    close => { root.command("view.console"); }
+                }
                 }
                 if root.inspector-open: Splitter {
                     moved(d) => { root.insp-width = clamp(root.insp-width - d, 280px, 640px); }
@@ -1424,24 +1464,6 @@ export component AppWindow inherits Window {
                 }
                 // panneaux repliés : petits onglets pour les rouvrir
             }
-        }
-        // console (pages Timeline et Live)
-        console := ConsolePanel {
-            visible: root.console-open && (root.current-page == "timeline" || root.current-page == "live");
-            // fenêtre étroite : la place qui reste (la mise en page la resserre jusqu'à 260 px) à côté du chutier, de l'inspecteur et d'une timeline
-            // lisible (ses faders et ses macros défilent à la molette) ; avant, elle sortait de la fenêtre
-            min-width: self.visible ? 260px : 0px;
-            max-width: self.visible ? self.preferred-width : 0px;
-            strips: root.console-strips;
-            selection: root.inspector-view;
-            level(t, v) => { root.track-level(t, v); }
-            sel-edit(f, v) => { root.insp-edit(f, v); }
-            macros: root.console-macros;
-            macro-steps: root.console-macro-steps;
-            macro-commands: root.console-macro-commands;
-            macro-editing: root.console-macro-editing;
-            macro(w, id, a) => { root.console-macro(w, id, a); }
-            close => { root.command("view.console"); }
         }
         // assistant IA (pages Timeline, Live et Simulateur)
         if root.assistant-open && (root.current-page == "timeline" || root.current-page == "live" || root.current-page == "simulator"): AssistantPanel {

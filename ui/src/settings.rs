@@ -39,6 +39,9 @@ pub struct Settings {
     pub insp_width: f32,
     #[serde(default = "monitors_height")]
     pub monitors_height: f32,
+    /// hauteur de la console, panneau du bas des pages Timeline et Live
+    #[serde(default = "console_height")]
+    pub console_height: f32,
     #[serde(default = "yes")]
     pub masters: bool,
     #[serde(default = "yes")]
@@ -72,6 +75,10 @@ fn insp_width() -> f32 {
 
 fn monitors_height() -> f32 {
     280.0
+}
+
+fn console_height() -> f32 {
+    250.0
 }
 
 fn yes() -> bool {

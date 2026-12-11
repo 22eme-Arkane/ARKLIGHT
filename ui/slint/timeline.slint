@@ -2,7 +2,7 @@
 // VIDÉO / LUMIÈRE / AUDIO, muet, solo, verrou), règle en mesures, clips posés en temps,
 // tête de lecture. Molette : défilement ; Ctrl + molette : zoom ; clic sur la règle : se placer.
 
-import { Theme, ToolButton, TrackToggle, Icon, Keys, OsDrop } from "theme.slint";
+import { Theme, ToolButton, TrackToggle, Icon, Keys, OsDrop, ModeSwitch } from "theme.slint";
 
 /// Un clip ou une cue posé sur une piste (positions en temps).
 /// Bout de la courbe d'un paramètre animé, dessinée sur le clip (temps depuis son début,
@@ -597,6 +597,9 @@ export component Timeline inherits Rectangle {
     in property <int> live-takes;
     callback live-keep;
     callback live-forget;
+    /// bouton de mode : une piste a quitté la timeline ; choix (vrai : Live)
+    in property <bool> live-engaged;
+    callback mode(bool);
     out property <float> visible-beats: (root.width - TimelineMetrics.header-width) / 1px / root.px-per-beat;
     callback seek(float);
     callback track-toggle(string, string);
@@ -660,6 +663,7 @@ export component Timeline inherits Rectangle {
                 padding-right: 8px;
                 spacing: 6px;
                 // clic droit sur les en-têtes ou les couloirs : ajouter pistes, clips, titres, cues
+                VerticalLayout { alignment: center; ModeSwitch { button-height: 24px; live: root.live-engaged; choose(l) => { root.mode(l); } } }
                 Text { text: root.follow ? "" : @tr("Suivi de la lecture coupé"); color: Theme.accent-2; font-size: Theme.tiny; vertical-alignment: center; }
                 if root.live-mode: Text { text: @tr("● MODE LIVE : la grille joue, la timeline attend"); color: Theme.green; font-size: Theme.small; font-weight: 700; vertical-alignment: center; }
                 if root.live-takes > 0: VerticalLayout { alignment: center; ToolButton { text: @tr("Garder le live ({})", root.live-takes); height: 24px; active: true; tip: @tr("Écrit dans la timeline ce qui a été joué sur la grille (passages en vert), en remplaçant ce qui s'y trouvait"); clicked => { root.live-keep(); } } }
@@ -755,6 +759,8 @@ export component Timeline inherits Rectangle {
                     header-menu(a) => { root.header-menu(t.code, a); }
                     kind-color: Theme.light-clip;
                     light-lane: true;
+                    // projecteur glissé (show ou bibliothèque) : dans la cue visée, sinon une cue pour lui
+                    drop-data(d, b) => { root.drop-data(t.code, d, b); }
                     clip-text: Theme.light-clip-text;
                     px-per-beat: root.px-per-beat;
                     scroll: root.scroll;

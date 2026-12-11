@@ -461,8 +461,11 @@ export component LeftPanel inherits Rectangle {
             padding: 8px;
             spacing: 6px;
             Text { text: @tr("DANS LE SHOW"); color: Theme.accent; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
-            Text { text: @tr("Glisser sur une piste lumière : une cue pour ce projecteur."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+            Text { text: @tr("Glisser un projecteur (d'ici ou de la bibliothèque) sur une piste ou une case lumière : il rejoint la cue visée, sinon une cue est créée pour lui."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+            // défilement à la molette seulement : un appui-glisser sert à glisser le projecteur
+            // (sinon la liste prend le mouvement pour un défilement et le glisser ne part pas)
             Flickable {
+                interactive: false;
                 height: min(patch-list.preferred-height, 220px);
                 content-height: patch-list.preferred-height;
                 patch-list := VerticalLayout {
@@ -503,6 +506,7 @@ export component LeftPanel inherits Rectangle {
             Text { text: @tr("BIBLIOTHÈQUE D'ARKLIGHT"); color: Theme.accent; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
             TextField { placeholder: @tr("Rechercher (marque, modèle)"); edited(t) => { root.fixture-search(t); } }
             Flickable {
+                interactive: false;
                 vertical-stretch: 1;
                 content-height: lib-list.preferred-height;
                 lib-list := VerticalLayout {
@@ -521,7 +525,12 @@ export component LeftPanel inherits Rectangle {
                             height: 34px;
                             border-radius: Theme.radius;
                             background: lib-touch.has-hover ? Theme.panel-2 : transparent;
-                            lib-touch := TouchArea { double-clicked => { root.fixture-action("add", f.id); } }
+                            // glisser sur une piste ou une case lumière : ajouté au show et à la cue
+                            DragArea {
+                                allow-copy: true;
+                                data: root.drag-data("lib:" + f.id);
+                                lib-touch := TouchArea { double-clicked => { root.fixture-action("add", f.id); } }
+                            }
                             VerticalLayout {
                                 padding-left: 8px;
                                 alignment: center;
@@ -537,7 +546,7 @@ export component LeftPanel inherits Rectangle {
                     }
                 }
             }
-            Text { text: @tr("Double-clic : ajouter au patch (adresse libre suivante)."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+            Text { text: @tr("Glisser sur une piste lumière, ou double-clic : ajouté au show (adresse libre suivante)."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
         }
         if root.tab == "effects": VerticalLayout {
             padding: 8px;

@@ -364,7 +364,10 @@ pub fn refresh(app: &AppWindow) {
     g.set_chips(strings(if fams.len() > 1 { fams.iter().map(|f| format!("{} ×{}", f.name(), f.fixtures.len())).collect() } else { Vec::new() }));
     g.set_chip(index as i32);
     g.set_can_rainbow(matches!(&fam.kind, Kind::Library(ty, mode) if mode_pixels(mode, ty.pixels) > 1));
-    g.set_faders(ModelRc::new(VecModel::from(faders(&show, fam, g.get_bytes()))));
+    // mis à jour sur place : un fader qu'on glisse n'est pas recréé à chaque valeur (retour du
+    // 11/12 : « je ne peux pas les bouger avec un clic appuyé »)
+    let rows = faders(&show, fam, g.get_bytes());
+    crate::show_view::set_rows_in_place(&g.get_faders(), rows, |m| g.set_faders(m), |a, b| a.label == b.label && a.channel == b.channel);
 }
 
 /// Famille affichée.

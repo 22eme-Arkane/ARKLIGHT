@@ -57,6 +57,14 @@ slint::include_modules!();
 fn main() -> Result<(), slint::PlatformError> {
     // plantages écrits dans %APPDATA%\ARKLIGHT LIVE\plantages.log
     arkane_common::crash::install(settings::APP_DIR, "interface");
+    // menus (clic droit, listes déroulantes, barre des menus) dessinés par Slint dans la fenêtre,
+    // pas en menus natifs de Windows : un menu natif ouvert arrête la boucle de l'interface (tête
+    // de lecture, niveaux, moniteurs figés tant qu'il est ouvert : « freeze » du retour du 11/12),
+    // et il s'affichait en clair au milieu du thème sombre. Lu par le backend winit au lancement.
+    if std::env::var_os("SLINT_NO_MUDA").is_none() {
+        // SAFETY : tout début de main, avant tout autre fil (le gestionnaire de plantage n'en lance pas)
+        unsafe { std::env::set_var("SLINT_NO_MUDA", "1") };
+    }
     // une seule fenêtre : un second lancement (double-clic sur un show) passe son show à la
     // fenêtre ouverte et s'arrête (port propre à chaque moteur : essais et version installée à part)
     let show_arg = std::env::args_os().nth(1).map(std::path::PathBuf::from).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")));
@@ -354,6 +362,16 @@ fn main() -> Result<(), slint::PlatformError> {
                 "stop_track" => Action::StopTrack { track: arg },
                 "stop_all" => Action::StopAll,
                 "timeline" => Action::ReturnToTimeline { track: (!arg.is_empty()).then_some(arg) },
+                // bouton de mode « Live » : relance la dernière scène (sinon la première)
+                "mode_live" => match show_view::scene_for_live_mode() {
+                    Some(scene) => Action::LaunchScene { scene },
+                    None => {
+                        if let Some(app) = weak.upgrade() {
+                            app.set_engine_error(lang::tr("Aucune scène à lancer : crée-en une sur la page Live.", "No scene to launch: create one on the Live page.").into());
+                        }
+                        return;
+                    }
+                },
                 "quantize" => match arklight_live_protocol::show::Quantize::from_key(&arg) {
                     Some(quantize) => Action::SetQuantize { quantize },
                     None => return,
@@ -669,6 +687,18 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = app.as_weak();
         app.on_live_drop(move |track, scene, data| {
             if let Some(app) = weak.upgrade() {
+                // projecteur (show ou bibliothèque) : dans la cue de la case lumière
+                if let Ok(text) = data.plain_text()
+                    && inspector::is_fixture_drag(&text)
+                {
+                    let light = show_view::current().is_some_and(|s| s.track(&track).is_some_and(|t| t.kind == arklight_live_protocol::show::TrackKind::Light));
+                    if !light {
+                        app.set_engine_error(lang::tr("Projecteur : lâchez-le sur une case lumière.", "Fixture: drop it on a light slot.").into());
+                    } else if let Some(Some(fixture)) = inspector::dragged_fixture(&app, &ctx.link, &text) {
+                        show_view::live_drop_fixture(&app, &ctx.link, &track, &scene, &fixture);
+                    }
+                    return;
+                }
                 let paths = inspector::dropped_paths(&data);
                 if !paths.is_empty() {
                     show_view::live_drop(&app, &ctx.link, &track, &scene, &paths);

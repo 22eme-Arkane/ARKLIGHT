@@ -3414,3 +3414,42 @@ msgstr "Delete the keyframe"
 
 msgid "Animer la couleur"
 msgstr "Animate the colour"
+
+msgid "PILOTE AUTO"
+msgstr "AUTOPILOT"
+
+msgid "8 mesures"
+msgstr "8 bars"
+
+msgid "16 mesures"
+msgstr "16 bars"
+
+msgid "● Enreg…"
+msgstr "● Rec…"
+
+msgid "+ Vidéo"
+msgstr "+ Video"
+
+msgid "+ Lumière"
+msgstr "+ Light"
+
+msgid "Glisser un projecteur (d'ici ou de la bibliothèque) sur une piste ou une case lumière : il rejoint la cue visée, sinon une cue est créée pour lui."
+msgstr "Drag a fixture (from here or the library) onto a light track or slot: it joins the cue under it, otherwise a cue is created for it."
+
+msgid "Glisser sur une piste lumière, ou double-clic : ajouté au show (adresse libre suivante)."
+msgstr "Drag onto a light track, or double-click: added to the show (next free address)."
+
+msgid "Aucune scène dans le Live : ce pattern se lance avec « Jouer »."
+msgstr "No scene in the Live page: this pattern starts with “Play”."
+
+msgid "Lancé par les scènes du Live :"
+msgstr "Launched by the Live scenes:"
+
+msgid "Lancer cette scène dans le Live fait jouer ce pattern (clic : ajouter ou retirer)"
+msgstr "Launching this scene in the Live page plays this pattern (click: add or remove)"
+
+msgid "Mode Timeline : toutes les pistes suivent la timeline"
+msgstr "Timeline mode: every track follows the timeline"
+
+msgid "Mode Live : la grille joue (relance la dernière scène jouée, sinon la première)"
+msgstr "Live mode: the grid plays (relaunches the last scene played, otherwise the first)"

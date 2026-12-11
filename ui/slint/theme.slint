@@ -452,3 +452,15 @@ export component TextField inherits Rectangle {
         vertical-alignment: center;
     }
 }
+
+/// Bouton de mode Timeline / Live (pages Timeline et Live) : « Timeline » rend toutes les pistes à
+/// la timeline, « Live » relance la dernière scène de la grille (sinon la première).
+export component ModeSwitch inherits HorizontalLayout {
+    /// une piste au moins a quitté la timeline (case ou arrêt)
+    in property <bool> live;
+    in property <length> button-height: 28px;
+    callback choose(bool);
+    spacing: 2px;
+    ToolButton { height: root.button-height; text: @tr("Timeline"); active: !root.live; tip: @tr("Mode Timeline : toutes les pistes suivent la timeline"); clicked => { root.choose(false); } }
+    ToolButton { height: root.button-height; text: @tr("Live"); active: root.live; tip: @tr("Mode Live : la grille joue (relance la dernière scène jouée, sinon la première)"); clicked => { root.choose(true); } }
+}

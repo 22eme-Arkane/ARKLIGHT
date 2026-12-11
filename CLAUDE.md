@@ -279,6 +279,13 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
 - Retours du 10/12 : vignettes dans les cases du Live, tableau de bord du Live (menus déroulants), 16 pistes vidéo
   (`MAX_VIDEO_TRACKS`), faders de la console glissables (lignes mises à jour sur place, `set_rows_in_place`),
   bouton AIODOS qui montre la connexion (« ✓ Connecté », Déconnecter).
+- Retours du 11/12 : menus dessinés par Slint (`SLINT_NO_MUDA` posé au début de `main` : un menu natif de Windows figeait
+  la boucle de l'interface tant qu'il était ouvert) ; bouton de mode Timeline / Live (`ModeSwitch` de `theme.slint`, action
+  `mode_live` : relance la dernière scène jouée) ; « Garder le live » / « Effacer » coupent aussi les cases en cours
+  (`show_view::CUTS`) ; tableau de bord du Live sur une ligne (`dash-lines`), grille centrée aux cases élargies ; un nouveau
+  pattern joue aussitôt, scènes qui le lancent choisies sous son tableau de bord (♪ sur la scène) ; projecteurs glissés
+  (« fixture:<id> », « lib:<id> » : ajouté au patch) sur pistes et cases lumière, la cue visée les reçoit ; listes du panneau
+  Projecteurs sans défilement au glisser (sinon le glisser ne part pas) ; faders du simulateur mis à jour sur place.
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

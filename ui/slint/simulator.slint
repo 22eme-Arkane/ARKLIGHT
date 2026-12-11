@@ -5,7 +5,7 @@
 // le plan de feu vu de dessus. L'écran du lointain montre la sortie vidéo. Rendu côté Rust
 // (ui/src/simulator.rs).
 
-import { Theme, ToolButton } from "theme.slint";
+import { Theme, ToolButton, PanelButton } from "theme.slint";
 import { SimLeft, SimLeftPanel, SimView } from "sim_left.slint";
 import { SimInspectorPanel, ThinSlider } from "sim_inspector.slint";
 import { SimPlan, PlanToolsRow, PlanItemBar, PlanMetaPanel, PlanCalibration } from "sim_plan.slint";
@@ -67,7 +67,7 @@ export component SimulatorPage inherits Rectangle {
             height: 44px;
             padding: 8px;
             spacing: 6px;
-            ToolButton { text: @tr("Bibliothèque"); active: root.left-open; tip: @tr("Bibliothèque d'ARKLIGHT (projecteurs, pieds, grip, décor) et liste de la scène"); clicked => { root.set-left(!root.left-open); } }
+            PanelButton { icon: "nav-media"; text: @tr("Bibliothèque"); active: root.left-open; tip: @tr("Bibliothèque d'ARKLIGHT (projecteurs, pieds, grip, décor) et liste de la scène"); clicked => { root.set-left(!root.left-open); } }
             Rectangle { width: 6px; }
             ToolButton { text: "3D"; active: !root.plan; tip: @tr("Vue 3D de la scène"); clicked => { root.set-plan(false); } }
             ToolButton { text: @tr("Plan 2D"); active: root.plan; tip: @tr("Plan de feu vu de dessus (celui d'ARKLIGHT) : choisir et déplacer les projecteurs au sol"); clicked => { root.set-plan(true); } }
@@ -204,8 +204,8 @@ export component SimulatorPage inherits Rectangle {
                 }
             }
             ToolButton { text: "MIDI"; active: SimMidi.open; tip: @tr("Contrôleur MIDI d'ARKLIGHT : préréglages des consoles, apprentissage, faders, flash, couleurs, plans"); clicked => { SimMidi.act(SimMidi.open ? "close" : "show", ""); } }
-            ToolButton { text: @tr("Console"); active: SimConsole.open; tip: @tr("Console canal par canal des projecteurs choisis (comme celle d'ARKLIGHT), par-dessus le show"); clicked => { SimConsole.act(SimConsole.open ? "close" : "open", ""); } }
-            ToolButton { text: @tr("Inspecteur"); active: root.right-open; tip: @tr("Réglages de l'élément choisi : patch, position, support, accessoires, état simulé (l'inspecteur d'ARKLIGHT)"); clicked => { root.set-right(!root.right-open); } }
+            PanelButton { icon: "bpm"; text: @tr("Console"); active: SimConsole.open; tip: @tr("Console canal par canal des projecteurs choisis (comme celle d'ARKLIGHT), par-dessus le show"); clicked => { SimConsole.act(SimConsole.open ? "close" : "open", ""); } }
+            PanelButton { icon: "exposure"; text: @tr("Inspecteur"); active: root.right-open; tip: @tr("Réglages de l'élément choisi : patch, position, support, accessoires, état simulé (l'inspecteur d'ARKLIGHT)"); clicked => { root.set-right(!root.right-open); } }
             ToolButton { text: @tr("Écran vidéo"); active: root.screen; tip: @tr("Projette l'image de la sortie vidéo sur un écran au lointain de la scène"); clicked => { root.set-screen(!root.screen); } }
         }
         }

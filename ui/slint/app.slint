@@ -331,6 +331,8 @@ export component AppWindow inherits Window {
     in-out property <bool> tl-follow: true;
     /// jeu live vu de la timeline : toutes les pistes sur la grille, passages notés
     in property <bool> live-mode;
+    /// une piste au moins a quitté la timeline (bouton de mode Timeline / Live)
+    in property <bool> live-engaged;
     in property <int> live-takes;
     in-out property <float> tl-scroll: 0;
     in property <float> tl-fit-beats: 64;
@@ -711,6 +713,9 @@ export component AppWindow inherits Window {
     in property <int> seq-edited: -1;
     in property <string> seq-playing;
     in property <string> seq-pending;
+    in property <[string]> seq-scene-names;
+    in property <[string]> seq-scene-ids;
+    in property <[bool]> seq-scene-links;
     in property <int> seq-steps: 16;
     in property <int> seq-bars: 1;
     in property <[SeqLane]> seq-lanes;
@@ -1061,6 +1066,7 @@ export component AppWindow inherits Window {
                 vertical-stretch: 1;
                 // largeur de la fenêtre moins le chutier et les masters (la grille en dépend)
                 available-width: root.width - (root.left-panel ? root.left-width + 5px : 0px) - (root.masters-open ? 118px : 0px) - (root.assistant-open ? 340px : 0px);
+                live-engaged: root.live-engaged;
                 left-open <=> root.left-panel;
                 inspector-open <=> root.inspector-open;
                 inspector-width <=> root.insp-width;
@@ -1238,6 +1244,9 @@ export component AppWindow inherits Window {
                 edited: root.seq-edited;
                 playing: root.seq-playing;
                 pending: root.seq-pending;
+                scene-names: root.seq-scene-names;
+                scene-ids: root.seq-scene-ids;
+                scene-links: root.seq-scene-links;
                 steps: root.seq-steps;
                 bars: root.seq-bars;
                 lanes: root.seq-lanes;
@@ -1411,6 +1420,8 @@ export component AppWindow inherits Window {
                     live-takes: root.live-takes;
                     live-keep => { root.command("live.keep"); }
                     live-forget => { root.command("live.forget"); }
+                    live-engaged: root.live-engaged;
+                    mode(l) => { root.live-action(l ? "mode_live" : "timeline", ""); }
                     scroll <=> root.tl-scroll;
                     fit-beats: root.tl-fit-beats;
                     fit-request: root.tl-fit-request;

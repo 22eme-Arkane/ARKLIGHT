@@ -859,9 +859,11 @@ fn fresh_id(show: &Show, prefix: &str) -> String {
 /// Édition : (quoi, argument).
 /// Ajoute un projecteur de la bibliothèque d'ARKLIGHT au patch (premier mode DMX), à l'adresse
 /// libre suivante (univers suivant si celui-ci est plein).
-pub fn add_from_library(app: &AppWindow, link: &EngineLink, fixture: &str) {
-    let Some(ty) = arklight_core::library().fixture(fixture) else { return };
-    let Some(mode) = ty.dmx.modes.first() else { return };
+/// Ajoute au patch un projecteur de la bibliothèque d'ARKLIGHT (adresse libre suivante) ; rend
+/// son identifiant dans le show.
+pub fn add_from_library(app: &AppWindow, link: &EngineLink, fixture: &str) -> Option<String> {
+    let ty = arklight_core::library().fixture(fixture)?;
+    let mode = ty.dmx.modes.first()?;
     let mut new_id = String::new();
     show_view::edit_pub(app, link, |show| {
         let id = fresh_id(show, "fx");
@@ -877,8 +879,9 @@ pub fn add_from_library(app: &AppWindow, link: &EngineLink, fixture: &str) {
         show.fixtures.push(f);
         new_id = id;
     });
-    ST.with(|st| st.borrow_mut().selected = new_id);
+    ST.with(|st| st.borrow_mut().selected = new_id.clone());
     show_view::with_current(|show| refresh(app, show));
+    (!new_id.is_empty()).then_some(new_id)
 }
 
 pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {

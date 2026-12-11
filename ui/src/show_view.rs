@@ -138,7 +138,7 @@ fn tracks(show: &Show, kind: TrackKind, playhead: f64) -> ModelRc<TrackInfo> {
                     .iter()
                     .find(|x| x.track == t.id)
                     .and_then(|x| match &x.playing {
-                        arklight_live_protocol::TrackPlay::Slot { slot } => show.live.iter().find(|s| &s.id == slot).map(|s| (slot_label(show, &s.content).0, x.since, false)),
+                        arklight_live_protocol::TrackPlay::Slot { slot } => show.live.iter().find(|s| &s.id == slot).map(|s| (slot_label(show, &s.content).0, pass_start(&x.track, x.since), false)),
                         arklight_live_protocol::TrackPlay::Stopped => Some((String::new(), 0.0, true)),
                         _ => None,
                     })
@@ -1094,7 +1094,15 @@ fn refresh_live(app: &AppWindow, show: &Show) {
             let slots: Vec<&str> = show.live.iter().filter(|s| s.scene == sc.id).map(|s| s.id.as_str()).collect();
             let playing = !slots.is_empty() && slots.iter().all(|id| live.tracks.iter().any(|l| is_slot(&Some(l.playing.clone()), id)));
             let queued = slots.iter().any(|id| live.tracks.iter().any(|l| is_slot(&l.next, id)));
-            SceneView { id: sc.id.as_str().into(), name: sc.name.as_str().into(), playing, queued }
+            let seq = match sc.pattern.as_deref() {
+                None => String::new(),
+                Some("") => "■".to_string(),
+                Some(id) => show.patterns.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default(),
+            };
+            if playing {
+                LAST_SCENE.with(|l| *l.borrow_mut() = Some(sc.id.clone()));
+            }
+            SceneView { id: sc.id.as_str().into(), name: sc.name.as_str().into(), playing, queued, seq: seq.into() }
         })
         .collect();
     app.set_live_scenes(ModelRc::from(Rc::new(VecModel::from(scenes))));
@@ -1203,6 +1211,8 @@ pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
         let on_grid = state.tracks.iter().all(|t| !matches!(t.playing, arklight_live_protocol::TrackPlay::Timeline));
         let any_slot = state.tracks.iter().any(|t| matches!(t.playing, arklight_live_protocol::TrackPlay::Slot { .. }));
         app.set_live_mode(!state.tracks.is_empty() && on_grid && any_slot);
+        // bouton de mode : « Live » dès qu'une piste a quitté la timeline (case ou arrêt)
+        app.set_live_engaged(state.tracks.iter().any(|t| !matches!(t.playing, arklight_live_protocol::TrackPlay::Timeline)));
         CURRENT.with(|c| {
             if let Some(show) = c.borrow().as_ref() {
                 refresh_live(app, show);
@@ -1210,7 +1220,7 @@ pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
                 app.set_light_tracks(tracks(show, TrackKind::Light, app.get_playhead() as f64));
             }
         });
-        app.set_live_takes(takes() as i32);
+        app.set_live_takes(takes(app.get_playhead() as f64) as i32);
     }
     if levels_changed && !changed {
         with_current(|show| console_strips(app, show));
@@ -1382,6 +1392,23 @@ struct LivePass {
 
 thread_local! {
     static GHOSTS: RefCell<Vec<LivePass>> = const { RefCell::new(Vec::new()) };
+    /// coupures des cases qui jouent encore : (piste, départ de la case, temps de la coupure) ;
+    /// « Garder le live » et « Effacer » traitent ce qui a été joué avant (retour du 11/12 : les
+    /// boutons semblaient ne rien faire, la case en cours restait comptée et affichée)
+    static CUTS: RefCell<Vec<(String, f64, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Début de ce qui reste à garder d'une case partie à `since` sur `track`.
+fn pass_start(track: &str, since: f64) -> f64 {
+    CUTS.with(|c| c.borrow().iter().find(|(t, s, _)| t == track && *s == since).map_or(since, |(_, _, at)| at.max(since)))
+}
+
+/// Coupe les cases qui jouent à `now` : ce qui précède est traité.
+fn cut_playing(now: f64) {
+    let playing: Vec<(String, f64)> = LIVE.with(|l| {
+        l.borrow().tracks.iter().filter(|t| matches!(t.playing, arklight_live_protocol::TrackPlay::Slot { .. })).map(|t| (t.track.clone(), t.since)).collect()
+    });
+    CUTS.with(|c| *c.borrow_mut() = playing.into_iter().map(|(t, s)| (t, s, now)).collect());
 }
 
 /// Une piste quitte une case : son passage est noté (jusqu'au départ de la suivante, sinon
@@ -1399,15 +1426,32 @@ fn note_passes(before: &[arklight_live_protocol::LiveTrack], after: &[arklight_l
             Some(n) if matches!(n.playing, TrackPlay::Slot { .. }) && n.since > old.since => n.since,
             _ => now,
         };
-        if end > old.since + 1e-6 {
-            GHOSTS.with(|g| g.borrow_mut().push(LivePass { track: old.track.clone(), slot: slot.clone(), since: old.since, a: old.since, b: end }));
+        let a = pass_start(&old.track, old.since);
+        if end > a + 1e-6 {
+            GHOSTS.with(|g| g.borrow_mut().push(LivePass { track: old.track.clone(), slot: slot.clone(), since: old.since, a, b: end }));
         }
     }
 }
 
+thread_local! {
+    /// dernière scène jouée en entier (bouton de mode « Live » : la relance)
+    static LAST_SCENE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Scène lancée par le bouton de mode « Live » : la dernière jouée, sinon la première qui a des cases.
+pub fn scene_for_live_mode() -> Option<String> {
+    let show = current()?;
+    LAST_SCENE
+        .with(|l| l.borrow().clone())
+        .filter(|id| show.scenes.iter().any(|s| &s.id == id))
+        .or_else(|| show.scenes.iter().find(|sc| show.live.iter().any(|s| s.scene == sc.id)).map(|s| s.id.clone()))
+}
+
 /// Passages à garder : ceux notés, et ceux qui jouent encore (jusqu'à la tête de lecture).
-fn takes() -> usize {
-    let playing = LIVE.with(|l| l.borrow().tracks.iter().filter(|t| matches!(t.playing, arklight_live_protocol::TrackPlay::Slot { .. })).count());
+fn takes(now: f64) -> usize {
+    let playing = LIVE.with(|l| {
+        l.borrow().tracks.iter().filter(|t| matches!(t.playing, arklight_live_protocol::TrackPlay::Slot { .. }) && now > pass_start(&t.track, t.since) + 0.05).count()
+    });
     GHOSTS.with(|g| g.borrow().len()) + playing
 }
 
@@ -1419,14 +1463,17 @@ pub fn live_keep(app: &AppWindow, link: &EngineLink) {
     let mut passes: Vec<LivePass> = GHOSTS.with(|g| std::mem::take(&mut *g.borrow_mut()));
     LIVE.with(|l| {
         for t in &l.borrow().tracks {
+            let a = pass_start(&t.track, t.since);
             if let arklight_live_protocol::TrackPlay::Slot { slot } = &t.playing
-                && now > t.since
+                && now > a
             {
-                passes.push(LivePass { track: t.track.clone(), slot: slot.clone(), since: t.since, a: t.since, b: now });
+                passes.push(LivePass { track: t.track.clone(), slot: slot.clone(), since: t.since, a, b: now });
             }
         }
     });
+    cut_playing(now);
     if passes.is_empty() {
+        app.set_live_takes(0);
         return;
     }
     edit(app, link, |show| {
@@ -1435,17 +1482,18 @@ pub fn live_keep(app: &AppWindow, link: &EngineLink) {
             show.place_live_block(track, slot, p.since, p.a, p.b);
         }
     });
-    app.set_live_takes(takes() as i32);
+    app.set_live_takes(takes(app.get_playhead() as f64) as i32);
 }
 
 /// « Effacer » : les passages notés sont oubliés (la timeline n'est pas touchée).
 pub fn live_forget(app: &AppWindow) {
     GHOSTS.with(|g| g.borrow_mut().clear());
+    cut_playing(app.get_playhead() as f64);
     with_current(|show| {
         app.set_video_tracks(tracks(show, TrackKind::Video, app.get_playhead() as f64));
         app.set_light_tracks(tracks(show, TrackKind::Light, app.get_playhead() as f64));
     });
-    app.set_live_takes(takes() as i32);
+    app.set_live_takes(takes(app.get_playhead() as f64) as i32);
 }
 
 /// Modifie une case de la grille.
@@ -1558,6 +1606,33 @@ pub fn live_drop(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, p
             }
             let Some(scene) = show.scenes.get(first + i).map(|s| s.id.clone()) else { continue };
             drop_in_slot(show, track, &scene, path);
+        }
+    });
+}
+
+/// Projecteur déposé sur une case lumière du Live : il rejoint sa cue (créée si la case est libre).
+pub fn live_drop_fixture(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, fixture: &str) {
+    edit(app, link, |show| {
+        if !show.track(track).is_some_and(|t| t.kind == TrackKind::Light) {
+            return;
+        }
+        let n = show.live.len();
+        match show.live.iter_mut().find(|s| s.track == track && s.scene == scene) {
+            Some(slot) => match &mut slot.content {
+                ClipContent::Light(q) => {
+                    if !q.fixtures.iter().any(|f| f == fixture) {
+                        q.fixtures.push(fixture.to_string());
+                    }
+                }
+                other => {
+                    *other = ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: vec![fixture.to_string()], color: CUE_COLORS[(n + 1) % CUE_COLORS.len()], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() });
+                }
+            },
+            None => {
+                let id = show.fresh_id("g");
+                let cue = LightCue { name: format!("Cue {}", n + 1), fixtures: vec![fixture.to_string()], color: CUE_COLORS[(n + 1) % CUE_COLORS.len()], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() };
+                show.live.push(arklight_live_protocol::show::LiveSlot { id, track: track.to_string(), scene: scene.to_string(), content: ClipContent::Light(cue) });
+            }
         }
     });
 }
@@ -1817,5 +1892,25 @@ mod live_pass_tests {
         let g = GHOSTS.with(|g| g.borrow().clone());
         assert_eq!(g.len(), 1);
         assert_eq!((g[0].slot.as_str(), g[0].a, g[0].b), ("g9", 29.0, 37.0));
+    }
+
+    #[test]
+    fn keep_and_forget_cut_the_playing_cell() {
+        // « Garder le live » ou « Effacer » à 33 : la case qui joue depuis 29 ne compte plus que
+        // ce qu'elle joue après 33 (retour du 11/12 : les boutons semblaient ne rien faire)
+        GHOSTS.with(|g| g.borrow_mut().clear());
+        let drop = vec![t("V1", Some("g9"), 29.0, None)];
+        let montee = vec![t("V1", Some("g5"), 37.0, None)];
+        LIVE.with(|l| l.borrow_mut().tracks = drop.clone());
+        assert_eq!(takes(31.0), 1);
+        cut_playing(33.0);
+        assert_eq!(takes(33.0), 0, "rien de neuf juste après la coupure");
+        assert_eq!(pass_start("V1", 29.0), 33.0);
+        note_passes(&drop, &montee, 37.2);
+        let g = GHOSTS.with(|g| g.borrow().clone());
+        assert_eq!((g[0].a, g[0].b), (33.0, 37.0));
+        CUTS.with(|c| c.borrow_mut().clear());
+        LIVE.with(|l| l.borrow_mut().tracks.clear());
+        GHOSTS.with(|g| g.borrow_mut().clear());
     }
 }

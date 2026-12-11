@@ -53,6 +53,13 @@ pub fn refresh(app: &AppWindow, show: &Show) {
     app.set_seq_ids(ModelRc::from(Rc::new(VecModel::from(ids))));
     app.set_seq_edited(index.map_or(-1, |i| i as i32));
     live_dashboard(app, show);
+    // scènes du Live et celles qui lancent le pattern affiché
+    let scene_names: Vec<SharedString> = show.scenes.iter().map(|s| SharedString::from(s.name.as_str())).collect();
+    let scene_ids: Vec<SharedString> = show.scenes.iter().map(|s| SharedString::from(s.id.as_str())).collect();
+    let links: Vec<bool> = show.scenes.iter().map(|s| edited.is_some() && s.pattern == edited).collect();
+    app.set_seq_scene_names(ModelRc::from(Rc::new(VecModel::from(scene_names))));
+    app.set_seq_scene_ids(ModelRc::from(Rc::new(VecModel::from(scene_ids))));
+    app.set_seq_scene_links(ModelRc::from(Rc::new(VecModel::from(links))));
     let Some(p) = index.map(|i| list[i]) else {
         app.set_seq_lanes(ModelRc::default());
         return;
@@ -146,8 +153,16 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
                 None => Pattern::sequencer(&id, &name, 16, 1),
             };
             p.id = id.clone();
-            EDITED.with(|e| *e.borrow_mut() = Some(id));
-            edit(app, link, |show| show.patterns.push(p));
+            EDITED.with(|e| *e.borrow_mut() = Some(id.clone()));
+            // séquenceur arrêté : le nouveau pattern joue aussitôt (retour du 11/12 : « le
+            // séquenceur ne se lance pas ») ; le moteur le prend au changement de `Show::sequencer`
+            let start = PLAYING.with(|p| p.borrow().0.is_none());
+            edit(app, link, |show| {
+                show.patterns.push(p);
+                if start {
+                    show.sequencer = Some(id);
+                }
+            });
         }
         "rename" => {
             let name = show.patterns.iter().find(|p| p.id == a).map(|p| p.name.clone()).unwrap_or_default();
@@ -193,6 +208,15 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
                 };
             }
         }),
+        "scene_link" => {
+            // la scène lance ce pattern, ou ne touche plus au séquenceur
+            let scene = a.to_string();
+            edit(app, link, |show| {
+                if let Some(s) = show.scenes.iter_mut().find(|s| s.id == scene) {
+                    s.pattern = if s.pattern.as_deref() == Some(edited.as_str()) { None } else { Some(edited.clone()) };
+                }
+            });
+        }
         "play" => play(app, link, Some(a.to_string()).filter(|s| !s.is_empty()).or(Some(edited))),
         "stop" => play(app, link, None),
         _ => {}

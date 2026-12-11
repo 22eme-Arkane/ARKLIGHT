@@ -119,7 +119,9 @@ pub fn fixture_search(app: &AppWindow, text: &str) {
 /// projecteur, le retirer, ouvrir ses réglages.
 pub fn fixture_action(app: &AppWindow, link: &EngineLink, action: &str, id: &str) {
     match action {
-        "add" => crate::lighting_view::add_from_library(app, link, id),
+        "add" => {
+            crate::lighting_view::add_from_library(app, link, id);
+        }
         "remove" => show_view::edit_pub(app, link, |show| {
             show.fixtures.retain(|f| f.id != id);
             for t in &mut show.tracks {
@@ -145,13 +147,40 @@ pub fn fixture_action(app: &AppWindow, link: &EngineLink, action: &str, id: &str
     }
 }
 
-/// Cue d'une mesure pour ce projecteur, posée à `beat` sur une piste lumière.
+/// Projecteur glissé (« fixture:<id du show> » ou « lib:<id de la bibliothèque> ») : son
+/// identifiant dans le show ; celui de la bibliothèque est d'abord ajouté au patch. `None` si
+/// les données ne sont pas un projecteur.
+pub fn dragged_fixture(app: &AppWindow, link: &EngineLink, text: &str) -> Option<Option<String>> {
+    if let Some(id) = text.strip_prefix("fixture:") {
+        return Some(Some(id.to_string()));
+    }
+    let lib = text.strip_prefix("lib:")?;
+    Some(crate::lighting_view::add_from_library(app, link, lib))
+}
+
+/// Données glissées : un projecteur (du show ou de la bibliothèque) ?
+pub fn is_fixture_drag(text: &str) -> bool {
+    text.starts_with("fixture:") || text.starts_with("lib:")
+}
+
+/// Projecteur posé à `beat` sur une piste lumière : ajouté à la cue qui s'y trouve, sinon une
+/// cue de 4 mesures pour lui.
 pub fn place_fixture_cue(app: &AppWindow, link: &EngineLink, track: &str, fixture: &str, beat: f64) {
     let mut new_id = String::new();
     show_view::edit_pub(app, link, |show| {
         let bar = show.beats_per_bar.max(1) as f64;
         let id = show.fresh_id("q");
         let Some(t) = show.track_mut(track).filter(|t| t.kind == TrackKind::Light && !t.lock) else { return };
+        // lâché sur une cue : le projecteur la rejoint
+        if let Some(c) = t.clips.iter_mut().find(|c| beat >= c.start && beat < c.start + c.length && matches!(c.content, ClipContent::Light(_))) {
+            if let ClipContent::Light(q) = &mut c.content
+                && !q.fixtures.iter().any(|f| f == fixture)
+            {
+                q.fixtures.push(fixture.to_string());
+            }
+            new_id = c.id.clone();
+            return;
+        }
         t.clips.push(Clip { anim: Vec::new(),
             id: id.clone(),
             start: (beat.max(0.0) / bar).floor() * bar,
@@ -591,18 +620,27 @@ pub fn inspector_drop(app: &AppWindow, link: &EngineLink, data: &slint::DataTran
 pub fn dropped_paths(data: &slint::DataTransfer) -> Vec<String> {
     match data.plain_text() {
         // un ou plusieurs médias du chutier, un par ligne
-        Ok(p) if !p.is_empty() => p.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect(),
+        // (un projecteur ou un effet glissé n'est pas un média)
+        Ok(p) if !p.is_empty() => p.lines().map(str::trim).filter(|l| !l.is_empty() && !is_fixture_drag(l) && !l.starts_with("effect:")).map(String::from).collect(),
         _ => data.file_paths().map(|f| f.map(|p| p.to_string_lossy().into_owned()).collect()).unwrap_or_default(),
     }
 }
 
 /// Médias déposés sur une piste vidéo, à `beat` (calé sur le temps), les uns après les autres.
 pub fn drop_media(app: &AppWindow, link: &EngineLink, track: &str, data: &slint::DataTransfer, beat: f64) {
-    // projecteur glissé du panneau Projecteurs sur une piste lumière : une cue pour lui
+    // projecteur glissé du panneau Projecteurs (show ou bibliothèque) sur une piste lumière :
+    // il rejoint la cue visée, sinon une cue pour lui ; jamais sur une piste vidéo
     if let Ok(text) = data.plain_text()
-        && let Some(fixture) = text.strip_prefix("fixture:")
+        && is_fixture_drag(&text)
     {
-        place_fixture_cue(app, link, track, fixture, beat);
+        let light = show_view::current().is_some_and(|s| s.track(track).is_some_and(|t| t.kind == TrackKind::Light && !t.lock));
+        if !light {
+            app.set_engine_error(crate::lang::tr("Projecteur : lâchez-le sur une piste lumière.", "Fixture: drop it on a light track.").into());
+            return;
+        }
+        if let Some(Some(fixture)) = dragged_fixture(app, link, &text) {
+            place_fixture_cue(app, link, track, &fixture, beat);
+        }
         return;
     }
     // effet glissé du panneau Effets sur un clip

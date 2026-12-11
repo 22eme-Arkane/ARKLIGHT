@@ -4,7 +4,7 @@
 // timeline, une case de la grille ou rien ; « Retour à la timeline » lui rend la main.
 // Les masters (vidéo, lumière, strobe, flash, noir) restent visibles à droite.
 
-import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter, MidiLearn, LearnArea, MidiTag } from "theme.slint";
+import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter, MidiLearn, LearnArea, MidiTag, ModeSwitch } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
 import { VideoClipSettings, InspectorView } from "panels.slint";
 import { Choice } from "sim_inspector.slint";
@@ -36,7 +36,7 @@ component LivePilotGroup inherits HorizontalLayout {
     in property <string> autopilot-scene;
     callback live-action(string, string);
     DashGroup {
-        title: @tr("PILOTE AUTOMATIQUE");
+        title: @tr("PILOTE AUTO");
         ToolButton {
             tip: @tr("Le pilote automatique lance tout seul les scènes de la grille, une nouvelle scène à chaque phrase musicale, toujours au début de la phrase. Avec l'entrée audio, il choisit selon l'énergie de la musique (calme : premières scènes, fort : dernières) ; sans audio, il les prend dans l'ordre. Un lancement à la main est respecté.");
             min-width: 72px;
@@ -45,9 +45,10 @@ component LivePilotGroup inherits HorizontalLayout {
             clicked => { root.live-action("autopilot", ""); }
         }
         Choice {
-            width: 170px;
+            width: 112px;
             property <[int]> bars: [4, 8, 16];
-            model: [@tr("scène toutes les 4 mesures"), @tr("scène toutes les 8 mesures"), @tr("scène toutes les 16 mesures")];
+            // une nouvelle scène toutes les N mesures
+            model: [@tr("4 mesures"), @tr("8 mesures"), @tr("16 mesures")];
             current-index: root.phrase-bars == 4 ? 0 : root.phrase-bars == 16 ? 2 : 1;
             selected(i) => { root.live-action("phrase", self.bars[i]); }
         }
@@ -58,17 +59,31 @@ component LivePilotGroup inherits HorizontalLayout {
 /// LivePlayGroup : groupe du tableau de bord du Live (sur sa propre ligne quand la place manque).
 component LivePlayGroup inherits HorizontalLayout {
     in property <bool> recording;
+    in property <bool> live-engaged;
     callback live-action(string, string);
     DashGroup {
         title: @tr("LECTURE");
-        ToolButton { tip: @tr("Toutes les pistes reprennent la timeline là où elle en est."); text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } }
+        // mode : « Timeline » = toutes les pistes reprennent la timeline là où elle en est
+        ModeSwitch { live: root.live-engaged; choose(l) => { root.live-action(l ? "mode_live" : "timeline", ""); } }
         ToolButton { tip: @tr("Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."); text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } }
         ToolButton {
             tip: @tr("Enregistre ce que tu lances dans la timeline : chaque passage devient un bloc.");
-            text: root.recording ? @tr("● Enregistrement…") : @tr("● Enregistrer");
+            text: root.recording ? @tr("● Enreg…") : @tr("● Enregistrer");
             active: root.recording;
             clicked => { root.live-action("record", ""); }
         }
+    }
+}
+
+/// LiveGridGroup : ajout de scènes et de pistes (tableau de bord du Live).
+component LiveGridGroup inherits HorizontalLayout {
+    callback live-action(string, string);
+    callback live-edit(string, string, string);
+    DashGroup {
+        title: @tr("GRILLE");
+        ToolButton { tip: @tr("Ajoute une scène (une colonne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
+        ToolButton { tip: @tr("Ajoute une piste vidéo (une ligne de la grille)."); text: @tr("+ Vidéo"); clicked => { root.live-action("add_track", "video"); } }
+        ToolButton { tip: @tr("Ajoute une piste lumière (une ligne de la grille)."); text: @tr("+ Lumière"); clicked => { root.live-action("add_track", "light"); } }
     }
 }
 
@@ -114,6 +129,8 @@ export struct SceneView {
     playing: bool,
     /// une de ses cases attend son lancement
     queued: bool,
+    /// séquenceur au lancement : nom du pattern lancé, « ■ » s'il l'arrête, vide s'il n'y touche pas
+    seq: string,
 }
 
 /// Case choisie (inspecteur).
@@ -402,8 +419,9 @@ component Cell inherits Rectangle {
         height: 18px;
         background: Theme.bg.with-alpha(0.65);
     }
+    // vidéo : médias du chutier ; lumière : projecteurs (show ou bibliothèque)
     drop := DropArea {
-        enabled: root.column-kind == "video";
+        enabled: root.column-kind == "video" || root.column-kind == "light";
         can-drop(e) => { return e.proposed-action; }
         dropped(e) => { root.dropped(e.data); return e.proposed-action; }
         // fichiers lâchés depuis l'explorateur sur cette case
@@ -546,12 +564,18 @@ export component LivePage inherits Rectangle {
 
     // en-tête des couches et cases de largeur fixe : la grille défile quand elle dépasse
     property <length> layer-width: 190px;
-    property <length> cell-width: 140px;
+    // les cases s'élargissent pour profiter de la place (retour du 11/12), de 140 à 200 px
+    property <length> cell-width: root.scenes.length == 0 ? 140px : clamp((root.grid-space - root.layer-width - 6px * root.scenes.length - 20px) / root.scenes.length, 140px, 200px);
+    property <length> row-height: clamp(root.cell-width * 0.46, 64px, 92px);
     /// largeur de l'inspecteur (poignée) ; mémorisée avec les autres panneaux
     in-out property <length> inspector-width: 260px;
     callback panels-changed;
-    /// place de la grille trop juste pour le tableau de bord sur deux lignes : quatre lignes
-    property <bool> narrow-dash: root.available-width - (root.inspector-open ? root.inspector-width + 5px : 0px) < 940px;
+    /// une piste au moins a quitté la timeline (bouton de mode Timeline / Live)
+    in property <bool> live-engaged;
+    /// place pour la grille (fenêtre moins chutier, masters, inspecteur et marges)
+    property <length> grid-space: root.available-width - (root.inspector-open ? root.inspector-width + 5px : 0px) - 36px;
+    /// tableau de bord sur une ligne quand la place suffit, sinon deux, puis quatre
+    property <int> dash-lines: root.grid-space >= 1130px ? 1 : root.grid-space >= 610px ? 2 : 4;
 
     HorizontalLayout {
         // ── grille ──
@@ -567,12 +591,12 @@ export component LivePage inherits Rectangle {
                 background: Theme.panel;
                 border-width: 1px;
                 border-color: Theme.line;
-                // deux lignes (tient aussi chutier ouvert) : les menus, puis les boutons
+                // une seule ligne quand la place suffit (retour du 11/12), sinon deux, puis quatre
                 dash := VerticalLayout {
                     padding: 10px;
                     spacing: 10px;
                     HorizontalLayout {
-                        spacing: 14px;
+                        spacing: 12px;
                         alignment: start;
                         DashGroup {
                             title: @tr("LANCEMENTS");
@@ -588,34 +612,33 @@ export component LivePage inherits Rectangle {
                         DashGroup {
                             title: @tr("SÉQUENCEUR");
                             Choice {
-                                width: 105px;
+                                width: 100px;
                                 model: root.seq-labels;
                                 current-index: root.seq-index;
                                 selected(i) => { root.live-edit("seq_play", root.seq-values[i], ""); }
                             }
                         }
-                        if !root.narrow-dash: DashRule {}
-                        if !root.narrow-dash: LivePilotGroup { autopilot: root.autopilot; phrase-bars: root.phrase-bars; autopilot-scene: root.autopilot-scene; live-action(a, v) => { root.live-action(a, v); } }
+                        if root.dash-lines <= 2: DashRule {}
+                        if root.dash-lines <= 2: LivePilotGroup { autopilot: root.autopilot; phrase-bars: root.phrase-bars; autopilot-scene: root.autopilot-scene; live-action(a, v) => { root.live-action(a, v); } }
+                        if root.dash-lines == 1: DashRule {}
+                        if root.dash-lines == 1: LiveGridGroup { live-action(a, v) => { root.live-action(a, v); } live-edit(a, b, c) => { root.live-edit(a, b, c); } }
+                        if root.dash-lines == 1: DashRule {}
+                        if root.dash-lines == 1: LivePlayGroup { recording: root.recording; live-engaged: root.live-engaged; live-action(a, v) => { root.live-action(a, v); } }
                     }
-                    if root.narrow-dash: HorizontalLayout {
+                    if root.dash-lines == 4: HorizontalLayout {
                         alignment: start;
                         LivePilotGroup { autopilot: root.autopilot; phrase-bars: root.phrase-bars; autopilot-scene: root.autopilot-scene; live-action(a, v) => { root.live-action(a, v); } }
                     }
-                    HorizontalLayout {
-                        spacing: 14px;
+                    if root.dash-lines >= 2: HorizontalLayout {
+                        spacing: 12px;
                         alignment: start;
-                        DashGroup {
-                            title: @tr("GRILLE");
-                            ToolButton { tip: @tr("Ajoute une scène (une colonne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
-                            ToolButton { tip: @tr("Ajoute une piste vidéo (une ligne de la grille)."); text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } }
-                            ToolButton { tip: @tr("Ajoute une piste lumière (une ligne de la grille)."); text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } }
-                        }
-                        if !root.narrow-dash: DashRule {}
-                        if !root.narrow-dash: LivePlayGroup { recording: root.recording; live-action(a, v) => { root.live-action(a, v); } }
+                        LiveGridGroup { live-action(a, v) => { root.live-action(a, v); } live-edit(a, b, c) => { root.live-edit(a, b, c); } }
+                        if root.dash-lines == 2: DashRule {}
+                        if root.dash-lines == 2: LivePlayGroup { recording: root.recording; live-engaged: root.live-engaged; live-action(a, v) => { root.live-action(a, v); } }
                     }
-                    if root.narrow-dash: HorizontalLayout {
+                    if root.dash-lines == 4: HorizontalLayout {
                         alignment: start;
-                        LivePlayGroup { recording: root.recording; live-action(a, v) => { root.live-action(a, v); } }
+                        LivePlayGroup { recording: root.recording; live-engaged: root.live-engaged; live-action(a, v) => { root.live-action(a, v); } }
                     }
                 }
             }
@@ -633,7 +656,12 @@ export component LivePage inherits Rectangle {
                 vertical-stretch: 1;
                 content-height: max(self.visible-height, grid.preferred-height);
                 content-width: max(self.visible-width, grid.preferred-width);
+                // grille centrée tant qu'elle tient, collée en haut à gauche quand elle déborde
                 grid := VerticalLayout {
+                    x: max(0px, (parent.width - self.preferred-width) / 2);
+                    y: max(0px, (parent.height - self.preferred-height) / 2);
+                    width: self.preferred-width;
+                    height: self.preferred-height;
                     spacing: 4px;
                     alignment: start;
                     // en-tête : une colonne par scène (lancée d'un coup), puis « + Scène »
@@ -669,6 +697,8 @@ export component LivePage inherits Rectangle {
                                     TouchArea { clicked => { root.live-action("launch_scene", sc.id); } }
                                 }
                                 Text { text: sc.name; color: Theme.text; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                                // pattern du séquenceur lancé avec la scène (lien Live ↔ Séquenceur)
+                                if sc.seq != "": Text { text: sc.seq == "■" ? "♪ ■" : "♪ " + sc.seq; color: Theme.accent; font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; }
                             }
                             TouchArea {
                                 x: 30px;
@@ -684,7 +714,7 @@ export component LivePage inherits Rectangle {
                     for col in root.columns: HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        height: 64px;
+                        height: root.row-height;
                         // en-tête de la couche : nom, deck, ce qu'elle suit, arrêt, retour à la timeline
                         Rectangle {
                             width: root.layer-width;
@@ -743,7 +773,7 @@ export component LivePage inherits Rectangle {
                         }
                         for cell[i] in col.cells: Cell {
                             width: root.cell-width;
-                            height: 64px;
+                            height: root.row-height;
                             cell: cell;
                             column-kind: col.kind;
                             blink: root.blink;

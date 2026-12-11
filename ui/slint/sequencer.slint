@@ -40,6 +40,10 @@ export component SequencerPage inherits Rectangle {
     in property <[SeqLane]> lanes;
     in property <float> playhead;
     in property <int> beats-per-bar: 4;
+    /// scènes du Live (noms, identifiants) et celles qui lancent le pattern affiché
+    in property <[string]> scene-names;
+    in property <[string]> scene-ids;
+    in property <[bool]> scene-links;
     /// (quoi, piste ou valeur, pas) : « select », « add », « duplicate », « rename », « delete »,
     /// « steps », « bars », « toggle », « lane_on », « fill », « clear », « half », « play », « stop »
     callback seq(string, string, string);
@@ -117,6 +121,21 @@ export component SequencerPage inherits Rectangle {
                         selected(i) => { root.seq("bars", self.values[i], ""); }
                     }
                 }
+            }
+        }
+
+        // lien avec le Live : les scènes qui lancent ce pattern (inspecteur de la scène, page Live)
+        if root.has-pattern: HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            height: 26px;
+            Label { text: root.scene-ids.length == 0 ? @tr("Aucune scène dans le Live : ce pattern se lance avec « Jouer ».") : @tr("Lancé par les scènes du Live :"); }
+            for id[i] in root.scene-ids: ToolButton {
+                height: 26px;
+                text: root.scene-names[i];
+                active: i < root.scene-links.length && root.scene-links[i];
+                tip: @tr("Lancer cette scène dans le Live fait jouer ce pattern (clic : ajouter ou retirer)");
+                clicked => { root.seq("scene_link", id, ""); }
             }
         }
 

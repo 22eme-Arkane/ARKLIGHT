@@ -141,11 +141,6 @@ fn wanted_preview(app: &AppWindow) -> Option<String> {
             slot.and_then(|s| media_of(&s.content)).or_else(|| usize::try_from(app.get_bin_selected()).ok().and_then(|i| show.media.get(i).cloned()))
         }
         "media" => usize::try_from(app.get_selected_media()).ok().and_then(|i| show.media.get(i).cloned()),
-        "sequencer" => {
-            let p = usize::try_from(app.get_selected_pattern()).ok().and_then(|i| show.patterns.get(i))?;
-            let row = usize::try_from(app.get_seq_selected_row()).ok().and_then(|r| p.rows.get(r));
-            row.and_then(|r| r.media.clone()).or_else(|| p.rows.iter().find_map(|r| r.media.clone()))
-        }
         _ => None,
     }
 }

@@ -12,7 +12,7 @@ import { LoopDialog } from "loop_gen.slint";
 import { NewsDialog, NewsEntry, NewsLine } from "news.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView } from "timeline.slint";
-import { SequencerPage, PatternView, PatternRowView } from "sequencer.slint";
+import { SequencerPage, SeqLane } from "sequencer.slint";
 import { MediaPage, MediaRow, StorageEntry } from "media.slint";
 import { LivePage, LiveColumn, LiveCell, SceneView, LiveSlotView, MastersStrip } from "live.slint";
 import { MappingPage, MapOutput, MapShape, MapHandle } from "mapping.slint";
@@ -360,6 +360,7 @@ export component AppWindow inherits Window {
     in property <string> ai-code;
     in property <bool> ai-needs-key;
     in property <bool> ai-is-aiodos;
+    in property <string> ai-aiodos-state;
     in property <bool> ai-dictating;
     in property <string> ai-dictated;
     in property <int> ai-dictated-seq;
@@ -428,12 +429,6 @@ export component AppWindow inherits Window {
     callback header-menu(string, string);
     callback drop-data(string, data-transfer, float);
     callback live-drop(string, string, data-transfer);
-    callback seq-row-menu(string, int, string);
-    callback seq-add-video-row(string);
-    callback seq-row-drop(string, int, data-transfer);
-    /// séquenceur : ligne choisie (Suppr), et son pattern
-    in-out property <int> seq-selected-row: -1;
-    in-out property <string> seq-selected-pattern-id;
     /// page Projets
     in property <[ProjectCard]> project-cards;
     in-out property <string> projects-query;
@@ -700,18 +695,20 @@ export component AppWindow inherits Window {
     callback delete-clip(string, string);
     callback fade(string, string, bool);
     callback selection-changed(string, string);
-    /// séquenceur à pas
-    in property <[PatternView]> patterns;
-    in-out property <int> selected-pattern: 0;
-    callback seq-add-pattern;
-    callback seq-set-steps(string, int);
-    callback seq-set-bars(string, int);
-    callback seq-toggle-step(string, int, int);
-    callback seq-add-row(string);
-    callback seq-row-color(string, int);
-    callback seq-row-mode(string, int);
-    callback seq-delete-row(string, int);
-    callback seq-place(string);
+    /// séquenceur : une ligne par piste (voir `ui/src/sequencer.rs`)
+    in property <[string]> seq-names;
+    in property <[string]> seq-ids;
+    in property <int> seq-edited: -1;
+    in property <string> seq-playing;
+    in property <string> seq-pending;
+    in property <int> seq-steps: 16;
+    in property <int> seq-bars: 1;
+    in property <[SeqLane]> seq-lanes;
+    /// tableau de bord du Live : choix du séquenceur
+    in property <[string]> live-seq-labels;
+    in property <[string]> live-seq-values;
+    in property <int> live-seq-index;
+    callback seq(string, string, string);
     /// page Médias
     in property <[MediaRow]> media-rows;
     in-out property <int> selected-media: -1;
@@ -1070,6 +1067,9 @@ export component AppWindow inherits Window {
                 playing: root.playing;
                 selected: root.live-selected;
                 patterns: root.pattern-names;
+                seq-labels: root.live-seq-labels;
+                seq-values: root.live-seq-values;
+                seq-index: root.live-seq-index;
                 sel-track <=> root.live-sel-track;
                 sel-scene <=> root.live-sel-scene;
                 live-action(what, arg) => { root.live-action(what, arg); }
@@ -1204,24 +1204,17 @@ export component AppWindow inherits Window {
             }
             SequencerPage {
                 vertical-stretch: 1;
-                patterns: root.patterns;
-                selected <=> root.selected-pattern;
-                changed selected => { root.seq-selected-row = -1; }
+                names: root.seq-names;
+                ids: root.seq-ids;
+                edited: root.seq-edited;
+                playing: root.seq-playing;
+                pending: root.seq-pending;
+                steps: root.seq-steps;
+                bars: root.seq-bars;
+                lanes: root.seq-lanes;
                 playhead: root.playhead;
                 beats-per-bar: root.beats-per-bar;
-                add-pattern => { root.seq-add-pattern(); }
-                set-steps(id, n) => { root.seq-set-steps(id, n); }
-                set-bars(id, n) => { root.seq-set-bars(id, n); }
-                toggle-step(id, r, i) => { root.seq-toggle-step(id, r, i); }
-                add-row(id) => { root.seq-add-row(id); }
-                row-color(id, r) => { root.seq-row-color(id, r); }
-                row-mode(id, r) => { root.seq-row-mode(id, r); }
-                delete-row(id, r) => { root.seq-delete-row(id, r); }
-                place(id) => { root.seq-place(id); }
-                selected-row <=> root.seq-selected-row;
-                row-menu(id, r, a) => { root.seq-selected-pattern-id = id; root.seq-row-menu(id, r, a); }
-                add-video-row(id) => { root.seq-add-video-row(id); }
-                row-drop(id, r, d) => { root.seq-row-drop(id, r, d); }
+                seq(w, a, b) => { root.seq(w, a, b); }
             }
             }
             if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light" && root.current-page != "simulator" && root.current-page != "outputs" && root.current-page != "projects" && root.current-page != "shortcuts": Text {
@@ -1450,6 +1443,7 @@ export component AppWindow inherits Window {
             code: root.ai-code;
             needs-key: root.ai-needs-key;
             is-aiodos: root.ai-is-aiodos;
+            aiodos-state: root.ai-aiodos-state;
             dictating: root.ai-dictating;
             dictated: root.ai-dictated;
             dictated-seq: root.ai-dictated-seq;

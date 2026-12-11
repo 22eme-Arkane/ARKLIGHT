@@ -7,6 +7,27 @@
 import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter, MidiLearn, LearnArea, MidiTag } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
 import { VideoClipSettings, InspectorView } from "panels.slint";
+import { Choice } from "sim_inspector.slint";
+
+/// Groupe du tableau de bord : titre en petites capitales au-dessus de ses réglages.
+export component DashGroup inherits VerticalLayout {
+    in property <string> title;
+    spacing: 4px;
+    alignment: start;
+    Text { text: root.title; color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        height: 26px;
+        @children
+    }
+}
+
+/// Séparateur vertical entre deux groupes du tableau de bord.
+export component DashRule inherits Rectangle {
+    width: 1px;
+    background: Theme.line;
+}
 
 /// Une case de la grille.
 export struct LiveCell {
@@ -23,6 +44,9 @@ export struct LiveCell {
     playing: bool,
     /// lancement de cette case en attente de la quantification
     queued: bool,
+    /// vignette du média (cases vidéo)
+    thumb: image,
+    has-thumb: bool,
 }
 
 /// Une colonne : une piste et ses cases (une par scène, dans l'ordre des scènes).
@@ -66,6 +90,10 @@ export struct LiveSlotView {
     /// effet du cue : « static », « beat_flash », « pulse », « strobe »
     effect: string,
     fade-in: float,
+    /// scène : ce qu'elle fait du séquenceur (libellés, valeurs, choix)
+    seq-labels: [string],
+    seq-values: [string],
+    seq-index: int,
 }
 
 component Label inherits Text {
@@ -312,6 +340,25 @@ component Cell inherits Rectangle {
     background: root.cell.slot == "" ? (drop.has-drag ? Theme.panel-3 : Theme.panel) : root.fill.with-alpha(root.cell.playing ? 1 : (root.cell.queued && root.blink ? 0.85 : 0.55));
     accessible-role: button;
     accessible-label: root.cell.slot == "" ? @tr("Case libre") : root.cell.label;
+    clip: true;
+    // vignette de la vidéo, sur toute la case (plus pâle tant que la case ne joue pas)
+    if root.cell.has-thumb: Image {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        source: root.cell.thumb;
+        image-fit: cover;
+        opacity: root.cell.playing ? 1 : 0.7;
+    }
+    // bandeau sous le nom, pour le lire sur l'image
+    if root.cell.has-thumb: Rectangle {
+        x: 2px;
+        y: parent.height - 2px - 18px;
+        width: parent.width - 4px;
+        height: 18px;
+        background: Theme.bg.with-alpha(0.65);
+    }
     drop := DropArea {
         enabled: root.column-kind == "video";
         can-drop(e) => { return e.proposed-action; }
@@ -339,6 +386,8 @@ component Cell inherits Rectangle {
     HorizontalLayout {
         padding-left: 4px;
         padding-right: 8px;
+        // avec une vignette, le bouton reste au-dessus du bandeau du nom
+        padding-bottom: root.cell.has-thumb ? 18px : 0px;
         spacing: 6px;
         // bouton de lancement, comme dans Ableton : triangle vert plein quand la case joue,
         // qui clignote quand le lancement attend la quantification
@@ -371,7 +420,7 @@ component Cell inherits Rectangle {
             stop-touch := TouchArea { clicked => { root.stop-track(); } }
         }
         Text {
-            text: root.cell.slot == "" ? "" : root.cell.label;
+            text: root.cell.slot == "" || root.cell.has-thumb ? "" : root.cell.label;
             color: root.ink;
             font-size: Theme.small;
             font-weight: root.cell.playing ? 700 : 400;
@@ -379,6 +428,18 @@ component Cell inherits Rectangle {
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
+    }
+    if root.cell.has-thumb: Text {
+        x: 6px;
+        y: parent.height - 2px - 18px;
+        width: parent.width - 12px;
+        height: 18px;
+        text: root.cell.label;
+        color: Theme.text;
+        font-size: Theme.tiny;
+        font-weight: root.cell.playing ? 700 : 400;
+        overflow: elide;
+        vertical-alignment: center;
     }
     ContextMenuArea {
         Menu {
@@ -411,6 +472,10 @@ export component LivePage inherits Rectangle {
     /// réglages de la case vidéo choisie (mêmes champs que l'inspecteur des clips)
     in property <InspectorView> clip-view;
     in property <[string]> patterns;
+    /// séquenceur : « Arrêté » puis les patterns, et celui qui joue
+    in property <[string]> seq-labels;
+    in property <[string]> seq-values;
+    in property <int> seq-index;
     in-out property <string> sel-track;
     in-out property <string> sel-scene;
     /// actions vers le moteur : (« launch_slot », id), (« launch_scene », id), (« stop_track », piste),
@@ -450,56 +515,87 @@ export component LivePage inherits Rectangle {
             padding: 18px;
             spacing: 12px;
 
-            HorizontalLayout {
-                spacing: 6px;
-                alignment: start;
-                Text { text: @tr("Live"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                Rectangle { width: 16px; }
-                Label { text: @tr("Quantification"); }
-                for q in [
-                    { key: "none", label: @tr("Aucune") },
-                    { key: "beat", label: @tr("Temps") },
-                    { key: "bar", label: @tr("Mesure") },
-                    { key: "four_bars", label: @tr("4 mesures") },
-                ]: VerticalLayout {
-                    alignment: center;
-                    ToolButton { tip: @tr("Quantification : moment où un lancement démarre (tout de suite, au prochain temps, à la prochaine mesure, toutes les 4 mesures)."); text: q.label; active: root.quantize == q.key; clicked => { root.live-action("quantize", q.key); } }
-                }
-                Rectangle { width: 16px; }
-                VerticalLayout { alignment: center; ToolButton { tip: @tr("Toutes les pistes reprennent la timeline là où elle en est."); text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } } }
-                VerticalLayout { alignment: center; ToolButton { tip: @tr("Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."); text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } } }
-                Rectangle { width: 16px; }
-                VerticalLayout {
-                    alignment: center;
-                    ToolButton {
-                        text: root.recording ? @tr("● Enregistrement…") : @tr("● Enregistrer dans la timeline");
-                        active: root.recording;
-                        clicked => { root.live-action("record", ""); }
+            // tableau de bord : réglages et commandes de la grille, rangés par groupe
+            Rectangle {
+                height: dash.preferred-height;
+                border-radius: Theme.radius;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.line;
+                // deux lignes (tient aussi chutier ouvert) : les menus, puis les boutons
+                dash := VerticalLayout {
+                    padding: 10px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        alignment: start;
+                        DashGroup {
+                            title: @tr("LANCEMENTS");
+                            Choice {
+                                width: 120px;
+                                property <[string]> keys: ["none", "beat", "bar", "four_bars"];
+                                model: [@tr("Tout de suite"), @tr("Au temps"), @tr("À la mesure"), @tr("Toutes les 4 mesures")];
+                                current-index: root.quantize == "none" ? 0 : root.quantize == "beat" ? 1 : root.quantize == "bar" ? 2 : 3;
+                                selected(i) => { root.live-action("quantize", self.keys[i]); }
+                            }
+                        }
+                        DashRule {}
+                        DashGroup {
+                            title: @tr("SÉQUENCEUR");
+                            Choice {
+                                width: 105px;
+                                model: root.seq-labels;
+                                current-index: root.seq-index;
+                                selected(i) => { root.live-edit("seq_play", root.seq-values[i], ""); }
+                            }
+                        }
+                        DashRule {}
+                        DashGroup {
+                            title: @tr("PILOTE AUTOMATIQUE");
+                            ToolButton {
+                                tip: @tr("Le pilote automatique lance tout seul les scènes de la grille, une nouvelle scène à chaque phrase musicale, toujours au début de la phrase. Avec l'entrée audio, il choisit selon l'énergie de la musique (calme : premières scènes, fort : dernières) ; sans audio, il les prend dans l'ordre. Un lancement à la main est respecté.");
+                                min-width: 72px;
+                                text: root.autopilot ? @tr("● En marche") : @tr("Arrêté");
+                                active: root.autopilot;
+                                clicked => { root.live-action("autopilot", ""); }
+                            }
+                            Choice {
+                                width: 170px;
+                                property <[int]> bars: [4, 8, 16];
+                                model: [@tr("scène toutes les 4 mesures"), @tr("scène toutes les 8 mesures"), @tr("scène toutes les 16 mesures")];
+                                current-index: root.phrase-bars == 4 ? 0 : root.phrase-bars == 16 ? 2 : 1;
+                                selected(i) => { root.live-action("phrase", self.bars[i]); }
+                            }
+                            if root.autopilot && root.autopilot-scene != "": Text { text: @tr("scène : {}", root.autopilot-scene); color: Theme.accent; font-size: Theme.small; vertical-alignment: center; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        alignment: start;
+                        DashGroup {
+                            title: @tr("GRILLE");
+                            ToolButton { tip: @tr("Ajoute une scène (une colonne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
+                            ToolButton { tip: @tr("Ajoute une piste vidéo (une ligne de la grille)."); text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } }
+                            ToolButton { tip: @tr("Ajoute une piste lumière (une ligne de la grille)."); text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } }
+                        }
+                        DashRule {}
+                        DashGroup {
+                            title: @tr("LECTURE");
+                            ToolButton { tip: @tr("Toutes les pistes reprennent la timeline là où elle en est."); text: @tr("Retour à la timeline"); clicked => { root.live-action("timeline", ""); } }
+                            ToolButton { tip: @tr("Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."); text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } }
+                            ToolButton {
+                                tip: @tr("Enregistre ce que tu lances dans la timeline : chaque passage devient un bloc.");
+                                text: root.recording ? @tr("● Enregistrement…") : @tr("● Enregistrer");
+                                active: root.recording;
+                                clicked => { root.live-action("record", ""); }
+                            }
+                        }
                     }
                 }
-            }
-            HorizontalLayout {
-                spacing: 6px;
-                alignment: start;
-                VerticalLayout {
-                    alignment: center;
-                    ToolButton {
-                        text: root.autopilot ? (root.autopilot-scene == "" ? @tr("Pilote auto ●") : @tr("Pilote auto ● {}", root.autopilot-scene)) : @tr("Pilote auto");
-                        active: root.autopilot;
-                        clicked => { root.live-action("autopilot", ""); }
-                    }
-                }
-                for n in [4, 8, 16]: VerticalLayout {
-                    alignment: center;
-                    ToolButton { tip: @tr("Longueur des phrases du pilote automatique : il change de scène toutes les N mesures."); text: @tr("{} mes.", n); active: root.phrase-bars == n; clicked => { root.live-action("phrase", n); } }
-                }
-                Rectangle { horizontal-stretch: 1; }
-                VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une piste vidéo (une colonne de la grille)."); text: @tr("+ Piste vidéo"); clicked => { root.live-action("add_track", "video"); } } }
-                VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une piste lumière (une colonne de la grille)."); text: @tr("+ Piste lumière"); clicked => { root.live-action("add_track", "light"); } } }
             }
 
             if root.scenes.length == 0: Text {
-                text: @tr("Aucune scène : « + Scène » ajoute une ligne à la grille.");
+                text: @tr("Aucune scène : « + Scène » ajoute une colonne à la grille.");
                 color: Theme.muted;
             }
 
@@ -557,13 +653,12 @@ export component LivePage inherits Rectangle {
                             LearnArea { key: "launch_scene:" + sc.id; what: @tr("lancer la scène"); }
                             MidiTag { key: "launch_scene:" + sc.id; x: parent.width - self.width - 4px; y: 2px; }
                         }
-                        VerticalLayout { alignment: center; ToolButton { tip: @tr("Ajoute une scène (une colonne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } } }
                     }
                     // une ligne par couche
                     for col in root.columns: HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        height: 52px;
+                        height: 64px;
                         // en-tête de la couche : nom, deck, ce qu'elle suit, arrêt, retour à la timeline
                         Rectangle {
                             width: root.layer-width;
@@ -622,7 +717,7 @@ export component LivePage inherits Rectangle {
                         }
                         for cell[i] in col.cells: Cell {
                             width: root.cell-width;
-                            height: 52px;
+                            height: 64px;
                             cell: cell;
                             column-kind: col.kind;
                             blink: root.blink;
@@ -694,6 +789,12 @@ export component LivePage inherits Rectangle {
                             accepted => { root.live-edit("rename_scene", root.sel-scene, self.text); self.clear-focus(); }
                         }
                     }
+                    Label { text: @tr("Séquenceur au lancement"); }
+                    Choice {
+                        model: root.selected.seq-labels;
+                        current-index: root.selected.seq-index;
+                        selected(i) => { root.live-edit("scene_pattern", root.sel-scene, root.selected.seq-values[i]); }
+                    }
                     ToolButton { text: @tr("Lancer la scène"); active: true; clicked => { root.live-action("launch_scene", root.sel-scene); } }
                     ToolButton { text: @tr("Supprimer la scène"); clicked => { root.live-edit("delete_scene", root.sel-scene, ""); root.sel-scene = ""; } }
                 }
@@ -704,7 +805,6 @@ export component LivePage inherits Rectangle {
                     Text { text: @tr("{} · {}", root.selected.track-name, root.selected.scene-name); color: Theme.text; font-weight: 700; overflow: elide; }
                     Label { text: @tr("Case libre"); }
                     if root.selected.track-kind == "light": ToolButton { text: @tr("+ Cue"); clicked => { root.new-slot(root.sel-track, root.sel-scene, "cue"); } }
-                    if root.selected.track-kind == "light" && root.patterns.length > 0: ToolButton { text: @tr("+ Pattern"); clicked => { root.new-slot(root.sel-track, root.sel-scene, "pattern"); } }
                     if root.selected.track-kind == "video": ToolButton { text: @tr("+ Clip vidéo…"); clicked => { root.new-slot(root.sel-track, root.sel-scene, "video"); } }
                 }
 
@@ -744,7 +844,6 @@ export component LivePage inherits Rectangle {
                     if root.selected.kind == "video": ToolButton { text: @tr("Média suivant"); clicked => { root.live-edit("next_media", root.selected.slot, ""); } }
                     // réglages FilmCraft de la case (comme un clip de la timeline)
                     if root.selected.kind == "video": VideoClipSettings { view: root.clip-view; edit(f, v) => { root.live-edit("clip:" + f, root.selected.slot, v); } }
-                    if root.selected.kind == "cue": ToolButton { text: @tr("Ouvrir le rythme dans le séquenceur"); clicked => { root.live-edit("open_rhythm", root.selected.slot, ""); } }
                     if root.selected.kind == "pattern": ToolButton { text: @tr("Pattern suivant"); clicked => { root.live-edit("next_pattern", root.selected.slot, ""); } }
                     if root.selected.kind != "pattern": ToolButton {
                         text: root.selected.fade-in > 0 ? @tr("Fondu d'entrée : {} temps", root.selected.fade-in) : @tr("Fondu d'entrée : aucun");

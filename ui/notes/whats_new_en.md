@@ -11,7 +11,8 @@
 - **FilmCraft-style clips.** Transform, crop, blend, speed, reverse playback, thumbnails in the timeline, effects dropped onto a clip.
 - **Console and MIDI.** One fader per track, and everything can be MIDI-learned with a right-click: scenes, cells, tracks, faders, macros.
 - **Blackout-style lighting.** Command line (“1 thru 4 @ 50 red”), groups, colour and position palettes, series patching, DMX monitor and address conflicts, profile editor, timed haze machine, macros.
-- **One pattern per clip.** Every clip and cue has its own rhythm, set in the sequencer.
+- **Per-track sequencer.** One row per Live track: a step on puts the track at 100 %, a step off at 0 % (video and light); a switch per row; several patterns (A, B, C…), each launched by a Live scene or from its dashboard.
+- **Clearer Live page.** Video thumbnails in the cells, a dashboard (launches, grid, playback, sequencer, autopilot) with drop-down menus, up to 16 video tracks, console faders you can drag.
 - **Resolume-style mapping.** Screens and slices, Input / Output tabs, precise settings.
 - **ARKLIGHT 1.0 in the Simulator.** The library (fixtures, stands, grip, set) and Scene list, the inspector, the 3D view (move, rotate, snap, haze, exposure, look through the camera, F11 full screen), frames, rags and flags, the editable 2D plot (shapes, text, dimensions, volumes, aligned background image, Print / PDF with equipment list and patch), the channel-by-channel console, sACN input, copy / paste and re-addressing, sequences and shots with their thumbnails, the examples (File › Open an example), a hand-drawn plan read by the AI (photo, HEIC included), the MIDI controller (console presets, learning, faders, flash, colours) and the drawn AZERTY shortcut keyboard.
 - **Light plot exports.** PDF, PNG, SVG, equipment list, patch, MVR; stage objects (risers, columns, mic stands, musicians…).

@@ -156,7 +156,7 @@ pub fn place_fixture_cue(app: &AppWindow, link: &EngineLink, track: &str, fixtur
             id: id.clone(),
             start: (beat.max(0.0) / bar).floor() * bar,
             length: 4.0 * bar,
-            content: ClipContent::Light(LightCue { name: String::new(), fixtures: vec![fixture.to_string()], color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: arklight_live_protocol::show::CueTone { mode: ColorMode::White, ..Default::default() }, channels: Vec::new(), rhythm: None, groups: Vec::new() }),
+            content: ClipContent::Light(LightCue { name: String::new(), fixtures: vec![fixture.to_string()], color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: arklight_live_protocol::show::CueTone { mode: ColorMode::White, ..Default::default() }, channels: Vec::new(), groups: Vec::new() }),
         });
         new_id = id;
     });
@@ -386,16 +386,6 @@ pub fn edit(app: &AppWindow, link: &EngineLink, field: &str, value: &str) {
     if field == "palette_delete" {
         let value = value.to_string();
         show_view::edit_pub(app, link, |show| show.palettes.retain(|p| p.id != value));
-        return;
-    }
-    if field == "open_rhythm" {
-        show_view::open_rhythm(app, link, |s| {
-            s.track(&track).and_then(|t| t.clips.iter().find(|c| c.id == id)).and_then(|c| match &c.content {
-                ClipContent::Video(v) => v.rhythm.clone(),
-                ClipContent::Light(q) => q.rhythm.clone(),
-                _ => None,
-            })
-        });
         return;
     }
     let num = value.parse::<f64>().ok().filter(|v| v.is_finite());

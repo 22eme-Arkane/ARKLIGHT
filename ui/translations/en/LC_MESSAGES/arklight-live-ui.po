@@ -3199,3 +3199,176 @@ msgstr "Relearn"
 
 msgid "Contrôleur MIDI d'ARKLIGHT : préréglages des consoles, apprentissage, faders, flash, couleurs, plans"
 msgstr "ARKLIGHT's MIDI controller: console presets, learning, faders, flash, colours, shots"
+
+msgid "✓ Connecté à AIODOS"
+msgstr "✓ Connected to AIODOS"
+
+msgid "Déconnecter"
+msgstr "Disconnect"
+
+msgid "Retire l'accès d'ArkLight dans AIODOS"
+msgstr "Removes ArkLight's access in AIODOS"
+
+msgid "Connexion à AIODOS…"
+msgstr "Connecting to AIODOS…"
+
+msgid "Confirme ce code dans AIODOS :"
+msgstr "Confirm this code in AIODOS:"
+
+msgid "LANCEMENTS"
+msgstr "LAUNCHES"
+
+msgid "Tout de suite"
+msgstr "Immediately"
+
+msgid "Au temps"
+msgstr "On the beat"
+
+msgid "À la mesure"
+msgstr "On the bar"
+
+msgid "Toutes les 4 mesures"
+msgstr "Every 4 bars"
+
+msgid "GRILLE"
+msgstr "GRID"
+
+msgid "Ajoute une piste vidéo (une ligne de la grille)."
+msgstr "Adds a video track (a row of the grid)."
+
+msgid "Ajoute une piste lumière (une ligne de la grille)."
+msgstr "Adds a light track (a row of the grid)."
+
+msgid "Enregistre ce que tu lances dans la timeline : chaque passage devient un bloc."
+msgstr "Records what you launch into the timeline: each pass becomes a block."
+
+msgid "● Enregistrer"
+msgstr "● Record"
+
+msgid "SÉQUENCEUR"
+msgstr "SEQUENCER"
+
+msgid "PILOTE AUTOMATIQUE"
+msgstr "AUTOPILOT"
+
+msgid "Le pilote automatique lance tout seul les scènes de la grille, une nouvelle scène à chaque phrase musicale, toujours au début de la phrase. Avec l'entrée audio, il choisit selon l'énergie de la musique (calme : premières scènes, fort : dernières) ; sans audio, il les prend dans l'ordre. Un lancement à la main est respecté."
+msgstr "The autopilot launches the grid's scenes by itself, a new scene at each musical phrase, always at the start of the phrase. With the audio input, it chooses by the music's energy (quiet: first scenes, loud: last ones); without audio, it takes them in order. A manual launch is respected."
+
+msgid "● En marche"
+msgstr "● Running"
+
+msgid "Arrêté"
+msgstr "Stopped"
+
+
+
+
+
+msgid "scène : {}"
+msgstr "scene: {}"
+
+msgid "Séquenceur au lancement"
+msgstr "Sequencer on launch"
+
+msgid "PATTERN"
+msgstr "PATTERN"
+
+msgid "Nouveau pattern : une grille de pas pour toutes les pistes"
+msgstr "New pattern: a step grid for all tracks"
+
+msgid "+ Nouveau"
+msgstr "+ New"
+
+msgid "Copie de ce pattern"
+msgstr "Copy of this pattern"
+
+msgid "Renommer ce pattern"
+msgstr "Rename this pattern"
+
+msgid "Supprimer ce pattern (les scènes qui le lançaient ne lancent plus rien)"
+msgstr "Delete this pattern (scenes that launched it no longer launch anything)"
+
+msgid "Fait jouer ce pattern tout de suite (il reste choisi à l'ouverture du show)"
+msgstr "Plays this pattern right away (it stays chosen when the show opens)"
+
+msgid "● Joue"
+msgstr "● Playing"
+
+
+msgid "Arrête le séquenceur : toutes les pistes jouent normalement"
+msgstr "Stops the sequencer: all tracks play normally"
+
+msgid "■ Arrêter"
+msgstr "■ Stop"
+
+msgid "bascule en attente…"
+msgstr "switch pending…"
+
+msgid "séquenceur arrêté"
+msgstr "sequencer stopped"
+
+msgid "un autre pattern joue"
+msgstr "another pattern is playing"
+
+msgid "LONGUEUR"
+msgstr "LENGTH"
+
+msgid "16 pas"
+msgstr "16 steps"
+
+msgid "32 pas"
+msgstr "32 steps"
+
+msgid "64 pas"
+msgstr "64 steps"
+
+msgid "sur"
+msgstr "over"
+
+msgid "1 mesure"
+msgstr "1 bar"
+
+msgid "2 mesures"
+msgstr "2 bars"
+
+msgid "Aucun pattern : « + Nouveau » en crée un. Chaque pattern a une ligne par piste du Live."
+msgstr "No pattern: “+ New” creates one. Each pattern has one row per Live track."
+
+msgid "Couper la ligne (la piste joue normalement)"
+msgstr "Turn the row off (the track plays normally)"
+
+msgid "Allumer la ligne"
+msgstr "Turn the row on"
+
+msgid "Un pas sur deux"
+msgstr "Every other step"
+
+msgid "Interrupteur de la ligne : coupée, la piste joue normalement ; allumée, elle suit ses pas"
+msgstr "Row switch: off, the track plays normally; on, it follows its steps"
+
+msgid "ON"
+msgstr "ON"
+
+msgid "OFF"
+msgstr "OFF"
+
+msgid "Pas de piste : ajoute des pistes dans la page Live."
+msgstr "No track: add tracks in the Live page."
+
+msgid "Une ligne par piste du Live. Pas allumé : la piste à 100 % (opacité de la vidéo, intensité de la lumière) ; pas éteint : 0 %. Interrupteur sur OFF : la piste joue normalement. Le pattern tourne en boucle depuis le début du morceau. Une scène du Live peut lancer son pattern (inspecteur de la scène, page Live)."
+msgstr "One row per Live track. Step on: the track at 100 % (video opacity, light intensity); step off: 0 %. Switch on OFF: the track plays normally. The pattern loops from the start of the song. A Live scene can launch its pattern (scene inspector, Live page)."
+
+msgid "scène toutes les 4 mesures"
+msgstr "scene every 4 bars"
+
+msgid "scène toutes les 8 mesures"
+msgstr "scene every 8 bars"
+
+msgid "scène toutes les 16 mesures"
+msgstr "scene every 16 bars"
+
+msgid "Jouer"
+msgstr "Play"
+
+msgid "Aucune scène : « + Scène » ajoute une colonne à la grille."
+msgstr "No scene: “+ Scene” adds a column to the grid."

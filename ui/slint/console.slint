@@ -95,6 +95,8 @@ export component ConsolePanel inherits Rectangle {
         }
         Flickable {
             vertical-stretch: 1;
+            // pas de défilement au glisser : il prendrait le glisser des faders (molette : défiler)
+            interactive: false;
             content-width: max(self.width, row.preferred-width);
             row := HorizontalLayout {
                 spacing: 6px;

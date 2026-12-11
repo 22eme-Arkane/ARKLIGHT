@@ -263,7 +263,7 @@ fn light_track(show: &Show, wanted: Option<&str>) -> Result<String, String> {
 }
 
 fn new_cue() -> LightCue {
-    LightCue { name: String::new(), fixtures: Vec::new(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }
+    LightCue { name: String::new(), fixtures: Vec::new(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() }
 }
 
 /// Exécute un outil (fil de l'interface) ; résultat JSON pour le modèle (« summary » ou « error »).
@@ -353,7 +353,7 @@ fn run_inner(app: &AppWindow, link: &EngineLink, name: &str, args: &Value) -> Re
             let mut id = String::new();
             show_view::edit_pub(app, link, |s| {
                 id = s.fresh_id("s");
-                s.scenes.push(Scene { id: id.clone(), name: name.clone() });
+                s.scenes.push(Scene { id: id.clone(), name: name.clone(), pattern: None });
             });
             Ok(json!({ "summary": format!("scène « {name} » ajoutée"), "id": id }))
         }

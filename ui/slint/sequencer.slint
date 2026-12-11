@@ -1,27 +1,23 @@
-// Page Séquenceur : patterns de 16, 32 ou 64 pas sur 1, 2 ou 4 mesures, en plusieurs lignes.
-// Une case allumée déclenche sa ligne (flash « T », ou plein pendant le pas « G »). Un pattern
-// posé dans la timeline devient un bloc qui se répète sur toute sa longueur.
+// Page Séquenceur (refaite le 11/12/2026 d'après les retours de Matthieu) : une ligne par piste,
+// dans l'ordre du Live (vidéo du dessus en haut, puis lumière). Pas allumé : la piste à 100 %
+// (opacité de la vidéo, intensité de la lumière) ; éteint : 0 %. Interrupteur coupé : la piste joue
+// normalement. Plusieurs patterns (A, B, C…) ; une scène du Live peut lancer le sien.
 
 import { Theme, ToolButton } from "theme.slint";
+import { Choice } from "sim_inspector.slint";
+import { DashGroup, DashRule } from "live.slint";
 
-export struct PatternRowView {
+/// Une ligne : une piste et ses pas dans le pattern affiché.
+export struct SeqLane {
+    track: string,
     name: string,
-    /// ligne vidéo : son média (nom du fichier), vide pour une ligne lumière
-    video: bool,
-    media: string,
-    /// couleur de la ligne (donnée du show)
-    color: color,
-    gate: bool,
-    /// valeur de chaque pas (0 = éteint)
+    /// « video » ou « light »
+    kind: string,
+    /// la ligne suit ses pas (sinon la piste joue normalement)
+    on: bool,
+    /// au moins un pas allumé
+    used: bool,
     steps: [float],
-}
-
-export struct PatternView {
-    id: string,
-    name: string,
-    steps: int,
-    bars: int,
-    rows: [PatternRowView],
 }
 
 component Label inherits Text {
@@ -31,98 +27,117 @@ component Label inherits Text {
 }
 
 export component SequencerPage inherits Rectangle {
-    in property <[PatternView]> patterns;
-    in-out property <int> selected: 0;
+    /// patterns du séquenceur (noms et identifiants, même ordre)
+    in property <[string]> names;
+    in property <[string]> ids;
+    /// rang du pattern affiché (-1 : aucun pattern)
+    in property <int> edited: -1;
+    /// pattern qui joue (identifiant ; vide : séquenceur arrêté) et bascule en attente
+    in property <string> playing;
+    in property <string> pending;
+    in property <int> steps: 16;
+    in property <int> bars: 1;
+    in property <[SeqLane]> lanes;
     in property <float> playhead;
     in property <int> beats-per-bar: 4;
-    callback add-pattern;
-    callback set-steps(string, int);
-    callback set-bars(string, int);
-    callback toggle-step(string, int, int);
-    callback add-row(string);
-    callback row-color(string, int);
-    callback row-mode(string, int);
-    callback delete-row(string, int);
-    callback place(string);
-    /// ligne choisie (Suppr), clic droit sur une ligne, ligne vidéo, média glissé sur une ligne
-    in-out property <int> selected-row: -1;
-    callback row-menu(string, int, string);
-    callback add-video-row(string);
-    callback row-drop(string, int, data-transfer);
+    /// (quoi, piste ou valeur, pas) : « select », « add », « duplicate », « rename », « delete »,
+    /// « steps », « bars », « toggle », « lane_on », « fill », « clear », « half », « play », « stop »
+    callback seq(string, string, string);
     background: Theme.bg;
 
-    property <bool> has-pattern: root.selected >= 0 && root.selected < root.patterns.length;
-    property <PatternView> p: root.patterns[root.selected];
-    property <float> length-beats: max(1, root.p.bars * root.beats-per-bar);
-    // pas en cours (repère par rapport au début de la mesure 1)
-    property <int> current: floor(Math.mod(root.playhead, root.length-beats) / root.length-beats * root.p.steps);
+    property <bool> has-pattern: root.edited >= 0 && root.edited < root.ids.length;
+    property <string> edited-id: root.has-pattern ? root.ids[root.edited] : "";
+    property <bool> edited-plays: root.has-pattern && root.playing == root.edited-id;
+    property <float> length-beats: max(1, root.bars * root.beats-per-bar);
+    // pas en cours (le pattern tourne depuis le début du morceau)
+    property <int> current: floor(Math.mod(max(0, root.playhead), root.length-beats) / root.length-beats * root.steps);
 
     VerticalLayout {
         padding: 18px;
-        spacing: 14px;
+        spacing: 12px;
         alignment: start;
 
-        HorizontalLayout {
-            spacing: 6px;
-            alignment: start;
-            Text { text: @tr("Séquenceur"); color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-            Rectangle { width: 16px; }
-            for pat[i] in root.patterns: VerticalLayout {
-                alignment: center;
-                ToolButton { text: pat.name; active: i == root.selected; clicked => { root.selected = i; } }
-            }
-            VerticalLayout {
-                alignment: center;
-                ToolButton { tip: @tr("Nouveau pattern (séquence de pas)"); text: @tr("+ Pattern"); clicked => { root.add-pattern(); root.selected = root.patterns.length; } }
+        // ── tableau de bord ──
+        Rectangle {
+            height: dash.preferred-height;
+            border-radius: Theme.radius;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            dash := HorizontalLayout {
+                padding: 10px;
+                spacing: 14px;
+                alignment: start;
+                DashGroup {
+                    title: @tr("PATTERN");
+                    if root.has-pattern: Choice {
+                        width: 140px;
+                        model: root.names;
+                        current-index: root.edited;
+                        selected(i) => { root.seq("select", root.ids[i], ""); }
+                    }
+                    ToolButton { tip: @tr("Nouveau pattern : une grille de pas pour toutes les pistes"); text: @tr("+ Nouveau"); clicked => { root.seq("add", "", ""); } }
+                    if root.has-pattern: ToolButton { tip: @tr("Copie de ce pattern"); text: @tr("Dupliquer"); clicked => { root.seq("duplicate", root.edited-id, ""); } }
+                    if root.has-pattern: ToolButton { tip: @tr("Renommer ce pattern"); text: @tr("Renommer…"); clicked => { root.seq("rename", root.edited-id, ""); } }
+                    if root.has-pattern: ToolButton { tip: @tr("Supprimer ce pattern (les scènes qui le lançaient ne lancent plus rien)"); text: @tr("Supprimer"); clicked => { root.seq("delete", root.edited-id, ""); } }
+                }
+                if root.has-pattern: DashRule {}
+                if root.has-pattern: DashGroup {
+                    title: @tr("LECTURE");
+                    ToolButton {
+                        tip: @tr("Fait jouer ce pattern tout de suite (il reste choisi à l'ouverture du show)");
+                        text: root.edited-plays ? @tr("● Joue") : @tr("Jouer");
+                        active: root.edited-plays;
+                        clicked => { root.seq("play", root.edited-id, ""); }
+                    }
+                    ToolButton { tip: @tr("Arrête le séquenceur : toutes les pistes jouent normalement"); text: @tr("■ Arrêter"); enabled: root.playing != ""; clicked => { root.seq("stop", "", ""); } }
+                    Label {
+                        text: root.pending != "" ? @tr("bascule en attente…")
+                            : root.playing == "" ? @tr("séquenceur arrêté")
+                            : root.edited-plays ? "" : @tr("un autre pattern joue");
+                        color: root.pending != "" ? Theme.accent : Theme.muted;
+                    }
+                }
+                if root.has-pattern: DashRule {}
+                if root.has-pattern: DashGroup {
+                    title: @tr("LONGUEUR");
+                    Choice {
+                        width: 90px;
+                        property <[int]> values: [16, 32, 64];
+                        model: [@tr("16 pas"), @tr("32 pas"), @tr("64 pas")];
+                        current-index: root.steps == 32 ? 1 : root.steps == 64 ? 2 : 0;
+                        selected(i) => { root.seq("steps", self.values[i], ""); }
+                    }
+                    Label { text: @tr("sur"); }
+                    Choice {
+                        width: 100px;
+                        property <[int]> values: [1, 2, 4];
+                        model: [@tr("1 mesure"), @tr("2 mesures"), @tr("4 mesures")];
+                        current-index: root.bars == 2 ? 1 : root.bars == 4 ? 2 : 0;
+                        selected(i) => { root.seq("bars", self.values[i], ""); }
+                    }
+                }
             }
         }
 
         if !root.has-pattern: Text {
-            text: @tr("Aucun pattern : « + Pattern » en crée un.");
+            text: @tr("Aucun pattern : « + Nouveau » en crée un. Chaque pattern a une ligne par piste du Live.");
             color: Theme.muted;
-        }
-
-        if root.has-pattern: HorizontalLayout {
-            spacing: 6px;
-            alignment: start;
-            Label { text: @tr("Pas"); }
-            for n in [16, 32, 64]: VerticalLayout {
-                alignment: center;
-                ToolButton { tip: @tr("Nombre de pas du pattern"); text: n; active: root.p.steps == n; clicked => { root.set-steps(root.p.id, n); } }
-            }
-            Rectangle { width: 14px; }
-            Label { text: @tr("Mesures"); }
-            for n in [1, 2, 4]: VerticalLayout {
-                alignment: center;
-                ToolButton { tip: @tr("Longueur du pattern, en mesures"); text: n; active: root.p.bars == n; clicked => { root.set-bars(root.p.id, n); } }
-            }
-            Rectangle { width: 14px; }
-            VerticalLayout {
-                alignment: center;
-                ToolButton { tip: @tr("Nouvelle ligne : une couleur sur des projecteurs"); text: @tr("+ Ligne lumière"); clicked => { root.add-row(root.p.id); } }
-            }
-            VerticalLayout {
-                alignment: center;
-                ToolButton { tip: @tr("Nouvelle ligne : un média qui s'allume sur les pas"); text: @tr("+ Ligne vidéo"); clicked => { root.add-video-row(root.p.id); } }
-            }
-            VerticalLayout {
-                alignment: center;
-                ToolButton { tip: @tr("Pose ce pattern dans la timeline, à la tête de lecture"); text: @tr("Poser dans la timeline"); active: true; clicked => { root.place(root.p.id); } }
-            }
+            wrap: word-wrap;
         }
 
         // numéros des pas (un sur quatre)
         if root.has-pattern: HorizontalLayout {
             height: 14px;
-            Rectangle { width: 230px; }
+            Rectangle { width: 250px; }
             HorizontalLayout {
                 spacing: 2px;
-                for i in root.p.steps: Rectangle {
+                for i in root.steps: Rectangle {
                     horizontal-stretch: 1;
                     if Math.mod(i, 4) == 0: Text {
                         x: 2px;
                         text: i + 1;
-                        color: i == root.current ? Theme.accent : Theme.muted;
+                        color: root.edited-plays && i == root.current ? Theme.accent : Theme.muted;
                         font-family: Theme.mono;
                         font-size: Theme.tiny;
                     }
@@ -132,86 +147,61 @@ export component SequencerPage inherits Rectangle {
 
         if root.has-pattern: VerticalLayout {
             spacing: 4px;
-            for row[r] in root.p.rows: HorizontalLayout {
+            for lane in root.lanes: HorizontalLayout {
                 height: 30px;
                 spacing: 0px;
-                // en-tête de ligne : nom (double-clic : renommer), couleur, mode, suppression
+                // en-tête : piste, interrupteur ; clic droit : tout allumer, éteindre…
                 Rectangle {
-                    width: 230px;
+                    width: 250px;
                     border-radius: Theme.radius;
-                    background: root.selected-row == r ? Theme.panel-3 : (row-drop.has-drag ? Theme.panel-2 : transparent);
-                    border-width: root.selected-row == r ? 1px : 0px;
-                    border-color: Theme.accent;
-                    row-drop := DropArea {
-                        can-drop(e) => { return e.proposed-action; }
-                        dropped(e) => { root.row-drop(root.p.id, r, e.data); return e.proposed-action; }
-                    }
-                    TouchArea {
-                        clicked => { root.selected-row = r; }
-                        double-clicked => { root.row-menu(root.p.id, r, "rename"); }
-                    }
+                    background: Theme.panel;
+                    Rectangle { x: 0; width: 4px; border-radius: 2px; background: lane.kind == "video" ? Theme.video-clip : Theme.light-clip; }
                     ContextMenuArea {
                         Menu {
-                            MenuItem { title: @tr("Renommer…"); activated => { root.row-menu(root.p.id, r, "rename"); } }
-                            MenuItem { title: @tr("Couleur suivante"); activated => { root.row-color(root.p.id, r); } }
-                            MenuItem { title: row.gate ? @tr("Mode déclencher (T)") : @tr("Mode maintenir (G)"); activated => { root.row-mode(root.p.id, r); } }
-                            MenuItem { title: @tr("Changer de média"); enabled: row.video; activated => { root.row-menu(root.p.id, r, "next_media"); } }
-                            MenuItem { title: @tr("Tout allumer"); activated => { root.row-menu(root.p.id, r, "fill"); } }
-                            MenuItem { title: @tr("Tout éteindre"); activated => { root.row-menu(root.p.id, r, "clear"); } }
+                            MenuItem { title: lane.on ? @tr("Couper la ligne (la piste joue normalement)") : @tr("Allumer la ligne"); activated => { root.seq("lane_on", lane.track, ""); } }
                             MenuSeparator {}
-                            MenuItem { title: @tr("Supprimer la ligne"); activated => { root.delete-row(root.p.id, r); } }
+                            MenuItem { title: @tr("Tout allumer"); activated => { root.seq("fill", lane.track, ""); } }
+                            MenuItem { title: @tr("Un pas sur deux"); activated => { root.seq("half", lane.track, ""); } }
+                            MenuItem { title: @tr("Tout éteindre"); activated => { root.seq("clear", lane.track, ""); } }
                         }
                     }
                     HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 6px;
                         spacing: 6px;
-                        padding-left: 6px;
-                        padding-right: 10px;
-                        if row.video: VerticalLayout { alignment: center; Rectangle { width: 6px; height: 18px; border-radius: 2px; background: Theme.video-clip; } }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            Text { text: row.name; color: Theme.text; overflow: elide; }
-                            if row.video: Text { text: row.media == "" ? @tr("glisser un média ici") : row.media; color: Theme.muted; font-size: Theme.tiny; overflow: elide; }
-                        }
+                        Text { text: lane.track; color: Theme.text; font-weight: 700; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
+                        Text { text: lane.name; color: lane.on ? Theme.text : Theme.muted; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
                         VerticalLayout {
                             alignment: center;
-                            Rectangle {
-                                width: 20px;
-                                height: 20px;
-                                border-radius: 3px;
-                                background: row.color;
-                                border-width: 1px;
-                                border-color: Theme.line;
-                                TouchArea { clicked => { root.row-color(root.p.id, r); } }
+                            ToolButton {
+                                height: 22px;
+                                tip: @tr("Interrupteur de la ligne : coupée, la piste joue normalement ; allumée, elle suit ses pas");
+                                text: lane.on ? @tr("ON") : @tr("OFF");
+                                active: lane.on;
+                                clicked => { root.seq("lane_on", lane.track, ""); }
                             }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            ToolButton { tip: @tr("T (trigger) : un éclair à chaque pas ; G (gate) : allumé tout le pas"); text: row.gate ? "G" : "T"; height: 22px; clicked => { root.row-mode(root.p.id, r); } }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            ToolButton { tip: @tr("Supprimer la ligne"); text: "×"; height: 22px; clicked => { root.delete-row(root.p.id, r); } }
                         }
                     }
                 }
                 // les pas, groupés par 4
                 HorizontalLayout {
                     spacing: 2px;
-                    for v[i] in row.steps: Rectangle {
+                    opacity: lane.on ? 1 : 0.45;
+                    for v[i] in lane.steps: Rectangle {
                         horizontal-stretch: 1;
                         border-radius: 3px;
-                        background: v > 0 ? (row.video ? Theme.video-clip : row.color).with-alpha(0.35 + 0.65 * v) : (Math.mod(floor(i / 4), 2) == 0 ? Theme.panel-2 : Theme.panel);
-                        border-width: i == root.current ? 2px : 1px;
-                        border-color: i == root.current ? Theme.accent : Theme.line;
-                        TouchArea { clicked => { root.toggle-step(root.p.id, r, i); } }
+                        background: v > 0 ? (lane.kind == "video" ? Theme.video-clip : Theme.light-clip) : (Math.mod(floor(i / 4), 2) == 0 ? Theme.panel-2 : Theme.panel);
+                        border-width: root.edited-plays && i == root.current ? 2px : 1px;
+                        border-color: root.edited-plays && i == root.current ? Theme.accent : Theme.line;
+                        TouchArea { clicked => { root.seq("toggle", lane.track, i); } }
                     }
                 }
             }
+            if root.lanes.length == 0: Text { text: @tr("Pas de piste : ajoute des pistes dans la page Live."); color: Theme.muted; }
         }
 
         if root.has-pattern: Text {
-            text: @tr("Clique sur une case pour l'allumer. « T » : flash qui décroît pendant le pas ; « G » : plein pendant tout le pas. Une ligne vidéo allume son média sur ses pas (stroboscope vidéo). Posé dans la timeline, le pattern se répète sur toute la longueur du bloc. Double-clic sur un nom : le renommer.");
+            text: @tr("Une ligne par piste du Live. Pas allumé : la piste à 100 % (opacité de la vidéo, intensité de la lumière) ; pas éteint : 0 %. Interrupteur sur OFF : la piste joue normalement. Le pattern tourne en boucle depuis le début du morceau. Une scène du Live peut lancer son pattern (inspecteur de la scène, page Live).");
             color: Theme.muted;
             font-size: Theme.small;
             wrap: word-wrap;

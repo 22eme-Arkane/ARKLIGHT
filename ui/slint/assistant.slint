@@ -22,6 +22,8 @@ export component AssistantPanel inherits Rectangle {
     /// fournisseur à clé sans clé rangée dans ARKLIGHT
     in property <bool> needs-key;
     in property <bool> is-aiodos;
+    /// accès à AIODOS : « ready » (connecté), « connecting » (demande en cours), sinon à connecter
+    in property <string> aiodos-state;
     /// dictée ORAKLE en cours ; texte dicté (écrit dans la demande quand son numéro change)
     in property <bool> dictating;
     in property <string> dictated;
@@ -91,7 +93,11 @@ export component AssistantPanel inherits Rectangle {
         }
         if root.is-aiodos: HorizontalLayout {
             spacing: 6px;
-            ToolButton { text: @tr("Connecter AIODOS"); height: 24px; tip: @tr("Demande à AIODOS l'accès pour ArkLight : un code à 6 chiffres s'affiche ici et dans AIODOS, confirme-le là-bas"); clicked => { root.ai("aiodos", ""); } }
+            // connecté : on le voit, et on ne redemande pas l'accès
+            if root.aiodos-state == "ready": Text { text: @tr("✓ Connecté à AIODOS"); color: Theme.green; font-size: Theme.small; font-weight: 700; vertical-alignment: center; }
+            if root.aiodos-state == "ready": ToolButton { text: @tr("Déconnecter"); height: 24px; tip: @tr("Retire l'accès d'ArkLight dans AIODOS"); clicked => { root.ai("aiodos_disconnect", ""); } }
+            if root.aiodos-state == "connecting": Text { text: root.code == "" ? @tr("Connexion à AIODOS…") : @tr("Confirme ce code dans AIODOS :"); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+            if root.aiodos-state != "ready" && root.aiodos-state != "connecting": ToolButton { text: @tr("Connecter AIODOS"); height: 24px; tip: @tr("Demande à AIODOS l'accès pour ArkLight : un code à 6 chiffres s'affiche ici et dans AIODOS, confirme-le là-bas"); clicked => { root.ai("aiodos", ""); } }
             if root.code != "": Text { text: root.code; color: Theme.accent; font-family: Theme.mono; font-size: 16px; font-weight: 700; vertical-alignment: center; }
         }
         if root.needs-key: Text {

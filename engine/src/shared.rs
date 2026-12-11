@@ -340,6 +340,8 @@ impl Shared {
                 tracks: l.view(&show.show),
                 recording: l.recording.is_some(),
                 record_start: l.recording.as_ref().map(|r| r.start).unwrap_or(0.0),
+                sequencer: l.snap.seq.current.and_then(|i| show.show.patterns.get(usize::from(i))).map(|p| p.id.clone()),
+                sequencer_next: l.snap.seq.next.map(|(p, _)| p.and_then(|i| show.show.patterns.get(usize::from(i))).map(|p| p.id.clone()).unwrap_or_default()),
             }
         };
         EngineState {

@@ -308,15 +308,6 @@ fn delete(app: &AppWindow, link: &EngineLink, page: &str) -> bool {
             }
             crate::bin_select::click(app, -1, false, false);
         }
-        "sequencer" => {
-            let row = app.get_seq_selected_row();
-            let id = show_view::current().and_then(|s| usize::try_from(app.get_selected_pattern()).ok().and_then(|i| s.patterns.get(i).map(|p| p.id.clone()))).unwrap_or_default();
-            if row < 0 || id.is_empty() {
-                return false;
-            }
-            show_view::seq_delete_row(app, link, &id, row as usize);
-            app.set_seq_selected_row(-1);
-        }
         _ => return false,
     }
     true

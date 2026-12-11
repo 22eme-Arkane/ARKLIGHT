@@ -40,6 +40,9 @@ pub struct PreparedShow {
     pub clips: Vec<Arc<Clip>>,
     /// mapping de projection prêt à dessiner (maillages, masques)
     pub mapping: Arc<crate::video::mapping::PreparedMapping>,
+    /// séquenceur : pour chaque pattern de `show.patterns` (même rang), ses lignes allumées
+    /// (rang de la piste, rang de la ligne dans `Pattern::lanes`)
+    seq_lanes: Vec<Vec<(usize, usize)>>,
 }
 
 struct VideoLayer {
@@ -57,21 +60,11 @@ struct VideoLayer {
 enum PreparedSlot {
     /// média illisible, piste muette… : la case ne joue rien
     Nothing,
-    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip>, effects: Effects, place: Placement, rate: f64, rhythm: Option<Pattern> },
-    Cue { cue: LightCue, targets: Vec<usize>, rhythm: Option<Pattern> },
+    Video { offset: f64, opacity: f64, fade_in: f64, clip: Arc<Clip>, effects: Effects, place: Placement, rate: f64 },
+    Cue { cue: LightCue, targets: Vec<usize> },
     Pattern { pattern: Pattern, targets: Vec<Vec<usize>> },
 }
 
-/// Rythme propre d'un clip (pattern du show), s'il en a un.
-fn rhythm_of(show: &Show, id: &Option<String>) -> Option<Pattern> {
-    let id = id.as_ref()?;
-    show.patterns.iter().find(|p| &p.id == id).cloned()
-}
-
-/// Valeur d'un rythme à `local` temps du début du clip (1 sans rythme).
-fn rhythm_gain(rhythm: &Option<Pattern>, local: f64, beats_per_bar: u32) -> f64 {
-    rhythm.as_ref().map_or(1.0, |p| p.rhythm_at(local, beats_per_bar))
-}
 
 /// Effets vidéo d'un clip pour le rendu : (numéro du genre, réglage) × 4, numéro 0 : aucun.
 pub type Effects = [[f32; 2]; 4];
@@ -123,8 +116,6 @@ fn effects_of(list: &[arklight_live_protocol::show::VideoEffect]) -> Effects {
 }
 
 struct PlacedVideo {
-    /// rythme propre (pattern) : l'opacité suit ses pas
-    rhythm: Option<Pattern>,
     effects: Effects,
     place: Placement,
     /// vitesse de lecture (négative à l'envers)
@@ -165,12 +156,11 @@ struct PlacedCue {
     cue: LightCue,
     /// projecteurs visés (indices dans `patches`)
     targets: Vec<usize>,
-    /// rythme propre (pattern) : l'intensité suit ses pas
-    rhythm: Option<Pattern>,
 }
 
-/// Nombre de couches vidéo composées (les 4 pistes vidéo de la V1).
-pub const MAX_LAYERS: usize = 4;
+/// Nombre de couches vidéo composées (une par piste vidéo ; 4 jusqu'au 10/12/2026 : une 5e piste
+/// n'était pas montrée).
+pub const MAX_LAYERS: usize = arklight_live_protocol::MAX_VIDEO_TRACKS;
 
 /// Une couche visible : emplacement (0 = la plus basse), clip, position dans le clip, opacité.
 pub struct LayerFrame {
@@ -319,7 +309,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                         match &c.content {
                             ClipContent::Video(v) => {
                                 if let Some(clip) = open(v, &track.id, &mut warnings) {
-                                    clips.push(PlacedVideo { rhythm: rhythm_of(&show, &v.rhythm), effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
+                                    clips.push(PlacedVideo { effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), start: c.start, end: c.end(), offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, fade_out: v.fade_out, clip });
                                 }
                             }
                             // pattern à lignes vidéo : chaque ligne allume son média sur ses pas
@@ -348,7 +338,7 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
                 light_tracks.push(ti);
                 for c in &track.clips {
                     match &c.content {
-                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: cue_targets(cue), rhythm: rhythm_of(&show, &cue.rhythm) }),
+                        ClipContent::Light(cue) => cues.push(PlacedCue { track: ti, start: c.start, end: c.end(), cue: cue.clone(), targets: cue_targets(cue) }),
                         ClipContent::Pattern(r) => {
                             if let Some(p) = show.patterns.iter().find(|p| p.id == r.pattern) {
                                 let targets = p.rows.iter().map(|row| targets_of(&row.fixtures)).collect();
@@ -373,10 +363,10 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         let slot = match &s.content {
             _ if !audible => PreparedSlot::Nothing,
             ClipContent::Video(v) => match open(v, &s.track, &mut warnings) {
-                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate(), rhythm: rhythm_of(&show, &v.rhythm) },
+                Some(clip) => PreparedSlot::Video { offset: v.offset, opacity: v.opacity, fade_in: v.fade_in, clip, effects: effects_of(&v.effects), place: placement_of(v), rate: v.rate() },
                 None => PreparedSlot::Nothing,
             },
-            ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: cue_targets(cue), rhythm: rhythm_of(&show, &cue.rhythm) },
+            ClipContent::Light(cue) => PreparedSlot::Cue { cue: cue.clone(), targets: cue_targets(cue) },
             ClipContent::Pattern(r) => match show.patterns.iter().find(|p| p.id == r.pattern) {
                 Some(p) => PreparedSlot::Pattern { pattern: p.clone(), targets: p.rows.iter().map(|row| targets_of(&row.fixtures)).collect() },
                 None => PreparedSlot::Nothing,
@@ -394,7 +384,22 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
         pixel_offsets.push(pixel_total);
         pixel_total += p.pixels;
     }
+    // séquenceur : lignes allumées de chaque pattern, par rang de piste (préparé ici, pas pendant
+    // le rendu)
+    let seq_lanes = show
+        .patterns
+        .iter()
+        .map(|p| {
+            p.lanes
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| l.on)
+                .filter_map(|(li, l)| show.tracks.iter().position(|t| t.id == l.track).map(|ti| (ti, li)))
+                .collect()
+        })
+        .collect();
     let prepared = PreparedShow {
+        seq_lanes,
         rev,
         pixel_offsets,
         pixel_total,
@@ -436,7 +441,24 @@ impl PreparedShow {
             pixel_offsets: Vec::new(),
             pixel_total: 0,
             clips: Vec::new(),
+            seq_lanes: Vec::new(),
         }
+    }
+
+    /// Gain du séquenceur pour la piste `track` (rang) à l'instant `beat` : 1 ou 0 selon le pas
+    /// du pattern qui joue ; 1 sans pattern, sans ligne pour cette piste ou ligne coupée.
+    pub fn seq_gain(&self, track: usize, beat: f64, live: &LiveSnapshot) -> f64 {
+        if live.rev != self.rev {
+            return 1.0;
+        }
+        let Some(i) = live.seq.at(beat).map(usize::from) else { return 1.0 };
+        let (Some(p), Some(lanes)) = (self.show.patterns.get(i), self.seq_lanes.get(i)) else { return 1.0 };
+        lanes
+            .iter()
+            .find(|(t, _)| *t == track)
+            .and_then(|(_, l)| p.lanes.get(*l))
+            .and_then(|l| p.lane_gain(l, beat, self.beats_per_bar))
+            .unwrap_or(1.0)
     }
 
     /// Clip vidéo le plus haut à cet instant et position dans ce clip.
@@ -462,15 +484,15 @@ impl PreparedShow {
                     .iter()
                     .find(|p| beat >= p.start && beat < p.end)
                     .map(|p| {
-                        let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out) * rhythm_gain(&p.rhythm, beat - p.start, self.beats_per_bar);
+                        let opacity = clamp(p.opacity) * fade_factor(beat, p.start, p.end, p.fade_in, p.fade_out);
                         (p.clip.clone(), (beat - p.start) * p.rate + p.offset, opacity, p.effects, p.place)
                     })
                     .or_else(|| layer.patterns.iter().find(|p| beat >= p.start && beat < p.end).and_then(|p| video_pattern_frame(p, beat)).map(|(c, l, o)| (c, l, o, [[0.0; 2]; 4], Placement::default()))),
                 TrackMode::Slot { slot: s, start } => match self.slots.get(s as usize) {
-                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip, effects, place, rate, rhythm }) => Some((
+                    Some(PreparedSlot::Video { offset, opacity, fade_in, clip, effects, place, rate }) => Some((
                         clip.clone(),
                         (beat - start).max(0.0) * rate + offset,
-                        clamp(*opacity) * launch_fade(beat, start, *fade_in) * rhythm_gain(rhythm, (beat - start).max(0.0), self.beats_per_bar),
+                        clamp(*opacity) * launch_fade(beat, start, *fade_in),
                         *effects,
                         *place,
                     )),
@@ -479,7 +501,7 @@ impl PreparedShow {
                 TrackMode::Stopped => None,
             };
             if let Some((clip, local, opacity, effects, place)) = frame {
-                let opacity = opacity * master * live.masters.deck_gain(layer.deck) * live.level(layer.track);
+                let opacity = opacity * master * live.masters.deck_gain(layer.deck) * live.level(layer.track) * self.seq_gain(layer.track, beat, live);
                 if opacity > 0.0 {
                     out.push(LayerFrame { slot, clip, local, opacity, effects, place });
                 }
@@ -552,24 +574,24 @@ impl PreparedShow {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
-            let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out) * live.level(p.track) * rhythm_gain(&p.rhythm, beat - p.start, self.beats_per_bar);
+            let fade = fade_factor(beat, p.start, p.end, p.cue.fade_in, p.cue.fade_out) * live.level(p.track) * self.seq_gain(p.track, beat, live);
             apply_cue(&p.cue, &p.targets, beat, p.start, fade, &ctx, out, pixels);
         }
         for p in &self.patterns {
             if beat < p.start || beat >= p.end || !on_timeline(p.track) {
                 continue;
             }
-            apply_pattern(&p.pattern, &p.targets, beat - p.start, self.beats_per_bar, live.level(p.track), out);
+            apply_pattern(&p.pattern, &p.targets, beat - p.start, self.beats_per_bar, live.level(p.track) * self.seq_gain(p.track, beat, live), out);
         }
         // pistes lancées depuis la grille : par-dessus la timeline (LTP)
         for &track in &self.light_tracks {
             let TrackMode::Slot { slot, start } = live.mode(self.rev, track, beat) else { continue };
             match self.slots.get(slot as usize) {
-                Some(PreparedSlot::Cue { cue, targets, rhythm }) => {
-                    let gain = launch_fade(beat, start, cue.fade_in) * live.level(track) * rhythm_gain(rhythm, (beat - start).max(0.0), self.beats_per_bar);
+                Some(PreparedSlot::Cue { cue, targets }) => {
+                    let gain = launch_fade(beat, start, cue.fade_in) * live.level(track) * self.seq_gain(track, beat, live);
                     apply_cue(cue, targets, beat, start, gain, &ctx, out, pixels)
                 }
-                Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, live.level(track), out),
+                Some(PreparedSlot::Pattern { pattern, targets }) => apply_pattern(pattern, targets, (beat - start).max(0.0), self.beats_per_bar, live.level(track) * self.seq_gain(track, beat, live), out),
                 _ => {}
             }
         }
@@ -785,6 +807,7 @@ mod tests {
         rev: 0,
         tracks: [crate::live::TrackLive { mode: TrackMode::Timeline, next: None, prev: None, level: 1.0 }; crate::live::MAX_TRACKS],
         masters: arklight_live_protocol::Masters { video: 1.0, light: 1.0, strobe: false, flash: false, crossfade: 0.5 },
+        seq: crate::live::SeqLive::STOPPED,
     };
 
     /// Minuterie : allumée `on` temps au début de chaque période, décalable entre projecteurs.
@@ -804,7 +827,7 @@ mod tests {
             id: format!("q{start}"),
             start,
             length,
-            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }),
+            content: ClipContent::Light(LightCue { name: "q".into(), fixtures: fixtures.iter().map(|s| s.to_string()).collect(), color, intensity, effect, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() }),
         }
     }
 
@@ -989,6 +1012,12 @@ mod tests {
         p.layers_at(5.0, &NOLIVE, &mut out);
         assert_eq!(out.iter().map(|l| (l.slot, l.opacity)).collect::<Vec<_>>(), vec![(0, 1.0), (2, 0.5)]);
         assert!((out[1].local - 1.0).abs() < 1e-9);
+        // une 5e piste vidéo (ajoutée au-dessus) : sa couche est composée elle aussi
+        let mut show = Show::empty("t");
+        show.tracks.insert(0, arklight_live_protocol::show::Track { id: "V5".into(), kind: TrackKind::Video, name: "Vidéo 5".into(), mute: false, solo: false, lock: false, deck: None, clips: vec![clip(0.0, 1.0)] });
+        let (p, _) = prepare(show, 1, None, None).unwrap();
+        p.layers_at(2.0, &NOLIVE, &mut out);
+        assert_eq!(out.iter().map(|l| l.slot).collect::<Vec<_>>(), vec![4], "la piste V5 est la 5e couche");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1077,29 +1106,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Rythme propre d'une cue : un pas éteint du séquenceur éteint la cue pendant ce pas.
+    /// Séquenceur : un pas éteint de la ligne de la piste éteint sa cue pendant ce pas ; ligne
+    /// coupée ou séquenceur arrêté : la cue joue normalement.
     #[test]
-    fn cue_follows_its_own_rhythm() {
+    fn sequencer_gates_the_track() {
+        use arklight_live_protocol::show::Pattern;
         let mut show = Show::empty("t");
         show.tracks[4].clips.push(cue(0.0, 16.0, [1.0, 1.0, 1.0], 1.0, CueEffect::Static, &[]));
-        assert!(show.ensure_rhythms());
-        let id = match &show.tracks[4].clips[0].content {
-            ClipContent::Light(q) => q.rhythm.clone().expect("rythme créé"),
-            _ => unreachable!(),
-        };
-        // pas 2 sur 16 (0,25 à 0,5 temps) éteint
-        if let Some(p) = show.patterns.iter_mut().find(|p| p.id == id) {
-            p.rows[0].steps[1] = 0.0;
-        }
+        let track = show.tracks[4].id.clone();
+        let mut pat = Pattern::sequencer("a", "A", 16, 1);
+        pat.lane_mut(&track).steps = vec![1.0; 16];
+        pat.lane_mut(&track).steps[1] = 0.0; // pas 2 (0,25 à 0,5 temps) éteint
+        show.patterns.push(pat);
         let (p, _) = prepare(show, 1, None, None).unwrap();
+        let mut live = NOLIVE;
+        live.rev = 1;
+        live.seq.current = Some(0);
         let mut out = Vec::new();
         let mut px: Vec<[f64; 3]> = Vec::new();
-        p.light_at(0.1, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        p.light_at(0.1, &live, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0);
-        p.light_at(0.3, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        p.light_at(0.3, &live, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0, "pas éteint");
-        p.light_at(4.3, &NOLIVE, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        p.light_at(4.3, &live, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 0.0, "le motif se répète à chaque mesure");
+        live.seq.current = None;
+        p.light_at(0.3, &live, &VideoColors::default(), &Default::default(), &mut out, &mut px);
+        assert_eq!(out[0].level, 1.0, "séquenceur arrêté : la piste joue normalement");
     }
 
     #[test]

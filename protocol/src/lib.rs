@@ -18,6 +18,9 @@ pub use show::Show;
 pub const PROTOCOL_VERSION: u32 = 3;
 /// Port TCP du moteur (sur 127.0.0.1 seulement).
 pub const PORT: u16 = 47810;
+
+/// Pistes vidéo composées par le moteur (couches) : autant que de pistes suivies par le Live.
+pub const MAX_VIDEO_TRACKS: usize = 16;
 /// Taille maximale d'une ligne : au-delà, la ligne est ignorée (protège le moteur).
 pub const MAX_LINE: usize = 8 * 1024 * 1024;
 
@@ -55,6 +58,13 @@ pub enum Action {
     StopTrack { track: String },
     /// arrête toutes les pistes
     StopAll,
+    /// séquenceur : joue ce pattern (identifiant ; aucun : arrêté), tout de suite ou à la
+    /// prochaine division de la quantification
+    SetSequencer {
+        pattern: Option<String>,
+        #[serde(default)]
+        quantized: bool,
+    },
     /// rend la piste (ou toutes les pistes) à la timeline
     ReturnToTimeline {
         #[serde(default)]
@@ -370,6 +380,12 @@ pub struct LiveState {
     /// enregistrement vers la timeline en cours, et depuis quel temps
     pub recording: bool,
     pub record_start: f64,
+    /// séquenceur : pattern qui joue (aucun : arrêté)
+    #[serde(default)]
+    pub sequencer: Option<String>,
+    /// séquenceur : bascule en attente (« » : arrêt), ou aucune
+    #[serde(default)]
+    pub sequencer_next: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

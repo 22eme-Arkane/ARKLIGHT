@@ -60,6 +60,28 @@ impl TrackLive {
     }
 }
 
+/// Pattern du séquenceur qui joue (rang dans `Show::patterns`, aucun : séquenceur arrêté), avec
+/// sa bascule en attente, comme une piste.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SeqLive {
+    pub current: Option<u16>,
+    pub next: Option<(Option<u16>, f64)>,
+    pub prev: Option<(Option<u16>, f64)>,
+}
+
+impl SeqLive {
+    pub const STOPPED: SeqLive = SeqLive { current: None, next: None, prev: None };
+
+    /// Pattern à l'instant `beat` (mêmes règles que [`TrackLive::at`]).
+    pub fn at(&self, beat: f64) -> Option<u16> {
+        match (self.next, self.prev) {
+            (Some((p, at)), _) if beat >= at => p,
+            (_, Some((before, at))) if beat < at && beat >= at - PREV_WINDOW => before,
+            _ => self.current,
+        }
+    }
+}
+
 /// Copie de l'état live, lue par les boucles temps réel.
 #[derive(Debug, Clone, Copy)]
 pub struct LiveSnapshot {
@@ -67,11 +89,12 @@ pub struct LiveSnapshot {
     pub rev: u64,
     pub tracks: [TrackLive; MAX_TRACKS],
     pub masters: Masters,
+    pub seq: SeqLive,
 }
 
 impl Default for LiveSnapshot {
     fn default() -> Self {
-        Self { rev: 0, tracks: [TrackLive::default(); MAX_TRACKS], masters: Masters::default() }
+        Self { rev: 0, tracks: [TrackLive::default(); MAX_TRACKS], masters: Masters::default(), seq: SeqLive::STOPPED }
     }
 }
 
@@ -113,6 +136,11 @@ pub struct LiveRuntime {
 impl LiveRuntime {
     /// Applique les bascules dont l'instant est passé (et les note si on enregistre).
     pub fn commit(&mut self, now: f64) {
+        if let Some((p, at)) = self.snap.seq.next {
+            if now >= at {
+                self.snap.seq = SeqLive { current: p, next: None, prev: Some((self.snap.seq.current, at)) };
+            }
+        }
         for (i, t) in self.snap.tracks.iter_mut().enumerate() {
             if let Some((mode, at)) = t.next {
                 if now >= at {
@@ -133,6 +161,13 @@ impl LiveRuntime {
         if let Some(t) = self.snap.tracks.get_mut(track) {
             t.next = Some((mode, at));
         }
+        self.commit(now);
+    }
+
+    /// Programme le passage au pattern `pattern` (rang ; aucun : arrêt) à l'instant `at`.
+    pub fn schedule_seq(&mut self, now: f64, pattern: Option<u16>, at: f64) {
+        self.commit(now);
+        self.snap.seq.next = Some((pattern, at));
         self.commit(now);
     }
 
@@ -160,6 +195,16 @@ impl LiveRuntime {
             other => other,
         };
         if self.snap.rev != rev {
+            // séquenceur : le pattern choisi pour le show a changé (autre show, autre choix) :
+            // il joue tout de suite ; sinon le même pattern continue (son rang peut changer)
+            let rank = |id: &str| new.patterns.iter().position(|p| p.id == id && p.is_sequencer()).and_then(|i| u16::try_from(i).ok());
+            let pattern_of = |p: Option<u16>| p.and_then(|i| old.patterns.get(i as usize)).and_then(|p| rank(&p.id));
+            if old.sequencer != new.sequencer || self.snap.rev == 0 {
+                self.snap.seq = SeqLive { current: new.sequencer.as_deref().and_then(rank), next: None, prev: None };
+            } else {
+                let s = self.snap.seq;
+                self.snap.seq = SeqLive { current: pattern_of(s.current), next: s.next.map(|(p, at)| (pattern_of(p), at)), prev: s.prev.map(|(p, at)| (pattern_of(p), at)) };
+            }
             let mut tracks = [TrackLive::default(); MAX_TRACKS];
             for (i, t) in self.snap.tracks.iter().enumerate() {
                 if let Some(n) = track_of(i).filter(|n| *n < MAX_TRACKS) {
@@ -256,12 +301,12 @@ mod tests {
     use arklight_live_protocol::show::{CueEffect, LightCue, LiveSlot, Scene};
 
     fn cue(name: &str) -> ClipContent {
-        ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color: [1.0, 0.0, 0.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() })
+        ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color: [1.0, 0.0, 0.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() })
     }
 
     fn show() -> Show {
         let mut s = Show::empty("t");
-        s.scenes = vec![Scene { id: "s1".into(), name: "A".into() }, Scene { id: "s2".into(), name: "B".into() }];
+        s.scenes = vec![Scene { id: "s1".into(), name: "A".into(), pattern: None }, Scene { id: "s2".into(), name: "B".into(), pattern: None }];
         s.live = vec![
             LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue("rouge") },
             LiveSlot { id: "g2".into(), track: "L1".into(), scene: "s2".into(), content: cue("bleu") },

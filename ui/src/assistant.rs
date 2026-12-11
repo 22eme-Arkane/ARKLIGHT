@@ -52,6 +52,9 @@ struct Ai {
     log: Vec<(String, String)>,
     status: String,
     aiodos_code: String,
+    /// état de l'accès à AIODOS : « ready » (connecté), « connecting » (demande en cours),
+    /// sinon à connecter (vide : pas encore lu)
+    aiodos_state: String,
     /// dictée ORAKLE en cours
     dictating: bool,
     /// fil des échanges avec ORAKLE (dans l'ordre : commencer, puis arrêter)
@@ -112,6 +115,7 @@ fn with_ai<R>(f: impl FnOnce(&mut Ai) -> R) -> R {
                 log: Vec::new(),
                 status: String::new(),
                 aiodos_code: String::new(),
+                aiodos_state: String::new(),
                 dictating: false,
                 dictation: None,
                 dictated: String::new(),
@@ -131,6 +135,33 @@ pub fn init(app: &AppWindow, link: &EngineLink) {
     let labels: Vec<SharedString> = PROVIDERS.iter().map(|p| SharedString::from(p.label)).collect();
     app.set_ai_providers(ModelRc::new(VecModel::from(labels)));
     show(app);
+    check_aiodos();
+}
+
+/// Lit l'état de l'accès à AIODOS dans un fil à part (AIODOS peut tarder à répondre) et met à
+/// jour le bouton « Connecter AIODOS ».
+fn check_aiodos() {
+    let Some(aiodos) = with_ai(|ai| (ai.settings.provider == "aiodos" && ai.aiodos_state != "connecting").then(|| ai.aiodos.clone())) else { return };
+    std::thread::spawn(move || {
+        let state = aiodos.status().state;
+        let _ = slint::invoke_from_event_loop(move || {
+            with_ai(|ai| {
+                if ai.aiodos_state != "connecting" {
+                    ai.aiodos_state = if state == "pending" { "connecting".into() } else { state };
+                }
+            });
+            redraw();
+        });
+    });
+}
+
+/// Redessine le panneau depuis un fil de travail.
+fn redraw() {
+    UI.with(|u| {
+        if let Some(a) = u.borrow().as_ref().and_then(|(w, _)| w.upgrade()) {
+            show(&a);
+        }
+    });
 }
 
 /// Affiche la conversation et l'état.
@@ -143,6 +174,7 @@ pub fn show(app: &AppWindow) {
         app.set_ai_provider(PROVIDERS.iter().position(|p| p.id == ai.settings.provider).unwrap_or(0) as i32);
         app.set_ai_model(ai.settings.model.as_str().into());
         app.set_ai_code(ai.aiodos_code.as_str().into());
+        app.set_ai_aiodos_state(ai.aiodos_state.as_str().into());
         let p = PROVIDERS.iter().find(|p| p.id == ai.settings.provider);
         let needs_key = p.is_some_and(|p| p.key) && ai.keys.get(&ai.settings.provider).is_empty();
         app.set_ai_needs_key(needs_key);
@@ -512,21 +544,51 @@ pub fn action(app: &AppWindow, what: &str, arg: &str) {
                 ai.messages.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
             }
         }),
-        "provider" => with_ai(|ai| {
-            if let Some(p) = arg.parse::<usize>().ok().and_then(|i| PROVIDERS.get(i)) {
-                ai.settings.set_provider(p.id);
-                save_settings(&ai.settings);
-            }
-        }),
+        "provider" => {
+            with_ai(|ai| {
+                if let Some(p) = arg.parse::<usize>().ok().and_then(|i| PROVIDERS.get(i)) {
+                    ai.settings.set_provider(p.id);
+                    save_settings(&ai.settings);
+                }
+            });
+            check_aiodos();
+        }
+        "aiodos_disconnect" => {
+            let aiodos = with_ai(|ai| {
+                ai.aiodos_state = "connecting".into();
+                ai.status = "Retrait de l'accès à AIODOS…".into();
+                ai.aiodos.clone()
+            });
+            std::thread::spawn(move || {
+                let msg = match aiodos.disconnect() {
+                    Ok(_) => "AIODOS : accès retiré.".to_string(),
+                    Err(e) => format!("AIODOS : {}", e.message),
+                };
+                let _ = slint::invoke_from_event_loop(move || {
+                    with_ai(|ai| {
+                        ai.aiodos_state.clear();
+                        ai.status = msg;
+                    });
+                    redraw();
+                    check_aiodos();
+                });
+            });
+        }
         "model" => with_ai(|ai| {
             ai.settings.set_model(arg);
             save_settings(&ai.settings);
         }),
         "aiodos" => {
-            let aiodos = with_ai(|ai| {
-                ai.status = "Demande d'accès à AIODOS…".into();
-                ai.aiodos.clone()
-            });
+            // une seule demande à la fois (le bouton est grisé pendant qu'elle attend)
+            let Some(aiodos) = with_ai(|ai| {
+                (ai.aiodos_state != "connecting" && ai.aiodos_state != "ready").then(|| {
+                    ai.aiodos_state = "connecting".into();
+                    ai.status = "Demande d'accès à AIODOS…".into();
+                    ai.aiodos.clone()
+                })
+            }) else {
+                return;
+            };
             std::thread::spawn(move || {
                 let r = aiodos.connect(&mut |code| {
                     let code = code.to_string();
@@ -542,6 +604,7 @@ pub fn action(app: &AppWindow, what: &str, arg: &str) {
                         });
                     });
                 });
+                let ok = r.is_ok();
                 let msg = match r {
                     Ok(_) => "AIODOS : accès accordé.".to_string(),
                     Err(e) => format!("AIODOS : {}", e.message),
@@ -549,6 +612,7 @@ pub fn action(app: &AppWindow, what: &str, arg: &str) {
                 let _ = slint::invoke_from_event_loop(move || {
                     with_ai(|ai| {
                         ai.aiodos_code.clear();
+                        ai.aiodos_state = if ok { "ready".into() } else { String::new() };
                         ai.status = msg;
                     });
                     UI.with(|u| {

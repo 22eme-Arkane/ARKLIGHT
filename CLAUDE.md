@@ -266,8 +266,15 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   écrit en dernier par `dmx.rs`) ; inspecteur tenu à la largeur de son panneau.
 - Mapping façon Advanced Output de Resolume (`ui/slint/mapping.slint`) : écrans › tranches, onglets
   Entrée / Sortie sur les images du moteur, réglages précis de la tranche.
-- Un pattern par clip (décision du 02/12) : `VideoClip::rhythm`, `LightCue::rhythm`, `Pattern::owner`,
-  `Show::ensure_rhythms` appelé à chaque modification ; le moteur multiplie opacité / intensité.
+- Séquenceur par piste (décision du 10/12, remplace « un pattern par clip » du 02/12) : `Pattern::lanes` (une
+  `Lane` par piste : interrupteur, pas 1 / 0), plusieurs patterns, `Show::sequencer` (joué à l'ouverture),
+  `Scene::pattern` (lancé avec la scène, `""` = arrêt) ; moteur : `LiveSnapshot::seq`, `PreparedShow::seq_gain`
+  (opacité / intensité × 1 ou 0), action `set_sequencer` ; page `ui/slint/sequencer.slint` + `ui/src/sequencer.rs`.
+  Les anciens rythmes par clip sont retirés à l'ouverture (`Show::drop_old_rhythms`) ; les blocs de pattern à lignes
+  de couleur restent lus (démo, validation V1) mais ne se créent plus.
+- Retours du 10/12 : vignettes dans les cases du Live, tableau de bord du Live (menus déroulants), 16 pistes vidéo
+  (`MAX_VIDEO_TRACKS`), faders de la console glissables (lignes mises à jour sur place, `set_rows_in_place`),
+  bouton AIODOS qui montre la connexion (« ✓ Connecté », Déconnecter).
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

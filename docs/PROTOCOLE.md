@@ -46,7 +46,8 @@ Toute commande (souris, clavier, MIDI, OSC, tablette) devient une de ces actions
 | `seek` | `beat` | place la tête de lecture (en temps depuis le début) |
 | `set_clock_source` | `source` | `internal` (horloge interne, tap), `midi_clock` (suit la MIDI clock reçue), `link` (suit la session Ableton Link) `audio` (suit le tempo détecté sur l'entrée audio, ouverte si besoin) ou `timecode` (suit le MIDI timecode reçu, quarts d'image F1, au tempo du show ; `midi.timecode` dans l'état) |
 | `launch_slot` | `slot` | lance une case de la grille live sur sa piste, à la prochaine division de la quantification ; à l'arrêt, la lecture démarre et la case part tout de suite |
-| `launch_scene` | `scene` | lance toutes les cases d'une scène ; les pistes sans case dans la scène s'arrêtent |
+| `launch_scene` | `scene` | lance toutes les cases d'une scène ; les pistes sans case dans la scène s'arrêtent ; si la scène a un `pattern`, le séquenceur bascule au même temps (`""` : il s'arrête) |
+| `set_sequencer` | `pattern` (identifiant ou `null`), `quantized` (facultatif) | séquenceur par piste : joue ce pattern (`null` : arrêt), tout de suite ou à la prochaine division de la quantification ; chaque ligne allumée (`Pattern::lanes`) met sa piste à 100 % sur un pas allumé et à 0 % sur un pas éteint (opacité vidéo, intensité lumière) ; le pattern tourne depuis le temps 0 |
 | `stop_track` | `track` | la piste ne joue plus rien (ni grille, ni timeline), quantifié |
 | `stop_all` | | toutes les pistes s'arrêtent, quantifié |
 | `return_to_timeline` | `track` (facultatif) | la piste (ou toutes) suit de nouveau la timeline, quantifié |
@@ -112,12 +113,15 @@ strobe, flash ; le noir général l'emporte sur tout.
 L'état porte `live` :
 
 ```json
-"live":{"quantize":"bar","recording":false,"record_start":0.0,
+"live":{"quantize":"bar","recording":false,"record_start":0.0,"sequencer":"q1","sequencer_next":null,
         "masters":{"video":1.0,"light":1.0,"strobe":false,"flash":false},
         "tracks":[{"track":"V1","playing":{"type":"slot","slot":"g5"},"next":null,"next_at":0.0},
                   {"track":"L1","playing":{"type":"timeline"},"next":{"type":"slot","slot":"g7"},"next_at":64.0},
                   {"track":"L2","playing":{"type":"stopped"},"next":null,"next_at":0.0}]}
 ```
+
+`sequencer` : pattern qui joue (`null` : arrêté) ; `sequencer_next` : bascule en attente (`""` : arrêt).
+Le pattern joué à l'ouverture du show est `Show::sequencer`.
 
 Les masters, l'état des pistes et l'enregistrement ne sont pas rangés dans le show : ils
 reviennent à zéro au redémarrage du moteur.

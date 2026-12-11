@@ -3,9 +3,9 @@
 //! connexion et à chaque nouveau show, l'interface redemande son show.
 
 use crate::engine_link::EngineLink;
-use crate::{AppWindow, ClipView, LiveCell, LiveColumn, LiveSlotView, MarkerView, MediaRow, MidiRow, PatternRowView, PatternView, SceneView, TrackInfo};
+use crate::{AppWindow, ClipView, LiveCell, LiveColumn, LiveSlotView, MarkerView, MediaRow, MidiRow, SceneView, TrackInfo};
 use arklight_live_protocol::Command;
-use arklight_live_protocol::show::{Clip, ClipContent, CueEffect, LightCue, PATTERN_BARS, PATTERN_STEPS, Pattern, PatternRef, PatternRow, Show, StepMode, TrackKind, VideoClip};
+use arklight_live_protocol::show::{Clip, ClipContent, CueEffect, LightCue, PatternRef, Show, TrackKind, VideoClip};
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -179,7 +179,7 @@ fn refresh(app: &AppWindow, show: &Show) {
     app.set_audio_tracks(tracks(show, TrackKind::Audio));
     let markers: Vec<MarkerView> = show.markers.iter().map(|m| MarkerView { beat: m.beat as f32, name: m.name.as_str().into() }).collect();
     app.set_markers(ModelRc::from(Rc::new(VecModel::from(markers))));
-    app.set_patterns(patterns_model(show));
+    crate::sequencer::refresh(app, show);
     app.set_media_rows(media_rows(show));
     // une ligne par commande générale, puis celles apprises sur un élément (scène, case, piste)
     use arklight_live_protocol::show::ControlAction;
@@ -308,15 +308,15 @@ pub fn current() -> Option<Show> {
 }
 
 /// Modifie le show affiché, l'affiche et l'envoie au moteur.
-fn edit(app: &AppWindow, link: &EngineLink, change: impl FnOnce(&mut Show)) {
+pub fn edit(app: &AppWindow, link: &EngineLink, change: impl FnOnce(&mut Show)) {
     let before = CURRENT.with(|c| c.borrow().clone());
     let show = CURRENT.with(|c| {
         let mut c = c.borrow_mut();
         let show = c.as_mut()?;
         change(show);
-        // un pattern par clip (décision du 02/12) : chaque clip vidéo, cue et case reçoit son
-        // rythme, modifiable dans le séquenceur ; un clip supprimé emporte le sien
-        show.ensure_rhythms();
+        // séquenceur par piste (décision du 10/12) : plus de rythme par clip ; les scènes et le
+        // show ne visent que des patterns qui existent
+        show.drop_old_rhythms();
         Some(show.clone())
     });
     if let Some(show) = show {
@@ -559,7 +559,7 @@ pub fn add_cue(app: &AppWindow, link: &EngineLink, track: &str) -> Result<(), St
                 id,
                 start: playhead.floor(),
                 length: bar,
-                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }),
+                content: ClipContent::Light(LightCue { name, fixtures: Vec::new(), color: [1.0, 1.0, 1.0], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() }),
             });
         }
     });
@@ -808,207 +808,6 @@ pub fn is_cue(track: &str, id: &str) -> bool {
     })
 }
 
-// ── Séquenceur à pas ────────────────────────────────────────────────────
-
-fn patterns_model(show: &Show) -> ModelRc<PatternView> {
-    let views: Vec<PatternView> = show
-        .patterns
-        .iter()
-        .map(|p| {
-            let rows: Vec<PatternRowView> = p
-                .rows
-                .iter()
-                .map(|r| PatternRowView {
-                    name: r.name.as_str().into(),
-                    video: r.media.is_some(),
-                    media: r.media.as_deref().map(file_name).unwrap_or_default().into(),
-                    color: color(r.color),
-                    gate: r.mode == StepMode::Gate,
-                    steps: ModelRc::from(Rc::new(VecModel::from(r.steps.iter().map(|v| *v as f32).collect::<Vec<_>>()))),
-                })
-                .collect();
-            PatternView { id: p.id.as_str().into(), name: p.name.as_str().into(), steps: p.steps as i32, bars: p.bars as i32, rows: ModelRc::from(Rc::new(VecModel::from(rows))) }
-        })
-        .collect();
-    ModelRc::from(Rc::new(VecModel::from(views)))
-}
-
-fn edit_pattern(app: &AppWindow, link: &EngineLink, id: &str, change: impl FnOnce(&mut Pattern)) {
-    edit(app, link, |show| {
-        if let Some(p) = show.patterns.iter_mut().find(|p| p.id == id) {
-            change(p);
-        }
-    });
-}
-
-pub fn seq_add_pattern(app: &AppWindow, link: &EngineLink) {
-    edit(app, link, |show| {
-        let n = show.patterns.iter().filter_map(|p| p.id.strip_prefix('p')?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
-        show.patterns.push(Pattern::new(&format!("p{n}"), &format!("Pattern {n}"), 16, 1));
-    });
-}
-
-pub fn seq_set_steps(app: &AppWindow, link: &EngineLink, id: &str, steps: u32) {
-    if PATTERN_STEPS.contains(&steps) {
-        edit_pattern(app, link, id, |p| p.set_steps(steps));
-    }
-}
-
-pub fn seq_set_bars(app: &AppWindow, link: &EngineLink, id: &str, bars: u32) {
-    if PATTERN_BARS.contains(&bars) {
-        edit_pattern(app, link, id, |p| p.bars = bars);
-    }
-}
-
-pub fn seq_toggle_step(app: &AppWindow, link: &EngineLink, id: &str, row: usize, step: usize) {
-    edit_pattern(app, link, id, |p| {
-        if let Some(v) = p.rows.get_mut(row).and_then(|r| r.steps.get_mut(step)) {
-            *v = if *v > 0.0 { 0.0 } else { 1.0 };
-        }
-    });
-}
-
-pub fn seq_add_row(app: &AppWindow, link: &EngineLink, id: &str) {
-    edit_pattern(app, link, id, |p| {
-        let mut row = PatternRow::new(&format!("Ligne {}", p.rows.len() + 1), p.steps as usize);
-        row.color = CUE_COLORS[(p.rows.len() + 1) % CUE_COLORS.len()];
-        p.rows.push(row);
-    });
-}
-
-pub fn seq_row_color(app: &AppWindow, link: &EngineLink, id: &str, row: usize) {
-    edit_pattern(app, link, id, |p| {
-        if let Some(r) = p.rows.get_mut(row) {
-            let i = CUE_COLORS.iter().position(|c| *c == r.color).map_or(0, |i| (i + 1) % CUE_COLORS.len());
-            r.color = CUE_COLORS[i];
-        }
-    });
-}
-
-pub fn seq_row_mode(app: &AppWindow, link: &EngineLink, id: &str, row: usize) {
-    edit_pattern(app, link, id, |p| {
-        if let Some(r) = p.rows.get_mut(row) {
-            r.mode = if r.mode == StepMode::Gate { StepMode::Trigger } else { StepMode::Gate };
-        }
-    });
-}
-
-pub fn seq_delete_row(app: &AppWindow, link: &EngineLink, id: &str, row: usize) {
-    edit_pattern(app, link, id, |p| {
-        if row < p.rows.len() {
-            p.rows.remove(row);
-        }
-    });
-}
-
-/// Pose le pattern dans la timeline (piste lumière choisie, sinon L1), calé sur la mesure,
-/// pour 4 tours.
-pub fn seq_place(app: &AppWindow, link: &EngineLink, id: &str) -> Result<(), String> {
-    let wanted = app.get_selected_track().to_string();
-    // lignes vidéo et lignes lumière : un bloc sur une piste vidéo et / ou un sur une piste lumière
-    let (video_rows, light_rows) = CURRENT.with(|c| {
-        c.borrow().as_ref().and_then(|s| s.patterns.iter().find(|p| p.id == id).map(|p| (p.rows.iter().any(|r| r.media.is_some()), p.rows.iter().any(|r| r.media.is_none())))).unwrap_or((false, true))
-    });
-    if video_rows {
-        let Some(vtrack) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, &wanted, TrackKind::Video))) else {
-            return Err("aucune piste vidéo".into());
-        };
-        place_block(app, link, id, &vtrack);
-        if !light_rows {
-            return Ok(());
-        }
-    }
-    let Some(target) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| target_track(s, &wanted, TrackKind::Light))) else {
-        return Err("aucune piste lumière".into());
-    };
-    place_block(app, link, id, &target);
-    Ok(())
-}
-
-/// Pose un bloc de pattern (4 tours) à la tête de lecture sur une piste.
-fn place_block(app: &AppWindow, link: &EngineLink, id: &str, target: &str) {
-    let target = target.to_string();
-    if CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| locked(s, &target))) {
-        app.set_engine_error(format!("piste {target} verrouillée").into());
-        return;
-    }
-    let playhead = app.get_playhead() as f64;
-    edit(app, link, |show| {
-        let bpb = show.beats_per_bar.max(1);
-        let Some(length) = show.patterns.iter().find(|p| p.id == id).map(|p| p.length_beats(bpb) * 4.0) else { return };
-        let clip_id = next_id(show, "b");
-        let bar = bpb as f64;
-        if let Some(t) = show.track_mut(&target) {
-            t.clips.push(Clip { id: clip_id, start: (playhead / bar).floor() * bar, length, content: ClipContent::Pattern(PatternRef { pattern: id.to_string() }) });
-        }
-    });
-}
-
-/// Ligne vidéo : le média choisi dans le chutier, sinon le premier du show, sinon un fichier.
-pub fn seq_add_video_row(app: &AppWindow, link: &EngineLink, id: &str) {
-    let chosen = CURRENT.with(|c| {
-        let c = c.borrow();
-        let s = c.as_ref()?;
-        usize::try_from(app.get_bin_selected()).ok().and_then(|i| s.media.get(i).cloned()).or_else(|| s.media.first().cloned())
-    });
-    let media = match chosen {
-        Some(m) => m,
-        None => match rfd::FileDialog::new().add_filter("Vidéos et images", &crate::os_drop::media_extensions()).set_title("Média de la ligne vidéo").pick_file() {
-            Some(f) => f.to_string_lossy().into_owned(),
-            None => return,
-        },
-    };
-    edit(app, link, |show| {
-        if !show.media.contains(&media) {
-            show.media.push(media.clone());
-        }
-        if let Some(p) = show.patterns.iter_mut().find(|p| p.id == id) {
-            let mut row = PatternRow::new(&format!("Vidéo {}", p.rows.iter().filter(|r| r.media.is_some()).count() + 1), p.steps as usize);
-            row.media = Some(media.clone());
-            p.rows.push(row);
-        }
-    });
-}
-
-/// Clic droit sur une ligne du séquenceur.
-pub fn seq_row_menu(app: &AppWindow, link: &EngineLink, id: &str, row: usize, action: &str) {
-    match action {
-        "rename" => {
-            let name = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.iter().find(|p| p.id == id).and_then(|p| p.rows.get(row).map(|r| r.name.clone())))).unwrap_or_default();
-            crate::ask_name(app, "seq_row", &format!("{id}:{row}"), &SharedString::from("Renommer la ligne"), &name);
-        }
-        "next_media" => edit(app, link, |show| {
-            let media = show.media.clone();
-            if let Some(r) = show.patterns.iter_mut().find(|p| p.id == id).and_then(|p| p.rows.get_mut(row))
-                && let Some(current) = &r.media
-                && !media.is_empty()
-            {
-                let i = media.iter().position(|m| m == current).map(|i| (i + 1) % media.len()).unwrap_or(0);
-                r.media = Some(media[i].clone());
-            }
-        }),
-        "fill" | "clear" => edit_pattern(app, link, id, |p| {
-            if let Some(r) = p.rows.get_mut(row) {
-                r.steps.iter_mut().for_each(|v| *v = if action == "fill" { 1.0 } else { 0.0 });
-            }
-        }),
-        _ => {}
-    }
-}
-
-/// Média glissé sur une ligne : elle devient (ou reste) une ligne vidéo de ce média.
-pub fn seq_row_drop(app: &AppWindow, link: &EngineLink, id: &str, row: usize, path: &str) {
-    let path = path.to_string();
-    edit(app, link, |show| {
-        if !show.media.contains(&path) {
-            show.media.push(path.clone());
-        }
-        if let Some(r) = show.patterns.iter_mut().find(|p| p.id == id).and_then(|p| p.rows.get_mut(row)) {
-            r.media = Some(path.clone());
-        }
-    });
-}
-
 // ── Médias ──────────────────────────────────────────────────────────────
 
 thread_local! {
@@ -1100,25 +899,12 @@ pub fn underlay_edit(app: &AppWindow, link: &EngineLink, what: &str) {
     app.set_sim_has_underlay(current().is_some_and(|s| s.underlay.is_some()));
 }
 
-/// Ouvre le rythme d'un clip (son pattern) dans le séquenceur ; `find` le retrouve dans le show
-/// (il est créé s'il n'existe pas encore : show ouvert sans modification depuis).
-pub fn open_rhythm(app: &AppWindow, link: &EngineLink, find: impl Fn(&Show) -> Option<String>) {
-    if current().and_then(|s| find(&s)).is_none() {
-        edit(app, link, |_| {});
-    }
-    let Some(i) = current().and_then(|s| find(&s).and_then(|id| s.patterns.iter().position(|p| p.id == id))) else {
-        app.set_engine_error("ce clip n'a pas de rythme".into());
-        return;
-    };
-    app.set_selected_pattern(i as i32);
-    app.set_current_page("sequencer".into());
-}
-
 /// Pistes vidéo et chutiers redessinés (vignette arrivée).
 pub fn refresh_tracks(app: &AppWindow) {
     with_current(|show| {
         app.set_video_tracks(tracks(show, TrackKind::Video));
         refresh_bins(app, show);
+        refresh_live(app, show);
     });
 }
 
@@ -1256,7 +1042,14 @@ fn refresh_live(app: &AppWindow, show: &Show) {
                 .map(|sc| match show.slot_at(&t.id, &sc.id) {
                     Some(slot) => {
                         let (label, kind, tint) = slot_label(show, &slot.content);
+                        // vignette du média (demandée au besoin : la grille est redessinée à son arrivée)
+                        let thumb = match &slot.content {
+                            ClipContent::Video(v) if v.title.is_none() => crate::thumbs::get(&v.media),
+                            _ => None,
+                        };
                         LiveCell {
+                            has_thumb: thumb.is_some(),
+                            thumb: thumb.unwrap_or_default(),
                             slot: slot.id.as_str().into(),
                             label: label.into(),
                             kind: kind.into(),
@@ -1319,6 +1112,12 @@ fn live_selected(app: &AppWindow, show: &Show) {
         scene_name: show.scenes.iter().find(|s| s.id == scene).map(|s| s.name.clone()).unwrap_or_default().into(),
         ..Default::default()
     };
+    if track.is_empty() && !scene.is_empty() {
+        let (labels, values, index) = crate::sequencer::scene_choices(show, &scene);
+        v.seq_labels = ModelRc::from(Rc::new(VecModel::from(labels)));
+        v.seq_values = ModelRc::from(Rc::new(VecModel::from(values)));
+        v.seq_index = index;
+    }
     if let Some(slot) = show.slot_at(&track, &scene) {
         let (label, kind, tint) = slot_label(show, &slot.content);
         v.exists = true;
@@ -1366,6 +1165,7 @@ pub fn live_selection_changed(app: &AppWindow) {
 pub fn live_state(app: &AppWindow, state: &arklight_live_protocol::LiveState) {
     app.set_live_quantize(state.quantize.key().into());
     app.set_live_recording(state.recording);
+    crate::sequencer::engine_state(app, state.sequencer.clone(), state.sequencer_next.clone());
     app.set_master_video(state.masters.video as f32);
     app.set_master_crossfade(state.masters.crossfade as f32);
     app.set_master_light(state.masters.light as f32);
@@ -1432,7 +1232,24 @@ pub fn console_strips(app: &AppWindow, show: &Show) {
             level: level(&t.id) as f32,
         })
         .collect();
-    app.set_console_strips(ModelRc::from(Rc::new(VecModel::from(strips))));
+    set_rows_in_place(&app.get_console_strips(), strips, |m| app.set_console_strips(m), |a, b| a.track == b.track);
+}
+
+/// Met à jour une liste affichée sans la recréer quand ses lignes sont les mêmes (`same`) : un
+/// fader en cours de glisser n'est pas remplacé par un autre (sinon le glisser s'arrête au premier
+/// niveau renvoyé par le moteur). Autre liste : remplacée.
+pub fn set_rows_in_place<T: Clone + PartialEq + 'static>(current: &ModelRc<T>, rows: Vec<T>, set: impl FnOnce(ModelRc<T>), same: impl Fn(&T, &T) -> bool) {
+    use slint::Model;
+    let same_rows = current.row_count() == rows.len() && rows.iter().enumerate().all(|(i, r)| current.row_data(i).is_some_and(|c| same(&c, r)));
+    if same_rows {
+        for (i, r) in rows.into_iter().enumerate() {
+            if current.row_data(i).as_ref() != Some(&r) {
+                current.set_row_data(i, r);
+            }
+        }
+    } else {
+        set(ModelRc::from(Rc::new(VecModel::from(rows))));
+    }
 }
 
 /// Console : boutons des macros, pas de celle qu'on modifie et commandes proposées.
@@ -1635,15 +1452,12 @@ fn edit_slot(app: &AppWindow, link: &EngineLink, id: &str, change: impl FnOnce(&
 
 /// Édition de la grille : (quoi, identifiant, argument).
 pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: &str) {
-    // rythme de la case : ouvert dans le séquenceur
-    if what == "clip:open_rhythm" || what == "open_rhythm" {
-        open_rhythm(app, link, |s| {
-            s.live.iter().find(|x| x.id == id).and_then(|x| match &x.content {
-                ClipContent::Video(v) => v.rhythm.clone(),
-                ClipContent::Light(q) => q.rhythm.clone(),
-                _ => None,
-            })
-        });
+    if what == "seq_play" {
+        crate::sequencer::play(app, link, Some(id.to_string()).filter(|s| !s.is_empty()));
+        return;
+    }
+    if what == "scene_pattern" {
+        crate::sequencer::set_scene_pattern(app, link, id, arg);
         return;
     }
     // réglages FilmCraft d'une case vidéo (mêmes champs que l'inspecteur de la timeline)
@@ -1660,7 +1474,7 @@ pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: 
         "add_scene" => edit(app, link, |show| {
             let id = show.fresh_id("s");
             let name = format!("Scène {}", show.scenes.len() + 1);
-            show.scenes.push(arklight_live_protocol::show::Scene { id, name });
+            show.scenes.push(arklight_live_protocol::show::Scene { id, name, pattern: None });
         }),
         "rename_scene" => {
             let name = arg.trim().to_string();
@@ -1769,7 +1583,7 @@ pub fn live_new_slot(app: &AppWindow, link: &EngineLink, track: &str, scene: &st
         "cue" => {
             let n = CURRENT.with(|c| c.borrow().as_ref().map(|s| s.live.len()).unwrap_or(0));
             let color = CUE_COLORS[(n + 1) % CUE_COLORS.len()];
-            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() })
+            ClipContent::Light(LightCue { name: format!("Cue {}", n + 1), fixtures: Vec::new(), color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() })
         }
         "pattern" => {
             let Some(p) = CURRENT.with(|c| c.borrow().as_ref().and_then(|s| s.patterns.first().map(|p| p.id.clone()))) else { return Err("aucun pattern (page Séquenceur)".into()) };
@@ -1804,6 +1618,12 @@ pub fn add_track(app: &AppWindow, link: &EngineLink, kind: TrackKind) {
 
 /// Nouvelle piste ; `name` : son nom (sinon « Vidéo 3 », « Lumière 2 »…).
 pub fn add_track_named(app: &AppWindow, link: &EngineLink, kind: TrackKind, name: Option<&str>) {
+    let mut videos = 0;
+    with_current(|show| videos = show.tracks.iter().filter(|t| t.kind == TrackKind::Video).count());
+    if kind == TrackKind::Video && videos >= arklight_live_protocol::MAX_VIDEO_TRACKS {
+        app.set_engine_error(crate::lang::tr("16 pistes vidéo au plus : le moteur compose 16 couches.", "16 video tracks at most: the engine composes 16 layers.").into());
+        return;
+    }
     edit(app, link, |show| {
         let (prefix, label) = match kind {
             TrackKind::Video => ("V", "Vidéo"),
@@ -1926,15 +1746,6 @@ pub fn rename(app: &AppWindow, link: &EngineLink, kind: &str, arg: &str, name: &
                 p.name = name;
             }
         }
-        // « pattern:ligne »
-        "seq_row" => {
-            if let Some((id, row)) = arg.split_once(':')
-                && let (Some(p), Ok(row)) = (show.patterns.iter_mut().find(|p| p.id == id), row.parse::<usize>())
-                && let Some(r) = p.rows.get_mut(row)
-            {
-                r.name = name;
-            }
-        }
         _ => {}
     });
 }
@@ -1954,7 +1765,7 @@ mod cue_label_tests {
     }
 
     fn cue(name: &str, fixtures: &[&str]) -> LightCue {
-        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() }
+        LightCue { name: name.into(), fixtures: fixtures.iter().map(|f| f.to_string()).collect(), color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() }
     }
 
     #[test]

@@ -152,6 +152,7 @@ fn live_action(shared: &Shared, action: &Action, echo: bool) -> bool {
             }
         }
         Action::StopAll => launch(shared, &all_tracks(shared, TrackMode::Stopped)),
+        Action::SetSequencer { pattern, quantized } => set_sequencer(shared, pattern.as_deref(), *quantized, None),
         Action::ReturnToTimeline { track } => match track {
             Some(id) => {
                 if let Some(i) = shared.prepared().show.tracks.iter().position(|t| &t.id == id) {
@@ -279,14 +280,43 @@ pub fn launch_scene_at(shared: &Shared, scene: &str, at: Option<f64>, echo: bool
             None => (i, Launch::Mode(TrackMode::Stopped)),
         })
         .collect();
-    launch_at(shared, &plan, at);
+    let at = launch_at(shared, &plan, at);
+    // la scène lance son pattern du séquenceur au même temps que ses cases
+    if let Some(pattern) = show.show.scenes.get(index).and_then(|s| s.pattern.clone()) {
+        set_sequencer(shared, Some(pattern.as_str()).filter(|p| !p.is_empty()), true, Some(at));
+    }
+}
+
+/// Séquenceur : joue le pattern `pattern` (aucun : arrêt) au temps `at`, sinon à la prochaine
+/// division de la quantification (`quantized`) ou tout de suite.
+fn set_sequencer(shared: &Shared, pattern: Option<&str>, quantized: bool, at: Option<f64>) {
+    let show = shared.prepared();
+    let rank = match pattern {
+        None => None,
+        Some(id) => match show.show.patterns.iter().position(|p| p.id == id && p.is_sequencer()).and_then(|i| u16::try_from(i).ok()) {
+            Some(i) => Some(i),
+            None => return,
+        },
+    };
+    let (now, running) = {
+        let t = lock(&shared.transport);
+        (t.clock.beats(), t.clock.is_running())
+    };
+    let at = match at {
+        Some(at) if at.is_finite() && at >= now => at,
+        _ if quantized && running => show.show.quantize.next_launch(now, show.show.beats_per_bar),
+        _ => now,
+    };
+    lock(&shared.live).schedule_seq(now, rank, at);
 }
 
 fn launch(shared: &Shared, plan: &[(usize, Launch)]) {
     launch_at(shared, plan, None);
 }
 
-fn launch_at(shared: &Shared, plan: &[(usize, Launch)], at_beat: Option<f64>) {
+
+/// Programme les bascules ; rend l'instant choisi.
+fn launch_at(shared: &Shared, plan: &[(usize, Launch)], at_beat: Option<f64>) -> f64 {
     let show = shared.prepared();
     let starts = plan.iter().any(|(_, l)| matches!(l, Launch::Slot(_)));
     let (now, at) = {
@@ -313,6 +343,7 @@ fn launch_at(shared: &Shared, plan: &[(usize, Launch)], at_beat: Option<f64>) {
         };
         live.schedule(now, *track, mode, at);
     }
+    at
 }
 
 /// Début ou fin de l'enregistrement vers la timeline.
@@ -374,9 +405,9 @@ mod tests {
 
     fn live_show() -> Show {
         use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, LiveSlot, Scene};
-        let cue = |name: &str, color: [f64; 3]| ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), rhythm: None, groups: Vec::new() });
+        let cue = |name: &str, color: [f64; 3]| ClipContent::Light(LightCue { name: name.into(), fixtures: vec![], color, intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() });
         let mut show = Show::empty("live");
-        show.scenes = vec![Scene { id: "s1".into(), name: "A".into() }, Scene { id: "s2".into(), name: "B".into() }];
+        show.scenes = vec![Scene { id: "s1".into(), name: "A".into(), pattern: None }, Scene { id: "s2".into(), name: "B".into(), pattern: None }];
         show.live = vec![
             LiveSlot { id: "g1".into(), track: "L1".into(), scene: "s1".into(), content: cue("rouge", [1.0, 0.0, 0.0]) },
             LiveSlot { id: "g2".into(), track: "L1".into(), scene: "s2".into(), content: cue("bleu", [0.0, 0.0, 1.0]) },
@@ -405,6 +436,36 @@ mod tests {
         assert_eq!(l2.next, Some(arklight_live_protocol::TrackPlay::Stopped));
         assert_eq!(l2.next_at, 8.0);
         assert_eq!(state.live.tracks.len(), 6, "pas de colonne pour l'audio");
+    }
+
+    /// Une scène lance son pattern du séquenceur au même temps que ses cases ; l'action
+    /// `SetSequencer` l'arrête tout de suite.
+    #[test]
+    fn scene_launches_its_sequencer_pattern() {
+        use arklight_live_protocol::show::Pattern;
+        let s = Shared::new(120.0);
+        s.edit_show(|show| {
+            *show = live_show();
+            let mut p = Pattern::sequencer("a", "A", 16, 1);
+            p.lane_mut("L1").steps[0] = 1.0; // pas 1 seulement
+            show.patterns.push(p);
+            show.scenes[0].pattern = Some("a".into());
+        })
+        .unwrap();
+        apply(&s, &Action::Seek { beat: 5.0 });
+        apply(&s, &Action::Play);
+        apply(&s, &Action::LaunchScene { scene: "s1".into() });
+        assert_eq!(s.state().live.sequencer_next.as_deref(), Some("a"), "en attente de la mesure");
+        let show = s.prepared();
+        let live = s.live();
+        let mut out = Vec::new();
+        let mut px: Vec<[f64; 3]> = Vec::new();
+        show.light_at(8.1, &live, &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
+        assert_eq!(out[0].color, [1.0, 0.0, 0.0], "pas 1 allumé : la cue de la scène");
+        show.light_at(8.6, &live, &crate::video::colors::VideoColors::default(), &Default::default(), &mut out, &mut px);
+        assert_eq!(out[0].level, 0.0, "pas 3 éteint");
+        apply(&s, &Action::SetSequencer { pattern: None, quantized: false });
+        assert_eq!(s.state().live.sequencer, None);
     }
 
     /// Console et MIDI : niveau d'une piste (gardé quand le show change), faders et boutons appris.

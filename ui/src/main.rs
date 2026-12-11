@@ -32,6 +32,7 @@ mod projects;
 mod shortcut_page;
 mod shortcuts;
 mod setlist;
+mod sequencer;
 mod settings;
 mod show_view;
 mod sim_console;
@@ -87,6 +88,8 @@ fn main() -> Result<(), slint::PlatformError> {
     if let Ok(page) = std::env::var("ARKLIGHT_LIVE_PAGE") {
         app.set_current_page(page.into());
     }
+    // avant tout show ouvert : ses vignettes sont demandées dès son affichage
+    crate::thumbs::init(&app);
     // show donné en argument (raccourcis des démos, double-clic sur un show)
     if let Some(path) = std::env::args_os().nth(1).map(std::path::PathBuf::from).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")))
         && let Err(e) = show_view::open_at_start(&app, &path)
@@ -143,7 +146,6 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    crate::thumbs::init(&app);
     let link = engine_link::start(app.as_weak());
     // lancements suivants : leur show est ouvert ici, la fenêtre revient devant
     if let Some(listener) = single {
@@ -444,18 +446,8 @@ fn main() -> Result<(), slint::PlatformError> {
         let link = link.clone();
         app.on_map_release(move || mapping_view::release(&link));
     }
-    // séquenceur à pas
-    on_edit!(on_seq_add_pattern, |a, l| show_view::seq_add_pattern(&a, &l));
-    on_edit!(on_seq_set_steps, |a, l, id, n| show_view::seq_set_steps(&a, &l, &id, n.max(0) as u32));
-    on_edit!(on_seq_set_bars, |a, l, id, n| show_view::seq_set_bars(&a, &l, &id, n.max(0) as u32));
-    on_edit!(on_seq_toggle_step, |a, l, id, r, i| show_view::seq_toggle_step(&a, &l, &id, r.max(0) as usize, i.max(0) as usize));
-    on_edit!(on_seq_add_row, |a, l, id| show_view::seq_add_row(&a, &l, &id));
-    on_edit!(on_seq_row_color, |a, l, id, r| show_view::seq_row_color(&a, &l, &id, r.max(0) as usize));
-    on_edit!(on_seq_row_mode, |a, l, id, r| show_view::seq_row_mode(&a, &l, &id, r.max(0) as usize));
-    on_edit!(on_seq_delete_row, |a, l, id, r| show_view::seq_delete_row(&a, &l, &id, r.max(0) as usize));
-    on_edit!(on_seq_place, |a, l, id| if let Err(e) = show_view::seq_place(&a, &l, &id) {
-        a.set_engine_error(e.into());
-    });
+    // séquenceur : une ligne par piste
+    on_edit!(on_seq, |a, l, what, x, y| sequencer::act(&a, &l, &what, &x, &y));
     // ── commandes (menu, raccourcis, clics droits), projets, saisie d'un nom ──
     let ctx = commands::Ctx { link: link.clone(), settings: settings.clone() };
     {
@@ -683,13 +675,6 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
-    on_edit!(on_seq_row_menu, |a, l, id, r, action| show_view::seq_row_menu(&a, &l, &id, r.max(0) as usize, &action));
-    on_edit!(on_seq_add_video_row, |a, l, id| show_view::seq_add_video_row(&a, &l, &id));
-    on_edit!(on_seq_row_drop, |a, l, id, r, data| {
-        if let Ok(path) = data.plain_text() {
-            show_view::seq_row_drop(&a, &l, &id, r.max(0) as usize, &path);
-        }
-    });
     install_keyboard(&app, &ctx);
     // page d'ouverture : remplie comme si on l'avait choisie (Projets, Médias)
     let start = app.get_current_page().to_string();

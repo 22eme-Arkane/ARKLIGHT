@@ -1455,6 +1455,14 @@ fn takes(now: f64) -> usize {
     GHOSTS.with(|g| g.borrow().len()) + playing
 }
 
+/// Met à jour le nombre de passages à garder (appelé quand la tête de lecture avance).
+pub fn refresh_takes(app: &AppWindow) {
+    let n = takes(app.get_playhead() as f64) as i32;
+    if app.get_live_takes() != n {
+        app.set_live_takes(n);
+    }
+}
+
 /// « Garder le live » : chaque passage devient un bloc de la timeline (la plage est écrasée,
 /// comme l'enregistrement du moteur) ; les cases qui jouent encore sont gardées jusqu'à la tête
 /// de lecture.

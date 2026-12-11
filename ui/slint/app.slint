@@ -5,6 +5,7 @@
 // (timeline pour l'instant), barre d'état, puis barre de navigation EN BAS avec icônes,
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
+import { Palette } from "std-widgets.slint";
 import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton, MidiLearn, LearnArea, MidiTag } from "theme.slint";
 import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from "console.slint";
 import { AssistantPanel, AiLine } from "assistant.slint";
@@ -313,6 +314,10 @@ export component AppWindow inherits Window {
     // nom du projet dans la barre de titre de Windows
     title: root.show-name != "" ? "ARKLIGHT — " + root.show-name : "ARKLIGHT";
     icon: @image-url("logo.png");
+    // menus, barre des menus et listes de Slint dans l'apparence choisie (sombre ou claire)
+    property <bool> scheme-light: Theme.light;
+    init => { Palette.color-scheme = Theme.light ? ColorScheme.light : ColorScheme.dark; }
+    changed scheme-light => { Palette.color-scheme = Theme.light ? ColorScheme.light : ColorScheme.dark; }
     preferred-width: 1440px;
     preferred-height: 900px;
     // en dessous, la barre des pages et la timeline n'ont plus la place (essai du 11/12)

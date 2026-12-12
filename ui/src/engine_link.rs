@@ -300,6 +300,8 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_audio_mid(s.audio.mid as f32);
     app.set_audio_high(s.audio.high as f32);
     app.set_audio_bpm(if s.audio.bpm > 0.0 { format!("{:.1}", s.audio.bpm).into() } else { "".into() });
+    // assurance de la détection, en % (l'horloge AUDIO suit au-dessus de 12 %)
+    app.set_audio_sure((s.audio.confidence * 100.0).round() as i32);
     app.set_audio_error(s.audio.last_error.clone().into());
     app.set_audio_signal_db(s.audio.signal_db as f32);
     if s.audio.enabled {

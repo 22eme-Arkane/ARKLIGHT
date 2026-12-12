@@ -447,6 +447,7 @@ mod tests {
         s.edit_show(|show| {
             *show = live_show();
             let mut p = Pattern::sequencer("a", "A", 16, 1);
+            p.lane_mut("L1").steps = vec![0.0; 16];
             p.lane_mut("L1").steps[0] = 1.0; // pas 1 seulement
             show.patterns.push(p);
             show.scenes[0].pattern = Some("a".into());

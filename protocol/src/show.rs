@@ -583,12 +583,14 @@ impl Pattern {
         self.rows.is_empty() && self.owner.is_none()
     }
 
-    /// Ligne de la piste `track` (créée, coupée et éteinte, si elle n'existe pas).
+    /// Ligne de la piste `track`, créée si elle n'existe pas avec tous ses pas allumés : la piste
+    /// joue comme avant, on éteint ensuite les pas voulus (retour du 12/12 : un seul pas allumé
+    /// coupait la vidéo le reste du temps).
     pub fn lane_mut(&mut self, track: &str) -> &mut Lane {
         let i = match self.lanes.iter().position(|l| l.track == track) {
             Some(i) => i,
             None => {
-                self.lanes.push(Lane { track: track.into(), on: true, steps: vec![0.0; self.steps as usize] });
+                self.lanes.push(Lane { track: track.into(), on: true, steps: vec![1.0; self.steps as usize] });
                 self.lanes.len() - 1
             }
         };
@@ -1382,7 +1384,89 @@ impl Show {
         song.patterns.clear();
         song.markers.clear();
         song.media.clear();
+        song.sequencer = None;
+        song.add_starters();
         song
+    }
+
+    /// Renumérote les pistes de chaque famille sans trou (retour du 12/12 : après suppression de
+    /// V1 et V2, il restait V3 et V4) : vidéo de bas en haut (V1 tout en bas, comme dans Resolve),
+    /// lumière et audio de haut en bas. Les noms par défaut (« Vidéo 3 ») suivent ; les cases du
+    /// Live, les lignes du séquenceur, le MIDI et les macros visent la nouvelle piste.
+    pub fn renumber_tracks(&mut self) {
+        let mut map: Vec<(String, String)> = Vec::new();
+        for (kind, prefix) in [(TrackKind::Video, "V"), (TrackKind::Light, "L"), (TrackKind::Audio, "A")] {
+            let mut ids: Vec<String> = self.tracks.iter().filter(|t| t.kind == kind).map(|t| t.id.clone()).collect();
+            if kind == TrackKind::Video {
+                ids.reverse();
+            }
+            for (i, old) in ids.into_iter().enumerate() {
+                let new = format!("{prefix}{}", i + 1);
+                if old != new {
+                    map.push((old, new));
+                }
+            }
+        }
+        if map.is_empty() {
+            return;
+        }
+        let to = |id: &str| map.iter().find(|(o, _)| o == id).map(|(_, n)| n.clone());
+        for t in &mut self.tracks {
+            if let Some(new) = to(&t.id) {
+                let label = match t.kind {
+                    TrackKind::Video => "Vidéo",
+                    TrackKind::Light => "Lumière",
+                    TrackKind::Audio => "Audio",
+                };
+                if t.name == format!("{label} {}", &t.id[1..]) {
+                    t.name = format!("{label} {}", &new[1..]);
+                }
+                t.id = new;
+            }
+        }
+        for s in &mut self.live {
+            if let Some(new) = to(&s.track) {
+                s.track = new;
+            }
+        }
+        for p in &mut self.patterns {
+            for l in &mut p.lanes {
+                if let Some(new) = to(&l.track) {
+                    l.track = new;
+                }
+            }
+        }
+        let retarget = |a: &mut ControlAction| {
+            if let ControlAction::StopTrack { track } | ControlAction::TrackTimeline { track } | ControlAction::TrackLevel { track } = a
+                && let Some(new) = to(track)
+            {
+                *track = new;
+            }
+        };
+        for m in &mut self.midi_map {
+            retarget(&mut m.action);
+        }
+        for m in &mut self.macros {
+            for s in &mut m.steps {
+                retarget(&mut s.control);
+            }
+        }
+    }
+
+    /// Projet ou morceau neuf : une scène dans la grille Live (on peut y glisser un média tout de
+    /// suite) et un pattern « A » au séquenceur, qui joue (retour du 12/12).
+    pub fn add_starters(&mut self) {
+        if self.scenes.is_empty() {
+            let id = self.fresh_id("s");
+            self.scenes.push(Scene { id, name: "Scène 1".into(), pattern: None });
+        }
+        if !self.patterns.iter().any(|p| p.is_sequencer()) {
+            let id = self.fresh_id("q");
+            self.patterns.push(Pattern::sequencer(&id, "A", 16, 1));
+            if self.sequencer.is_none() {
+                self.sequencer = Some(id);
+            }
+        }
     }
 
     pub fn fresh_id(&self, prefix: &str) -> String {
@@ -1724,9 +1808,39 @@ mod tests {
     }
 
     #[test]
+    fn tracks_renumbered_after_delete() {
+        let mut show = Show::empty("t");
+        show.add_starters();
+        show.tracks.retain(|t| t.id != "V1" && t.id != "V2");
+        let s = show.scenes[0].id.clone();
+        show.live.push(LiveSlot { id: "g1".into(), track: "V3".into(), scene: s, content: ClipContent::Video(VideoClip::default()) });
+        show.patterns[0].lane_mut("V4").steps[0] = 0.0;
+        show.midi_map.push(MidiMapping { source: MidiSource::Cc { channel: 1, cc: 7 }, action: ControlAction::TrackLevel { track: "V4".into() } });
+        show.renumber_tracks();
+        let videos: Vec<(&str, &str)> = show.tracks.iter().filter(|t| t.kind == TrackKind::Video).map(|t| (t.id.as_str(), t.name.as_str())).collect();
+        assert_eq!(videos, vec![("V2", "Vidéo 2"), ("V1", "Vidéo 1")], "V4 en haut devient V2, V3 devient V1");
+        assert_eq!(show.live[0].track, "V1");
+        assert_eq!(show.patterns[0].lanes[0].track, "V2");
+        assert_eq!(show.midi_map[0].action, ControlAction::TrackLevel { track: "V2".into() });
+    }
+
+    #[test]
+    fn starters_scene_and_pattern() {
+        let mut show = Show::empty("t");
+        show.add_starters();
+        assert_eq!(show.scenes.len(), 1);
+        assert_eq!(show.patterns.len(), 1);
+        assert_eq!(show.sequencer.as_deref(), Some(show.patterns[0].id.as_str()));
+        show.add_starters();
+        assert_eq!((show.scenes.len(), show.patterns.len()), (1, 1), "rien en double");
+    }
+
+    #[test]
     fn sequencer_lanes() {
         let mut p = Pattern::sequencer("a", "A", 16, 1);
         assert!(p.is_sequencer() && p.lanes.is_empty());
+        assert!(p.lane_mut("V1").steps.iter().all(|v| *v == 1.0), "ligne neuve : tous les pas allumés");
+        p.lane_mut("V1").steps = vec![0.0; 16];
         p.lane_mut("V1").steps[0] = 1.0;
         p.lane_mut("V1").steps[4] = 1.0;
         assert_eq!(p.lanes.len(), 1, "une ligne par piste");

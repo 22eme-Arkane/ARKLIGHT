@@ -70,7 +70,8 @@ pub fn refresh(app: &AppWindow, show: &Show) {
         .iter()
         .map(|t| {
             let lane = p.lanes.iter().find(|l| l.track == t.id);
-            let steps: Vec<f32> = (0..p.steps as usize).map(|i| lane.and_then(|l| l.steps.get(i)).copied().unwrap_or(0.0) as f32).collect();
+            // piste sans ligne : elle joue normalement, ses pas sont montrés allumés
+            let steps: Vec<f32> = (0..p.steps as usize).map(|i| lane.map_or(1.0, |l| l.steps.get(i).copied().unwrap_or(0.0)) as f32).collect();
             SeqLane {
                 track: t.id.as_str().into(),
                 name: t.name.as_str().into(),

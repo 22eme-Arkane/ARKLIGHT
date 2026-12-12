@@ -3453,3 +3453,21 @@ msgstr "Timeline mode: every track follows the timeline"
 
 msgid "Mode Live : la grille joue (relance la dernière scène jouée, sinon la première)"
 msgstr "Live mode: the grid plays (relaunches the last scene played, otherwise the first)"
+
+msgid "Tempo détecté : {} BPM, sûr à {} % — trop incertain pour l'horloge (son plus fort ou plus rythmé)"
+msgstr "Detected tempo: {} BPM, {} % sure — too uncertain for the clock (louder or more rhythmic sound)"
+
+msgid "Tempo détecté : {} BPM, sûr à {} % — suivi par l'horloge"
+msgstr "Detected tempo: {} BPM, {} % sure — followed by the clock"
+
+msgid "Tempo détecté : {} BPM, sûr à {} % — bouton d'horloge sur AUDIO pour le suivre"
+msgstr "Detected tempo: {} BPM, {} % sure — set the clock button to AUDIO to follow it"
+
+msgid "Déposer ici : nouvelle scène"
+msgstr "Drop here: new scene"
+
+msgid "Lâchez un média ou un projecteur ici : une nouvelle scène est créée."
+msgstr "Drop a media file or a fixture here: a new scene is created."
+
+msgid "Aucune scène : glissez un média sur « + » au bout d'une couche, ou « + Scène »."
+msgstr "No scene: drag a media file onto “+” at the end of a layer, or use “+ Scene”."

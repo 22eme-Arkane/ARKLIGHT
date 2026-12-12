@@ -286,6 +286,11 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   pattern joue aussitôt, scènes qui le lancent choisies sous son tableau de bord (♪ sur la scène) ; projecteurs glissés
   (« fixture:<id> », « lib:<id> » : ajouté au patch) sur pistes et cases lumière, la cue visée les reçoit ; listes du panneau
   Projecteurs sans défilement au glisser (sinon le glisser ne part pas) ; faders du simulateur mis à jour sur place.
+- Retours du 12/12 : projet ou morceau neuf avec « Scène 1 » et le pattern « A » qui joue (`Show::add_starters`) ; case « + »
+  au bout de chaque couche du Live (`NewSceneDrop`, scène `""` → nouvelle scène) ; pistes renumérotées après suppression
+  (`Show::renumber_tracks` : cases, lignes, MIDI, macros suivent) ; ligne neuve du séquenceur aux pas allumés (`Pattern::lane_mut`) ;
+  horloge AUDIO : BPM suivi aussi à l'arrêt au-dessus de 12 % d'assurance (`audio::FOLLOW_BPM`), calage des temps en lecture
+  au-dessus de 25 %, assurance affichée (`audio-sure`).
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

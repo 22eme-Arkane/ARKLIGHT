@@ -380,7 +380,8 @@ pub fn open_path(app: &AppWindow, link: &EngineLink, path: &Path) -> Result<(), 
 
 /// Nouveau projet vide nommé `name`, enregistré dans `path`, ouvert.
 pub fn create_at(app: &AppWindow, link: &EngineLink, path: &Path, name: &str) -> Result<(), String> {
-    let show = Show::empty(name);
+    let mut show = Show::empty(name);
+    show.add_starters();
     write_show(&show, path)?;
     PATH.with(|p| *p.borrow_mut() = Some(path.to_path_buf()));
     refresh(app, &show);
@@ -1536,9 +1537,7 @@ pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: 
     }
     match what {
         "add_scene" => edit(app, link, |show| {
-            let id = show.fresh_id("s");
-            let name = format!("Scène {}", show.scenes.len() + 1);
-            show.scenes.push(arklight_live_protocol::show::Scene { id, name, pattern: None });
+            new_scene(show);
         }),
         "rename_scene" => {
             let name = arg.trim().to_string();
@@ -1605,17 +1604,31 @@ pub fn live_edit(app: &AppWindow, link: &EngineLink, what: &str, id: &str, arg: 
 /// Média du chutier déposé dans une case de la grille : la case joue ce média (créée si libre).
 /// Médias déposés sur une case Live : le premier dans la case, les suivants dans les cases des
 /// scènes suivantes (comme dans Ableton) ; au-delà de la dernière scène, dans le chutier.
+/// Case « + » (scène `""`) : chaque média reçoit une nouvelle scène.
 pub fn live_drop(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, paths: &[String]) {
     edit(app, link, |show| {
-        let first = show.scenes.iter().position(|s| s.id == scene).unwrap_or(0);
+        let video = show.track(track).is_some_and(|t| t.kind == TrackKind::Video);
+        let first = if scene.is_empty() { show.scenes.len() } else { show.scenes.iter().position(|s| s.id == scene).unwrap_or(0) };
         for (i, path) in paths.iter().enumerate() {
             if !show.media.contains(path) {
                 show.media.push(path.clone());
+            }
+            // case « + » : une scène neuve par média ; sinon les médias en trop restent au chutier
+            if video && scene.is_empty() && first + i >= show.scenes.len() {
+                new_scene(show);
             }
             let Some(scene) = show.scenes.get(first + i).map(|s| s.id.clone()) else { continue };
             drop_in_slot(show, track, &scene, path);
         }
     });
+}
+
+/// Ajoute une scène « Scène N » au bout de la grille ; renvoie son identifiant.
+fn new_scene(show: &mut Show) -> String {
+    let id = show.fresh_id("s");
+    let name = format!("Scène {}", show.scenes.len() + 1);
+    show.scenes.push(arklight_live_protocol::show::Scene { id: id.clone(), name, pattern: None });
+    id
 }
 
 /// Projecteur déposé sur une case lumière du Live : il rejoint sa cue (créée si la case est libre).
@@ -1624,6 +1637,9 @@ pub fn live_drop_fixture(app: &AppWindow, link: &EngineLink, track: &str, scene:
         if !show.track(track).is_some_and(|t| t.kind == TrackKind::Light) {
             return;
         }
+        // case « + » : nouvelle scène
+        let scene = if scene.is_empty() { new_scene(show) } else { scene.to_string() };
+        let scene = scene.as_str();
         let n = show.live.len();
         match show.live.iter_mut().find(|s| s.track == track && s.scene == scene) {
             Some(slot) => match &mut slot.content {
@@ -1736,6 +1752,10 @@ pub fn delete_track(app: &AppWindow, link: &EngineLink, id: &str) {
     edit(app, link, |show| {
         show.tracks.retain(|t| t.id != id);
         show.live.retain(|s| s.track != id);
+        for p in &mut show.patterns {
+            p.lanes.retain(|l| l.track != id);
+        }
+        show.renumber_tracks();
     });
 }
 

@@ -104,6 +104,8 @@ component SettingsPage inherits Rectangle {
     in property <float> audio-mid;
     in property <float> audio-high;
     in property <string> audio-bpm;
+    /// assurance du tempo détecté, en % (l'horloge AUDIO le suit au-dessus de 12 %)
+    in property <int> audio-sure;
     in property <string> audio-error;
     in property <bool> audio-clock;
     /// signal réellement reçu, en dB (avant le gain automatique)
@@ -240,7 +242,11 @@ component SettingsPage inherits Rectangle {
                 Meter { label: @tr("Médiums"); value: root.audio-mid; }
                 Meter { label: @tr("Aigus"); value: root.audio-high; }
                 Text {
-                    text: root.audio-bpm == "" ? @tr("Tempo : écoute en cours…") : root.audio-clock ? @tr("Tempo détecté : {} BPM — suivi par l'horloge", root.audio-bpm) : @tr("Tempo détecté : {} BPM — bouton d'horloge sur AUDIO pour le suivre", root.audio-bpm);
+                    text: root.audio-bpm == "" ? @tr("Tempo : écoute en cours…")
+                        : root.audio-sure <= 12 ? @tr("Tempo détecté : {} BPM, sûr à {} % — trop incertain pour l'horloge (son plus fort ou plus rythmé)", root.audio-bpm, root.audio-sure)
+                        : root.audio-clock ? @tr("Tempo détecté : {} BPM, sûr à {} % — suivi par l'horloge", root.audio-bpm, root.audio-sure)
+                        : @tr("Tempo détecté : {} BPM, sûr à {} % — bouton d'horloge sur AUDIO pour le suivre", root.audio-bpm, root.audio-sure);
+                    wrap: word-wrap;
                     color: Theme.text;
                     font-size: Theme.small;
                 }
@@ -592,6 +598,7 @@ export component AppWindow inherits Window {
     in property <float> audio-mid;
     in property <float> audio-high;
     in property <string> audio-bpm;
+    in property <int> audio-sure;
     in property <string> audio-error;
     in property <float> audio-signal-db: -120;
     in property <bool> audio-filter: true;
@@ -925,7 +932,7 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     alignment: center;
                     ToolButton {
-                        text: root.tc-clock ? (root.tc-text != "" ? "TC " + root.tc-text : "TC ○") : root.audio-clock ? (root.audio-bpm != "" ? "AUDIO ●" : "AUDIO ○") : root.link-clock ? (root.link-peers > 0 ? "LINK " + root.link-peers : "LINK ○") : root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
+                        text: root.tc-clock ? (root.tc-text != "" ? "TC " + root.tc-text : "TC ○") : root.audio-clock ? (root.audio-bpm != "" && root.audio-sure > 12 ? "AUDIO ●" : "AUDIO ○") : root.link-clock ? (root.link-peers > 0 ? "LINK " + root.link-peers : "LINK ○") : root.midi-clock ? (root.midi-clock-present ? "MIDI ●" : "MIDI ○") : "INT";
                         active: root.midi-clock || root.link-clock || root.audio-clock || root.tc-clock;
                         enabled: root.engine-connected;
                         accessible-label: @tr("Source du tempo");
@@ -1291,6 +1298,7 @@ export component AppWindow inherits Window {
                 audio-mid: root.audio-mid;
                 audio-high: root.audio-high;
                 audio-bpm: root.audio-bpm;
+                audio-sure: root.audio-sure;
                 audio-error: root.audio-error;
                 audio-clock: root.audio-clock;
                 audio-signal-db: root.audio-signal-db;

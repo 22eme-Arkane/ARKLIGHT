@@ -420,23 +420,32 @@ pub fn run(shared: &Shared) {
         }
         drop(st);
         // horloge maître : tempo et temps de la musique
-        if estimated {
-            if let Some(t) = analyzer.tempo.filter(|t| t.confidence > 0.25) {
-                let beat_at = origin + Duration::from_secs_f64(t.last_beat_hop * analyzer.hop_seconds());
-                follow(shared, t.bpm, beat_at);
-            }
+        if estimated && let Some(t) = analyzer.tempo {
+            let beat_at = origin + Duration::from_secs_f64(t.last_beat_hop * analyzer.hop_seconds());
+            follow(shared, t.bpm, t.confidence, beat_at);
         }
     }
 }
 
-/// L'horloge suit le tempo détecté et cale ses temps sur ceux de la musique.
-fn follow(shared: &Shared, bpm: f64, beat_at: Instant) {
+/// Assurance du tempo détecté au-dessus de laquelle l'horloge prend ce tempo (à l'arrêt aussi :
+/// retour du 12/12, le BPM ne bougeait pas tant que la lecture était arrêtée ou le micro faible).
+pub const FOLLOW_BPM: f64 = 0.12;
+/// Assurance au-dessus de laquelle les temps de l'horloge se calent sur ceux de la musique.
+const FOLLOW_PHASE: f64 = 0.25;
+
+/// L'horloge suit le tempo détecté et, en lecture, cale ses temps sur ceux de la musique.
+fn follow(shared: &Shared, bpm: f64, confidence: f64, beat_at: Instant) {
     let mut t = lock(&shared.transport);
-    if t.source != ClockSource::Audio || !t.clock.is_running() {
+    if t.source != ClockSource::Audio || !bpm.is_finite() || confidence <= FOLLOW_BPM {
         return;
     }
-    if (t.clock.bpm() - bpm).abs() > 0.05 {
+    // au dixième de BPM : l'affichage ne tremble pas d'une estimation à l'autre
+    let bpm = (bpm * 10.0).round() / 10.0;
+    if (t.clock.bpm() - bpm).abs() > 0.15 {
         t.clock.set_bpm(bpm);
+    }
+    if !t.clock.is_running() || confidence <= FOLLOW_PHASE {
+        return;
     }
     // position de l'horloge à l'instant du temps détecté : elle doit tomber sur un entier
     let now = Instant::now();
@@ -601,6 +610,19 @@ mod capture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audio_clock_follows_tempo_when_stopped() {
+        let shared = Shared::new(124.0);
+        lock(&shared.transport).source = ClockSource::Audio;
+        follow(&shared, 128.04, 0.2, Instant::now());
+        assert!((lock(&shared.transport).clock.bpm() - 128.0).abs() < 1e-9, "à l'arrêt, le BPM suit le tempo détecté");
+        follow(&shared, 90.0, 0.05, Instant::now());
+        assert!((lock(&shared.transport).clock.bpm() - 128.0).abs() < 1e-9, "tempo trop incertain : ignoré");
+        lock(&shared.transport).source = ClockSource::Internal;
+        follow(&shared, 100.0, 0.9, Instant::now());
+        assert!((lock(&shared.transport).clock.bpm() - 128.0).abs() < 1e-9, "horloge interne : rien ne change");
+    }
 
     /// Morceau synthétique : grosse caisse sur chaque temps, charleston entre les temps,
     /// bruit de fond ; `offset` : instant du premier temps (s).

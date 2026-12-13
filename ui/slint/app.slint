@@ -855,6 +855,14 @@ export component AppWindow inherits Window {
     /// clic droit sur la sortie : choisit la forme visée, `map-ctx` dit quel menu ouvrir
     callback map-out-context(float, float);
     in property <string> map-ctx;
+    /// façade (webcam ou photo) en fond de l'éditeur de sortie : image, mode (« calib », « wand »),
+    /// coins du calage, état, webcams trouvées
+    in property <bool> map-facade-on;
+    in property <image> map-facade-image;
+    in property <string> map-facade-mode;
+    in property <[MapHandle]> map-facade-corners;
+    in property <string> map-facade-status;
+    in property <[string]> map-cameras;
     callback map-canvas-press(float, float);
     callback map-canvas-move(float, float);
     callback map-release();
@@ -1200,6 +1208,12 @@ export component AppWindow inherits Window {
                 out-move(x, y) => { root.map-out-move(x, y); }
                 out-context(x, y) => { root.map-out-context(x, y); }
                 ctx-kind: root.map-ctx;
+                facade-on: root.map-facade-on;
+                facade-image: root.map-facade-image;
+                facade-mode: root.map-facade-mode;
+                facade-corners: root.map-facade-corners;
+                facade-status: root.map-facade-status;
+                cameras: root.map-cameras;
                 out-release => { root.map-release(); }
                 canvas-press(x, y) => { root.map-canvas-press(x, y); }
                 canvas-move(x, y) => { root.map-canvas-move(x, y); }

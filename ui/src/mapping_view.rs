@@ -9,10 +9,12 @@
 use crate::engine_link::EngineLink;
 use crate::show_view;
 use crate::{AppWindow, MapHandle, MapOutput, MapShape};
-use arklight_live_protocol::mapping::{Mapping, Mask, OutputDef, OutputScreen, Surface, Warp};
+use arklight_live_protocol::mapping::{Facade, Mapping, Mask, OutputDef, OutputScreen, Surface, Warp};
+use crate::facade::{self, Quad};
 use arklight_live_protocol::{Action, Show};
-use slint::{ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -38,6 +40,8 @@ enum Drag {
     Resize,
     /// surface ou masque entier déplacé sur la sortie (dernière position du pointeur)
     Shift([f64; 2]),
+    /// coin du calage de la façade (image de la caméra)
+    Calib(usize),
 }
 
 /// Distance d'un point à un segment (sortie en 16:9 : y compté à sa vraie taille).
@@ -186,6 +190,7 @@ pub fn refresh(app: &AppWindow, show: &Show) {
         app.set_map_outputs(ModelRc::from(Rc::new(VecModel::from(outputs))));
         app.set_map_canvas(format!("{}×{}", m.canvas[0], m.canvas[1]).into());
         let Some(o) = current_output(m, &sel) else {
+            facade_refresh(app, None);
             app.set_map_shapes(ModelRc::default());
             app.set_map_handles(ModelRc::default());
             app.set_map_sel_kind("".into());
@@ -229,6 +234,7 @@ pub fn refresh(app: &AppWindow, show: &Show) {
         let handles: Vec<MapHandle> = points_of(o, &sel.shape).iter().map(|p| MapHandle { x: p[0] as f32, y: p[1] as f32 }).collect();
         app.set_map_handles(ModelRc::from(Rc::new(VecModel::from(handles))));
         app.set_map_adding_points(sel.adding);
+        facade_refresh(app, o.facade.as_ref());
         match (o.surfaces.iter().find(|s| s.id == sel.shape), o.masks.iter().find(|k| k.id == sel.shape)) {
             (Some(s), _) => {
                 app.set_map_sel_kind("surface".into());
@@ -322,7 +328,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
         "add_output" => change_mapping(app, link, |m, sel| {
             let id = fresh_id(m, "sortie");
             let n = m.outputs.len() + 1;
-            let mut o = OutputDef { id: id.clone(), name: format!("Sortie {n}"), screen: OutputScreen::Auto, surfaces: Vec::new(), masks: Vec::new() };
+            let mut o = OutputDef { id: id.clone(), name: format!("Sortie {n}"), screen: OutputScreen::Auto, surfaces: Vec::new(), masks: Vec::new(), facade: None };
             // la surface prend toute la sortie, comme la vidéo (retour du 13/12)
             o.surfaces.push(Surface::rect(&format!("{id}-s1"), "Surface 1", [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 1.0, 1.0]));
             sel.output = id;
@@ -407,6 +413,37 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 k.enabled = !k.enabled && k.points.len() >= 3;
             }
         }),
+        // ── façade : photo ou webcam en fond de l'éditeur, calage, repérage des éléments ──
+        "facade_photo" => {
+            let Some(path) = crate::picture::pick() else { return };
+            let path = path.to_string_lossy().into_owned();
+            change_output(app, link, true, |o, _| o.facade = Some(Facade::photo(&path)));
+        }
+        "facade_camera" => change_output(app, link, true, |o, _| o.facade = Some(Facade::camera(arg))),
+        "facade_cameras" => find_cameras(app),
+        "facade_off" => {
+            FACADE.with(|f| f.borrow_mut().mode.clear());
+            change_output(app, link, true, |o, _| o.facade = None);
+        }
+        "facade_mode" => {
+            FACADE.with(|f| {
+                let mut f = f.borrow_mut();
+                f.mode = if f.mode == arg { String::new() } else { arg.to_string() };
+            });
+            show_view::with_current(|show| refresh(app, show));
+        }
+        "facade_calib_reset" => change_output(app, link, true, |o, _| {
+            if let Some(f) = &mut o.facade {
+                f.corners = facade::FULL;
+            }
+        }),
+        "facade_detect" => {
+            let Some((frame, corners)) = facade_frame() else { return };
+            let found: Vec<Quad> = facade::Analysis::new(&frame).elements().iter().map(|q| facade::quad_to_output(&corners, q)).collect();
+            let n = found.len();
+            add_surfaces(app, link, found);
+            set_facade_status(app, if n == 0 { crate::lang::tr("Aucun élément repéré : essaie la baguette (un clic sur l'élément).", "No element found: try the wand (one click on the element).").to_string() } else { format!("{n} {}", crate::lang::tr("élément(s) repéré(s), devenus des surfaces.", "element(s) found, turned into surfaces.")) });
+        }
         // point de masque visé par le clic droit
         "delete_point" => change_output(app, link, true, |o, sel| {
             if let (Some(k), Some(i)) = (o.masks.iter_mut().find(|k| k.id == sel.shape), sel.ctx_point.take())
@@ -548,6 +585,32 @@ pub fn out_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
     // un glissé = une étape d'historique (Annuler)
     show_view::remember_for_undo();
     let (x, y) = (clamp01(x), clamp01(y));
+    match FACADE.with(|f| f.borrow().mode.clone()).as_str() {
+        // calage : le coin le plus proche suit le pointeur
+        "calib" => {
+            if let Some((_, corners)) = facade_frame()
+                && let Some(i) = near_point(&corners, x, y, 0.08)
+            {
+                SEL.with(|s| s.borrow_mut().drag = Some(Drag::Calib(i)));
+            }
+            return;
+        }
+        // baguette : l'élément cliqué devient une surface
+        "wand" => {
+            if let Some((frame, corners)) = facade_frame() {
+                let cam = arklight_live_protocol::mapping::homography(&corners).map(|m| apply_h(&m, x, y)).unwrap_or([x, y]);
+                match facade::Analysis::new(&frame).element_at(cam[0], cam[1]) {
+                    Some(q) => {
+                        add_surfaces(app, link, vec![facade::quad_to_output(&corners, &q)]);
+                        set_facade_status(app, crate::lang::tr("Élément ajouté en surface.", "Element added as a surface.").into());
+                    }
+                    None => set_facade_status(app, crate::lang::tr("Pas d'élément net à cet endroit : clique bien à l'intérieur.", "No clear element there: click well inside it.").into()),
+                }
+            }
+            return;
+        }
+        _ => {}
+    }
     let adding = SEL.with(|s| s.borrow().adding);
     if adding {
         // tracé du masque : un clic sur le premier point ferme la forme (comme la plume)
@@ -669,6 +732,16 @@ fn inside(pts: &[[f64; 2]], x: f64, y: f64) -> bool {
 
 pub fn out_move(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
     let (x, y) = (clamp01(x), clamp01(y));
+    if let Some(Drag::Calib(i)) = SEL.with(|s| s.borrow().drag) {
+        change_output(app, link, false, |o, _| {
+            if let Some(f) = &mut o.facade
+                && let Some(c) = f.corners.get_mut(i)
+            {
+                *c = [x, y];
+            }
+        });
+        return;
+    }
     if let Some(Drag::Shift(last)) = SEL.with(|s| s.borrow().drag) {
         let (dx, dy) = (x - last[0], y - last[1]);
         SEL.with(|s| s.borrow_mut().drag = Some(Drag::Shift([x, y])));
@@ -771,3 +844,182 @@ pub fn canvas_move(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
         _ => {}
     }
 }
+
+// ── façade : photo ou webcam en fond de l'éditeur de sortie (retour du 13/12) ──────────────────
+
+#[derive(Default)]
+struct FacadeView {
+    /// source chargée (« photo:<chemin> », « camera:<nom> » ou vide) et sa dernière image
+    source: String,
+    frame: Option<image::RgbaImage>,
+    capture: Option<facade::Capture>,
+    /// calage utilisé pour la dernière image affichée
+    corners: Option<Quad>,
+    /// mode de l'éditeur de sortie : vide, « calib » (calage) ou « wand » (baguette)
+    mode: String,
+}
+
+thread_local! {
+    static FACADE: RefCell<FacadeView> = RefCell::new(FacadeView::default());
+}
+
+/// Point (u, v) du carré unité envoyé par une homographie.
+fn apply_h(m: &[f64; 9], u: f64, v: f64) -> [f64; 2] {
+    let w = m[6] * u + m[7] * v + m[8];
+    if w.abs() < 1e-12 {
+        return [u, v];
+    }
+    [(m[0] * u + m[1] * v + m[2]) / w, (m[3] * u + m[4] * v + m[5]) / w]
+}
+
+/// Image de la façade et calage de l'écran choisi.
+fn facade_frame() -> Option<(image::RgbaImage, Quad)> {
+    let corners = show_view::current().and_then(|show| SEL.with(|s| current_output(&show.mapping, &s.borrow()).and_then(|o| o.facade.as_ref().map(|f| f.corners))))?;
+    FACADE.with(|f| f.borrow().frame.clone()).map(|img| (img, corners))
+}
+
+fn set_facade_status(app: &AppWindow, text: String) {
+    app.set_map_facade_status(text.into());
+}
+
+/// Charge la source de la façade de l'écran choisi si elle a changé, puis l'affiche.
+fn facade_refresh(app: &AppWindow, f: Option<&Facade>) {
+    let key = match f {
+        Some(Facade { photo: Some(p), .. }) => format!("photo:{p}"),
+        Some(Facade { camera: Some(c), .. }) => format!("camera:{c}"),
+        _ => String::new(),
+    };
+    let changed = FACADE.with(|v| v.borrow().source != key);
+    if changed {
+        FACADE.with(|v| {
+            let mut v = v.borrow_mut();
+            v.capture = None;
+            v.frame = None;
+            v.corners = None;
+            v.source = key.clone();
+            if key.is_empty() {
+                v.mode.clear();
+            }
+        });
+        if let Some(path) = key.strip_prefix("photo:") {
+            match crate::picture::load(Path::new(path), 1600).and_then(|p| image::load_from_memory(&p.bytes).map(|i| i.to_rgba8()).map_err(|e| e.to_string())) {
+                Ok(img) => {
+                    FACADE.with(|v| v.borrow_mut().frame = Some(img));
+                    set_facade_status(app, crate::lang::tr("Photo de la façade : « Caler » pour poser ses 4 coins sur la mire projetée, puis la baguette ou « Repérer les éléments ».", "Facade photo: “Calibrate” to put its 4 corners on the projected test pattern, then the wand or “Find elements”.").into());
+                }
+                Err(e) => set_facade_status(app, format!("{} {e}", crate::lang::tr("Photo illisible :", "Unreadable photo:"))),
+            }
+        } else if let Some(name) = key.strip_prefix("camera:") {
+            start_camera(app, name);
+        }
+    }
+    show_facade(app, f.map(|f| f.corners));
+}
+
+/// Lance la lecture de la webcam ; chaque image remplace la précédente dans l'éditeur.
+fn start_camera(app: &AppWindow, name: &str) {
+    let Some(exe) = arklight_live_media::ffmpeg::find() else {
+        set_facade_status(app, crate::lang::tr("FFmpeg introuvable : il lit la webcam (page Médias, « Installer FFmpeg »).", "FFmpeg not found: it reads the webcam (Media page, “Install FFmpeg”).").into());
+        return;
+    };
+    let frames = app.as_weak();
+    let ends = app.as_weak();
+    let source = format!("camera:{name}");
+    let source_end = source.clone();
+    let started = facade::Capture::start(
+        &exe,
+        name,
+        move |img| {
+            let source = source.clone();
+            let _ = frames.upgrade_in_event_loop(move |app| {
+                // image d'une webcam qu'on ne regarde plus : ignorée
+                if FACADE.with(|v| v.borrow().source == source) {
+                    FACADE.with(|v| v.borrow_mut().frame = Some(img));
+                    let corners = show_view::current().and_then(|show| SEL.with(|s| current_output(&show.mapping, &s.borrow()).and_then(|o| o.facade.as_ref().map(|f| f.corners))));
+                    show_facade(&app, corners);
+                }
+            });
+        },
+        move |err| {
+            let _ = ends.upgrade_in_event_loop(move |app| {
+                if FACADE.with(|v| v.borrow().source == source_end) {
+                    FACADE.with(|v| v.borrow_mut().capture = None);
+                    set_facade_status(&app, format!("{} {err}", crate::lang::tr("Webcam :", "Webcam:")));
+                }
+            });
+        },
+    );
+    match started {
+        Ok(c) => {
+            FACADE.with(|v| v.borrow_mut().capture = Some(c));
+            set_facade_status(app, format!("{} {name}", crate::lang::tr("Webcam :", "Webcam:")));
+        }
+        Err(e) => set_facade_status(app, format!("{} {e}", crate::lang::tr("Webcam :", "Webcam:"))),
+    }
+}
+
+/// Image de la façade dans l'éditeur : brute pendant le calage (on y pose les coins), sinon
+/// redressée dans le repère de la sortie.
+fn show_facade(app: &AppWindow, corners: Option<Quad>) {
+    let (frame, mode) = FACADE.with(|v| {
+        let v = v.borrow();
+        (v.frame.clone(), v.mode.clone())
+    });
+    app.set_map_facade_on(corners.is_some());
+    app.set_map_facade_mode(mode.as_str().into());
+    let corners = corners.unwrap_or(facade::FULL);
+    let handles: Vec<MapHandle> = if mode == "calib" { corners.iter().map(|p| MapHandle { x: p[0] as f32, y: p[1] as f32 }).collect() } else { Vec::new() };
+    app.set_map_facade_corners(ModelRc::from(Rc::new(VecModel::from(handles))));
+    let Some(frame) = frame else {
+        app.set_map_facade_image(slint::Image::default());
+        return;
+    };
+    let shown = if mode == "calib" { image::imageops::resize(&frame, 640, 360, image::imageops::FilterType::Triangle) } else { facade::warp_to_output(&frame, &corners, 640, 360) };
+    let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(shown.as_raw(), shown.width(), shown.height());
+    app.set_map_facade_image(slint::Image::from_rgba8(buffer));
+    FACADE.with(|v| v.borrow_mut().corners = Some(corners));
+}
+
+/// Cherche les webcams branchées (FFmpeg, en tâche de fond : une seconde environ).
+fn find_cameras(app: &AppWindow) {
+    let Some(exe) = arklight_live_media::ffmpeg::find() else {
+        set_facade_status(app, crate::lang::tr("FFmpeg introuvable : il lit la webcam (page Médias, « Installer FFmpeg »).", "FFmpeg not found: it reads the webcam (Media page, “Install FFmpeg”).").into());
+        return;
+    };
+    set_facade_status(app, crate::lang::tr("Recherche des webcams…", "Looking for webcams…").into());
+    let weak = app.as_weak();
+    let _ = std::thread::Builder::new().name("webcams".into()).spawn(move || {
+        let list = facade::cameras(&exe);
+        let _ = weak.upgrade_in_event_loop(move |app| {
+            let n = list.len();
+            let names: Vec<slint::SharedString> = list.into_iter().map(Into::into).collect();
+            app.set_map_cameras(ModelRc::from(Rc::new(VecModel::from(names))));
+            set_facade_status(&app, if n == 0 { crate::lang::tr("Aucune webcam trouvée : branche-la puis cherche de nouveau.", "No webcam found: plug it in and search again.").to_string() } else { format!("{n} {}", crate::lang::tr("webcam(s) : choisis-la dans le menu Webcam.", "webcam(s): pick it in the Webcam menu.")) });
+        });
+    });
+}
+
+/// Ajoute des surfaces posées sur des quadrilatères de la sortie ; chacune prend la zone du canvas
+/// qui lui correspond (la vidéo plein cadre apparaît « à travers » les éléments).
+fn add_surfaces(app: &AppWindow, link: &EngineLink, quads: Vec<Quad>) {
+    if quads.is_empty() {
+        return;
+    }
+    change_mapping(app, link, |m, sel| {
+        let Some(oi) = m.outputs.iter().position(|o| o.id == sel.output) else { return };
+        let mut last = String::new();
+        for q in quads {
+            let sid = fresh_id(m, "surface");
+            let o = &mut m.outputs[oi];
+            let n = o.surfaces.len() + 1;
+            let (x0, y0) = (q.iter().map(|p| p[0]).fold(1.0, f64::min).clamp(0.0, 1.0), q.iter().map(|p| p[1]).fold(1.0, f64::min).clamp(0.0, 1.0));
+            let (x1, y1) = (q.iter().map(|p| p[0]).fold(0.0, f64::max).clamp(0.0, 1.0), q.iter().map(|p| p[1]).fold(0.0, f64::max).clamp(0.0, 1.0));
+            let mut s = Surface::rect(&sid, &format!("Élément {n}"), [x0, y0, (x1 - x0).max(0.01), (y1 - y0).max(0.01)], [0.0, 0.0, 1.0, 1.0]);
+            s.warp = Warp::Corners { points: q };
+            o.surfaces.push(s);
+            last = sid;
+        }
+        sel.shape = last;
+    });
+}
+

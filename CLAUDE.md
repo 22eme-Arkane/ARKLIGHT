@@ -300,7 +300,10 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   `Pattern::fx_lane_mut`, `PreparedShow::seq_effects`) et pas peints d'un glisser ; vue « Détails » du chutier ; mapping :
   « surfaces » au lieu de « tranches », clics droits (`mapping_view::out_context`), surfaces et masques déplacés d'un glisser
   (`Drag::Shift`), masques rectangle / ellipse / dessinés (fermés sur le premier point, point ajouté sur un bord), tracés en
-  repère 1600 × 900 (un repère carré déformait les surfaces), murs de télés retirés de la page.
+  repère 1600 × 900 (un repère carré déformait les surfaces), murs de télés retirés de la page. **Façade** du mapping
+  (`ui/src/facade.rs`, `OutputDef::facade`, ignorée par le moteur) : photo ou webcam (FFmpeg dshow, 5 i/s) en fond de
+  l'onglet Sortie, calage par 4 coins (homographie), baguette et « Repérer les éléments » (contours couleur, zones fermées,
+  4 coins extrêmes) qui créent des surfaces ; pas de webcam sur ce PC : essayé avec une photo.
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

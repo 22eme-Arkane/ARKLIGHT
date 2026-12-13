@@ -190,7 +190,7 @@ mod tests {
     #[test]
     fn masks_hide_inside_or_outside() {
         let mut m = Mapping::default();
-        let mut o = OutputDef { id: "o".into(), name: "o".into(), screen: OutputScreen::Window, surfaces: vec![], masks: vec![] };
+        let mut o = OutputDef { id: "o".into(), name: "o".into(), screen: OutputScreen::Window, surfaces: vec![], masks: vec![], facade: None };
         // carré caché au centre
         o.masks.push(Mask { id: "m".into(), name: "DJ".into(), points: vec![[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]], invert: false, enabled: true });
         m.outputs.push(o.clone());

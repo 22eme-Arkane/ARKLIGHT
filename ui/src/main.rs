@@ -14,6 +14,7 @@ mod ai_tools;
 mod assistant;
 mod commands;
 mod engine_link;
+mod facade;
 mod ffmpeg;
 mod inspector;
 mod lang;

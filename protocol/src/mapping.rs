@@ -39,6 +39,39 @@ pub struct OutputDef {
     /// masques dessinés sur la sortie (cache noir), par-dessus toutes les surfaces
     #[serde(default)]
     pub masks: Vec<Mask>,
+    /// façade vue par une webcam ou sur une photo, pour y repérer les éléments du décor (page
+    /// Mapping, retour du 13/12) ; le moteur l'ignore
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facade: Option<Facade>,
+}
+
+/// Image du lieu à mapper : photo prise depuis la place du vidéoprojecteur, ou webcam branchée.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Facade {
+    /// chemin de la photo ; sinon la webcam `camera`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
+    /// nom de la webcam (DirectShow)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<String>,
+    /// calage : coins de l'image projetée tels que la caméra les voit (haut gauche, haut droit,
+    /// bas droit, bas gauche), 0..1 dans l'image de la caméra
+    #[serde(default = "full_quad")]
+    pub corners: [[f64; 2]; 4],
+}
+
+fn full_quad() -> [[f64; 2]; 4] {
+    [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+}
+
+impl Facade {
+    pub fn photo(path: &str) -> Facade {
+        Facade { photo: Some(path.into()), camera: None, corners: full_quad() }
+    }
+
+    pub fn camera(name: &str) -> Facade {
+        Facade { photo: None, camera: Some(name.into()), corners: full_quad() }
+    }
 }
 
 /// Où s'affiche une sortie.
@@ -290,7 +323,7 @@ impl Mapping {
                 surfaces.push(Surface::rect(&format!("{output_id}-tv{}", r * cols + c + 1), &format!("Télé {}", r * cols + c + 1), source, rect));
             }
         }
-        OutputDef { id: output_id.into(), name: name.into(), screen: OutputScreen::Auto, surfaces, masks: Vec::new() }
+        OutputDef { id: output_id.into(), name: name.into(), screen: OutputScreen::Auto, surfaces, masks: Vec::new(), facade: None }
     }
 }
 

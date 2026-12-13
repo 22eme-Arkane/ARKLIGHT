@@ -88,6 +88,14 @@ export component MappingPage inherits Rectangle {
     /// (« point », « surface », « mask » ou vide)
     callback out-context(float, float);
     in property <string> ctx-kind;
+    /// façade : photo ou webcam du lieu en fond de l'éditeur de sortie (retour du 13/12)
+    in property <bool> facade-on;
+    in property <image> facade-image;
+    /// « calib » : on pose les 4 coins de l'image projetée ; « wand » : un clic sur un élément en fait une surface
+    in property <string> facade-mode;
+    in property <[MapHandle]> facade-corners;
+    in property <string> facade-status;
+    in property <[string]> cameras;
     /// éditeur de canvas : idem (coordonnées 0..1 du canvas)
     callback canvas-press(float, float);
     callback canvas-move(float, float);
@@ -241,8 +249,37 @@ export component MappingPage inherits Rectangle {
                 VerticalLayout { alignment: center; ToolButton { text: @tr("Mire de calage"); active: root.test-pattern; tip: @tr("Mire sur toutes les sorties pour caler les projecteurs"); clicked => { root.map-edit("test_pattern", root.test-pattern ? "off" : "on"); } } }
                 Text { text: @tr("Canvas {}", root.canvas); color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
             }
+            // façade : photo ou webcam du lieu filmé, calage, éléments repérés
+            if root.tab == "output" && root.outputs.length > 0: HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                Text { text: @tr("Façade"); color: Theme.muted; font-size: Theme.small; font-weight: 700; vertical-alignment: center; }
+                ToolButton { text: @tr("Photo…"); tip: @tr("Photo du lieu prise depuis la place du vidéoprojecteur"); clicked => { root.map-edit("facade_photo", ""); } }
+                ToolButton {
+                    text: @tr("Webcam…");
+                    tip: @tr("Image d'une webcam branchée qui filme la façade ou le lieu");
+                    clicked => {
+                        if (root.cameras.length == 0) { root.map-edit("facade_cameras", ""); }
+                        cam-menu.show({ x: 0, y: self.height });
+                    }
+                    cam-menu := ContextMenuArea {
+                        Menu {
+                            for c in root.cameras: MenuItem { title: c; activated => { root.map-edit("facade_camera", c); } }
+                            MenuItem { title: @tr("Chercher les webcams"); activated => { root.map-edit("facade_cameras", ""); } }
+                        }
+                    }
+                }
+                if root.facade-on: ToolButton { text: @tr("Caler"); active: root.facade-mode == "calib"; tip: @tr("Projette la mire de calage, puis pose les 4 coins sur les coins de l'image projetée, tels que la caméra les voit"); clicked => { root.map-edit("facade_mode", "calib"); } }
+                if root.facade-on: ToolButton { text: @tr("Baguette"); active: root.facade-mode == "wand"; tip: @tr("Un clic sur un élément de la façade (fenêtre, porte, panneau…) en fait une surface"); clicked => { root.map-edit("facade_mode", "wand"); } }
+                if root.facade-on: ToolButton { text: @tr("Repérer les éléments"); tip: @tr("Repère d'un coup les éléments nets de la façade et en fait des surfaces"); clicked => { root.map-edit("facade_detect", ""); } }
+                if root.facade-on && root.facade-mode == "calib": ToolButton { text: @tr("Recaler à plein cadre"); clicked => { root.map-edit("facade_calib_reset", ""); } }
+                if root.facade-on: ToolButton { text: @tr("Retirer"); tip: @tr("Retire la façade de cet écran"); clicked => { root.map-edit("facade_off", ""); } }
+                Text { text: root.facade-status; color: Theme.muted; font-size: Theme.tiny; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            }
             Text {
-                text: root.adding-points ? @tr("Masque : clique pour poser les points ; clique sur le premier point pour fermer la forme (ou « Terminer »).")
+                text: root.facade-mode == "calib" ? @tr("Calage : projette la mire de calage et tire chaque coin sur le coin de l'image projetée vu par la caméra.")
+                    : root.facade-mode == "wand" ? @tr("Baguette : clique au milieu d'un élément de la façade (fenêtre, porte, panneau…) pour en faire une surface.")
+                    : root.adding-points ? @tr("Masque : clique pour poser les points ; clique sur le premier point pour fermer la forme (ou « Terminer »).")
                     : root.tab == "input" ? @tr("Entrée : tire une surface pour la déplacer, son coin bas droit pour la redimensionner.")
                     : root.sel-kind == "" ? @tr("Sortie : clique une surface ou un masque pour le choisir et le déplacer ; clic droit pour plus de choix.")
                     : root.sel-kind == "mask" ? @tr("Sortie : tire « {} » ou ses points ; clic sur un bord : nouveau point ; clic droit sur un point : le supprimer.", root.sel-name)
@@ -265,8 +302,11 @@ export component MappingPage inherits Rectangle {
                     border-width: 1px;
                     border-color: Theme.line;
                     clip: true;
-                    Image { width: parent.width; height: parent.height; source: root.output-image; image-fit: fill; opacity: 0.85; }
+                    Image { width: parent.width; height: parent.height; source: root.output-image; image-fit: fill; opacity: 0.85; visible: !root.facade-on; }
+                    // façade : redressée dans le repère de la sortie, ou brute pendant le calage
+                    if root.facade-on: Image { width: parent.width; height: parent.height; source: root.facade-image; image-fit: fill; }
                     for sh in root.shapes: Path {
+                        visible: root.facade-mode != "calib";
                         width: parent.width;
                         height: parent.height;
                         viewbox-width: 1600;
@@ -290,7 +330,31 @@ export component MappingPage inherits Rectangle {
                         stroke-width: 1px;
                         opacity: 0.7;
                     }
+                    // calage : quadrilatère de l'image projetée vu par la caméra
+                    if root.facade-mode == "calib" && root.facade-corners.length == 4: Path {
+                        width: parent.width;
+                        height: parent.height;
+                        viewbox-width: 1600;
+                        viewbox-height: 900;
+                        commands: "M " + root.facade-corners[0].x * 1600 + " " + root.facade-corners[0].y * 900
+                            + " L " + root.facade-corners[1].x * 1600 + " " + root.facade-corners[1].y * 900
+                            + " L " + root.facade-corners[2].x * 1600 + " " + root.facade-corners[2].y * 900
+                            + " L " + root.facade-corners[3].x * 1600 + " " + root.facade-corners[3].y * 900 + " Z";
+                        stroke: Theme.accent;
+                        stroke-width: 2px;
+                    }
+                    for c in root.facade-corners: Rectangle {
+                        x: c.x * parent.width - 9px;
+                        y: c.y * parent.height - 9px;
+                        width: 18px;
+                        height: 18px;
+                        border-radius: 9px;
+                        background: Theme.accent.with-alpha(0.35);
+                        border-width: 2px;
+                        border-color: Theme.accent;
+                    }
                     for h[i] in root.handles: Rectangle {
+                        visible: root.facade-mode != "calib";
                         // premier point d'un masque en cours de tracé : plus gros, on clique dessus pour fermer
                         property <length> size: root.adding-points && i == 0 && root.handles.length >= 3 ? 18px : root.sel-kind == "mask" ? 10px : 14px;
                         x: h.x * parent.width - self.size / 2;
@@ -303,7 +367,7 @@ export component MappingPage inherits Rectangle {
                         border-color: root.adding-points && i == 0 && root.handles.length >= 3 ? Theme.accent-2 : Theme.ink-light;
                     }
                     out-touch := TouchArea {
-                        mouse-cursor: root.adding-points ? MouseCursor.crosshair : MouseCursor.default;
+                        mouse-cursor: root.adding-points || root.facade-mode == "wand" ? MouseCursor.crosshair : MouseCursor.default;
                         pointer-event(e) => {
                             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
                                 root.out-context(self.mouse-x / self.width, self.mouse-y / self.height);

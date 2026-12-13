@@ -3615,3 +3615,57 @@ msgstr "+ Effect"
 
 msgid "Ajoute une ligne d'effet sous la piste : l'effet s'applique au clip sur les pas allumés"
 msgstr "Adds an effect lane under the track: the effect applies to the clip on the lit steps"
+
+msgid "Aucun : glisse un effet du panneau Effets sur la case."
+msgstr "None: drag an effect from the Effects panel onto the cell."
+
+msgid "Façade"
+msgstr "Facade"
+
+msgid "Photo…"
+msgstr "Photo…"
+
+msgid "Photo du lieu prise depuis la place du vidéoprojecteur"
+msgstr "Photo of the venue taken from the projector's position"
+
+msgid "Webcam…"
+msgstr "Webcam…"
+
+msgid "Image d'une webcam branchée qui filme la façade ou le lieu"
+msgstr "Picture from a plugged-in webcam filming the facade or the venue"
+
+msgid "Chercher les webcams"
+msgstr "Look for webcams"
+
+msgid "Caler"
+msgstr "Calibrate"
+
+msgid "Projette la mire de calage, puis pose les 4 coins sur les coins de l'image projetée, tels que la caméra les voit"
+msgstr "Project the test pattern, then put the 4 corners on the corners of the projected image, as the camera sees them"
+
+msgid "Baguette"
+msgstr "Wand"
+
+msgid "Un clic sur un élément de la façade (fenêtre, porte, panneau…) en fait une surface"
+msgstr "One click on an element of the facade (window, door, panel…) turns it into a surface"
+
+msgid "Repérer les éléments"
+msgstr "Find elements"
+
+msgid "Repère d'un coup les éléments nets de la façade et en fait des surfaces"
+msgstr "Finds the clear elements of the facade at once and turns them into surfaces"
+
+msgid "Recaler à plein cadre"
+msgstr "Reset to full frame"
+
+msgid "Retire la façade de cet écran"
+msgstr "Removes the facade from this screen"
+
+msgid "Calage : projette la mire de calage et tire chaque coin sur le coin de l'image projetée vu par la caméra."
+msgstr "Calibration: project the test pattern and drag each corner onto the corner of the projected image as the camera sees it."
+
+msgid "Baguette : clique au milieu d'un élément de la façade (fenêtre, porte, panneau…) pour en faire une surface."
+msgstr "Wand: click in the middle of an element of the facade (window, door, panel…) to turn it into a surface."
+
+msgid "Glisse un effet sur un clip de la timeline ou une case vidéo du Live, ou choisis un clip puis double-clique sur l'effet."
+msgstr "Drag an effect onto a timeline clip or a Live video cell, or pick a clip then double-click the effect."

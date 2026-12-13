@@ -945,7 +945,6 @@ export component LivePage inherits Rectangle {
                     spacing: 8px;
                     Text { text: @tr("{} · {}", root.selected.track-name, root.selected.scene-name); color: Theme.text; font-weight: 700; overflow: elide; }
                     Text { text: root.selected.label; color: Theme.muted; font-size: Theme.small; overflow: elide; }
-                    ToolButton { text: @tr("Lancer"); active: true; clicked => { root.live-action("launch_slot", root.selected.slot); } }
 
                     if root.selected.kind == "cue": VerticalLayout {
                         spacing: 8px;
@@ -973,7 +972,6 @@ export component LivePage inherits Rectangle {
                             ]: ToolButton { text: e.label; active: root.selected.effect == e.key; clicked => { root.live-edit("effect", root.selected.slot, e.key); } }
                         }
                     }
-                    if root.selected.kind == "video": ToolButton { text: @tr("Média suivant"); clicked => { root.live-edit("next_media", root.selected.slot, ""); } }
                     // réglages FilmCraft de la case (comme un clip de la timeline)
                     if root.selected.kind == "video": VideoClipSettings { view: root.clip-view; edit(f, v) => { root.live-edit("clip:" + f, root.selected.slot, v); } }
                     // effets de la case (glissés depuis le panneau Effets) : dosage et retrait

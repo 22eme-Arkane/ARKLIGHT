@@ -66,23 +66,37 @@ pub fn refresh(app: &AppWindow, show: &Show) {
     };
     app.set_seq_steps(p.steps as i32);
     app.set_seq_bars(p.bars as i32);
-    let lanes: Vec<SeqLane> = tracks(show)
-        .iter()
-        .map(|t| {
-            let lane = p.lanes.iter().find(|l| l.track == t.id);
-            // piste sans ligne : elle joue normalement, ses pas sont montrés allumés
-            let steps: Vec<f32> = (0..p.steps as usize).map(|i| lane.map_or(1.0, |l| l.steps.get(i).copied().unwrap_or(0.0)) as f32).collect();
-            SeqLane {
+    let mut lanes: Vec<SeqLane> = Vec::new();
+    for t in tracks(show) {
+        let lane = p.lanes.iter().find(|l| l.track == t.id && l.effect.is_none());
+        // piste sans ligne : elle joue normalement, ses pas sont montrés allumés
+        let steps: Vec<f32> = (0..p.steps as usize).map(|i| lane.map_or(1.0, |l| l.steps.get(i).copied().unwrap_or(0.0)) as f32).collect();
+        lanes.push(SeqLane {
+            key: t.id.as_str().into(),
+            track: t.id.as_str().into(),
+            name: t.name.as_str().into(),
+            kind: if t.kind == TrackKind::Video { "video" } else { "light" }.into(),
+            on: lane.is_none_or(|l| l.on),
+            used: steps.iter().any(|v| *v > 0.0),
+            steps: ModelRc::from(Rc::new(VecModel::from(steps))),
+        });
+        // lignes d'effet de la piste, juste en dessous
+        for l in p.lanes.iter().filter(|l| l.track == t.id) {
+            let Some(fx) = &l.effect else { continue };
+            let steps: Vec<f32> = (0..p.steps as usize).map(|i| l.steps.get(i).copied().unwrap_or(0.0) as f32).collect();
+            lanes.push(SeqLane {
+                key: format!("{}|{fx}", t.id).into(),
                 track: t.id.as_str().into(),
-                name: t.name.as_str().into(),
-                kind: if t.kind == TrackKind::Video { "video" } else { "light" }.into(),
-                on: lane.is_none_or(|l| l.on),
+                name: crate::inspector::effect_text(fx).0.into(),
+                kind: "fx".into(),
+                on: l.on,
                 used: steps.iter().any(|v| *v > 0.0),
                 steps: ModelRc::from(Rc::new(VecModel::from(steps))),
-            }
-        })
-        .collect();
-    app.set_seq_lanes(ModelRc::from(Rc::new(VecModel::from(lanes))));
+            });
+        }
+    }
+    // lignes mises à jour sur place : un glisser sur les pas continue d'une modification à l'autre
+    crate::show_view::set_rows_in_place(&app.get_seq_lanes(), lanes, |m| app.set_seq_lanes(m), |a, b| a.key == b.key);
 }
 
 /// État du moteur : pattern qui joue et bascule en attente. Quand le pattern qui joue change
@@ -123,6 +137,20 @@ fn next_pattern(show: &Show) -> (String, String) {
     let n = (1..).find(|n| !show.patterns.iter().any(|p| p.id == format!("q{n}"))).unwrap_or(1);
     let letter = (b'A'..=b'Z').map(|c| (c as char).to_string()).find(|l| !show.patterns.iter().any(|p| &p.name == l)).unwrap_or_else(|| format!("Pattern {n}"));
     (format!("q{n}"), letter)
+}
+
+thread_local! {
+    /// valeur posée par un glisser sur les pas (1 allumé, 0 éteint)
+    static PAINT: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
+}
+
+/// Ligne visée par une commande : « V1 » (ligne de la piste) ou « V1|glitch_slices » (ligne
+/// d'effet de la piste), créée si besoin.
+fn lane_for<'a>(p: &'a mut Pattern, key: &str) -> &'a mut arklight_live_protocol::show::Lane {
+    match key.split_once('|') {
+        Some((track, fx)) => p.fx_lane_mut(track, fx),
+        None => p.lane_mut(key),
+    }
 }
 
 fn edit_pattern(app: &AppWindow, link: &EngineLink, id: &str, change: impl FnOnce(&mut Pattern)) {
@@ -191,17 +219,47 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
         "toggle" => {
             let Ok(step) = b.parse::<usize>() else { return };
             edit_pattern(app, link, &edited, |p| {
-                if let Some(v) = p.lane_mut(a).steps.get_mut(step) {
+                if let Some(v) = lane_for(p, a).steps.get_mut(step) {
                     *v = if *v > 0.0 { 0.0 } else { 1.0 };
                 }
             });
         }
+        // pas allumés ou éteints d'un glisser (retour du 13/12) : le premier pas bascule, les
+        // suivants prennent sa nouvelle valeur
+        "paint_start" | "paint" => {
+            let Ok(step) = b.parse::<usize>() else { return };
+            let target = if what == "paint_start" {
+                let now = current().and_then(|s| s.patterns.iter().find(|p| p.id == edited).map(|p| {
+                    let mut p = p.clone();
+                    lane_for(&mut p, a).steps.get(step).copied().unwrap_or(0.0)
+                }));
+                let t = if now.unwrap_or(0.0) > 0.0 { 0.0 } else { 1.0 };
+                PAINT.with(|v| v.set(t));
+                t
+            } else {
+                PAINT.with(|v| v.get())
+            };
+            edit_pattern(app, link, &edited, |p| {
+                if let Some(v) = lane_for(p, a).steps.get_mut(step) {
+                    *v = target;
+                }
+            });
+        }
+        // lignes d'effet d'une piste vidéo
+        "add_fx" => edit_pattern(app, link, &edited, |p| {
+            lane_for(p, &format!("{a}|{b}"));
+        }),
+        "remove_fx" => edit_pattern(app, link, &edited, |p| {
+            if let Some((t, fx)) = a.split_once('|') {
+                p.lanes.retain(|l| !(l.track == t && l.effect.as_deref() == Some(fx)));
+            }
+        }),
         "lane_on" => edit_pattern(app, link, &edited, |p| {
-            let lane = p.lane_mut(a);
+            let lane = lane_for(p, a);
             lane.on = !lane.on;
         }),
         "fill" | "clear" | "half" => edit_pattern(app, link, &edited, |p| {
-            for (i, v) in p.lane_mut(a).steps.iter_mut().enumerate() {
+            for (i, v) in lane_for(p, a).steps.iter_mut().enumerate() {
                 *v = match what {
                     "fill" => 1.0,
                     "half" => f64::from(u8::from(i % 2 == 0)),
@@ -220,6 +278,8 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
         }
         "play" => play(app, link, Some(a.to_string()).filter(|s| !s.is_empty()).or(Some(edited))),
         "stop" => play(app, link, None),
+        // recaler sur le temps : le premier pas retombe sur le premier temps de la musique
+        "resync" => link.action(arklight_live_protocol::Action::Resync),
         _ => {}
     }
 }

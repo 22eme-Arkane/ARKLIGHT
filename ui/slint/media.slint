@@ -23,6 +23,22 @@ export struct MediaRow {
     /// image de la vidéo
     thumb: image,
     has-thumb: bool,
+    /// colonnes de la vue « Détails » : format, taille, images/s, durée, poids, état, dossier
+    codec: string,
+    size: string,
+    fps: string,
+    duration: string,
+    weight: string,
+    state: string,
+    folder: string,
+}
+
+/// Colonne de la vue « Détails » du chutier (texte élidé).
+component Col inherits Text {
+    color: Theme.muted;
+    font-size: Theme.tiny;
+    overflow: elide;
+    vertical-alignment: center;
 }
 
 /// Une entrée du stockage : dossier ou vidéo.
@@ -65,9 +81,11 @@ export component MediaPage inherits Rectangle {
     callback item-menu(string, string);
     /// chutier : clic (rang, Ctrl, Maj), lasso (rectangle, Ctrl, vue en liste, largeur)
     callback bin-click(int, bool, bool);
-    callback bin-lasso(length, length, length, length, bool, bool, length);
+    callback bin-lasso(string, length, length, length, length, bool, length);
     /// chutier en liste détaillée (sinon vignettes)
     in-out property <bool> list;
+    /// vue « Détails » : une ligne par média, en colonnes (comme la liste de Resolve)
+    in-out property <bool> details;
     background: Theme.bg;
 
     property <bool> has-selection: root.selected >= 0 && root.selected < root.rows.length;
@@ -260,8 +278,9 @@ export component MediaPage inherits Rectangle {
                             padding-left: 10px;
                             Text { text: @tr("Chutier · {} média(s)", root.rows.length); color: Theme.text; font-weight: 700; font-size: Theme.small; vertical-alignment: center; }
                             Rectangle { width: 12px; }
-                            VerticalLayout { alignment: center; ToolButton { text: @tr("Vignettes"); height: 22px; active: !root.list; clicked => { root.list = false; } } }
-                            VerticalLayout { alignment: center; ToolButton { text: @tr("Liste"); height: 22px; active: root.list; clicked => { root.list = true; } } }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Vignettes"); height: 22px; active: !root.list && !root.details; clicked => { root.list = false; root.details = false; } } }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Liste"); height: 22px; active: root.list && !root.details; clicked => { root.list = true; root.details = false; } } }
+                            VerticalLayout { alignment: center; ToolButton { text: @tr("Détails"); height: 22px; active: root.details; tip: @tr("Une ligne par média, en colonnes : format, taille, images/s, durée, poids, état, dossier"); clicked => { root.details = true; } } }
                             Rectangle { horizontal-stretch: 1; }
                             Text { text: root.optimizing != "" ? @tr("Génération du média optimisé : {}…", root.optimizing) : @tr("Suppr : retirer · clic droit : actions"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
                             Rectangle { width: 10px; }
@@ -275,18 +294,39 @@ export component MediaPage inherits Rectangle {
                             y: 0;
                             width: parent.width;
                             property <int> columns: max(1, floor((self.width - 16px) / 196px));
-                            // vignettes : cases de 184 × 138 ; liste : lignes de 40 points
-                            height: max(parent.height, root.list ? root.rows.length * 42px + 24px : ceil(root.rows.length / self.columns) * 150px + 24px);
+                            // vignettes : cases de 184 × 138 ; liste : lignes de 40 points ; détails : 26 points
+                            height: max(parent.height, root.details ? root.rows.length * 26px + 52px : root.list ? root.rows.length * 42px + 24px : ceil(root.rows.length / self.columns) * 150px + 24px);
+                            // largeurs des colonnes de la vue « Détails »
+                            property <length> c-name: max(140px, (self.width - 24px) * 0.26);
+                            property <length> c-small: 72px;
                             BinLasso {
-                                lasso(x0, y0, x1, y1, add) => { root.bin-lasso(x0, y0, x1, y1, add, root.list, pool.width); }
+                                lasso(x0, y0, x1, y1, add) => { root.bin-lasso(root.details ? "page-details" : root.list ? "page-list" : "page-grid", x0, y0, x1, y1, add, pool.width); }
                                 clear => { root.bin-click(-1, false, false); }
                             }
+                            // en-tête des colonnes
+                            if root.details && root.rows.length > 0: HorizontalLayout {
+                                x: 12px;
+                                y: 12px;
+                                width: pool.width - 24px;
+                                height: 24px;
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                spacing: 8px;
+                                Col { text: @tr("NOM"); width: pool.c-name - 8px; font-weight: 700; }
+                                Col { text: @tr("FORMAT"); width: pool.c-small; font-weight: 700; }
+                                Col { text: @tr("TAILLE"); width: pool.c-small + 8px; font-weight: 700; }
+                                Col { text: @tr("IMAGES/S"); width: pool.c-small - 8px; font-weight: 700; }
+                                Col { text: @tr("DURÉE"); width: pool.c-small - 8px; font-weight: 700; }
+                                Col { text: @tr("POIDS"); width: pool.c-small - 8px; font-weight: 700; }
+                                Col { text: @tr("ÉTAT"); width: pool.c-small + 36px; font-weight: 700; }
+                                Col { text: @tr("DOSSIER"); horizontal-stretch: 1; font-weight: 700; }
+                            }
                             for row[i] in root.rows: Rectangle {
-                                x: root.list ? 12px : 12px + mod(i, pool.columns) * 196px;
-                                y: root.list ? 12px + i * 42px : 12px + floor(i / pool.columns) * 150px;
-                                width: root.list ? pool.width - 24px : 184px;
-                                height: root.list ? 40px : 138px;
-                                border-radius: 6px;
+                                x: (root.list || root.details) ? 12px : 12px + mod(i, pool.columns) * 196px;
+                                y: root.details ? 40px + i * 26px : root.list ? 12px + i * 42px : 12px + floor(i / pool.columns) * 150px;
+                                width: (root.list || root.details) ? pool.width - 24px : 184px;
+                                height: root.details ? 24px : root.list ? 40px : 138px;
+                                border-radius: root.details ? 3px : 6px;
                                 background: row.chosen ? Theme.panel-3 : (card-touch.has-hover ? Theme.panel-2 : Theme.panel);
                                 border-width: row.chosen ? 2px : 1px;
                                 border-color: row.chosen ? Theme.accent : Theme.line;
@@ -306,8 +346,22 @@ export component MediaPage inherits Rectangle {
                                         }
                                     }
                                 }
-                                // liste détaillée : image, nom, format, état
-                                if root.list: HorizontalLayout {
+                                // détails : une ligne en colonnes
+                                if root.details: HorizontalLayout {
+                                    padding-left: 8px;
+                                    padding-right: 8px;
+                                    spacing: 8px;
+                                    Col { text: row.name; color: Theme.text; width: pool.c-name - 8px; }
+                                    Col { text: row.codec; width: pool.c-small; }
+                                    Col { text: row.size; width: pool.c-small + 8px; }
+                                    Col { text: row.fps; width: pool.c-small - 8px; }
+                                    Col { text: row.duration; width: pool.c-small - 8px; }
+                                    Col { text: row.weight; width: pool.c-small - 8px; }
+                                    Col { text: row.state; width: pool.c-small + 36px; color: row.missing ? Theme.accent-2 : (row.hap ? Theme.green : Theme.accent); font-weight: 700; }
+                                    Col { text: row.folder; horizontal-stretch: 1; color: Theme.dim; }
+                                }
+                                // liste : image, nom, format, état
+                                if root.list && !root.details: HorizontalLayout {
                                     padding-left: 6px;
                                     padding-right: 10px;
                                     spacing: 10px;
@@ -326,7 +380,7 @@ export component MediaPage inherits Rectangle {
                                     Text { text: row.info; color: Theme.muted; font-size: Theme.tiny; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
                                     Text { text: row.missing ? @tr("introuvable") : (row.hap ? "HAP" : @tr("à optimiser")); color: row.missing ? Theme.accent-2 : (row.hap ? Theme.green : Theme.accent); font-size: Theme.tiny; font-weight: 700; vertical-alignment: center; }
                                 }
-                                if !root.list: VerticalLayout {
+                                if !root.list && !root.details: VerticalLayout {
                                     padding: 8px;
                                     spacing: 4px;
                                     Rectangle {

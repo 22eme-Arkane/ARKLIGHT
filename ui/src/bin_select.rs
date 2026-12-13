@@ -52,6 +52,8 @@ fn item_rect(view: &str, i: usize, width: f32) -> (f32, f32, f32, f32) {
             (12.0 + (i % cols) as f32 * 196.0, 12.0 + (i / cols) as f32 * 150.0, 184.0, 138.0)
         }
         "page-list" => (12.0, 12.0 + i as f32 * 42.0, width - 24.0, 40.0),
+        // vue « Détails » : en-tête des colonnes (28 points) puis lignes de 26 points
+        "page-details" => (12.0, 40.0 + i as f32 * 26.0, width - 24.0, 24.0),
         _ => (0.0, i as f32 * 50.0, width, 46.0),
     }
 }

@@ -43,6 +43,10 @@ pub enum Action {
     NudgeBpm { delta: f64 },
     /// tap tempo : un appui par temps
     Tap,
+    /// recale sur le temps : l'instant présent devient le début de la mesure la plus proche (le
+    /// premier pas du séquenceur et les lancements quantifiés retombent sur la musique, retour du
+    /// 13/12 : après un changement de morceau, le premier pas n'était plus sur le premier temps)
+    Resync,
     /// noir général lumière (la vidéo continue)
     SetBlackout { on: bool },
     /// place la tête de lecture (en temps depuis le début), sans changer lecture / pause

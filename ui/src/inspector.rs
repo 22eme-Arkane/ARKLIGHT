@@ -38,9 +38,109 @@ fn place(show: &Show, c: &Clip) -> String {
 /// Chutier, effets et inspecteur, d'après le show et la sélection.
 pub fn refresh(app: &AppWindow, show: &Show) {
     refresh_bin(app, show);
-    let effects: Vec<EffectItem> = VIDEO_EFFECTS.iter().map(|(id, name, group, desc)| EffectItem { id: (*id).into(), name: (*name).into(), group: (*group).into(), description: (*desc).into() }).collect();
-    app.set_effect_items(ModelRc::from(Rc::new(VecModel::from(effects))));
+    refresh_effects(app);
     refresh_rest(app, show);
+}
+
+thread_local! {
+    /// catégories ouvertes du panneau Effets (menus déroulants, toutes fermées au départ)
+    static OPEN_GROUPS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Liste du panneau Effets : chaque effet avec sa catégorie (ouverte ou non) et le nombre
+/// d'effets de la catégorie, pour son en-tête.
+pub fn refresh_effects(app: &AppWindow) {
+    let open = OPEN_GROUPS.with(|o| o.borrow().clone());
+    let effects: Vec<EffectItem> = VIDEO_EFFECTS
+        .iter()
+        .map(|(id, _, group, _)| {
+            let (name, group_label, description) = effect_text(id);
+            EffectItem {
+                id: (*id).into(),
+                name: name.into(),
+                group: (*group).into(),
+                group_label: group_label.into(),
+                group_count: VIDEO_EFFECTS.iter().filter(|e| e.2 == *group).count() as i32,
+                open: open.iter().any(|g| g == group),
+                description: description.into(),
+            }
+        })
+        .collect();
+    app.set_effect_items(ModelRc::from(Rc::new(VecModel::from(effects))));
+    // mêmes effets, par catégorie (menus)
+    let mut groups: Vec<(&str, Vec<SharedString>, Vec<SharedString>)> = Vec::new();
+    for (id, _, group, _) in VIDEO_EFFECTS {
+        if groups.last().is_none_or(|g| g.0 != *group) {
+            groups.push((group, Vec::new(), Vec::new()));
+        }
+        if let Some(g) = groups.last_mut() {
+            g.1.push((*id).into());
+            g.2.push(effect_text(id).0.into());
+        }
+    }
+    let groups: Vec<crate::EffectGroup> = groups
+        .into_iter()
+        .map(|(g, ids, names)| crate::EffectGroup { label: effect_text(VIDEO_EFFECTS.iter().find(|e| e.2 == g).map(|e| e.0).unwrap_or("")).1.into(), ids: ModelRc::from(Rc::new(VecModel::from(ids))), names: ModelRc::from(Rc::new(VecModel::from(names))) })
+        .collect();
+    app.set_effect_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
+}
+
+/// Ouvre ou ferme une catégorie du panneau Effets.
+pub fn toggle_effect_group(app: &AppWindow, group: &str) {
+    OPEN_GROUPS.with(|o| {
+        let mut o = o.borrow_mut();
+        match o.iter().position(|g| g == group) {
+            Some(i) => {
+                o.remove(i);
+            }
+            None => o.push(group.to_string()),
+        }
+    });
+    refresh_effects(app);
+}
+
+/// Nom, catégorie et description d'un effet, dans la langue de l'interface.
+pub fn effect_text(id: &str) -> (&'static str, &'static str, &'static str) {
+    let Some((_, name, group, desc)) = VIDEO_EFFECTS.iter().find(|e| e.0 == id) else { return ("?", "", "") };
+    if !crate::lang::english() {
+        return (name, group, desc);
+    }
+    let group = match *group {
+        "Couleur" => "Color",
+        "Rythme" => "Rhythm",
+        other => other,
+    };
+    let (n, d) = match id {
+        "invert" => ("Negative", "Inverts the colours"),
+        "grayscale" => ("Black and white", "Desaturates the image"),
+        "sepia" => ("Sepia", "Old-style tint"),
+        "hue" => ("Hue rotation", "Rotates the colours"),
+        "posterize" => ("Posterize", "Fewer shades"),
+        "vignette" => ("Vignette", "Darkens the edges"),
+        "pixelate" => ("Pixelate", "Big pixels"),
+        "blur" => ("Blur", "Softens the image"),
+        "zoom" => ("Zoom", "Enlarges the centre"),
+        "mirror_h" => ("Horizontal mirror", "Left / right symmetry"),
+        "mirror_v" => ("Vertical mirror", "Top / bottom symmetry"),
+        "kaleido" => ("Kaleidoscope", "Star-shaped reflections"),
+        "rgb_shift" => ("RGB shift", "Splits the colours"),
+        "strobe" => ("Strobe", "Flashes on the tempo"),
+        "glitch_slices" => ("Slices", "Shifted horizontal bands"),
+        "glitch_stretch" => ("Stretch", "Lines stretched to the right"),
+        "glitch_drip" => ("Drip", "Columns dripping down"),
+        "glitch_blocks" => ("Blocks", "Moved blocks, swapped colours"),
+        "glitch_chroma" => ("Aberration", "Red and blue split from the centre"),
+        "glitch_vhs" => ("VHS", "Lines, grain and a jumping band"),
+        "glitch_wave" => ("Liquid wave", "Horizontal ripple"),
+        "glitch_shatter" => ("Shatter", "The image breaks into pieces"),
+        "glitch_noise" => ("Digital snow", "Grain and black holes"),
+        "glitch_bits" => ("Broken colours", "Fewer, shifted shades"),
+        "glitch_ghost" => ("Echo", "Red and cyan double image"),
+        "glitch_jitter" => ("Jitter", "The image jumps and rolls"),
+        "glitch_streak" => ("Streaks", "Horizontal light streaks"),
+        _ => (*name, *desc),
+    };
+    (n, group, d)
 }
 
 /// Chutier du panneau Médias : les médias du show (vidéos, pas les titres), choisis ou non.
@@ -253,7 +353,7 @@ pub fn video_view(vc: &VideoClip, v: &mut InspectorView) {
     let fx: Vec<InspEffect> = vc
         .effects
         .iter()
-        .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32, key: 0 })
+        .map(|e| InspEffect { name: effect_text(&e.kind).0.into(), amount: e.amount as f32, key: 0 })
         .collect();
     v.effects = ModelRc::from(Rc::new(VecModel::from(fx)));
 }
@@ -283,7 +383,7 @@ pub fn inspect(app: &AppWindow, show: &Show) {
                 let fx: Vec<InspEffect> = vc
                     .effects
                     .iter()
-                    .map(|e| InspEffect { name: VIDEO_EFFECTS.iter().find(|x| x.0 == e.kind).map(|x| x.1).unwrap_or(e.kind.as_str()).into(), amount: e.amount as f32, key: 0 })
+                    .map(|e| InspEffect { name: effect_text(&e.kind).0.into(), amount: e.amount as f32, key: 0 })
                     .collect();
                 v.effects = ModelRc::from(Rc::new(VecModel::from(fx)));
                 match &vc.title {

@@ -43,6 +43,8 @@ pub struct PreparedShow {
     /// séquenceur : pour chaque pattern de `show.patterns` (même rang), ses lignes allumées
     /// (rang de la piste, rang de la ligne dans `Pattern::lanes`)
     seq_lanes: Vec<Vec<(usize, usize)>>,
+    /// lignes d'effet allumées de chaque pattern : (rang de la piste, rang de la ligne, code de l'effet)
+    seq_fx: Vec<Vec<(usize, usize, f32)>>,
 }
 
 struct VideoLayer {
@@ -498,13 +500,29 @@ pub fn prepare(show: Show, rev: u64, base: Option<&Path>, previous: Option<&Prep
             p.lanes
                 .iter()
                 .enumerate()
-                .filter(|(_, l)| l.on)
+                .filter(|(_, l)| l.on && l.effect.is_none())
                 .filter_map(|(li, l)| show.tracks.iter().position(|t| t.id == l.track).map(|ti| (ti, li)))
+                .collect()
+        })
+        .collect();
+    let seq_fx = show
+        .patterns
+        .iter()
+        .map(|p| {
+            p.lanes
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| l.on)
+                .filter_map(|(li, l)| {
+                    let code = arklight_live_protocol::show::VIDEO_EFFECTS.iter().position(|x| Some(x.0) == l.effect.as_deref())? + 1;
+                    show.tracks.iter().position(|t| t.id == l.track).map(|ti| (ti, li, code as f32))
+                })
                 .collect()
         })
         .collect();
     let prepared = PreparedShow {
         seq_lanes,
+        seq_fx,
         rev,
         pixel_offsets,
         pixel_total,
@@ -547,7 +565,30 @@ impl PreparedShow {
             pixel_total: 0,
             clips: Vec::new(),
             seq_lanes: Vec::new(),
+            seq_fx: Vec::new(),
         }
+    }
+
+    /// Effets des lignes d'effet du séquenceur pour la piste `track` à l'instant `beat`, ajoutés
+    /// dans les places libres de `fx` (4 effets au plus par couche).
+    pub fn seq_effects(&self, track: usize, beat: f64, live: &LiveSnapshot, mut fx: Effects) -> Effects {
+        if live.rev != self.rev {
+            return fx;
+        }
+        let Some(i) = live.seq.at(beat).map(usize::from) else { return fx };
+        let (Some(p), Some(list)) = (self.show.patterns.get(i), self.seq_fx.get(i)) else { return fx };
+        for (t, l, code) in list {
+            if *t != track {
+                continue;
+            }
+            let gain = p.lanes.get(*l).and_then(|l| p.lane_gain(l, beat, self.beats_per_bar)).unwrap_or(0.0);
+            if gain > 0.0
+                && let Some(free) = fx.iter_mut().find(|s| s[0] == 0.0)
+            {
+                *free = [*code, gain as f32];
+            }
+        }
+        fx
     }
 
     /// Gain du séquenceur pour la piste `track` (rang) à l'instant `beat` : 1 ou 0 selon le pas
@@ -607,6 +648,7 @@ impl PreparedShow {
                 TrackMode::Stopped => None,
             };
             if let Some((clip, local, opacity, effects, place)) = frame {
+                let effects = self.seq_effects(layer.track, beat, live, effects);
                 let opacity = opacity * master * live.masters.deck_gain(layer.deck) * live.level(layer.track) * self.seq_gain(layer.track, beat, live);
                 if opacity > 0.0 {
                     out.push(LayerFrame { slot, clip, local, opacity, effects, place });
@@ -1250,6 +1292,34 @@ mod tests {
         live.seq.current = None;
         p.light_at(0.3, &live, &VideoColors::default(), &Default::default(), &mut out, &mut px);
         assert_eq!(out[0].level, 1.0, "séquenceur arrêté : la piste joue normalement");
+    }
+
+    /// Ligne d'effet du séquenceur : l'effet s'ajoute au clip de la piste sur ses pas allumés.
+    #[test]
+    fn sequencer_effect_lane_adds_the_effect() {
+        use arklight_live_protocol::show::{Pattern, VIDEO_EFFECTS};
+        let dir = std::env::temp_dir().join(format!("arklight-live-fxlane-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("f.mov");
+        crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
+        let mut show = Show::empty("t");
+        show.tracks[0].clips.push(ShowClip { anim: Vec::new(), id: "v".into(), start: 0.0, length: 16.0, content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), ..Default::default() }) });
+        let track = show.tracks[0].id.clone();
+        let mut pat = Pattern::sequencer("a", "A", 16, 1);
+        pat.fx_lane_mut(&track, "glitch_slices").steps[1] = 1.0; // pas 2 : de 0,25 à 0,5 temps
+        show.patterns.push(pat);
+        let (p, _) = prepare(show, 1, None, None).unwrap();
+        let mut live = NOLIVE;
+        live.rev = 1;
+        live.seq.current = Some(0);
+        let mut out = Vec::new();
+        p.layers_at(0.1, &live, &mut out);
+        assert_eq!(out[0].effects[0][0], 0.0, "pas 1 éteint : pas d'effet");
+        assert_eq!(out[0].opacity, 1.0, "une ligne d'effet ne coupe pas la piste");
+        p.layers_at(0.3, &live, &mut out);
+        let code = (VIDEO_EFFECTS.iter().position(|e| e.0 == "glitch_slices").unwrap() + 1) as f32;
+        assert_eq!(out[0].effects[0], [code, 1.0], "pas 2 allumé : l'effet joue");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

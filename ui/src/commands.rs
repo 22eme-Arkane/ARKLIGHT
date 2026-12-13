@@ -181,6 +181,7 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             }
         }
         "play.tap" => link.action(Action::Tap),
+        "play.resync" => link.action(Action::Resync),
         "play.blackout" => link.action(Action::SetBlackout { on: !app.get_blackout() }),
         "marker.add" => {
             let beat = app.get_playhead().max(0.0).round() as f64;

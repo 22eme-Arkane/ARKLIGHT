@@ -23,6 +23,8 @@ struct Sel {
     shape: String,
     adding: bool,
     drag: Option<Drag>,
+    /// point de masque visé par le dernier clic droit (« Supprimer le point »)
+    ctx_point: Option<usize>,
     last_send: Option<Instant>,
     pending: bool,
 }
@@ -34,6 +36,58 @@ enum Drag {
     /// zone du canvas : déplacée (point saisi, zone de départ) ou redimensionnée
     Move([f64; 2], [f64; 4]),
     Resize,
+    /// surface ou masque entier déplacé sur la sortie (dernière position du pointeur)
+    Shift([f64; 2]),
+}
+
+/// Distance d'un point à un segment (sortie en 16:9 : y compté à sa vraie taille).
+fn seg_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let k = 9.0 / 16.0;
+    let (px, py, ax, ay, bx, by) = (p[0], p[1] * k, a[0], a[1] * k, b[0], b[1] * k);
+    let (dx, dy) = (bx - ax, by - ay);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    (px - ax - t * dx).hypot(py - ay - t * dy)
+}
+
+/// Point le plus proche parmi `pts` (à moins de `max` de la sortie).
+fn near_point(pts: &[[f64; 2]], x: f64, y: f64, max: f64) -> Option<usize> {
+    pts.iter()
+        .enumerate()
+        .map(|(i, p)| (i, (p[0] - x).hypot((p[1] - y) * 9.0 / 16.0)))
+        .filter(|(_, d)| *d < max)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
+}
+
+/// Décale tous les points d'une surface ou d'un masque.
+fn shift_shape(o: &mut OutputDef, id: &str, dx: f64, dy: f64) {
+    let mv = |p: &mut [f64; 2]| {
+        p[0] += dx;
+        p[1] += dy;
+    };
+    if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == id) {
+        match &mut s.warp {
+            Warp::Corners { points } => points.iter_mut().for_each(mv),
+            Warp::Grid { points, .. } => points.iter_mut().for_each(mv),
+        }
+    }
+    if let Some(k) = o.masks.iter_mut().find(|k| k.id == id) {
+        k.points.iter_mut().for_each(mv);
+    }
+}
+
+/// Masque tout fait : rectangle ou ellipse au centre de la sortie.
+fn preset_mask(kind: &str) -> Vec<[f64; 2]> {
+    match kind {
+        "ellipse" => (0..32)
+            .map(|i| {
+                let a = i as f64 / 32.0 * std::f64::consts::TAU;
+                [0.5 + 0.2 * a.cos(), 0.5 + 0.3 * a.sin()]
+            })
+            .collect(),
+        _ => vec![[0.3, 0.25], [0.7, 0.25], [0.7, 0.75], [0.3, 0.75]],
+    }
 }
 
 thread_local! {
@@ -60,11 +114,13 @@ fn points_of(o: &OutputDef, id: &str) -> Vec<[f64; 2]> {
     o.masks.iter().find(|m| m.id == id).map(|m| m.points.clone()).unwrap_or_default()
 }
 
-/// Contour d'une surface (bords échantillonnés) en commandes de tracé, repère 0..1000.
+/// Contour d'une surface (bords échantillonnés) en commandes de tracé, repère 1600 × 900 : aux
+/// proportions de l'éditeur (16:9), sinon le tracé gardait ses proportions carrées et une surface
+/// pleine sortie paraissait plus petite que la vidéo (retour du 13/12).
 fn outline(points: &[[f64; 2]], closed: bool) -> String {
     let mut out = String::new();
     for (i, p) in points.iter().enumerate() {
-        out.push_str(&format!("{} {:.1} {:.1} ", if i == 0 { "M" } else { "L" }, p[0] * 1000.0, p[1] * 1000.0));
+        out.push_str(&format!("{} {:.1} {:.1} ", if i == 0 { "M" } else { "L" }, p[0] * 1600.0, p[1] * 900.0));
     }
     if closed && points.len() > 2 {
         out.push('Z');
@@ -267,7 +323,8 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
             let id = fresh_id(m, "sortie");
             let n = m.outputs.len() + 1;
             let mut o = OutputDef { id: id.clone(), name: format!("Sortie {n}"), screen: OutputScreen::Auto, surfaces: Vec::new(), masks: Vec::new() };
-            o.surfaces.push(Surface::rect(&format!("{id}-s1"), "Surface 1", [0.0, 0.0, 1.0, 1.0], [0.1, 0.1, 0.8, 0.8]));
+            // la surface prend toute la sortie, comme la vidéo (retour du 13/12)
+            o.surfaces.push(Surface::rect(&format!("{id}-s1"), "Surface 1", [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 1.0, 1.0]));
             sel.output = id;
             sel.shape = o.surfaces[0].id.clone();
             m.outputs.push(o);
@@ -309,10 +366,13 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 let mid = fresh_id(m, "masque");
                 if let Some(o) = m.outputs.iter_mut().find(|o| o.id == id) {
                     let n = o.masks.len() + 1;
-                    // masque désactivé tant qu'il n'a pas 3 points
-                    o.masks.push(Mask { id: mid.clone(), name: format!("Masque {n}"), points: Vec::new(), invert: false, enabled: false });
+                    // « rect » / « ellipse » : forme toute faite ; sinon masque dessiné point par
+                    // point (désactivé tant qu'il n'a pas 3 points)
+                    let points = if arg.is_empty() { Vec::new() } else { preset_mask(arg) };
+                    let enabled = points.len() >= 3;
+                    o.masks.push(Mask { id: mid.clone(), name: format!("Masque {n}"), points, invert: false, enabled });
                     sel.shape = mid;
-                    sel.adding = true;
+                    sel.adding = !enabled;
                 }
             });
         }
@@ -345,6 +405,51 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
             }
             if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
                 k.enabled = !k.enabled && k.points.len() >= 3;
+            }
+        }),
+        // point de masque visé par le clic droit
+        "delete_point" => change_output(app, link, true, |o, sel| {
+            if let (Some(k), Some(i)) = (o.masks.iter_mut().find(|k| k.id == sel.shape), sel.ctx_point.take())
+                && i < k.points.len()
+            {
+                k.points.remove(i);
+                k.enabled = k.enabled && k.points.len() >= 3;
+            }
+        }),
+        "duplicate" => {
+            let id = SEL.with(|s| s.borrow().output.clone());
+            change_mapping(app, link, |m, sel| {
+                let new_id = fresh_id(m, if m.outputs.iter().any(|o| o.masks.iter().any(|k| k.id == sel.shape)) { "masque" } else { "surface" });
+                let Some(o) = m.outputs.iter_mut().find(|o| o.id == id) else { return };
+                if let Some(i) = o.surfaces.iter().position(|s| s.id == sel.shape) {
+                    let mut s = o.surfaces[i].clone();
+                    s.id = new_id.clone();
+                    s.name = format!("{} (copie)", s.name);
+                    o.surfaces.insert(i + 1, s);
+                    sel.shape = new_id;
+                } else if let Some(i) = o.masks.iter().position(|k| k.id == sel.shape) {
+                    let mut k = o.masks[i].clone();
+                    k.id = new_id.clone();
+                    k.name = format!("{} (copie)", k.name);
+                    o.masks.insert(i + 1, k);
+                    sel.shape = new_id;
+                }
+            })
+        }
+        // ordre des surfaces (la dernière est dessinée par-dessus) et des masques
+        "raise" | "lower" => change_output(app, link, true, |o, sel| {
+            fn step<T>(v: &mut [T], i: usize, up: bool) {
+                if up && i + 1 < v.len() {
+                    v.swap(i, i + 1);
+                } else if !up && i > 0 {
+                    v.swap(i, i - 1);
+                }
+            }
+            let up = what == "raise";
+            if let Some(i) = o.surfaces.iter().position(|s| s.id == sel.shape) {
+                step(&mut o.surfaces, i, up);
+            } else if let Some(i) = o.masks.iter().position(|k| k.id == sel.shape) {
+                step(&mut o.masks, i, up);
             }
         }),
         "delete" => change_output(app, link, true, |o, sel| {
@@ -445,6 +550,18 @@ pub fn out_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
     let (x, y) = (clamp01(x), clamp01(y));
     let adding = SEL.with(|s| s.borrow().adding);
     if adding {
+        // tracé du masque : un clic sur le premier point ferme la forme (comme la plume)
+        let mut closes = false;
+        show_view::with_current(|show| {
+            SEL.with(|s| {
+                let s = s.borrow();
+                closes = current_output(&show.mapping, &s).and_then(|o| o.masks.iter().find(|k| k.id == s.shape)).is_some_and(|k| k.points.len() >= 3 && near_point(&k.points[..1], x, y, 0.025).is_some());
+            })
+        });
+        if closes {
+            edit(app, link, "adding", "");
+            return;
+        }
         change_output(app, link, true, |o, sel| {
             if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
                 k.points.push([x, y]);
@@ -454,36 +571,89 @@ pub fn out_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
         return;
     }
     let mut hit = None;
+    let mut insert = None;
     let mut pick = None;
     show_view::with_current(|show| {
         SEL.with(|s| {
             let s = s.borrow();
             let Some(o) = current_output(&show.mapping, &s) else { return };
             // point le plus proche de la forme choisie (à moins de 3 % de la sortie)
-            hit = points_of(o, &s.shape)
-                .iter()
-                .enumerate()
-                .map(|(i, p)| (i, (p[0] - x).hypot((p[1] - y) * 9.0 / 16.0)))
-                .filter(|(_, d)| *d < 0.03)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(i, _)| i);
-            if hit.is_none() {
-                // sinon : la forme sous le pointeur (la plus haute d'abord)
-                pick = o
-                    .masks
-                    .iter()
-                    .rev()
-                    .find(|k| k.points.len() >= 3 && inside(&k.points, x, y))
-                    .map(|k| k.id.clone())
-                    .or_else(|| o.surfaces.iter().rev().find(|s| inside(&surface_outline(s), x, y)).map(|s| s.id.clone()));
+            let pts = points_of(o, &s.shape);
+            hit = near_point(&pts, x, y, 0.03);
+            // masque choisi : un clic sur un de ses bords y ajoute un point
+            if hit.is_none() && o.masks.iter().any(|k| k.id == s.shape) && pts.len() >= 3 {
+                insert = (0..pts.len()).filter(|i| seg_dist([x, y], pts[*i], pts[(i + 1) % pts.len()]) < 0.012).map(|i| i + 1).next();
+            }
+            if hit.is_none() && insert.is_none() {
+                // sinon : la forme sous le pointeur (la choisie d'abord, puis la plus haute)
+                let under = |id: &str| {
+                    o.masks.iter().find(|k| k.id == id).is_some_and(|k| k.points.len() >= 3 && inside(&k.points, x, y))
+                        || o.surfaces.iter().find(|sf| sf.id == id).is_some_and(|sf| inside(&surface_outline(sf), x, y))
+                };
+                pick = if under(&s.shape) {
+                    Some(s.shape.clone())
+                } else {
+                    o.masks
+                        .iter()
+                        .rev()
+                        .find(|k| k.points.len() >= 3 && inside(&k.points, x, y))
+                        .map(|k| k.id.clone())
+                        .or_else(|| o.surfaces.iter().rev().find(|sf| inside(&surface_outline(sf), x, y)).map(|sf| sf.id.clone()))
+                };
             }
         })
     });
-    match (hit, pick) {
-        (Some(i), _) => SEL.with(|s| s.borrow_mut().drag = Some(Drag::Point(i))),
-        (None, Some(id)) => edit(app, link, "select", &id),
+    match (hit, insert, pick) {
+        (Some(i), _, _) => SEL.with(|s| s.borrow_mut().drag = Some(Drag::Point(i))),
+        (None, Some(i), _) => {
+            change_output(app, link, true, |o, sel| {
+                if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape)
+                    && i <= k.points.len()
+                {
+                    k.points.insert(i, [x, y]);
+                }
+            });
+            SEL.with(|s| s.borrow_mut().drag = Some(Drag::Point(i)));
+        }
+        (None, None, Some(id)) => {
+            // la forme sous le pointeur est choisie et suit le glissé tout entière
+            if SEL.with(|s| s.borrow().shape != id) {
+                edit(app, link, "select", &id);
+            }
+            SEL.with(|s| s.borrow_mut().drag = Some(Drag::Shift([x, y])));
+        }
         _ => {}
     }
+}
+
+/// Clic droit sur l'éditeur de la sortie : choisit la forme visée et dit quel menu ouvrir
+/// (« point », « surface », « mask » ou vide : rien sous le pointeur).
+pub fn out_context(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
+    let (x, y) = (clamp01(x), clamp01(y));
+    let mut found = (String::new(), None, String::new());
+    show_view::with_current(|show| {
+        SEL.with(|s| {
+            let s = s.borrow();
+            let Some(o) = current_output(&show.mapping, &s) else { return };
+            if let Some(k) = o.masks.iter().find(|k| k.id == s.shape)
+                && let Some(i) = near_point(&k.points, x, y, 0.03)
+            {
+                found = (k.id.clone(), Some(i), "point".into());
+                return;
+            }
+            if let Some(k) = o.masks.iter().rev().find(|k| k.points.len() >= 3 && inside(&k.points, x, y)) {
+                found = (k.id.clone(), None, "mask".into());
+            } else if let Some(sf) = o.surfaces.iter().rev().find(|sf| inside(&surface_outline(sf), x, y)) {
+                found = (sf.id.clone(), None, "surface".into());
+            }
+        })
+    });
+    let (id, point, kind) = found;
+    if !id.is_empty() && SEL.with(|s| s.borrow().shape != id) {
+        edit(app, link, "select", &id);
+    }
+    SEL.with(|s| s.borrow_mut().ctx_point = point);
+    app.set_map_ctx(kind.into());
 }
 
 fn inside(pts: &[[f64; 2]], x: f64, y: f64) -> bool {
@@ -498,8 +668,14 @@ fn inside(pts: &[[f64; 2]], x: f64, y: f64) -> bool {
 }
 
 pub fn out_move(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
-    let Some(Drag::Point(i)) = SEL.with(|s| s.borrow().drag) else { return };
     let (x, y) = (clamp01(x), clamp01(y));
+    if let Some(Drag::Shift(last)) = SEL.with(|s| s.borrow().drag) {
+        let (dx, dy) = (x - last[0], y - last[1]);
+        SEL.with(|s| s.borrow_mut().drag = Some(Drag::Shift([x, y])));
+        change_output(app, link, false, |o, sel| shift_shape(o, &sel.shape, dx, dy));
+        return;
+    }
+    let Some(Drag::Point(i)) = SEL.with(|s| s.borrow().drag) else { return };
     change_output(app, link, false, |o, sel| {
         if let Some(s) = o.surfaces.iter_mut().find(|s| s.id == sel.shape) {
             match &mut s.warp {

@@ -290,6 +290,8 @@ pub enum ControlAction {
     TogglePlay,
     Stop,
     Tap,
+    /// recaler sur le temps (voir `Action::Resync`)
+    Resync,
     Blackout,
     BpmUp,
     BpmDown,
@@ -329,10 +331,11 @@ impl ControlAction {
     }
 
     /// Commandes générales (sans élément visé), dans l'ordre de la page Réglages.
-    pub const ALL: [ControlAction; 16] = [
+    pub const ALL: [ControlAction; 17] = [
         ControlAction::TogglePlay,
         ControlAction::Stop,
         ControlAction::Tap,
+        ControlAction::Resync,
         ControlAction::Blackout,
         ControlAction::BpmUp,
         ControlAction::BpmDown,
@@ -355,6 +358,7 @@ impl ControlAction {
             ControlAction::TogglePlay => simple("toggle_play"),
             ControlAction::Stop => simple("stop"),
             ControlAction::Tap => simple("tap"),
+            ControlAction::Resync => simple("resync"),
             ControlAction::Blackout => simple("blackout"),
             ControlAction::BpmUp => simple("bpm_up"),
             ControlAction::BpmDown => simple("bpm_down"),
@@ -415,6 +419,7 @@ impl ControlAction {
             ControlAction::TogglePlay => "Lecture / pause".into(),
             ControlAction::Stop => "Stop".into(),
             ControlAction::Tap => "Tap tempo".into(),
+            ControlAction::Resync => "Recaler sur le temps".into(),
             ControlAction::Blackout => "Noir général".into(),
             ControlAction::BpmUp => "Tempo +1".into(),
             ControlAction::BpmDown => "Tempo −1".into(),
@@ -533,6 +538,10 @@ pub struct Pattern {
 pub struct Lane {
     /// identifiant de la piste (« V1 », « L2 »)
     pub track: String,
+    /// ligne d'effet (retour du 13/12) : sur ses pas allumés, cet effet vidéo (`VIDEO_EFFECTS`)
+    /// s'ajoute au clip de la piste ; `None` : la ligne de la piste (opacité, intensité)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect: Option<String>,
     #[serde(default = "yes")]
     pub on: bool,
     /// valeur de chaque pas (0 = éteint) ; autant de valeurs que de pas
@@ -587,10 +596,23 @@ impl Pattern {
     /// joue comme avant, on éteint ensuite les pas voulus (retour du 12/12 : un seul pas allumé
     /// coupait la vidéo le reste du temps).
     pub fn lane_mut(&mut self, track: &str) -> &mut Lane {
-        let i = match self.lanes.iter().position(|l| l.track == track) {
+        let i = match self.lanes.iter().position(|l| l.track == track && l.effect.is_none()) {
             Some(i) => i,
             None => {
-                self.lanes.push(Lane { track: track.into(), on: true, steps: vec![1.0; self.steps as usize] });
+                self.lanes.push(Lane { track: track.into(), effect: None, on: true, steps: vec![1.0; self.steps as usize] });
+                self.lanes.len() - 1
+            }
+        };
+        &mut self.lanes[i]
+    }
+
+    /// Ligne d'effet `effect` de la piste `track`, créée si besoin avec tous ses pas éteints (on
+    /// allume ensuite les pas où l'effet doit apparaître).
+    pub fn fx_lane_mut(&mut self, track: &str, effect: &str) -> &mut Lane {
+        let i = match self.lanes.iter().position(|l| l.track == track && l.effect.as_deref() == Some(effect)) {
+            Some(i) => i,
+            None => {
+                self.lanes.push(Lane { track: track.into(), effect: Some(effect.into()), on: true, steps: vec![0.0; self.steps as usize] });
                 self.lanes.len() - 1
             }
         };
@@ -858,6 +880,20 @@ pub const VIDEO_EFFECTS: &[(&str, &str, &str, &str)] = &[
     ("kaleido", "Kaléidoscope", "Image", "Reflets en étoile"),
     ("rgb_shift", "Décalage RVB", "Image", "Sépare les couleurs"),
     ("strobe", "Stroboscope", "Rythme", "Clignote sur le tempo"),
+    // Glitch (retour du 13/12) : ils changent à chaque double croche, calés sur le tempo
+    ("glitch_slices", "Tranches", "Glitch", "Bandes horizontales décalées"),
+    ("glitch_stretch", "Étirement", "Glitch", "Lignes étirées vers la droite"),
+    ("glitch_drip", "Coulure", "Glitch", "Colonnes qui coulent vers le bas"),
+    ("glitch_blocks", "Blocs", "Glitch", "Blocs déplacés, couleurs permutées"),
+    ("glitch_chroma", "Aberration", "Glitch", "Rouge et bleu séparés depuis le centre"),
+    ("glitch_vhs", "VHS", "Glitch", "Lignes, grain et bande qui saute"),
+    ("glitch_wave", "Onde liquide", "Glitch", "Ondulation horizontale"),
+    ("glitch_shatter", "Éclats", "Glitch", "L'image part en morceaux"),
+    ("glitch_noise", "Neige numérique", "Glitch", "Grain et trous noirs"),
+    ("glitch_bits", "Couleurs cassées", "Glitch", "Teintes réduites et décalées"),
+    ("glitch_ghost", "Écho", "Glitch", "Double image rouge et cyan"),
+    ("glitch_jitter", "Saccade", "Glitch", "L'image saute et roule"),
+    ("glitch_streak", "Traînées", "Glitch", "Traînées lumineuses horizontales"),
 ];
 
 /// Texte d'un clip de titrage, dessiné dans le canvas.
@@ -1453,12 +1489,14 @@ impl Show {
         }
     }
 
-    /// Projet ou morceau neuf : une scène dans la grille Live (on peut y glisser un média tout de
-    /// suite) et un pattern « A » au séquenceur, qui joue (retour du 12/12).
+    /// Projet ou morceau neuf : six scènes vides dans la grille Live (on peut y glisser un média
+    /// tout de suite, retours du 12 et du 13/12) et un pattern « A » au séquenceur, qui joue.
     pub fn add_starters(&mut self) {
         if self.scenes.is_empty() {
-            let id = self.fresh_id("s");
-            self.scenes.push(Scene { id, name: "Scène 1".into(), pattern: None });
+            for n in 1..=6 {
+                let id = self.fresh_id("s");
+                self.scenes.push(Scene { id, name: format!("Scène {n}"), pattern: None });
+            }
         }
         if !self.patterns.iter().any(|p| p.is_sequencer()) {
             let id = self.fresh_id("q");
@@ -1828,11 +1866,25 @@ mod tests {
     fn starters_scene_and_pattern() {
         let mut show = Show::empty("t");
         show.add_starters();
-        assert_eq!(show.scenes.len(), 1);
+        assert_eq!(show.scenes.len(), 6, "six scènes vides");
         assert_eq!(show.patterns.len(), 1);
         assert_eq!(show.sequencer.as_deref(), Some(show.patterns[0].id.as_str()));
         show.add_starters();
-        assert_eq!((show.scenes.len(), show.patterns.len()), (1, 1), "rien en double");
+        assert_eq!((show.scenes.len(), show.patterns.len()), (6, 1), "rien en double");
+    }
+
+    #[test]
+    fn sequencer_effect_lanes() {
+        let mut p = Pattern::sequencer("p", "A", 16, 1);
+        p.lane_mut("V1").steps[3] = 0.0;
+        p.fx_lane_mut("V1", "glitch_slices").steps[2] = 1.0;
+        assert_eq!(p.lanes.len(), 2, "la ligne de la piste et sa ligne d'effet");
+        assert_eq!(p.lane_mut("V1").steps[3], 0.0, "lane_mut garde la ligne de la piste, pas celle de l'effet");
+        let fx = p.fx_lane_mut("V1", "glitch_slices").clone();
+        assert_eq!(fx.steps.iter().filter(|v| **v > 0.0).count(), 1, "ligne d'effet : pas éteints au départ");
+        assert_eq!(p.lane_gain(&fx, 2.0 / 4.0 + 0.01, 4), Some(1.0), "pas 3 allumé");
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(json.contains("\"effect\":\"glitch_slices\""));
     }
 
     #[test]

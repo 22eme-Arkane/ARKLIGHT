@@ -6,7 +6,7 @@
 
 import { Theme, ToolButton, Keys, OsDrop, TipTimer, Splitter, MidiLearn, LearnArea, MidiTag, ModeSwitch } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
-import { VideoClipSettings, InspectorView } from "panels.slint";
+import { VideoClipSettings, InspectorView, HSlider } from "panels.slint";
 import { Choice } from "sim_inspector.slint";
 
 /// Groupe du tableau de bord : titre en petites capitales au-dessus de ses réglages.
@@ -39,10 +39,17 @@ component LivePilotGroup inherits HorizontalLayout {
         title: @tr("PILOTE AUTO");
         ToolButton {
             tip: @tr("Le pilote automatique lance tout seul les scènes de la grille, une nouvelle scène à chaque phrase musicale, toujours au début de la phrase. Avec l'entrée audio, il choisit selon l'énergie de la musique (calme : premières scènes, fort : dernières) ; sans audio, il les prend dans l'ordre. Un lancement à la main est respecté.");
+            // le bouton dit ce qu'il fait (retour du 13/12 : « Arrêté » ne donnait pas envie de cliquer)
             min-width: 72px;
-            text: root.autopilot ? @tr("● En marche") : @tr("Arrêté");
+            text: root.autopilot ? @tr("■ Arrêter") : @tr("Lancer");
             active: root.autopilot;
             clicked => { root.live-action("autopilot", ""); }
+        }
+        Text {
+            text: root.autopilot ? @tr("● en marche") : @tr("à l'arrêt");
+            color: root.autopilot ? Theme.green : Theme.muted;
+            font-size: Theme.small;
+            vertical-alignment: center;
         }
         Choice {
             width: 112px;
@@ -66,6 +73,7 @@ component LivePlayGroup inherits HorizontalLayout {
         // mode : « Timeline » = toutes les pistes reprennent la timeline là où elle en est
         ModeSwitch { live: root.live-engaged; choose(l) => { root.live-action(l ? "mode_live" : "timeline", ""); } }
         ToolButton { tip: @tr("Arrête toutes les cases qui jouent (les pistes deviennent muettes jusqu'au prochain lancement)."); text: @tr("Tout arrêter"); clicked => { root.live-action("stop_all", ""); } }
+        ToolButton { tip: @tr("Recaler sur le temps : appuyez sur le premier temps de la mesure (le « 1 » de la musique). Le premier pas du séquenceur et les lancements quantifiés retombent dessus. Raccourci : Maj+T."); text: @tr("Recaler"); clicked => { root.live-action("resync", ""); } }
         ToolButton {
             tip: @tr("Enregistre ce que tu lances dans la timeline : chaque passage devient un bloc.");
             text: root.recording ? @tr("● Enreg…") : @tr("● Enregistrer");
@@ -79,8 +87,14 @@ component LivePlayGroup inherits HorizontalLayout {
 component LiveGridGroup inherits HorizontalLayout {
     callback live-action(string, string);
     callback live-edit(string, string, string);
+    /// zoom des cases (− / +) ; `zoom` : taille actuelle (1 = normale)
+    in property <float> zoom;
+    callback zoom-by(float);
     DashGroup {
         title: @tr("GRILLE");
+        ToolButton { tip: @tr("Cases plus petites : plus de scènes et de pistes à l'écran (aussi Ctrl + molette sur la grille)."); text: "−"; min-width: 28px; clicked => { root.zoom-by(-0.1); } }
+        Text { text: round(root.zoom * 100) + " %"; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; min-width: 40px; horizontal-alignment: center; }
+        ToolButton { tip: @tr("Cases plus grandes."); text: "+"; min-width: 28px; clicked => { root.zoom-by(0.1); } }
         ToolButton { tip: @tr("Ajoute une scène (une colonne de cases lancées ensemble)."); text: @tr("+ Scène"); clicked => { root.live-edit("add_scene", "", ""); } }
         ToolButton { tip: @tr("Ajoute une piste vidéo (une ligne de la grille)."); text: @tr("+ Vidéo"); clicked => { root.live-action("add_track", "video"); } }
         ToolButton { tip: @tr("Ajoute une piste lumière (une ligne de la grille)."); text: @tr("+ Lumière"); clicked => { root.live-action("add_track", "light"); } }
@@ -594,9 +608,15 @@ export component LivePage inherits Rectangle {
 
     // en-tête des couches et cases de largeur fixe : la grille défile quand elle dépasse
     property <length> layer-width: 190px;
-    // les cases s'élargissent pour profiter de la place (retour du 11/12), de 140 à 200 px
-    property <length> cell-width: root.scenes.length == 0 ? 140px : clamp((root.grid-space - root.layer-width - 6px * root.scenes.length - 20px) / root.scenes.length, 140px, 200px);
-    property <length> row-height: clamp(root.cell-width * 0.46, 64px, 92px);
+    // taille des cases réglée par le zoom de la grille (retour du 13/12 : réduire pour la vue
+    // d'ensemble), de 50 % à 160 % ; la grille reste à gauche et défile quand elle dépasse
+    in-out property <float> grid-zoom: 1.0;
+    property <length> cell-width: 160px * root.grid-zoom;
+    property <length> row-height: max(44px, 74px * root.grid-zoom);
+    function zoom-by(d: float) {
+        root.grid-zoom = clamp(round((root.grid-zoom + d) * 10) / 10, 0.5, 1.6);
+        root.panels-changed();
+    }
     /// largeur de l'inspecteur (poignée) ; mémorisée avec les autres panneaux
     in-out property <length> inspector-width: 260px;
     callback panels-changed;
@@ -605,7 +625,7 @@ export component LivePage inherits Rectangle {
     /// place pour la grille (fenêtre moins chutier, masters, inspecteur et marges)
     property <length> grid-space: root.available-width - (root.inspector-open ? root.inspector-width + 5px : 0px) - 36px;
     /// tableau de bord sur une ligne quand la place suffit, sinon deux, puis quatre
-    property <int> dash-lines: root.grid-space >= 1130px ? 1 : root.grid-space >= 610px ? 2 : 4;
+    property <int> dash-lines: root.grid-space >= 1250px ? 1 : root.grid-space >= 610px ? 2 : 4;
 
     HorizontalLayout {
         // ── grille ──
@@ -651,7 +671,7 @@ export component LivePage inherits Rectangle {
                         if root.dash-lines <= 2: DashRule {}
                         if root.dash-lines <= 2: LivePilotGroup { autopilot: root.autopilot; phrase-bars: root.phrase-bars; autopilot-scene: root.autopilot-scene; live-action(a, v) => { root.live-action(a, v); } }
                         if root.dash-lines == 1: DashRule {}
-                        if root.dash-lines == 1: LiveGridGroup { live-action(a, v) => { root.live-action(a, v); } live-edit(a, b, c) => { root.live-edit(a, b, c); } }
+                        if root.dash-lines == 1: LiveGridGroup { zoom: root.grid-zoom; zoom-by(d) => { root.zoom-by(d); } live-action(a, v) => { root.live-action(a, v); } live-edit(a, b, c) => { root.live-edit(a, b, c); } }
                         if root.dash-lines == 1: DashRule {}
                         if root.dash-lines == 1: LivePlayGroup { recording: root.recording; live-engaged: root.live-engaged; live-action(a, v) => { root.live-action(a, v); } }
                     }
@@ -662,7 +682,7 @@ export component LivePage inherits Rectangle {
                     if root.dash-lines >= 2: HorizontalLayout {
                         spacing: 12px;
                         alignment: start;
-                        LiveGridGroup { live-action(a, v) => { root.live-action(a, v); } live-edit(a, b, c) => { root.live-edit(a, b, c); } }
+                        LiveGridGroup { zoom: root.grid-zoom; zoom-by(d) => { root.zoom-by(d); } live-action(a, v) => { root.live-action(a, v); } live-edit(a, b, c) => { root.live-edit(a, b, c); } }
                         if root.dash-lines == 2: DashRule {}
                         if root.dash-lines == 2: LivePlayGroup { recording: root.recording; live-engaged: root.live-engaged; live-action(a, v) => { root.live-action(a, v); } }
                     }
@@ -686,10 +706,20 @@ export component LivePage inherits Rectangle {
                 vertical-stretch: 1;
                 content-height: max(self.visible-height, grid.preferred-height);
                 content-width: max(self.visible-width, grid.preferred-width);
-                // grille centrée tant qu'elle tient, collée en haut à gauche quand elle déborde
+                // Ctrl + molette : zoom des cases (sans Ctrl, la molette fait défiler la grille)
+                TouchArea {
+                    scroll-event(e) => {
+                        if (e.modifiers.control) {
+                            root.zoom-by(e.delta-y > 0 ? 0.1 : -0.1);
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+                // grille à gauche (retour du 13/12 : plus centrée)
                 grid := VerticalLayout {
-                    x: max(0px, (parent.width - self.preferred-width) / 2);
-                    y: max(0px, (parent.height - self.preferred-height) / 2);
+                    x: 0px;
+                    y: 0px;
                     width: self.preferred-width;
                     height: self.preferred-height;
                     spacing: 4px;
@@ -848,7 +878,13 @@ export component LivePage inherits Rectangle {
             clip: true;
             background: Theme.panel;
             Rectangle { x: 0; width: 1px; background: Theme.line; }
-            VerticalLayout {
+            // défile à la molette (retour du 13/12) : sans cela, avec les moniteurs ouverts, le bas
+            // de l'inspecteur était hors de vue et sa hauteur empêchait d'ouvrir la console
+            Flickable {
+                content-height: insp-body.preferred-height;
+                content-width: self.width;
+            insp-body := VerticalLayout {
+                width: parent.width;
                 padding: 14px;
                 spacing: 10px;
                 alignment: start;
@@ -940,6 +976,17 @@ export component LivePage inherits Rectangle {
                     if root.selected.kind == "video": ToolButton { text: @tr("Média suivant"); clicked => { root.live-edit("next_media", root.selected.slot, ""); } }
                     // réglages FilmCraft de la case (comme un clip de la timeline)
                     if root.selected.kind == "video": VideoClipSettings { view: root.clip-view; edit(f, v) => { root.live-edit("clip:" + f, root.selected.slot, v); } }
+                    // effets de la case (glissés depuis le panneau Effets) : dosage et retrait
+                    if root.selected.kind == "video": VerticalLayout {
+                        spacing: 6px;
+                        Text { text: @tr("EFFETS VIDÉO"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; }
+                        for e[i] in root.clip-view.effects: HorizontalLayout {
+                            spacing: 6px;
+                            HSlider { horizontal-stretch: 1; label: e.name; value: e.amount; unit: " %"; committed(v) => { root.live-edit("clip:effect_amount_" + i, root.selected.slot, v); } }
+                            VerticalLayout { alignment: center; ToolButton { text: "×"; height: 22px; accessible-label: @tr("Retirer l'effet"); clicked => { root.live-edit("clip:remove_effect", root.selected.slot, i); } } }
+                        }
+                        if root.clip-view.effects.length == 0: Text { text: @tr("Aucun : glisse un effet du panneau Effets sur la case."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
+                    }
                     if root.selected.kind == "pattern": ToolButton { text: @tr("Pattern suivant"); clicked => { root.live-edit("next_pattern", root.selected.slot, ""); } }
                     if root.selected.kind != "pattern": ToolButton {
                         text: root.selected.fade-in > 0 ? @tr("Fondu d'entrée : {} temps", root.selected.fade-in) : @tr("Fondu d'entrée : aucun");
@@ -947,6 +994,7 @@ export component LivePage inherits Rectangle {
                     }
                     ToolButton { text: @tr("Supprimer la case"); clicked => { root.live-edit("delete_slot", root.selected.slot, ""); } }
                 }
+            }
             }
         }
     }

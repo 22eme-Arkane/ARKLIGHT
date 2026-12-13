@@ -38,6 +38,7 @@ pub fn control(shared: &Shared, action: &ControlAction, value: f64, edge: Option
         ControlAction::TogglePlay => Action::TogglePlay,
         ControlAction::Stop => Action::Stop,
         ControlAction::Tap => Action::Tap,
+        ControlAction::Resync => Action::Resync,
         ControlAction::Blackout => Action::SetBlackout { on: !t.blackout },
         ControlAction::BpmUp => Action::NudgeBpm { delta: 1.0 },
         ControlAction::BpmDown => Action::NudgeBpm { delta: -1.0 },
@@ -95,6 +96,8 @@ fn apply_with(shared: &Shared, action: &Action, echo: bool) {
             a.0 = true;
         }
     }
+    // mesure du show, lue avant de prendre le transport (même ordre de verrous qu'ailleurs)
+    let per_bar = if matches!(action, Action::Resync) { f64::from(shared.prepared().show.beats_per_bar.max(1)) } else { 4.0 };
     let mut t = lock(&shared.transport);
     match action {
         Action::Play => t.clock.start(),
@@ -123,6 +126,13 @@ fn apply_with(shared: &Shared, action: &Action, echo: bool) {
         }
         Action::SetBlackout { on } => t.blackout = *on,
         Action::Seek { beat } => t.clock.seek(*beat),
+        Action::Resync => {
+            // l'instant présent devient le début de la mesure la plus proche
+            let beats = t.clock.beats();
+            if beats.is_finite() {
+                t.clock.seek(((beats / per_bar).round() * per_bar).max(0.0));
+            }
+        }
         Action::SetClockSource { source } => t.source = *source,
         // traitées par `live_action`
         _ => {}
@@ -436,6 +446,18 @@ mod tests {
         assert_eq!(l2.next, Some(arklight_live_protocol::TrackPlay::Stopped));
         assert_eq!(l2.next_at, 8.0);
         assert_eq!(state.live.tracks.len(), 6, "pas de colonne pour l'audio");
+    }
+
+    /// « Recaler sur le temps » : la position saute au début de la mesure la plus proche.
+    #[test]
+    fn resync_snaps_to_the_nearest_bar() {
+        let s = Shared::new(120.0);
+        apply(&s, &Action::Seek { beat: 13.3 });
+        apply(&s, &Action::Resync);
+        assert!((s.transport().beats - 12.0).abs() < 0.05, "13.3 → 12 : {}", s.transport().beats);
+        apply(&s, &Action::Seek { beat: 14.6 });
+        apply(&s, &Action::Resync);
+        assert!((s.transport().beats - 16.0).abs() < 0.05, "14.6 → 16 : {}", s.transport().beats);
     }
 
     /// Une scène lance son pattern du séquenceur au même temps que ses cases ; l'action

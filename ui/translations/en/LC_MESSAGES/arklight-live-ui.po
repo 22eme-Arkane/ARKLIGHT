@@ -3471,3 +3471,147 @@ msgstr "Drop a media file or a fixture here: a new scene is created."
 
 msgid "Aucune scène : glissez un média sur « + » au bout d'une couche, ou « + Scène »."
 msgstr "No scene: drag a media file onto “+” at the end of a layer, or use “+ Scene”."
+
+msgid "Recaler sur le temps"
+msgstr "Resync to the beat"
+
+msgid "● en marche"
+msgstr "● running"
+
+msgid "à l'arrêt"
+msgstr "stopped"
+
+msgid "Recaler sur le temps : appuyez sur le premier temps de la mesure (le « 1 » de la musique). Le premier pas du séquenceur et les lancements quantifiés retombent dessus. Raccourci : Maj+T."
+msgstr "Resync to the beat: press on the first beat of the bar (the \"1\" of the music). The first sequencer step and quantized launches land on it again. Shortcut: Shift+T."
+
+msgid "Recaler"
+msgstr "Resync"
+
+msgid "Cases plus petites : plus de scènes et de pistes à l'écran (aussi Ctrl + molette sur la grille)."
+msgstr "Smaller cells: more scenes and tracks on screen (also Ctrl + wheel on the grid)."
+
+msgid "Cases plus grandes."
+msgstr "Bigger cells."
+
+msgid "Nouvelle surface"
+msgstr "New surface"
+
+msgid "Nouveau masque dessiné"
+msgstr "New drawn mask"
+
+msgid "surface"
+msgstr "surface"
+
+msgid "Monter (par-dessus)"
+msgstr "Bring forward (on top)"
+
+msgid "Descendre (dessous)"
+msgstr "Send backward (below)"
+
+msgid "Nouvelle surface : une zone du canvas posée sur cet écran"
+msgstr "New surface: an area of the canvas placed on this screen"
+
+msgid "+ Masque…"
+msgstr "+ Mask…"
+
+msgid "Nouveau masque : cache une partie de l'écran (dessiné point par point, rectangle ou ellipse)"
+msgstr "New mask: hides part of the screen (drawn point by point, rectangle or ellipse)"
+
+msgid "Dessiné (point par point)"
+msgstr "Drawn (point by point)"
+
+msgid "Nouvel écran (vidéoprojecteur, écran LED…) avec une surface à la taille de la vidéo"
+msgstr "New screen (projector, LED screen…) with a surface the size of the video"
+
+msgid "Sélection de l'entrée : la zone du canvas prise par chaque surface"
+msgstr "Input selection: the area of the canvas taken by each surface"
+
+msgid "Transformation de la sortie : coins, grille et masques de chaque surface sur l'écran"
+msgstr "Output transformation: corners, grid and masks of each surface on the screen"
+
+msgid "Masque : clique pour poser les points ; clique sur le premier point pour fermer la forme (ou « Terminer »)."
+msgstr "Mask: click to place the points; click the first point to close the shape (or \"Finish\")."
+
+msgid "Entrée : tire une surface pour la déplacer, son coin bas droit pour la redimensionner."
+msgstr "Input: drag a surface to move it, its bottom right corner to resize it."
+
+msgid "Sortie : clique une surface ou un masque pour le choisir et le déplacer ; clic droit pour plus de choix."
+msgstr "Output: click a surface or a mask to select and move it; right-click for more options."
+
+msgid "Sortie : tire « {} » ou ses points ; clic sur un bord : nouveau point ; clic droit sur un point : le supprimer."
+msgstr "Output: drag \"{}\" or its points; click an edge: new point; right-click a point: delete it."
+
+msgid "Sortie : tire « {} » pour la déplacer, ou ses points pour la déformer."
+msgstr "Output: drag \"{}\" to move it, or its points to warp it."
+
+msgid "Supprimer le point"
+msgstr "Delete the point"
+
+msgid "Garder l'intérieur"
+msgstr "Keep the inside"
+
+msgid "Cacher l'intérieur"
+msgstr "Hide the inside"
+
+msgid "Ajouter des points au bout"
+msgstr "Add points at the end"
+
+msgid "Grille 3×3 (surface courbe)"
+msgstr "3×3 grid (curved surface)"
+
+msgid "Nouveau masque rectangle"
+msgstr "New rectangle mask"
+
+msgid "Nouveau masque ellipse"
+msgstr "New ellipse mask"
+
+msgid "SURFACE"
+msgstr "SURFACE"
+
+msgid "La surface prend tout le canvas"
+msgstr "The surface takes the whole canvas"
+
+msgid "Remet la surface en rectangle, à sa place"
+msgstr "Turns the surface back into a rectangle, in place"
+
+msgid "Glisse le masque pour le déplacer, ses points pour le modeler. Clic sur un bord : nouveau point ; clic droit sur un point : le supprimer."
+msgstr "Drag the mask to move it, its points to shape it. Click an edge: new point; right-click a point: delete it."
+
+msgid "Détails"
+msgstr "Details"
+
+msgid "Une ligne par média, en colonnes : format, taille, images/s, durée, poids, état, dossier"
+msgstr "One line per media, in columns: format, size, frames/s, duration, file size, status, folder"
+
+msgid "NOM"
+msgstr "NAME"
+
+msgid "FORMAT"
+msgstr "FORMAT"
+
+msgid "TAILLE"
+msgstr "SIZE"
+
+msgid "IMAGES/S"
+msgstr "FPS"
+
+msgid "DURÉE"
+msgstr "DURATION"
+
+msgid "POIDS"
+msgstr "FILE SIZE"
+
+msgid "ÉTAT"
+msgstr "STATUS"
+
+msgid "DOSSIER"
+msgstr "FOLDER"
+
+msgid "Retirer la ligne d'effet"
+msgstr "Remove the effect lane"
+
+msgid "+ Effet"
+msgstr "+ Effect"
+
+msgid "Ajoute une ligne d'effet sous la piste : l'effet s'applique au clip sur les pas allumés"
+msgstr "Adds an effect lane under the track: the effect applies to the clip on the lit steps"

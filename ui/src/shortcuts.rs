@@ -66,6 +66,7 @@ pub const ACTIONS: &[ActionDef] = &[
     a("play.prev_marker", "Lecture", "Marqueur précédent", &["up"]),
     a("play.next_marker", "Lecture", "Marqueur suivant", &["down"]),
     a("play.tap", "Lecture", "Tap tempo", &["t"]),
+    a("play.resync", "Lecture", "Recaler sur le temps", &["shift+t"]),
     a("play.blackout", "Lecture", "Noir général", &["b"]),
     a("marker.add", "Lecture", "Ajouter un marqueur", &["m"]),
     r("view.zoom_in", "Affichage", "Zoom avant", &["ctrl+num+", "ctrl+=", "ctrl++"]),

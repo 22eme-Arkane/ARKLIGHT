@@ -291,6 +291,16 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   (`Show::renumber_tracks` : cases, lignes, MIDI, macros suivent) ; ligne neuve du séquenceur aux pas allumés (`Pattern::lane_mut`) ;
   horloge AUDIO : BPM suivi aussi à l'arrêt au-dessus de 12 % d'assurance (`audio::FOLLOW_BPM`), calage des temps en lecture
   au-dessus de 25 %, assurance affichée (`audio-sure`).
+- Retours du 13/12 (`docs/RETOURS_2026-12-13.md`) : catégorie **Glitch** (13 effets calés sur le tempo, codes 15 à 27 de
+  `shader.wgsl` : `warp`, `tint` et échantillons multiples de `fs_main`) ; panneau Effets en menus déroulants
+  (`inspector::refresh_effects`, `toggle_effect_group`, noms anglais par `effect_text`) ; effets glissés sur les cases du Live
+  (`show_view::live_drop_effect`) et listés dans son inspecteur, qui défile ; grille du Live à gauche avec zoom (`live_zoom`
+  mémorisé, Ctrl + molette) ; six scènes au départ ; « Recaler » (`Action::Resync`, `ControlAction::Resync`, OSC
+  `/arklight/resync`, Maj+T : saut au début de la mesure la plus proche) ; lignes d'effet du séquenceur (`Lane::effect`,
+  `Pattern::fx_lane_mut`, `PreparedShow::seq_effects`) et pas peints d'un glisser ; vue « Détails » du chutier ; mapping :
+  « surfaces » au lieu de « tranches », clics droits (`mapping_view::out_context`), surfaces et masques déplacés d'un glisser
+  (`Drag::Shift`), masques rectangle / ellipse / dessinés (fermés sur le premier point, point ajouté sur un bord), tracés en
+  repère 1600 × 900 (un repère carré déformait les surfaces), murs de télés retirés de la page.
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

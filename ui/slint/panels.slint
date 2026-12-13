@@ -29,10 +29,22 @@ export struct FixtureItem {
     group: string,
 }
 
+/// Effets d'une catégorie, pour les menus (identifiants et noms affichés, même ordre).
+export struct EffectGroup {
+    label: string,
+    ids: [string],
+    names: [string],
+}
+
 export struct EffectItem {
     id: string,
     name: string,
+    /// catégorie (clé, en français) et son nom affiché
     group: string,
+    group-label: string,
+    group-count: int,
+    /// catégorie ouverte dans le panneau (menus déroulants)
+    open: bool,
     description: string,
 }
 
@@ -323,6 +335,8 @@ export component LeftPanel inherits Rectangle {
     callback generate-loop;
     callback item-menu(string, string);
     callback add-effect(string);
+    /// ouvre ou ferme une catégorie d'effets
+    callback effect-group(string);
     callback close;
     in property <length> panel-width: 280px;
     width: root.panel-width;
@@ -552,7 +566,7 @@ export component LeftPanel inherits Rectangle {
             padding: 8px;
             spacing: 6px;
             Text {
-                text: root.has-clip ? @tr("Double-clic : ajouter au clip vidéo choisi ; ou glisser l'effet sur un clip ou dans l'inspecteur") : @tr("Glisse un effet sur un clip de la timeline, ou choisis un clip puis double-clique sur l'effet.");
+                text: root.has-clip ? @tr("Double-clic : ajouter au clip vidéo choisi ; ou glisser l'effet sur un clip ou dans l'inspecteur") : @tr("Glisse un effet sur un clip de la timeline ou une case vidéo du Live, ou choisis un clip puis double-clique sur l'effet.");
                 color: Theme.dim;
                 font-size: Theme.tiny;
                 wrap: word-wrap;
@@ -561,19 +575,40 @@ export component LeftPanel inherits Rectangle {
                 vertical-stretch: 1;
                 content-height: fx-list.preferred-height;
                 fx-list := VerticalLayout {
-                    spacing: 2px;
+                    spacing: 0px;
                     alignment: start;
+                    // effets des catégories fermées : rien, pas même un espacement
                     for e[i] in root.effects: VerticalLayout {
-                        if i == 0 || root.effects[i - 1].group != e.group: Text {
-                            text: e.group;
-                            color: Theme.muted;
-                            font-size: Theme.tiny;
-                            font-weight: 700;
-                            letter-spacing: 1px;
-                            height: 26px;
-                            vertical-alignment: bottom;
+                        spacing: 2px;
+                        padding-bottom: e.open ? 2px : 0px;
+                        // en-tête de catégorie : menu déroulant (clic pour ouvrir / fermer)
+                        if i == 0 || root.effects[i - 1].group != e.group: Rectangle {
+                            height: 30px;
+                            border-radius: Theme.radius;
+                            background: group-touch.has-hover ? Theme.panel-2 : Theme.panel;
+                            accessible-role: button;
+                            accessible-label: e.group-label;
+                            accessible-action-default => { root.effect-group(e.group); }
+                            HorizontalLayout {
+                                padding-left: 6px;
+                                padding-right: 8px;
+                                spacing: 6px;
+                                Rectangle {
+                                    width: 12px;
+                                    Path {
+                                        width: 8px;
+                                        height: 8px;
+                                        commands: e.open ? "M 0 0 L 8 0 L 4 7 Z" : "M 0 0 L 7 4 L 0 8 Z";
+                                        fill: e.open ? Theme.accent : Theme.muted;
+                                        stroke-width: 0;
+                                    }
+                                }
+                                Text { text: e.group-label; color: e.open ? Theme.text : Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
+                                Text { text: e.group-count; color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
+                            }
+                            group-touch := TouchArea { clicked => { root.effect-group(e.group); } }
                         }
-                        Rectangle {
+                        if e.open: Rectangle {
                             height: 40px;
                             border-radius: Theme.radius;
                             background: root.selected-effect == e.id ? Theme.panel-3 : (fx-touch.has-hover ? Theme.panel-2 : transparent);
@@ -613,7 +648,6 @@ export component VideoClipSettings inherits VerticalLayout {
     in property <InspectorView> view;
     callback edit(string, string);
     spacing: 8px;
-    Section { text: @tr("RYTHME"); }
                     Section { text: @tr("FUSION"); }
                     HSlider { label: @tr("Opacité"); key: root.view.k-opacity - 1; keyed(a) => { root.edit("key." + a, "opacity"); } value: root.view.opacity; unit: " %"; committed(v) => { root.edit("opacity", v); } }
                     HorizontalLayout {

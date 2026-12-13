@@ -199,6 +199,7 @@ pub fn to_actions(show: &Show, m: &OscMessage, blackout: bool) -> Vec<Action> {
         ["toggle_play"] => trigger(Action::TogglePlay),
         ["stop"] => trigger(Action::Stop),
         ["tap"] => trigger(Action::Tap),
+        ["resync"] => trigger(Action::Resync),
         ["bpm"] => value.map(|bpm| vec![Action::SetBpm { bpm }]).unwrap_or_default(),
         ["nudge"] => value.map(|delta| vec![Action::NudgeBpm { delta }]).unwrap_or_default(),
         ["blackout"] => vec![Action::SetBlackout { on: value.map_or(!blackout, |v| v > 0.5) }],

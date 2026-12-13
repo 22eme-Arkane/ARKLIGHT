@@ -6,12 +6,15 @@
 import { Theme, ToolButton } from "theme.slint";
 import { Choice } from "sim_inspector.slint";
 import { DashGroup, DashRule } from "live.slint";
+import { EffectGroup } from "panels.slint";
 
-/// Une ligne : une piste et ses pas dans le pattern affiché.
+/// Une ligne : une piste et ses pas dans le pattern affiché, ou une ligne d'effet de la piste.
 export struct SeqLane {
+    /// ce que visent les commandes : « V1 » (la piste) ou « V1|glitch_slices » (ligne d'effet)
+    key: string,
     track: string,
     name: string,
-    /// « video » ou « light »
+    /// « video », « light » ou « fx » (ligne d'effet, sous sa piste vidéo)
     kind: string,
     /// la ligne suit ses pas (sinon la piste joue normalement)
     on: bool,
@@ -47,6 +50,8 @@ export component SequencerPage inherits Rectangle {
     /// (quoi, piste ou valeur, pas) : « select », « add », « duplicate », « rename », « delete »,
     /// « steps », « bars », « toggle », « lane_on », « fill », « clear », « half », « play », « stop »
     callback seq(string, string, string);
+    /// effets vidéo par catégorie (menu « + Effet » des pistes vidéo)
+    in property <[EffectGroup]> fx-groups;
     background: Theme.bg;
 
     property <bool> has-pattern: root.edited >= 0 && root.edited < root.ids.length;
@@ -95,6 +100,7 @@ export component SequencerPage inherits Rectangle {
                         clicked => { root.seq("play", root.edited-id, ""); }
                     }
                     ToolButton { tip: @tr("Arrête le séquenceur : toutes les pistes jouent normalement"); text: @tr("■ Arrêter"); enabled: root.playing != ""; clicked => { root.seq("stop", "", ""); } }
+                    ToolButton { tip: @tr("Recaler sur le temps : appuyez sur le premier temps de la mesure (le « 1 » de la musique). Le premier pas du séquenceur et les lancements quantifiés retombent dessus. Raccourci : Maj+T."); text: @tr("Recaler"); clicked => { root.seq("resync", "", ""); } }
                     Label {
                         text: root.pending != "" ? @tr("bascule en attente…")
                             : root.playing == "" ? @tr("séquenceur arrêté")
@@ -167,52 +173,103 @@ export component SequencerPage inherits Rectangle {
         if root.has-pattern: VerticalLayout {
             spacing: 4px;
             for lane in root.lanes: HorizontalLayout {
-                height: 30px;
+                height: lane.kind == "fx" ? 24px : 30px;
                 spacing: 0px;
                 // en-tête : piste, interrupteur ; clic droit : tout allumer, éteindre…
                 Rectangle {
                     width: 250px;
                     border-radius: Theme.radius;
-                    background: Theme.panel;
-                    Rectangle { x: 0; width: 4px; border-radius: 2px; background: lane.kind == "video" ? Theme.video-clip : Theme.light-clip; }
+                    background: lane.kind == "fx" ? Theme.panel-2 : Theme.panel;
+                    Rectangle { x: lane.kind == "fx" ? 14px : 0; width: 4px; border-radius: 2px; background: lane.kind == "video" ? Theme.video-clip : lane.kind == "fx" ? Theme.accent-2 : Theme.light-clip; }
                     ContextMenuArea {
                         Menu {
-                            MenuItem { title: lane.on ? @tr("Couper la ligne (la piste joue normalement)") : @tr("Allumer la ligne"); activated => { root.seq("lane_on", lane.track, ""); } }
+                            MenuItem { title: lane.on ? @tr("Couper la ligne (la piste joue normalement)") : @tr("Allumer la ligne"); activated => { root.seq("lane_on", lane.key, ""); } }
                             MenuSeparator {}
-                            MenuItem { title: @tr("Tout allumer"); activated => { root.seq("fill", lane.track, ""); } }
-                            MenuItem { title: @tr("Un pas sur deux"); activated => { root.seq("half", lane.track, ""); } }
-                            MenuItem { title: @tr("Tout éteindre"); activated => { root.seq("clear", lane.track, ""); } }
+                            MenuItem { title: @tr("Tout allumer"); activated => { root.seq("fill", lane.key, ""); } }
+                            MenuItem { title: @tr("Un pas sur deux"); activated => { root.seq("half", lane.key, ""); } }
+                            MenuItem { title: @tr("Tout éteindre"); activated => { root.seq("clear", lane.key, ""); } }
+                            if lane.kind == "fx": MenuSeparator {}
+                            if lane.kind == "fx": MenuItem { title: @tr("Retirer la ligne d'effet"); activated => { root.seq("remove_fx", lane.key, ""); } }
                         }
                     }
                     HorizontalLayout {
-                        padding-left: 10px;
+                        padding-left: lane.kind == "fx" ? 24px : 10px;
                         padding-right: 6px;
                         spacing: 6px;
-                        Text { text: lane.track; color: Theme.text; font-weight: 700; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
+                        if lane.kind != "fx": Text { text: lane.track; color: Theme.text; font-weight: 700; font-family: Theme.mono; font-size: Theme.small; vertical-alignment: center; }
+                        if lane.kind == "fx": Text { text: "FX"; color: Theme.accent-2; font-weight: 700; font-size: Theme.tiny; vertical-alignment: center; }
                         Text { text: lane.name; color: lane.on ? Theme.text : Theme.muted; font-size: Theme.small; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
-                        VerticalLayout {
+                        // ligne d'effet sous une piste vidéo : menu des effets par catégorie
+                        if lane.kind == "video": VerticalLayout {
                             alignment: center;
                             ToolButton {
                                 height: 22px;
+                                text: @tr("+ Effet");
+                                tip: @tr("Ajoute une ligne d'effet sous la piste : l'effet s'applique au clip sur les pas allumés");
+                                clicked => { fx-menu.show({ x: 0, y: self.height }); }
+                                fx-menu := ContextMenuArea {
+                                    Menu {
+                                        for g in root.fx-groups: Menu {
+                                            title: g.label;
+                                            for n[k] in g.names: MenuItem { title: n; activated => { root.seq("add_fx", lane.track, g.ids[k]); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            ToolButton {
+                                height: lane.kind == "fx" ? 18px : 22px;
                                 tip: @tr("Interrupteur de la ligne : coupée, la piste joue normalement ; allumée, elle suit ses pas");
                                 text: lane.on ? @tr("ON") : @tr("OFF");
                                 active: lane.on;
-                                clicked => { root.seq("lane_on", lane.track, ""); }
+                                clicked => { root.seq("lane_on", lane.key, ""); }
                             }
+                        }
+                        if lane.kind == "fx": VerticalLayout {
+                            alignment: center;
+                            ToolButton { height: 18px; text: "×"; tip: @tr("Retirer la ligne d'effet"); clicked => { root.seq("remove_fx", lane.key, ""); } }
                         }
                     }
                 }
-                // les pas, groupés par 4
-                HorizontalLayout {
-                    spacing: 2px;
-                    opacity: lane.on ? 1 : 0.45;
-                    for v[i] in lane.steps: Rectangle {
-                        horizontal-stretch: 1;
-                        border-radius: 3px;
-                        background: v > 0 ? (lane.kind == "video" ? Theme.video-clip : Theme.light-clip) : (Math.mod(floor(i / 4), 2) == 0 ? Theme.panel-2 : Theme.panel);
-                        border-width: root.edited-plays && i == root.current ? 2px : 1px;
-                        border-color: root.edited-plays && i == root.current ? Theme.accent : Theme.line;
-                        TouchArea { clicked => { root.seq("toggle", lane.track, i); } }
+                // les pas, groupés par 4 ; un glisser allume ou éteint plusieurs pas d'un coup
+                Rectangle {
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 2px;
+                        opacity: lane.on ? 1 : 0.45;
+                        for v[i] in lane.steps: Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 3px;
+                            background: v > 0 ? (lane.kind == "video" ? Theme.video-clip : lane.kind == "fx" ? Theme.accent-2 : Theme.light-clip) : (Math.mod(floor(i / 4), 2) == 0 ? Theme.panel-2 : Theme.panel);
+                            border-width: root.edited-plays && i == root.current ? 2px : 1px;
+                            border-color: root.edited-plays && i == root.current ? Theme.accent : Theme.line;
+                        }
+                    }
+                    paint := TouchArea {
+                        property <int> count: lane.steps.length;
+                        property <int> last: -1;
+                        function step-at(x: length) -> int {
+                            return clamp(floor(x / self.width * self.count), 0, max(0, self.count - 1));
+                        }
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && self.count > 0) {
+                                self.last = self.step-at(self.mouse-x);
+                                root.seq("paint_start", lane.key, self.last);
+                            }
+                            if (e.kind == PointerEventKind.up) {
+                                self.last = -1;
+                            }
+                        }
+                        moved => {
+                            if (self.pressed && self.last >= 0) {
+                                if (self.step-at(self.mouse-x) != self.last) {
+                                    self.last = self.step-at(self.mouse-x);
+                                    root.seq("paint", lane.key, self.last);
+                                }
+                            }
+                        }
                     }
                 }
             }

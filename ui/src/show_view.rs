@@ -832,7 +832,7 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
             let info = PROBED.with(|p| p.borrow_mut().entry(path.clone()).or_insert_with(|| arklight_live_media::probe(Path::new(path)).ok()).clone());
             // média optimisé (HAP Q) écrit à côté : c'est lui que le moteur lit
             let optimized = arklight_live_media::optimized_path(Path::new(path)).is_some_and(|p| p.is_file());
-            let (text, hap, missing) = match info {
+            let (text, hap, missing) = match &info {
                 Some(i) => {
                     let mut text = format!("{} · {}×{} · {:.2} i/s · {:.1} s", i.codec, i.width, i.height, i.fps, i.duration);
                     if optimized && !i.hap {
@@ -845,9 +845,38 @@ fn media_rows(show: &Show) -> ModelRc<MediaRow> {
                 None => (String::new(), false, true),
             };
             let thumb = crate::thumbs::get(path);
+            // colonnes de la vue « Détails » du chutier (retour du 13/12)
+            let (codec, size, fps, duration) = match &info {
+                Some(i) => (i.codec.clone(), format!("{}×{}", i.width, i.height), format!("{:.2}", i.fps), format!("{}:{:04.1}", (i.duration / 60.0).floor() as u64, i.duration % 60.0)),
+                None => Default::default(),
+            };
+            let bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+            let weight = match bytes {
+                0 => String::new(),
+                b if b >= 1 << 30 => format!("{:.1} Go", b as f64 / (1u64 << 30) as f64),
+                b if b >= 1 << 20 => format!("{:.0} Mo", b as f64 / (1u64 << 20) as f64),
+                b => format!("{:.0} Ko", (b as f64 / 1024.0).max(1.0)),
+            };
+            let state = if missing {
+                crate::lang::tr("introuvable", "missing").to_string()
+            } else if info.as_ref().is_some_and(|i| i.hap) {
+                "HAP".to_string()
+            } else if optimized {
+                crate::lang::tr("optimisé (Hap Q)", "optimized (Hap Q)").to_string()
+            } else {
+                crate::lang::tr("lecture directe", "direct playback").to_string()
+            };
+            let folder = Path::new(path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
             MediaRow {
                 path: path.as_str().into(),
                 name: file_name(path).into(),
+                codec: codec.into(),
+                size: size.into(),
+                fps: fps.into(),
+                duration: duration.into(),
+                weight: weight.into(),
+                state: state.into(),
+                folder: folder.into(),
                 info: text.into(),
                 hap,
                 missing,
@@ -1629,6 +1658,17 @@ fn new_scene(show: &mut Show) -> String {
     let name = format!("Scène {}", show.scenes.len() + 1);
     show.scenes.push(arklight_live_protocol::show::Scene { id: id.clone(), name, pattern: None });
     id
+}
+
+/// Effet glissé depuis le panneau Effets sur une case du Live : ajouté à son clip vidéo (4 au plus
+/// sont rendus, comme sur la timeline).
+pub fn live_drop_effect(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, kind: &str) {
+    let slot = current().and_then(|s| s.live.iter().find(|l| l.track == track && l.scene == scene && matches!(l.content, ClipContent::Video(_))).map(|l| l.id.clone()));
+    let Some(slot) = slot else {
+        app.set_engine_error(crate::lang::tr("Effet : lâchez-le sur une case vidéo qui contient un clip.", "Effect: drop it on a video slot that holds a clip.").into());
+        return;
+    };
+    live_edit(app, link, "clip:add_effect", &slot, kind);
 }
 
 /// Projecteur déposé sur une case lumière du Live : il rejoint sa cue (créée si la case est libre).

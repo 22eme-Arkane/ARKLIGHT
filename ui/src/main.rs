@@ -361,6 +361,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 "launch_scene" => Action::LaunchScene { scene: arg },
                 "stop_track" => Action::StopTrack { track: arg },
                 "stop_all" => Action::StopAll,
+                "resync" => Action::Resync,
                 "timeline" => Action::ReturnToTimeline { track: (!arg.is_empty()).then_some(arg) },
                 // bouton de mode « Live » : relance la dernière scène (sinon la première)
                 "mode_live" => match show_view::scene_for_live_mode() {
@@ -459,6 +460,7 @@ fn main() -> Result<(), slint::PlatformError> {
     on_edit!(on_map_edit, |a, l, what, arg| mapping_view::edit(&a, &l, &what, &arg));
     on_edit!(on_map_out_press, |a, l, x, y| mapping_view::out_press(&a, &l, x, y));
     on_edit!(on_map_out_move, |a, l, x, y| mapping_view::out_move(&a, &l, x, y));
+    on_edit!(on_map_out_context, |a, l, x, y| mapping_view::out_context(&a, &l, x, y));
     on_edit!(on_map_canvas_press, |a, l, x, y| mapping_view::canvas_press(&a, &l, x, y));
     on_edit!(on_map_canvas_move, |a, l, x, y| mapping_view::canvas_move(&a, &l, x, y));
     {
@@ -477,6 +479,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_insp_width(s.insp_width.clamp(240.0, 640.0));
         app.set_monitors_height(s.monitors_height.clamp(120.0, 900.0));
         app.set_console_height(s.console_height.clamp(160.0, 900.0));
+        app.set_live_zoom(if s.live_zoom.is_finite() { s.live_zoom.clamp(0.5, 1.6) } else { 1.0 });
         app.set_masters_open(s.masters);
         app.set_monitors_open(s.monitors);
         app.set_console_open(s.console);
@@ -612,6 +615,14 @@ fn main() -> Result<(), slint::PlatformError> {
     app.on_effect_drag_data(|id| inspector::effect_drag_data(&id));
     {
         let weak = app.as_weak();
+        app.on_effect_group(move |g| {
+            if let Some(app) = weak.upgrade() {
+                inspector::toggle_effect_group(&app, &g);
+            }
+        });
+    }
+    {
+        let weak = app.as_weak();
         app.on_bin_click(move |i, ctrl, shift| {
             if let Some(app) = weak.upgrade() {
                 bin_select::click(&app, i, ctrl, shift);
@@ -687,6 +698,13 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = app.as_weak();
         app.on_live_drop(move |track, scene, data| {
             if let Some(app) = weak.upgrade() {
+                // effet du panneau Effets : ajouté au clip vidéo de la case (retour du 13/12)
+                if let Ok(text) = data.plain_text()
+                    && let Some(kind) = text.strip_prefix("effect:")
+                {
+                    show_view::live_drop_effect(&app, &ctx.link, &track, &scene, kind);
+                    return;
+                }
                 // projecteur (show ou bibliothèque) : dans la cue de la case lumière
                 if let Ok(text) = data.plain_text()
                     && inspector::is_fixture_drag(&text)
@@ -1177,9 +1195,9 @@ pub fn ask_name(app: &AppWindow, kind: &str, arg: &str, title: &slint::SharedStr
 /// Panneaux ouverts et leurs tailles, mémorisés quand ils changent.
 fn remember_panels(app: &AppWindow, ctx: &commands::Ctx) {
     let mut s = ctx.settings.borrow_mut();
-    let now = (app.get_left_panel(), app.get_inspector_open(), app.get_left_width(), app.get_insp_width(), app.get_monitors_height(), app.get_masters_open(), app.get_monitors_open(), app.get_console_open(), app.get_assistant_open(), app.get_console_height());
-    if now != (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant, s.console_height) {
-        (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant, s.console_height) = now;
+    let now = (app.get_left_panel(), app.get_inspector_open(), app.get_left_width(), app.get_insp_width(), app.get_monitors_height(), app.get_masters_open(), app.get_monitors_open(), app.get_console_open(), app.get_assistant_open(), app.get_console_height(), app.get_live_zoom());
+    if now != (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant, s.console_height, s.live_zoom) {
+        (s.left_panel, s.inspector, s.left_width, s.insp_width, s.monitors_height, s.masters, s.monitors, s.console, s.assistant, s.console_height, s.live_zoom) = now;
         s.save();
     }
 }

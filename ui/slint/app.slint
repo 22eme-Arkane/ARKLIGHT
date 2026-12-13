@@ -22,7 +22,7 @@ import { GroupRow, LightingPage, FixtureRow, CueFxView, PositionChip, ProfileRow
 import { FacePanel, FaceItem, FaceCell, FaceRow, RemoteKey } from "front_panel.slint";
 export { FacePanel, FaceItem, FaceCell, FaceRow, RemoteKey }
 import { ProjectsPage, ProjectCard } from "projects.slint";
-import { LeftPanel, Inspector, BinItem, EffectItem, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
+import { LeftPanel, Inspector, BinItem, EffectItem, EffectGroup, FixtureItem, InspFixture, InspectorView, InspEffect, InspChannel, InspPalette, MonitorRow } from "panels.slint";
 import { ShortcutsPage, ShortcutRow, KbKey, PromptDialog } from "shortcuts.slint";
 import { SimulatorPage } from "simulator.slint";
 import { SimLeft, SimLibRow, SimSceneRow } from "sim_left.slint";
@@ -360,6 +360,8 @@ export component AppWindow inherits Window {
     in-out property <length> monitors-height: 280px;
     /// console en bas des pages Timeline et Live (comme celle du simulateur, décision du 11/12)
     in-out property <length> console-height: 250px;
+    /// zoom de la grille du Live (taille des cases), mémorisé
+    in-out property <float> live-zoom: 1.0;
     /// largeurs des panneaux (poignées) et masters affichés ; mémorisés (`panels-changed`)
     in-out property <length> left-width: 280px;
     in-out property <length> insp-width: 320px;
@@ -440,6 +442,10 @@ export component AppWindow inherits Window {
     callback bin-click(int, bool, bool);
     callback bin-lasso(string, length, length, length, length, bool, bool, length);
     pure callback effect-drag-data(string) -> data-transfer;
+    /// ouvre ou ferme une catégorie du panneau Effets
+    callback effect-group(string);
+    /// effets par catégorie (menus : lignes d'effet du séquenceur)
+    in property <[EffectGroup]> effect-groups;
     in-out property <bool> bin-grid;
     in-out property <bool> media-list;
     callback insp-edit(string, string);
@@ -522,6 +528,7 @@ export component AppWindow inherits Window {
             MenuItem { title: @tr("Marqueur suivant"); activated => { root.command("play.next_marker"); } }
             MenuSeparator {}
             MenuItem { title: @tr("Tap tempo"); activated => { root.command("play.tap"); } }
+            MenuItem { title: @tr("Recaler sur le temps"); activated => { root.command("play.resync"); } }
             MenuItem { title: @tr("Noir général"); activated => { root.command("play.blackout"); } }
         }
         Menu {
@@ -845,6 +852,9 @@ export component AppWindow inherits Window {
     callback map-edit(string, string);
     callback map-out-press(float, float);
     callback map-out-move(float, float);
+    /// clic droit sur la sortie : choisit la forme visée, `map-ctx` dit quel menu ouvrir
+    callback map-out-context(float, float);
+    in property <string> map-ctx;
     callback map-canvas-press(float, float);
     callback map-canvas-move(float, float);
     callback map-release();
@@ -1039,6 +1049,7 @@ export component AppWindow inherits Window {
                     bin-click(i, c, s) => { root.bin-click(i, c, s); }
                     bin-lasso(x0, y0, x1, y1, add, grid, w) => { root.bin-lasso(grid ? "panel-grid" : "panel-list", x0, y0, x1, y1, add, grid, w); }
                     effect-drag-data(id) => { return root.effect-drag-data(id); }
+                    effect-group(g) => { root.effect-group(g); }
                     drag-data(p) => { return root.media-drag-data(p); }
                     import => { root.command("file.import"); }
                     generate-loop => { root.loop-open-request(); }
@@ -1082,6 +1093,7 @@ export component AppWindow inherits Window {
                 left-open <=> root.left-panel;
                 inspector-open <=> root.inspector-open;
                 inspector-width <=> root.insp-width;
+                grid-zoom <=> root.live-zoom;
                 panels-changed => { root.panels-changed(); }
                 drop-media(t, sc, d) => { root.live-drop(t, sc, d); }
                 columns: root.live-columns;
@@ -1186,6 +1198,8 @@ export component AppWindow inherits Window {
                 map-edit(w, a) => { root.map-edit(w, a); }
                 out-press(x, y) => { root.map-out-press(x, y); }
                 out-move(x, y) => { root.map-out-move(x, y); }
+                out-context(x, y) => { root.map-out-context(x, y); }
+                ctx-kind: root.map-ctx;
                 out-release => { root.map-release(); }
                 canvas-press(x, y) => { root.map-canvas-press(x, y); }
                 canvas-move(x, y) => { root.map-canvas-move(x, y); }
@@ -1200,7 +1214,7 @@ export component AppWindow inherits Window {
                 selected <=> root.selected-media;
                 list <=> root.media-list;
                 bin-click(i, c, s) => { root.bin-click(i, c, s); }
-                bin-lasso(x0, y0, x1, y1, add, list, w) => { root.bin-lasso(list ? "page-list" : "page-grid", x0, y0, x1, y1, add, list, w); }
+                bin-lasso(view, x0, y0, x1, y1, add, w) => { root.bin-lasso(view, x0, y0, x1, y1, add, false, w); }
                 ffmpeg: root.ffmpeg;
                 ffmpeg-problem: root.ffmpeg-problem;
                 optimizing: root.optimizing;
@@ -1265,6 +1279,7 @@ export component AppWindow inherits Window {
                 playhead: root.playhead;
                 beats-per-bar: root.beats-per-bar;
                 seq(w, a, b) => { root.seq(w, a, b); }
+                fx-groups: root.effect-groups;
             }
             }
             if root.current-page != "timeline" && root.current-page != "settings" && root.current-page != "sequencer" && root.current-page != "media" && root.current-page != "live" && root.current-page != "mapping" && root.current-page != "light" && root.current-page != "simulator" && root.current-page != "outputs" && root.current-page != "projects" && root.current-page != "shortcuts": Text {
@@ -1381,6 +1396,7 @@ export component AppWindow inherits Window {
                     bin-click(i, c, s) => { root.bin-click(i, c, s); }
                     bin-lasso(x0, y0, x1, y1, add, grid, w) => { root.bin-lasso(grid ? "panel-grid" : "panel-list", x0, y0, x1, y1, add, grid, w); }
                     effect-drag-data(id) => { return root.effect-drag-data(id); }
+                    effect-group(g) => { root.effect-group(g); }
                     has-clip: root.inspector-view.kind == "video";
                     drag-data(p) => { return root.media-drag-data(p); }
                     import => { root.command("file.import"); }

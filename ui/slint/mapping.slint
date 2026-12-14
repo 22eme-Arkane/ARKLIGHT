@@ -88,6 +88,8 @@ export component MappingPage inherits Rectangle {
     /// (« point », « surface », « mask » ou vide)
     callback out-context(float, float);
     in property <string> ctx-kind;
+    /// nombre de surfaces et masques choisis (sélection multiple de la liste)
+    in property <int> shape-count;
     /// façade : photo ou webcam du lieu en fond de l'éditeur de sortie (retour du 13/12)
     in property <bool> facade-on;
     in property <image> facade-image;
@@ -96,6 +98,7 @@ export component MappingPage inherits Rectangle {
     in property <[MapHandle]> facade-corners;
     in property <string> facade-status;
     in property <[string]> cameras;
+    in property <float> facade-sens: 0.5;
     /// éditeur de canvas : idem (coordonnées 0..1 du canvas)
     callback canvas-press(float, float);
     callback canvas-move(float, float);
@@ -185,10 +188,16 @@ export component MappingPage inherits Rectangle {
                                     Text { text: sh.kind == "mask" ? @tr("masque") : @tr("surface"); color: Theme.dim; font-size: Theme.tiny; vertical-alignment: center; }
                                 }
                                 TouchArea {
-                                    clicked => { root.map-edit("select", sh.id); }
                                     pointer-event(e) => {
+                                        // Ctrl + clic : ajouter / retirer ; Maj + clic : toute la suite
+                                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                                            root.map-edit("select", (e.modifiers.control ? "ctrl:" : e.modifiers.shift ? "shift:" : "") + sh.id);
+                                        }
+                                        // clic droit sur un élément déjà choisi : la sélection reste (supprimer tout)
                                         if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
-                                            root.map-edit("select", sh.id);
+                                            if (!sh.selected) {
+                                                root.map-edit("select", sh.id);
+                                            }
                                             shape-menu.show({ x: self.mouse-x, y: self.mouse-y });
                                         }
                                     }
@@ -200,7 +209,7 @@ export component MappingPage inherits Rectangle {
                                         MenuItem { title: @tr("Monter (par-dessus)"); activated => { root.map-edit("raise", ""); } }
                                         MenuItem { title: @tr("Descendre (dessous)"); activated => { root.map-edit("lower", ""); } }
                                         MenuSeparator {}
-                                        MenuItem { title: @tr("Supprimer"); activated => { root.map-edit("delete", ""); } }
+                                        MenuItem { title: root.shape-count > 1 ? @tr("Supprimer les {} éléments choisis", root.shape-count) : @tr("Supprimer"); activated => { root.map-edit("delete", ""); } }
                                     }
                                 }
                             }
@@ -271,6 +280,13 @@ export component MappingPage inherits Rectangle {
                 }
                 if root.facade-on: ToolButton { text: @tr("Caler"); active: root.facade-mode == "calib"; tip: @tr("Projette la mire de calage, puis pose les 4 coins sur les coins de l'image projetée, tels que la caméra les voit"); clicked => { root.map-edit("facade_mode", "calib"); } }
                 if root.facade-on: ToolButton { text: @tr("Baguette"); active: root.facade-mode == "wand"; tip: @tr("Un clic sur un élément de la façade (fenêtre, porte, panneau…) en fait une surface"); clicked => { root.map-edit("facade_mode", "wand"); } }
+                if root.facade-on: HSlider {
+                    width: 120px;
+                    label: @tr("Finesse");
+                    value: root.facade-sens;
+                    unit: " %";
+                    committed(v) => { root.map-edit("facade_sens", v); }
+                }
                 if root.facade-on: ToolButton { text: @tr("Repérer les éléments"); tip: @tr("Repère d'un coup les éléments nets de la façade et en fait des surfaces"); clicked => { root.map-edit("facade_detect", ""); } }
                 if root.facade-on && root.facade-mode == "calib": ToolButton { text: @tr("Recaler à plein cadre"); clicked => { root.map-edit("facade_calib_reset", ""); } }
                 if root.facade-on: ToolButton { text: @tr("Retirer"); tip: @tr("Retire la façade de cet écran"); clicked => { root.map-edit("facade_off", ""); } }

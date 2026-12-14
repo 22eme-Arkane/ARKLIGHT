@@ -23,6 +23,8 @@ struct Sel {
     output: String,
     /// surface ou masque choisi
     shape: String,
+    /// autres surfaces ou masques choisis avec lui (Ctrl / Maj + clic dans la liste, retour du 14/12)
+    more: Vec<String>,
     adding: bool,
     drag: Option<Drag>,
     /// point de masque visé par le dernier clic droit (« Supprimer le point »)
@@ -202,6 +204,7 @@ pub fn refresh(app: &AppWindow, show: &Show) {
             sel.shape.clear();
             sel.adding = false;
         }
+        sel.more.retain(|id| o.surfaces.iter().any(|s| &s.id == id) || o.masks.iter().any(|k| &k.id == id));
         let mut shapes: Vec<MapShape> = o
             .surfaces
             .iter()
@@ -214,7 +217,7 @@ pub fn refresh(app: &AppWindow, show: &Show) {
                 sy: s.source[1] as f32,
                 sw: s.source[2] as f32,
                 sh: s.source[3] as f32,
-                selected: s.id == sel.shape,
+                selected: s.id == sel.shape || sel.more.contains(&s.id),
                 enabled: s.enabled,
             })
             .collect();
@@ -227,9 +230,10 @@ pub fn refresh(app: &AppWindow, show: &Show) {
             sy: 0.0,
             sw: 0.0,
             sh: 0.0,
-            selected: k.id == sel.shape,
+            selected: k.id == sel.shape || sel.more.contains(&k.id),
             enabled: k.enabled,
         }));
+        app.set_map_shape_count(shapes.iter().filter(|s| s.selected).count() as i32);
         app.set_map_shapes(ModelRc::from(Rc::new(VecModel::from(shapes))));
         let handles: Vec<MapHandle> = points_of(o, &sel.shape).iter().map(|p| MapHandle { x: p[0] as f32, y: p[1] as f32 }).collect();
         app.set_map_handles(ModelRc::from(Rc::new(VecModel::from(handles))));
@@ -317,11 +321,43 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
             });
             show_view::with_current(|show| refresh(app, show));
         }
+        // « ctrl:<id> » : ajouté ou retiré de la sélection ; « shift:<id> » : toute la suite depuis
+        // l'élément choisi ; sinon lui seul
         "select" => {
+            let order: Vec<String> = show_view::current()
+                .and_then(|show| SEL.with(|s| current_output(&show.mapping, &s.borrow()).map(|o| o.surfaces.iter().map(|s| s.id.clone()).chain(o.masks.iter().map(|k| k.id.clone())).collect())))
+                .unwrap_or_default();
             SEL.with(|s| {
                 let mut s = s.borrow_mut();
-                s.shape = arg.into();
                 s.adding = false;
+                if let Some(id) = arg.strip_prefix("ctrl:") {
+                    if s.shape.is_empty() {
+                        s.shape = id.into();
+                    } else if s.shape == id {
+                        // l'élément principal retiré : le suivant de la sélection prend sa place
+                        s.shape = if s.more.is_empty() { String::new() } else { s.more.remove(0) };
+                    } else if let Some(i) = s.more.iter().position(|m| m == id) {
+                        s.more.remove(i);
+                    } else {
+                        s.more.push(id.into());
+                    }
+                } else if let Some(id) = arg.strip_prefix("shift:") {
+                    let (a, b) = (order.iter().position(|x| *x == s.shape), order.iter().position(|x| x == id));
+                    match (a, b) {
+                        (Some(a), Some(b)) => {
+                            let (lo, hi) = (a.min(b), a.max(b));
+                            let anchor = s.shape.clone();
+                            s.more = order[lo..=hi].iter().filter(|x| **x != anchor).cloned().collect();
+                        }
+                        _ => {
+                            s.shape = id.into();
+                            s.more.clear();
+                        }
+                    }
+                } else {
+                    s.shape = arg.into();
+                    s.more.clear();
+                }
             });
             show_view::with_current(|show| refresh(app, show));
         }
@@ -421,6 +457,12 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
         }
         "facade_camera" => change_output(app, link, true, |o, _| o.facade = Some(Facade::camera(arg))),
         "facade_cameras" => find_cameras(app),
+        "facade_sens" => {
+            if let Ok(v) = arg.parse::<f64>() {
+                FACADE.with(|f| f.borrow_mut().sens = Some(v.clamp(0.0, 1.0)));
+                app.set_map_facade_sens(v.clamp(0.0, 1.0) as f32);
+            }
+        }
         "facade_off" => {
             FACADE.with(|f| f.borrow_mut().mode.clear());
             change_output(app, link, true, |o, _| o.facade = None);
@@ -439,7 +481,7 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
         }),
         "facade_detect" => {
             let Some((frame, corners)) = facade_frame() else { return };
-            let found: Vec<Quad> = facade::Analysis::new(&frame).elements().iter().map(|q| facade::quad_to_output(&corners, q)).collect();
+            let found: Vec<Quad> = facade::Analysis::with_sensitivity(&frame, facade_sens()).elements().iter().map(|q| facade::quad_to_output(&corners, q)).collect();
             let n = found.len();
             add_surfaces(app, link, found);
             set_facade_status(app, if n == 0 { crate::lang::tr("Aucun élément repéré : essaie la baguette (un clic sur l'élément).", "No element found: try the wand (one click on the element).").to_string() } else { format!("{n} {}", crate::lang::tr("élément(s) repéré(s), devenus des surfaces.", "element(s) found, turned into surfaces.")) });
@@ -489,9 +531,11 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 step(&mut o.masks, i, up);
             }
         }),
+        // l'élément choisi et tous ceux choisis avec lui
         "delete" => change_output(app, link, true, |o, sel| {
-            o.surfaces.retain(|s| s.id != sel.shape);
-            o.masks.retain(|k| k.id != sel.shape);
+            let gone: Vec<String> = std::iter::once(sel.shape.clone()).chain(sel.more.drain(..)).collect();
+            o.surfaces.retain(|s| !gone.contains(&s.id));
+            o.masks.retain(|k| !gone.contains(&k.id));
             sel.shape.clear();
             sel.adding = false;
         }),
@@ -599,7 +643,7 @@ pub fn out_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
         "wand" => {
             if let Some((frame, corners)) = facade_frame() {
                 let cam = arklight_live_protocol::mapping::homography(&corners).map(|m| apply_h(&m, x, y)).unwrap_or([x, y]);
-                match facade::Analysis::new(&frame).element_at(cam[0], cam[1]) {
+                match facade::Analysis::with_sensitivity(&frame, facade_sens()).element_at(cam[0], cam[1]) {
                     Some(q) => {
                         add_surfaces(app, link, vec![facade::quad_to_output(&corners, &q)]);
                         set_facade_status(app, crate::lang::tr("Élément ajouté en surface.", "Element added as a surface.").into());
@@ -857,6 +901,14 @@ struct FacadeView {
     corners: Option<Quad>,
     /// mode de l'éditeur de sortie : vide, « calib » (calage) ou « wand » (baguette)
     mode: String,
+    /// moyenne glissante des images de la webcam (bruit effacé)
+    avg: Vec<f32>,
+    /// sensibilité du repérage (0..1) ; `None` : 0,5
+    sens: Option<f64>,
+}
+
+fn facade_sens() -> f64 {
+    FACADE.with(|f| f.borrow().sens.unwrap_or(0.5))
 }
 
 thread_local! {
@@ -895,6 +947,7 @@ fn facade_refresh(app: &AppWindow, f: Option<&Facade>) {
             let mut v = v.borrow_mut();
             v.capture = None;
             v.frame = None;
+            v.avg.clear();
             v.corners = None;
             v.source = key.clone();
             if key.is_empty() {
@@ -934,7 +987,11 @@ fn start_camera(app: &AppWindow, name: &str) {
             let _ = frames.upgrade_in_event_loop(move |app| {
                 // image d'une webcam qu'on ne regarde plus : ignorée
                 if FACADE.with(|v| v.borrow().source == source) {
-                    FACADE.with(|v| v.borrow_mut().frame = Some(img));
+                    FACADE.with(|v| {
+                        let mut v = v.borrow_mut();
+                        let smooth = facade::accumulate(&mut v.avg, &img);
+                        v.frame = Some(smooth);
+                    });
                     let corners = show_view::current().and_then(|show| SEL.with(|s| current_output(&show.mapping, &s.borrow()).and_then(|o| o.facade.as_ref().map(|f| f.corners))));
                     show_facade(&app, corners);
                 }

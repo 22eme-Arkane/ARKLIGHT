@@ -11,6 +11,7 @@ import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from
 import { AssistantPanel, AiLine } from "assistant.slint";
 import { LoopDialog } from "loop_gen.slint";
 import { NewsDialog, NewsEntry, NewsLine } from "news.slint";
+import { QuitDialog, SupportDialog, DonateButton } from "dialogs.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView, CurveSeg } from "timeline.slint";
 export { CurveSeg }
@@ -470,6 +471,14 @@ export component AppWindow inherits Window {
     callback shortcut-edit(string, string);
     /// saisie d'un nom (renommer…) : genre, objet visé, valeur
     in-out property <bool> prompt-open;
+    /// fenêtre « Quitter » (retour du 14/12) : show modifié, nom du projet
+    in-out property <bool> quit-open;
+    in property <bool> quit-dirty;
+    in property <string> quit-name;
+    /// fenêtre « Faire un don »
+    in-out property <bool> support-open;
+    callback quit-answer(int);
+    callback open-url(string);
     in-out property <string> prompt-title;
     in-out property <string> prompt-kind;
     in-out property <string> prompt-arg;
@@ -489,6 +498,7 @@ export component AppWindow inherits Window {
                 MenuItem { title: @tr("Clip (simulateur, 3 plans)"); activated => { root.command("file.example.clip"); } }
             }
             MenuItem { title: @tr("Nouveautés de la version…"); activated => { root.command("help.news"); } }
+            MenuItem { title: @tr("Faire un don…"); activated => { root.support-open = true; } }
             MenuSeparator {}
             MenuItem { title: @tr("Enregistrer"); activated => { root.command("file.save"); } }
             MenuItem { title: @tr("Enregistrer sous…"); activated => { root.command("file.save_as"); } }
@@ -855,6 +865,7 @@ export component AppWindow inherits Window {
     /// clic droit sur la sortie : choisit la forme visée, `map-ctx` dit quel menu ouvrir
     callback map-out-context(float, float);
     in property <string> map-ctx;
+    in property <int> map-shape-count;
     /// façade (webcam ou photo) en fond de l'éditeur de sortie : image, mode (« calib », « wand »),
     /// coins du calage, état, webcams trouvées
     in property <bool> map-facade-on;
@@ -863,6 +874,7 @@ export component AppWindow inherits Window {
     in property <[MapHandle]> map-facade-corners;
     in property <string> map-facade-status;
     in property <[string]> map-cameras;
+    in property <float> map-facade-sens: 0.5;
     callback map-canvas-press(float, float);
     callback map-canvas-move(float, float);
     callback map-release();
@@ -1001,7 +1013,7 @@ export component AppWindow inherits Window {
                 if root.current-page == "timeline" || root.current-page == "live": Rectangle { width: 1px; background: Theme.line; }
                 if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
                     alignment: center;
-                    PanelButton { icon: "exposure"; text: @tr("Inspecteur"); active: root.inspector-open; tip: @tr("Inspecteur de l'élément choisi (Ctrl+2)"); clicked => { root.command("view.inspector"); } }
+                    PanelButton { icon: "exposure"; text: @tr("Réglages"); active: root.inspector-open; tip: @tr("Réglages de l'élément choisi (Ctrl+2)"); clicked => { root.command("view.inspector"); } }
                 }
                 if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
                     alignment: center;
@@ -1014,6 +1026,20 @@ export component AppWindow inherits Window {
                 if root.current-page == "timeline" || root.current-page == "live": VerticalLayout {
                     alignment: center;
                     PanelButton { icon: "blackout"; text: @tr("Masters"); active: root.masters-open; tip: @tr("Masters vidéo et lumière, crossfader, strobe, flash, noir (Ctrl+5)"); clicked => { root.command("view.masters"); } }
+                }
+                // mise à jour prête (retour du 14/12) : un clic la télécharge et l'installe
+                if root.update-state == 5 || root.update-state == 7: VerticalLayout {
+                    alignment: center;
+                    ToolButton {
+                        text: "⬆ " + root.update-version;
+                        active: true;
+                        tip: @tr("Nouvelle version {} disponible : clic pour la télécharger et l'installer (le show est enregistré d'abord, la lecture doit être arrêtée)", root.update-version);
+                        clicked => { root.command("help.install_update"); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    DonateButton { text: "❤"; button-height: 28px; clicked => { root.support-open = true; } }
                 }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
@@ -1208,12 +1234,14 @@ export component AppWindow inherits Window {
                 out-move(x, y) => { root.map-out-move(x, y); }
                 out-context(x, y) => { root.map-out-context(x, y); }
                 ctx-kind: root.map-ctx;
+                shape-count: root.map-shape-count;
                 facade-on: root.map-facade-on;
                 facade-image: root.map-facade-image;
                 facade-mode: root.map-facade-mode;
                 facade-corners: root.map-facade-corners;
                 facade-status: root.map-facade-status;
                 cameras: root.map-cameras;
+                facade-sens: root.map-facade-sens;
                 out-release => { root.map-release(); }
                 canvas-press(x, y) => { root.map-canvas-press(x, y); }
                 canvas-move(x, y) => { root.map-canvas-move(x, y); }
@@ -1611,8 +1639,8 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                     TouchArea { clicked => { root.current-page = "media"; } }
                 }
-                if root.update-state == 5: Text {
-                    text: @tr("Nouvelle version {} disponible — Réglages", root.update-version);
+                if root.update-state == 5 || root.update-state == 6: Text {
+                    text: root.update-state == 6 ? @tr("Téléchargement de la version {} : {}", root.update-version, root.update-detail) : @tr("Nouvelle version {} disponible — Réglages", root.update-version);
                     color: Theme.accent;
                     font-size: Theme.small;
                     vertical-alignment: center;
@@ -1648,7 +1676,7 @@ export component AppWindow inherits Window {
                     NavItem { tip: @tr("Médias : parcourir le disque, chutier du show, médias optimisés (HAP)"); icon: "nav-media"; label: @tr("Médias"); active: root.current-page == "media"; clicked => { root.command("page.media"); } }
                     NavItem { tip: @tr("Timeline : le show calé sur la musique (vidéo, titres, lumière)"); icon: "nav-timeline"; label: @tr("Timeline"); active: root.current-page == "timeline"; clicked => { root.current-page = "timeline"; } }
                     NavItem { tip: @tr("Live : grille de cases à lancer en direct, comme Ableton ou Resolume"); icon: "nav-live"; label: @tr("Live"); active: root.current-page == "live"; clicked => { root.current-page = "live"; } }
-                    NavItem { tip: @tr("Séquenceur : patterns à pas (16, 32, 64) pour la lumière et la vidéo"); icon: "nav-sequencer"; label: @tr("Séquenceur"); active: root.current-page == "sequencer"; clicked => { root.current-page = "sequencer"; } }
+                    NavItem { tip: @tr("Séquenceur : patterns à pas (8, 16, 32, 64) pour la lumière et la vidéo"); icon: "nav-sequencer"; label: @tr("Séquenceur"); active: root.current-page == "sequencer"; clicked => { root.current-page = "sequencer"; } }
                     VerticalLayout { alignment: center; padding-left: 6px; padding-right: 6px; Rectangle { width: 1px; height: 32px; background: Theme.line; } }
                     NavItem { tip: @tr("Lumière : patch des projecteurs (univers, adresses DMX) et plan en direct"); icon: "nav-lighting"; label: @tr("Lumière"); active: root.current-page == "light"; clicked => { root.current-page = "light"; } }
                     NavItem { tip: @tr("Mapping : découper l'image et la déformer sur les surfaces projetées"); icon: "nav-mapping"; label: @tr("Mapping"); active: root.current-page == "mapping"; clicked => { root.current-page = "mapping"; } }
@@ -1710,6 +1738,22 @@ export component AppWindow inherits Window {
         generate(p, d, a) => { root.loop-generate(p, d, a); }
         stop => { root.loop-stop(); }
         close => { root.loop-open = false; }
+    }
+    if root.quit-open: QuitDialog {
+        width: root.width;
+        height: root.height;
+        dirty: root.quit-dirty;
+        name: root.quit-name;
+        update-version: root.update-state == 5 || root.update-state == 7 ? root.update-version : "";
+        answer(a) => { root.quit-answer(a); }
+        donate => { root.support-open = true; }
+        install-update => { root.quit-answer(3); }
+    }
+    if root.support-open: SupportDialog {
+        width: root.width;
+        height: root.height;
+        open-url(u) => { root.open-url(u); }
+        close => { root.support-open = false; }
     }
     if root.prompt-open: PromptDialog {
         width: root.width;

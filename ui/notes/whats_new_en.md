@@ -33,6 +33,11 @@
 - **TC clock.** The timeline follows a sound desk's MIDI timecode.
 - **A single window.** Launching ARKLIGHT a second time hands the show to the window already open.
 - **Quiet start.** No console window on launch; the video output window only opens when you ask for it (View › Video output, Ctrl+4).
+- **Start, backup and quit.** ArkLight opens on the Projects page. A backup copy of the modified show is made every minute and offered at the next start if the software did not close properly. When quitting (menu, Ctrl+Q or the window's close button), a window asks whether to save, with a “Donate” button (also ❤ in the top bar and in the File menu). A new version shows as a ⬆ button in the top bar and can be installed on quit.
+- **Live.** The button of a playing slot becomes a “stop” square: it stops that track only. The selected slot has a thick white frame (black in the light theme), no longer confused with the green of “playing”. The inspector is now called “Settings”. An effect dropped onto a slot flashes to show it landed, and dragging shows an “FX” tag.
+- **Clip settings.** Sliders no longer jump back when clicked: grab the round knob for fine control (Shift: finer still) or click the track to jump there. New “Scale” that keeps proportions.
+- **Sequencer.** 8-step patterns. Effects placed on a track's clips and slots appear under it with every step on: turning a step off mutes the effect on that step.
+- **Mapping.** Ctrl + click and Shift + click select several surfaces and masks, deleted in one go (Delete or right-click). Façade element detection is more reliable with a dim webcam (stretched contrast, smoothed noise, averaged frames, thin or duplicate areas dropped), with a “Detail” setting.
 
 ## 0.6.0 · 2026-11-30
 

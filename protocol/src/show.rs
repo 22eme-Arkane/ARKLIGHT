@@ -511,7 +511,7 @@ pub struct MidiMapping {
 }
 
 /// Longueurs proposées, comme dans le cahier des charges.
-pub const PATTERN_STEPS: [u32; 3] = [16, 32, 64];
+pub const PATTERN_STEPS: [u32; 4] = [8, 16, 32, 64];
 pub const PATTERN_BARS: [u32; 3] = [1, 2, 4];
 
 /// Pattern du séquenceur : 16, 32 ou 64 pas sur 1, 2 ou 4 mesures, en plusieurs lignes.
@@ -608,11 +608,13 @@ impl Pattern {
 
     /// Ligne d'effet `effect` de la piste `track`, créée si besoin avec tous ses pas éteints (on
     /// allume ensuite les pas où l'effet doit apparaître).
-    pub fn fx_lane_mut(&mut self, track: &str, effect: &str) -> &mut Lane {
+    /// `fill` : valeur des pas d'une ligne créée (0 : effet ajouté sur les pas qu'on allume ; 1 :
+    /// effet déjà posé sur les clips de la piste, qu'on coupe sur les pas qu'on éteint).
+    pub fn fx_lane_mut(&mut self, track: &str, effect: &str, fill: f64) -> &mut Lane {
         let i = match self.lanes.iter().position(|l| l.track == track && l.effect.as_deref() == Some(effect)) {
             Some(i) => i,
             None => {
-                self.lanes.push(Lane { track: track.into(), effect: Some(effect.into()), on: true, steps: vec![0.0; self.steps as usize] });
+                self.lanes.push(Lane { track: track.into(), effect: Some(effect.into()), on: true, steps: vec![fill; self.steps as usize] });
                 self.lanes.len() - 1
             }
         };
@@ -1290,6 +1292,24 @@ impl Show {
         self.tracks.iter().find(|t| t.id == id)
     }
 
+    /// Effets posés sur les clips d'une piste (timeline et cases du Live), sans doublon, dans
+    /// l'ordre où on les trouve : le séquenceur les montre sous la piste (retour du 14/12).
+    pub fn track_effects(&self, track: &str) -> Vec<String> {
+        let timeline = self.track(track).into_iter().flat_map(|t| t.clips.iter().map(|c| &c.content));
+        let live = self.live.iter().filter(|s| s.track == track).map(|s| &s.content);
+        let mut out: Vec<String> = Vec::new();
+        for content in timeline.chain(live) {
+            if let ClipContent::Video(v) = content {
+                for e in &v.effects {
+                    if !out.contains(&e.kind) {
+                        out.push(e.kind.clone());
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Identifiant libre de la forme `<prefix><n>` (clips, cases, scènes, patterns).
     /// Efface la plage [a, b[ d'une piste : les blocs sont retirés, raccourcis ou coupés en deux.
     pub fn clear_range(&mut self, track: usize, a: f64, b: f64) {
@@ -1877,11 +1897,12 @@ mod tests {
     fn sequencer_effect_lanes() {
         let mut p = Pattern::sequencer("p", "A", 16, 1);
         p.lane_mut("V1").steps[3] = 0.0;
-        p.fx_lane_mut("V1", "glitch_slices").steps[2] = 1.0;
+        p.fx_lane_mut("V1", "glitch_slices", 0.0).steps[2] = 1.0;
         assert_eq!(p.lanes.len(), 2, "la ligne de la piste et sa ligne d'effet");
         assert_eq!(p.lane_mut("V1").steps[3], 0.0, "lane_mut garde la ligne de la piste, pas celle de l'effet");
-        let fx = p.fx_lane_mut("V1", "glitch_slices").clone();
+        let fx = p.fx_lane_mut("V1", "glitch_slices", 0.0).clone();
         assert_eq!(fx.steps.iter().filter(|v| **v > 0.0).count(), 1, "ligne d'effet : pas éteints au départ");
+        assert!(p.fx_lane_mut("V1", "glitch_vhs", 1.0).steps.iter().all(|v| *v == 1.0), "effet déjà sur le clip : pas allumés");
         assert_eq!(p.lane_gain(&fx, 2.0 / 4.0 + 0.01, 4), Some(1.0), "pas 3 allumé");
         let json = serde_json::to_string(&p).unwrap();
         assert!(json.contains("\"effect\":\"glitch_slices\""));

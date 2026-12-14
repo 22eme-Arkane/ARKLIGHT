@@ -48,29 +48,55 @@ pub struct Analysis {
 }
 
 impl Analysis {
+    /// Sensibilité moyenne (essais).
+    #[cfg(test)]
     pub fn new(img: &RgbaImage) -> Analysis {
+        Analysis::with_sensitivity(img, 0.5)
+    }
+
+    /// `sensitivity` 0..1 : plus haute, plus de contours faibles comptent (plus d'éléments, plus
+    /// petits) ; plus basse, seuls les bords francs comptent.
+    ///
+    /// Retour du 14/12 (webcam peu éclairée : éléments mal repérés, sélections au hasard) : le
+    /// contraste de l'image est étiré (2 % – 98 % de chaque canal), le bruit adouci deux fois, le
+    /// seuil des contours pris sur la répartition des bords de l'image, et les zones gardées sont
+    /// plus pleines, moins fines et sans doublon.
+    pub fn with_sensitivity(img: &RgbaImage, sensitivity: f64) -> Analysis {
         let (iw, ih) = img.dimensions();
         let (w, h) = if iw > WORK_W { (WORK_W, ((ih as f64 * WORK_W as f64 / iw.max(1) as f64).round() as u32).max(1)) } else { (iw.max(1), ih.max(1)) };
         let small = if (w, h) == (iw, ih) { img.clone() } else { imageops::resize(img, w, h, imageops::FilterType::Triangle) };
         let (w, h) = (w as usize, h as usize);
         let at = |v: &[f32], x: isize, y: isize| v[(y.clamp(0, h as isize - 1) as usize) * w + x.clamp(0, w as isize - 1) as usize];
-        // contours en couleur : Sobel sur chaque canal adouci (3 × 3), le plus fort des trois (une
-        // porte brune sur un sol gris sombre a la même luminosité mais pas la même couleur)
-        let mut mag = vec![0.0f32; w * h];
-        for c in 0..3 {
-            let chan: Vec<f32> = small.pixels().map(|p| p[c] as f32 / 255.0).collect();
-            let mut soft = vec![0.0f32; w * h];
+        let blur = |v: &[f32]| -> Vec<f32> {
+            let mut out = vec![0.0f32; w * h];
             for y in 0..h as isize {
                 for x in 0..w as isize {
                     let mut s = 0.0;
                     for dy in -1..=1 {
                         for dx in -1..=1 {
-                            s += at(&chan, x + dx, y + dy);
+                            s += at(v, x + dx, y + dy);
                         }
                     }
-                    soft[y as usize * w + x as usize] = s / 9.0;
+                    out[y as usize * w + x as usize] = s / 9.0;
                 }
             }
+            out
+        };
+        // contours en couleur : Sobel sur chaque canal adouci, le plus fort des trois (une porte
+        // brune sur un sol gris sombre a la même luminosité mais pas la même couleur)
+        let mut mag = vec![0.0f32; w * h];
+        for c in 0..3 {
+            let mut chan: Vec<f32> = small.pixels().map(|p| p[c] as f32 / 255.0).collect();
+            // contraste étiré : une image sombre ou terne garde des bords mesurables
+            let mut sorted = chan.clone();
+            sorted.sort_by(|a, b| a.total_cmp(b));
+            let (lo, hi) = (sorted[sorted.len() * 2 / 100], sorted[(sorted.len() * 98 / 100).min(sorted.len() - 1)]);
+            if hi - lo > 0.02 {
+                for v in &mut chan {
+                    *v = ((*v - lo) / (hi - lo)).clamp(0.0, 1.0);
+                }
+            }
+            let soft = blur(&blur(&chan));
             for y in 0..h as isize {
                 for x in 0..w as isize {
                     let gx = at(&soft, x + 1, y - 1) + 2.0 * at(&soft, x + 1, y) + at(&soft, x + 1, y + 1) - at(&soft, x - 1, y - 1) - 2.0 * at(&soft, x - 1, y) - at(&soft, x - 1, y + 1);
@@ -80,17 +106,54 @@ impl Analysis {
                 }
             }
         }
-        let n = (w * h) as f32;
-        let mean = mag.iter().sum::<f32>() / n;
-        let var = mag.iter().map(|m| (m - mean) * (m - mean)).sum::<f32>() / n;
-        // seuil adapté à l'image, plafonné : sur une façade très contrastée, la moyenne + l'écart
-        // monterait au-dessus des bords faibles (une porte sombre sur un sol sombre)
-        let threshold = (mean + var.sqrt()).clamp(0.15, 0.3);
+        // seuil pris sur la répartition des bords : les 15 % les plus forts, borné (une image très
+        // propre n'a presque que des zéros, une image bruitée beaucoup de petits bords), puis
+        // réglé par la sensibilité (×1,5 à ×0,5)
+        let mut sorted = mag.clone();
+        sorted.sort_by(|a, b| a.total_cmp(b));
+        let p85 = sorted[(sorted.len() * 85 / 100).min(sorted.len() - 1)];
+        let threshold = p85.clamp(0.15, 0.4) * (1.5 - sensitivity.clamp(0.0, 1.0) as f32);
+        // grains de bruit écartés : un bout de contour isolé de quelques points (image sombre
+        // d'une webcam) n'est pas un bord ; les vrais bords sont de longs traits
+        let mut raw: Vec<bool> = mag.iter().map(|m| *m >= threshold).collect();
+        let min_len = (w.max(h) / 40).max(6);
+        let mut seen = vec![false; w * h];
+        let mut piece = Vec::new();
+        let mut stack = Vec::new();
+        for start in 0..w * h {
+            if !raw[start] || seen[start] {
+                continue;
+            }
+            piece.clear();
+            seen[start] = true;
+            stack.push(start);
+            while let Some(i) = stack.pop() {
+                piece.push(i);
+                let (x, y) = ((i % w) as isize, (i / w) as isize);
+                for dy in -1isize..=1 {
+                    for dx in -1isize..=1 {
+                        let (nx, ny) = (x + dx, y + dy);
+                        if nx >= 0 && ny >= 0 && (nx as usize) < w && (ny as usize) < h {
+                            let j = ny as usize * w + nx as usize;
+                            if raw[j] && !seen[j] {
+                                seen[j] = true;
+                                stack.push(j);
+                            }
+                        }
+                    }
+                }
+            }
+            if piece.len() < min_len {
+                for &i in &piece {
+                    raw[i] = false;
+                }
+            }
+        }
         // contours épaissis d'un point : les zones se ferment même si un trait a un trou
         let mut edge = vec![false; w * h];
         for y in 0..h {
             for x in 0..w {
-                if mag[y * w + x] >= threshold {
+                if raw[y * w + x] {
                     for dy in -1isize..=1 {
                         for dx in -1isize..=1 {
                             let (nx, ny) = (x as isize + dx, y as isize + dy);
@@ -148,13 +211,13 @@ impl Analysis {
         Analysis { w, h, labels, regions }
     }
 
-    /// Coins d'une zone (0..1), élargis du point mangé par les contours épaissis.
+    /// Coins d'une zone (0..1), élargis de la bande mangée par les contours (adoucis puis épaissis).
     fn quad(&self, r: &Region) -> Quad {
         let grow = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
         let mut q = [[0.0; 2]; 4];
         for k in 0..4 {
             let (_, x, y) = r.corners[k];
-            q[k] = [((x + grow[k][0] * 1.5) / self.w as f64).clamp(0.0, 1.0), ((y + grow[k][1] * 1.5) / self.h as f64).clamp(0.0, 1.0)];
+            q[k] = [((x + grow[k][0] * 2.5) / self.w as f64).clamp(0.0, 1.0), ((y + grow[k][1] * 2.5) / self.h as f64).clamp(0.0, 1.0)];
         }
         q
     }
@@ -171,22 +234,37 @@ impl Analysis {
         (a / 2.0).abs()
     }
 
-    /// Éléments repérés (les plus grands d'abord, 24 au plus).
-    pub fn elements(&self) -> Vec<Quad> {
+    /// La zone ressemble-t-elle à un élément (fenêtre, porte, panneau) ? Assez grande mais pas le
+    /// mur entier, pleine (presque un quadrilatère), pas un trait fin, loin du bord de l'image.
+    fn plausible(&self, r: &Region) -> bool {
         let total = (self.w * self.h) as f64;
-        let mut found: Vec<(usize, Quad)> = self
-            .regions
-            .iter()
-            .skip(1)
-            .filter(|r| {
-                let share = r.count as f64 / total;
-                let area = self.quad_area(r).max(1.0);
-                !r.touches_border && (0.002..=0.35).contains(&share) && r.count as f64 / area >= 0.7
-            })
-            .map(|r| (r.count, self.quad(r)))
-            .collect();
+        let share = r.count as f64 / total;
+        let area = self.quad_area(r).max(1.0);
+        let xs = r.corners.iter().map(|c| c.1);
+        let ys = r.corners.iter().map(|c| c.2);
+        let width = xs.clone().fold(f64::MIN, f64::max) - xs.fold(f64::MAX, f64::min);
+        let height = ys.clone().fold(f64::MIN, f64::max) - ys.fold(f64::MAX, f64::min);
+        let thin = width.min(height) < 4.0 || width.max(height) > 12.0 * width.min(height).max(1.0);
+        !r.touches_border && (0.003..=0.3).contains(&share) && r.count as f64 / area >= 0.78 && !thin
+    }
+
+    /// Éléments repérés (les plus grands d'abord, 24 au plus), sans doublon : une zone dont le
+    /// centre tombe dans un élément déjà gardé n'est pas reprise.
+    pub fn elements(&self) -> Vec<Quad> {
+        let mut found: Vec<(usize, Quad)> = self.regions.iter().skip(1).filter(|r| self.plausible(r)).map(|r| (r.count, self.quad(r))).collect();
         found.sort_by(|a, b| b.0.cmp(&a.0));
-        found.into_iter().take(24).map(|(_, q)| q).collect()
+        let mut kept: Vec<Quad> = Vec::new();
+        for (_, q) in found {
+            let c = [q.iter().map(|p| p[0]).sum::<f64>() / 4.0, q.iter().map(|p| p[1]).sum::<f64>() / 4.0];
+            if kept.iter().any(|k| inside(k, c)) {
+                continue;
+            }
+            kept.push(q);
+            if kept.len() == 24 {
+                break;
+            }
+        }
+        kept
     }
 
     /// Élément sous le point (x, y) en 0..1 (baguette magique) : la zone qui le contient, ou la plus
@@ -203,6 +281,39 @@ impl Analysis {
         // le fond (zone qui touche le bord de l'image) n'est pas un élément
         (!r.touches_border && r.count >= 6).then(|| self.quad(r))
     }
+}
+
+/// Le point est-il dans le quadrilatère (convexe ou presque) ?
+fn inside(q: &Quad, p: [f64; 2]) -> bool {
+    let mut sign = 0.0f64;
+    for i in 0..4 {
+        let (a, b) = (q[i], q[(i + 1) % 4]);
+        let cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+        if cross.abs() < 1e-12 {
+            continue;
+        }
+        if sign == 0.0 {
+            sign = cross.signum();
+        } else if cross.signum() != sign {
+            return false;
+        }
+    }
+    true
+}
+
+/// Moyenne glissante des images de la webcam : le bruit d'une image peu éclairée s'efface, la
+/// façade (immobile) reste. `avg` garde la moyenne en flottants.
+pub fn accumulate(avg: &mut Vec<f32>, frame: &RgbaImage) -> RgbaImage {
+    let raw = frame.as_raw();
+    if avg.len() != raw.len() {
+        *avg = raw.iter().map(|v| *v as f32).collect();
+    } else {
+        for (a, v) in avg.iter_mut().zip(raw) {
+            *a = *a * 0.75 + *v as f32 * 0.25;
+        }
+    }
+    let bytes: Vec<u8> = avg.iter().map(|v| v.round().clamp(0.0, 255.0) as u8).collect();
+    RgbaImage::from_raw(frame.width(), frame.height(), bytes).unwrap_or_else(|| frame.clone())
 }
 
 /// Point (u, v) du carré unité envoyé par l'homographie `m`.
@@ -385,6 +496,35 @@ mod tests {
         let door = found.iter().find(|q| q[2][1] > 0.9).expect("porte");
         assert!((door[0][0] - 280.0 / 640.0).abs() < 0.02 && (door[2][0] - 360.0 / 640.0).abs() < 0.02, "{door:?}");
         assert!((door[0][1] - 0.5).abs() < 0.03 && (door[2][1] - 340.0 / 360.0).abs() < 0.03, "{door:?}");
+    }
+
+    /// Façade de `facade()` vue par une webcam dans la pénombre : quatre fois plus sombre, avec
+    /// du bruit (suite pseudo-aléatoire fixe).
+    fn dim_noisy(seed: u32) -> RgbaImage {
+        let mut img = facade();
+        let mut s = seed;
+        for p in img.pixels_mut() {
+            for c in 0..3 {
+                s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let noise = (s >> 24) as f32 / 255.0 * 24.0 - 12.0;
+                p[c] = (p[c] as f32 * 0.25 + noise).clamp(0.0, 255.0) as u8;
+            }
+        }
+        img
+    }
+
+    #[test]
+    fn finds_elements_in_a_dim_noisy_webcam_picture() {
+        // une seule image bruitée
+        let found = Analysis::new(&dim_noisy(7)).elements();
+        assert_eq!(found.len(), 3, "deux fenêtres et une porte, sans zone au hasard : {found:?}");
+        // moyenne de quelques images : même résultat
+        let mut avg = Vec::new();
+        let mut img = facade();
+        for seed in 1..6 {
+            img = accumulate(&mut avg, &dim_noisy(seed));
+        }
+        assert_eq!(Analysis::new(&img).elements().len(), 3);
     }
 
     #[test]

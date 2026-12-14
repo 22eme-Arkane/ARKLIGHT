@@ -113,9 +113,9 @@ export component SequencerPage inherits Rectangle {
                     title: @tr("LONGUEUR");
                     Choice {
                         width: 90px;
-                        property <[int]> values: [16, 32, 64];
-                        model: [@tr("16 pas"), @tr("32 pas"), @tr("64 pas")];
-                        current-index: root.steps == 32 ? 1 : root.steps == 64 ? 2 : 0;
+                        property <[int]> values: [8, 16, 32, 64];
+                        model: [@tr("8 pas"), @tr("16 pas"), @tr("32 pas"), @tr("64 pas")];
+                        current-index: root.steps == 8 ? 0 : root.steps == 32 ? 2 : root.steps == 64 ? 3 : 1;
                         selected(i) => { root.seq("steps", self.values[i], ""); }
                     }
                     Label { text: @tr("sur"); }

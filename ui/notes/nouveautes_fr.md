@@ -28,6 +28,11 @@
 - **Exports du plan de feu.** PDF, PNG, SVG, liste du matériel, patch, MVR ; objets de scène (praticables, colonnes, pieds de micro, musiciens…).
 - **Face avant et télécommandes Astera.** Le menu du projecteur choisi, comme sur l'appareil ; l'adresse réglée revient au patch.
 - **Assistant IA** (Ctrl+7). Il programme le show en langage naturel avec AIODOS, Ollama ou ta clé API d'ARKLIGHT ; chaque action s'annule ; dictée par ORAKLE.
+- **Ouverture, sauvegarde et sortie.** ArkLight s'ouvre sur la page Projets. Une copie de secours du show modifié est faite chaque minute et proposée au lancement suivant si le logiciel s'est mal fermé. En quittant (menu, Ctrl+Q ou la croix), une fenêtre demande s'il faut enregistrer, avec le bouton « Faire un don » (aussi ❤ dans la barre du haut et dans le menu Fichier). Une nouvelle version s'annonce par un bouton ⬆ dans la barre du haut, et peut s'installer en quittant.
+- **Live.** Le bouton d'une case qui joue devient un carré « stop » : il arrête cette piste seule. La case choisie a un cadre blanc épais (noir en apparence claire), qu'on ne confond plus avec le vert de « joue ». L'inspecteur s'appelle maintenant « Réglages ». Un effet lâché sur une case clignote pour montrer qu'il est posé, et le glisser montre une étiquette « FX ».
+- **Réglages des clips.** Les tirettes ne sautent plus en arrière au clic : on attrape le bouton rond pour un réglage fin (Maj : plus fin encore) ou on clique sur la piste pour y aller directement. Nouvelle « Échelle » qui garde les proportions.
+- **Séquenceur.** Patterns à 8 pas. Les effets posés sur les clips et les cases d'une piste apparaissent sous elle, tous les pas allumés : éteindre un pas coupe l'effet sur ce pas.
+- **Mapping.** Ctrl + clic et Maj + clic choisissent plusieurs surfaces et masques, supprimés d'un coup (Suppr ou clic droit). Repérage des éléments de la façade plus sûr avec une webcam peu éclairée (contraste étiré, bruit adouci, images moyennées, zones trop fines ou en double écartées) et réglage « Finesse ».
 - **Générer une loop.** Une courte vidéo par l'IA vidéo de PANDORA (payant : le coût est affiché avant l'envoi).
 - **Setlist.** Plusieurs morceaux au même plateau dans un projet ; morceau suivant / précédent par Ctrl+Alt+→ / ←.
 - **Horloge TC.** La timeline suit le MIDI timecode d'une régie son.

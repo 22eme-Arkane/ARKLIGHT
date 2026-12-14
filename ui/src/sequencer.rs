@@ -94,6 +94,26 @@ pub fn refresh(app: &AppWindow, show: &Show) {
                 steps: ModelRc::from(Rc::new(VecModel::from(steps))),
             });
         }
+        // effets posés sur les clips ou les cases de la piste, sans ligne encore (retour du 14/12 :
+        // un effet mis dans le Live se retrouve dans le séquenceur) : pas allumés, l'effet joue ;
+        // éteindre un pas crée la ligne et coupe l'effet sur ce pas
+        if t.kind == TrackKind::Video {
+            for fx in show.track_effects(&t.id) {
+                if p.lanes.iter().any(|l| l.track == t.id && l.effect.as_deref() == Some(fx.as_str())) {
+                    continue;
+                }
+                let steps = vec![1.0f32; p.steps as usize];
+                lanes.push(SeqLane {
+                    key: format!("{}|{fx}", t.id).into(),
+                    track: t.id.as_str().into(),
+                    name: crate::inspector::effect_text(&fx).0.into(),
+                    kind: "fx".into(),
+                    on: true,
+                    used: true,
+                    steps: ModelRc::from(Rc::new(VecModel::from(steps))),
+                });
+            }
+        }
     }
     // lignes mises à jour sur place : un glisser sur les pas continue d'une modification à l'autre
     crate::show_view::set_rows_in_place(&app.get_seq_lanes(), lanes, |m| app.set_seq_lanes(m), |a, b| a.key == b.key);
@@ -145,10 +165,15 @@ thread_local! {
 }
 
 /// Ligne visée par une commande : « V1 » (ligne de la piste) ou « V1|glitch_slices » (ligne
-/// d'effet de la piste), créée si besoin.
-fn lane_for<'a>(p: &'a mut Pattern, key: &str) -> &'a mut arklight_live_protocol::show::Lane {
+/// d'effet de la piste), créée si besoin. Une ligne d'effet déjà posé sur les clips de la piste
+/// naît avec ses pas allumés (l'effet joue), sinon éteints. `show` : le show avant la
+/// modification (le show en cours est emprunté pendant celle-ci).
+fn lane_for<'a>(p: &'a mut Pattern, key: &str, show: &Show) -> &'a mut arklight_live_protocol::show::Lane {
     match key.split_once('|') {
-        Some((track, fx)) => p.fx_lane_mut(track, fx),
+        Some((track, fx)) => {
+            let linked = show.track_effects(track).iter().any(|e| e == fx);
+            p.fx_lane_mut(track, fx, if linked { 1.0 } else { 0.0 })
+        }
         None => p.lane_mut(key),
     }
 }
@@ -219,7 +244,7 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
         "toggle" => {
             let Ok(step) = b.parse::<usize>() else { return };
             edit_pattern(app, link, &edited, |p| {
-                if let Some(v) = lane_for(p, a).steps.get_mut(step) {
+                if let Some(v) = lane_for(p, a, &show).steps.get_mut(step) {
                     *v = if *v > 0.0 { 0.0 } else { 1.0 };
                 }
             });
@@ -231,7 +256,7 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
             let target = if what == "paint_start" {
                 let now = current().and_then(|s| s.patterns.iter().find(|p| p.id == edited).map(|p| {
                     let mut p = p.clone();
-                    lane_for(&mut p, a).steps.get(step).copied().unwrap_or(0.0)
+                    lane_for(&mut p, a, &show).steps.get(step).copied().unwrap_or(0.0)
                 }));
                 let t = if now.unwrap_or(0.0) > 0.0 { 0.0 } else { 1.0 };
                 PAINT.with(|v| v.set(t));
@@ -240,14 +265,14 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
                 PAINT.with(|v| v.get())
             };
             edit_pattern(app, link, &edited, |p| {
-                if let Some(v) = lane_for(p, a).steps.get_mut(step) {
+                if let Some(v) = lane_for(p, a, &show).steps.get_mut(step) {
                     *v = target;
                 }
             });
         }
         // lignes d'effet d'une piste vidéo
         "add_fx" => edit_pattern(app, link, &edited, |p| {
-            lane_for(p, &format!("{a}|{b}"));
+            lane_for(p, &format!("{a}|{b}"), &show);
         }),
         "remove_fx" => edit_pattern(app, link, &edited, |p| {
             if let Some((t, fx)) = a.split_once('|') {
@@ -255,11 +280,11 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
             }
         }),
         "lane_on" => edit_pattern(app, link, &edited, |p| {
-            let lane = lane_for(p, a);
+            let lane = lane_for(p, a, &show);
             lane.on = !lane.on;
         }),
         "fill" | "clear" | "half" => edit_pattern(app, link, &edited, |p| {
-            for (i, v) in lane_for(p, a).steps.iter_mut().enumerate() {
+            for (i, v) in lane_for(p, a, &show).steps.iter_mut().enumerate() {
                 *v = match what {
                     "fill" => 1.0,
                     "half" => f64::from(u8::from(i % 2 == 0)),

@@ -3669,3 +3669,102 @@ msgstr "Wand: click in the middle of an element of the facade (window, door, pan
 
 msgid "Glisse un effet sur un clip de la timeline ou une case vidéo du Live, ou choisis un clip puis double-clique sur l'effet."
 msgstr "Drag an effect onto a timeline clip or a Live video cell, or pick a clip then double-click the effect."
+
+msgid "Faire un don…"
+msgstr "Donate…"
+
+msgid "Réglages de l'élément choisi (Ctrl+2)"
+msgstr "Settings of the selected item (Ctrl+2)"
+
+msgid "Nouvelle version {} disponible : clic pour la télécharger et l'installer (le show est enregistré d'abord, la lecture doit être arrêtée)"
+msgstr "New version {} available: click to download and install it (the show is saved first, playback must be stopped)"
+
+msgid "Séquenceur : patterns à pas (8, 16, 32, 64) pour la lumière et la vidéo"
+msgstr "Sequencer: step patterns (8, 16, 32, 64) for light and video"
+
+msgid "Voulez-vous vraiment quitter ARKLIGHT ?"
+msgstr "Do you really want to quit ARKLIGHT?"
+
+msgid "Le projet « {} » a des modifications non enregistrées. Une copie de secours est faite chaque minute, mais « Quitter sans enregistrer » les abandonne."
+msgstr "The project “{}” has unsaved changes. A backup copy is made every minute, but “Quit without saving” discards them."
+
+msgid "Le projet « {} » est enregistré."
+msgstr "The project “{}” is saved."
+
+msgid "La version {} est disponible."
+msgstr "Version {} is available."
+
+msgid "Installer en quittant"
+msgstr "Install on quit"
+
+msgid "Enregistre si besoin, télécharge la nouvelle version et lance son installation"
+msgstr "Saves if needed, downloads the new version and starts its installer"
+
+msgid "❤  ARKLIGHT est gratuit. Il fonctionne grâce au soutien de la communauté."
+msgstr "❤  ARKLIGHT is free. It runs thanks to the support of the community."
+
+msgid "Si ce logiciel t’est utile, un don, même modeste, nous aide à continuer à le développer."
+msgstr "If this software is useful to you, a donation, however small, helps us keep developing it."
+
+msgid "❤  Faire un don  →"
+msgstr "❤  Donate  →"
+
+msgid "Quitter sans enregistrer"
+msgstr "Quit without saving"
+
+msgid "Enregistrer et quitter"
+msgstr "Save and quit"
+
+msgid "✓ Copié"
+msgstr "✓ Copied"
+
+msgid "Copier l’adresse"
+msgstr "Copy address"
+
+msgid "Faire un don"
+msgstr "Donate"
+
+msgid "ARKLIGHT · vidéo et lumière en live, libre"
+msgstr "ARKLIGHT · live video and light, free and open"
+
+msgid "ARKLIGHT est libre, gratuit et sans publicité. Il est développé par 22eme ARKANE pour l’électro et la lumière, sur le temps libre et à ses frais."
+msgstr "ARKLIGHT is free, open source and ad-free. It is developed by 22eme ARKANE for electronic music and light, in spare time and at its own expense."
+
+msgid "Si ce logiciel t’est utile, un don, même modeste, aide à continuer à le développer. C’est totalement facultatif : rien n’est bloqué, rien n’est limité."
+msgstr "If this software is useful to you, a donation, however small, helps keep it going. It is entirely optional: nothing is locked, nothing is limited."
+
+msgid "Don rapide en euros : carte bancaire ou compte PayPal"
+msgstr "Quick donation in euros: bank card or PayPal account"
+
+msgid "Cryptomonnaie"
+msgstr "Cryptocurrency"
+
+msgid "Bitcoin (Taproot) · USDC (réseau Sonic)"
+msgstr "Bitcoin (Taproot) · USDC (Sonic network)"
+
+msgid "Réseau Bitcoin · Taproot"
+msgstr "Bitcoin network · Taproot"
+
+msgid "Réseau Sonic"
+msgstr "Sonic network"
+
+msgid "Merci pour votre soutien. — 22eme ARKANE"
+msgstr "Thank you for your support. — 22eme ARKANE"
+
+msgid "Arrêter la case"
+msgstr "Stop the slot"
+
+msgid "RÉGLAGES"
+msgstr "SETTINGS"
+
+msgid "Supprimer les {} éléments choisis"
+msgstr "Delete the {} selected items"
+
+msgid "Finesse"
+msgstr "Detail"
+
+msgid "Échelle"
+msgstr "Scale"
+
+msgid "8 pas"
+msgstr "8 steps"

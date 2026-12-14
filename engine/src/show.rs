@@ -581,8 +581,18 @@ impl PreparedShow {
             if *t != track {
                 continue;
             }
-            let gain = p.lanes.get(*l).and_then(|l| p.lane_gain(l, beat, self.beats_per_bar)).unwrap_or(0.0);
-            if gain > 0.0
+            let Some(lane) = p.lanes.get(*l) else { continue };
+            // ligne coupée : le clip garde ses effets, rien n'est ajouté
+            let Some(gain) = p.lane_gain(lane, beat, self.beats_per_bar) else { continue };
+            // effet déjà posé sur le clip (lien Live ↔ séquenceur, retour du 14/12) : la ligne
+            // le coupe sur les pas éteints ; sinon elle l'ajoute sur les pas allumés
+            if let Some(own) = fx.iter_mut().find(|s| s[0] == *code) {
+                if gain <= 0.0 {
+                    *own = [0.0, 0.0];
+                } else {
+                    own[1] *= gain as f32;
+                }
+            } else if gain > 0.0
                 && let Some(free) = fx.iter_mut().find(|s| s[0] == 0.0)
             {
                 *free = [*code, gain as f32];
@@ -1306,7 +1316,7 @@ mod tests {
         show.tracks[0].clips.push(ShowClip { anim: Vec::new(), id: "v".into(), start: 0.0, length: 16.0, content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), ..Default::default() }) });
         let track = show.tracks[0].id.clone();
         let mut pat = Pattern::sequencer("a", "A", 16, 1);
-        pat.fx_lane_mut(&track, "glitch_slices").steps[1] = 1.0; // pas 2 : de 0,25 à 0,5 temps
+        pat.fx_lane_mut(&track, "glitch_slices", 0.0).steps[1] = 1.0; // pas 2 : de 0,25 à 0,5 temps
         show.patterns.push(pat);
         let (p, _) = prepare(show, 1, None, None).unwrap();
         let mut live = NOLIVE;
@@ -1319,6 +1329,35 @@ mod tests {
         p.layers_at(0.3, &live, &mut out);
         let code = (VIDEO_EFFECTS.iter().position(|e| e.0 == "glitch_slices").unwrap() + 1) as f32;
         assert_eq!(out[0].effects[0], [code, 1.0], "pas 2 allumé : l'effet joue");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sequencer_effect_lane_gates_the_clip_effect() {
+        use arklight_live_protocol::show::{Pattern, VIDEO_EFFECTS, VideoEffect};
+        let dir = std::env::temp_dir().join(format!("arklight-live-fxgate-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("g.mov");
+        crate::video::testclip::TestClip { width: 16, height: 8, fps: 10, bpm: 120.0, beats: 4 }.write(&path).unwrap();
+        let mut show = Show::empty("t");
+        let effects = vec![VideoEffect { kind: "glitch_vhs".into(), amount: 0.5 }];
+        show.tracks[0].clips.push(ShowClip { anim: Vec::new(), id: "v".into(), start: 0.0, length: 16.0, content: ClipContent::Video(arklight_live_protocol::show::VideoClip { media: path.to_string_lossy().into_owned(), effects, ..Default::default() }) });
+        let track = show.tracks[0].id.clone();
+        assert_eq!(show.track_effects(&track), vec!["glitch_vhs".to_string()]);
+        let mut pat = Pattern::sequencer("a", "A", 16, 1);
+        pat.fx_lane_mut(&track, "glitch_vhs", 1.0).steps[0] = 0.0; // effet du clip coupé sur le pas 1
+        show.patterns.push(pat);
+        let (p, _) = prepare(show, 1, None, None).unwrap();
+        let mut live = NOLIVE;
+        live.rev = 1;
+        live.seq.current = Some(0);
+        let mut out = Vec::new();
+        let code = (VIDEO_EFFECTS.iter().position(|e| e.0 == "glitch_vhs").unwrap() + 1) as f32;
+        p.layers_at(0.1, &live, &mut out);
+        assert!(out[0].effects.iter().all(|e| e[0] != code), "pas 1 éteint : l'effet du clip est coupé");
+        p.layers_at(0.3, &live, &mut out);
+        assert_eq!(out[0].effects.iter().filter(|e| e[0] == code).count(), 1, "pas 2 allumé : l'effet du clip, une seule fois");
+        assert!(out[0].effects.iter().any(|e| *e == [code, 0.5]), "son dosage est gardé");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

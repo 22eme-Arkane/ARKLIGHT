@@ -402,6 +402,18 @@ pub fn moved(from: &Path, to: &Path, _name: &str) {
     });
 }
 
+/// Copie de secours reprise au lancement (`autosave::offer`) : affichée, envoyée au moteur dès la
+/// connexion, rattachée à son fichier et marquée modifiée (elle n'est pas encore enregistrée).
+pub fn restore(app: &AppWindow, show: Show, path: Option<PathBuf>) {
+    PATH.with(|p| *p.borrow_mut() = path);
+    refresh(app, &show);
+    CURRENT.with(|c| *c.borrow_mut() = Some(show.clone()));
+    forget_history();
+    DIRTY.with(|d| d.set(true));
+    crate::setlist::refresh(app);
+    crate::engine_link::send_when_connected(Command::SetShow { show: Box::new(show) });
+}
+
 /// Show donné au lancement (`arklight-live.exe mon-show.json`) : envoyé au moteur dès la connexion.
 pub fn open_at_start(app: &AppWindow, path: &Path) -> Result<(), String> {
     let show = load(app, path)?;

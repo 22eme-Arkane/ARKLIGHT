@@ -307,6 +307,13 @@ pub fn apply_video_field(vc: &mut VideoClip, field: &str, value: &str) -> bool {
         ("ty", Some(x)) => vc.transform.y = (x.clamp(-4.0, 4.0) * 100.0).round() / 100.0,
         ("scale_x", Some(x)) => vc.transform.scale_x = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
         ("scale_y", Some(x)) => vc.transform.scale_y = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0,
+        // échelle proportionnelle : X prend la valeur, Y suit dans le même rapport
+        ("scale", Some(x)) => {
+            let x = (x.clamp(0.0, 16.0) * 100.0).round() / 100.0;
+            let t = &mut vc.transform;
+            t.scale_y = if t.scale_x > 1e-6 { ((t.scale_y * x / t.scale_x).clamp(0.0, 16.0) * 100.0).round() / 100.0 } else { x };
+            t.scale_x = x;
+        }
         ("rotate", Some(x)) => vc.transform.rotate = x.clamp(-3600.0, 3600.0).round(),
         ("transform_reset", _) => vc.transform = Default::default(),
         ("fit", _) => vc.fit = arklight_live_protocol::show::Fit::from_key(value).unwrap_or_default(),

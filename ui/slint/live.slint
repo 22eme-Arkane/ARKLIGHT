@@ -434,8 +434,8 @@ component Cell inherits Rectangle {
     callback dropped(data-transfer);
     height: 44px;
     border-radius: Theme.radius;
-    border-width: root.selected || root.cell.playing || root.cell.queued ? 2px : 1px;
-    border-color: root.selected ? Theme.accent
+    border-width: root.selected ? 3px : root.cell.playing || root.cell.queued ? 2px : 1px;
+    border-color: root.selected ? Theme.select
         : root.cell.playing ? Theme.green
         : root.cell.queued ? (root.blink ? Theme.teal : Theme.line)
         : drop.has-drag ? Theme.teal : Theme.line;
@@ -463,11 +463,27 @@ component Cell inherits Rectangle {
         height: 18px;
         background: Theme.bg.with-alpha(0.65);
     }
+    // case choisie : voile clair sur toute la case, en plus du cadre
+    if root.selected: Rectangle {
+        background: Theme.select.with-alpha(0.14);
+    }
+    // glisser en cours au-dessus de la case : elle s'éclaire ; dépôt : un éclair bref (retour du 14/12)
+    property <bool> popped;
+    Rectangle {
+        background: Theme.accent;
+        opacity: root.popped ? 0.65 : drop.has-drag ? 0.28 : 0;
+        animate opacity { duration: 260ms; easing: ease-out; }
+    }
+    Timer {
+        interval: 220ms;
+        running: root.popped;
+        triggered => { root.popped = false; }
+    }
     // vidéo : médias du chutier ; lumière : projecteurs (show ou bibliothèque)
     drop := DropArea {
         enabled: root.column-kind == "video" || root.column-kind == "light";
         can-drop(e) => { return e.proposed-action; }
-        dropped(e) => { root.dropped(e.data); return e.proposed-action; }
+        dropped(e) => { root.popped = true; root.dropped(e.data); return e.proposed-action; }
         // fichiers lâchés depuis l'explorateur sur cette case
         property <int> os-seq: OsDrop.seq;
         changed os-seq => {
@@ -475,6 +491,7 @@ component Cell inherits Rectangle {
                 && OsDrop.x >= self.absolute-position.x && OsDrop.x < self.absolute-position.x + self.width
                 && OsDrop.y >= self.absolute-position.y && OsDrop.y < self.absolute-position.y + self.height) {
                 OsDrop.taken = true;
+                root.popped = true;
                 root.dropped(OsDrop.data);
             }
         }
@@ -495,23 +512,38 @@ component Cell inherits Rectangle {
         padding-bottom: root.cell.has-thumb ? 18px : 0px;
         spacing: 6px;
         // bouton de lancement, comme dans Ableton : triangle vert plein quand la case joue,
-        // qui clignote quand le lancement attend la quantification
+        // qui clignote quand le lancement attend la quantification. Case qui joue : le bouton
+        // devient un carré d'arrêt (retour du 14/12 : arrêter la seule vidéo 4)
         if root.cell.slot != "": Rectangle {
             width: 26px;
             Rectangle {
                 width: 22px;
                 height: 22px;
                 border-radius: 3px;
-                background: root.cell.playing ? Theme.green : (root.cell.queued && root.blink ? Theme.teal : Theme.bg.with-alpha(0.35));
-                Path {
+                background: root.cell.playing ? (launch-touch.has-hover ? Theme.accent-2 : Theme.green) : (root.cell.queued && root.blink ? Theme.teal : Theme.bg.with-alpha(0.35));
+                if !root.cell.playing: Path {
                     width: 10px;
                     height: 10px;
                     commands: "M 0 0 L 10 5 L 0 10 Z";
-                    fill: root.cell.playing || (root.cell.queued && root.blink) ? Theme.on-accent : root.ink;
+                    fill: root.cell.queued && root.blink ? Theme.on-accent : root.ink;
                     stroke-width: 0;
                 }
+                if root.cell.playing: Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 1px;
+                    background: Theme.on-accent;
+                }
             }
-            TouchArea { clicked => { root.launch(); } }
+            launch-touch := TouchArea {
+                clicked => {
+                    if (root.cell.playing) {
+                        root.stop-track();
+                    } else {
+                        root.launch();
+                    }
+                }
+            }
         }
         // case libre : petit carré d'arrêt de la piste, comme dans Ableton
         if root.cell.slot == "": Rectangle {
@@ -549,7 +581,7 @@ component Cell inherits Rectangle {
     ContextMenuArea {
         Menu {
             MenuItem { title: @tr("Lancer"); enabled: root.cell.slot != ""; activated => { root.launch(); } }
-            MenuItem { title: @tr("Arrêter la piste"); activated => { root.stop-track(); } }
+            MenuItem { title: root.cell.playing ? @tr("Arrêter la case") : @tr("Arrêter la piste"); activated => { root.stop-track(); } }
             MenuSeparator {}
             MenuItem { title: @tr("Nouvelle cue"); enabled: root.cell.slot == "" && root.column-kind == "light"; activated => { root.menu("new_cue"); } }
             MenuItem { title: @tr("Nouveau clip vidéo…"); enabled: root.cell.slot == "" && root.column-kind == "video"; activated => { root.menu("new_video"); } }
@@ -889,7 +921,7 @@ export component LivePage inherits Rectangle {
                 spacing: 10px;
                 alignment: start;
                 HorizontalLayout {
-                    Text { text: @tr("INSPECTEUR"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
+                    Text { text: @tr("RÉGLAGES"); color: Theme.muted; font-size: Theme.tiny; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
                     ToolButton { text: "×"; height: 22px; accessible-label: @tr("Replier le panneau"); clicked => { root.inspector-open = false; } }
                 }
 
@@ -986,11 +1018,6 @@ export component LivePage inherits Rectangle {
                         if root.clip-view.effects.length == 0: Text { text: @tr("Aucun : glisse un effet du panneau Effets sur la case."); color: Theme.dim; font-size: Theme.tiny; wrap: word-wrap; }
                     }
                     if root.selected.kind == "pattern": ToolButton { text: @tr("Pattern suivant"); clicked => { root.live-edit("next_pattern", root.selected.slot, ""); } }
-                    if root.selected.kind != "pattern": ToolButton {
-                        text: root.selected.fade-in > 0 ? @tr("Fondu d'entrée : {} temps", root.selected.fade-in) : @tr("Fondu d'entrée : aucun");
-                        clicked => { root.live-edit("fade", root.selected.slot, ""); }
-                    }
-                    ToolButton { text: @tr("Supprimer la case"); clicked => { root.live-edit("delete_slot", root.selected.slot, ""); } }
                 }
             }
             }

@@ -75,7 +75,7 @@ pub const ACTIONS: &[ActionDef] = &[
     a("view.follow", "Affichage", "Suivre la lecture (activer / couper)", &["ctrl+shift+f"]),
     a("view.media", "Affichage", "Panneau Médias", &["ctrl+1"]),
     a("view.effects", "Affichage", "Panneau Effets", &["ctrl+shift+1"]),
-    a("view.inspector", "Affichage", "Inspecteur", &["ctrl+2"]),
+    a("view.inspector", "Affichage", "Panneau Réglages", &["ctrl+2"]),
     a("view.monitors", "Affichage", "Moniteurs (aperçu, sortie)", &["ctrl+3"]),
     a("view.video_output", "Affichage", "Sortie vidéo", &["ctrl+4"]),
     a("view.masters", "Affichage", "Masters", &["ctrl+5"]),

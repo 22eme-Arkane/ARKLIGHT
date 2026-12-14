@@ -175,6 +175,9 @@ component KeyNav inherits Rectangle {
 }
 
 /// Curseur horizontal 0..1 : la valeur suit la souris, l'édition part au relâché.
+/// Retour du 14/12 : un clic sur la poignée la saisit sans la faire sauter (glisser relatif, Maj :
+/// réglage fin) ; un clic ailleurs sur la barre y place la valeur. Après le relâché, la valeur
+/// glissée reste affichée jusqu'à ce que le show modifié revienne (elle ne recule plus).
 export component HSlider inherits Rectangle {
     in property <float> value;
     in property <float> minimum: 0;
@@ -188,8 +191,21 @@ export component HSlider inherits Rectangle {
     /// « toggle » (poser / retirer la clé), « prev », « next » (aller à la clé voisine)
     callback keyed(string);
     callback committed(float);
-    property <float> shown: touch.pressed ? self.dragged : root.value;
+    property <float> shown: touch.pressed || root.pending ? self.dragged : root.value;
     property <float> dragged;
+    /// relâché, en attente du show modifié
+    property <bool> pending;
+    /// saisie de la poignée : glisser relatif depuis (x0, v0)
+    property <bool> grab;
+    property <length> x0;
+    property <float> v0;
+    changed value => { root.pending = false; }
+    // la valeur n'a pas changé (refusée, ou identique) : on revient à celle du show
+    Timer {
+        interval: 1500ms;
+        running: root.pending;
+        triggered => { root.pending = false; }
+    }
     height: 34px;
     accessible-role: slider;
     accessible-label: root.label;
@@ -216,24 +232,42 @@ export component HSlider inherits Rectangle {
             height: 8px;
             border-radius: 4px;
             background: Theme.panel-3;
+            property <length> knob-x: self.width * clamp((root.shown - root.minimum) / (root.maximum - root.minimum), 0, 1);
             Rectangle {
                 x: 0;
-                width: parent.width * clamp((root.shown - root.minimum) / (root.maximum - root.minimum), 0, 1);
+                width: track.knob-x;
                 border-radius: 4px;
                 background: Theme.accent;
             }
+            // poignée
+            Rectangle {
+                x: track.knob-x - self.width / 2;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                background: touch.pressed ? Theme.text : Theme.accent;
+                border-width: 2px;
+                border-color: Theme.panel;
+            }
             touch := TouchArea {
                 pointer-event(e) => {
-                    if (e.kind == PointerEventKind.down) {
-                        root.dragged = root.minimum + clamp(self.mouse-x / self.width, 0, 1) * (root.maximum - root.minimum);
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                        root.x0 = self.mouse-x;
+                        root.v0 = root.shown;
+                        root.grab = abs(self.mouse-x - track.knob-x) <= 9px;
+                        root.dragged = root.grab ? root.shown : root.minimum + clamp(self.mouse-x / self.width, 0, 1) * (root.maximum - root.minimum);
                     }
-                    if (e.kind == PointerEventKind.up) {
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                        root.pending = true;
                         root.committed(root.dragged);
                     }
-                }
-                moved => {
-                    if (self.pressed) {
-                        root.dragged = root.minimum + clamp(self.mouse-x / self.width, 0, 1) * (root.maximum - root.minimum);
+                    if (e.kind == PointerEventKind.move && self.pressed) {
+                        if (root.grab) {
+                            // Maj : dix fois plus fin
+                            root.dragged = clamp(root.v0 + (self.mouse-x - root.x0) / self.width * (root.maximum - root.minimum) * (e.modifiers.shift ? 0.1 : 1), root.minimum, root.maximum);
+                        } else {
+                            root.dragged = root.minimum + clamp(self.mouse-x / self.width, 0, 1) * (root.maximum - root.minimum);
+                        }
                     }
                 }
             }
@@ -617,6 +651,10 @@ export component LeftPanel inherits Rectangle {
                             DragArea {
                                 allow-copy: true;
                                 data: root.effect-drag-data(e.id);
+                                // pastille « ✦ FX » sous le curseur pendant le glisser (retour du 14/12)
+                                drag-image: @image-url("icons/drag-effet.png");
+                                drag-image-offset-x: 12;
+                                drag-image-offset-y: 26;
                                 fx-touch := TouchArea {
                                     clicked => { root.selected-effect = e.id; }
                                     double-clicked => { root.add-effect(e.id); }
@@ -661,6 +699,8 @@ export component VideoClipSettings inherits VerticalLayout {
                     Section { text: @tr("TRANSFORMATION"); }
                     HSlider { label: @tr("Position X"); key: root.view.k-tx - 1; keyed(a) => { root.edit("key." + a, "tx"); } value: root.view.tx; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("tx", v); } }
                     HSlider { label: @tr("Position Y"); key: root.view.k-ty - 1; keyed(a) => { root.edit("key." + a, "ty"); } value: root.view.ty; minimum: -1; maximum: 1; unit: " %"; committed(v) => { root.edit("ty", v); } }
+                    // échelle qui garde les proportions (retour du 14/12) : X et Y multipliés ensemble
+                    HSlider { label: @tr("Échelle"); value: root.view.scale-x; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale", v); } }
                     HSlider { label: @tr("Échelle X"); key: root.view.k-scale-x - 1; keyed(a) => { root.edit("key." + a, "scale_x"); } value: root.view.scale-x; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_x", v); } }
                     HSlider { label: @tr("Échelle Y"); key: root.view.k-scale-y - 1; keyed(a) => { root.edit("key." + a, "scale_y"); } value: root.view.scale-y; minimum: 0; maximum: 4; unit: " %"; committed(v) => { root.edit("scale_y", v); } }
                     HSlider { label: @tr("Rotation"); key: root.view.k-rotate - 1; keyed(a) => { root.edit("key." + a, "rotate"); } value: root.view.rotate; minimum: -180; maximum: 180; display-scale: 1; unit: "°"; committed(v) => { root.edit("rotate", v); } }
@@ -712,7 +752,7 @@ export component Inspector inherits Rectangle {
         background: Theme.teal.with-alpha(0.08);
     }
     VerticalLayout {
-        PanelHeader { title: @tr("Inspecteur"); close => { root.close(); } }
+        PanelHeader { title: @tr("Réglages"); close => { root.close(); } }
         if root.view.kind == "none": VerticalLayout {
             padding: 16px;
             Text { text: @tr("Choisis un clip, un titre ou une cue sur la timeline."); color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }

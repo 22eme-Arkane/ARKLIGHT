@@ -304,6 +304,14 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   (`ui/src/facade.rs`, `OutputDef::facade`, ignorée par le moteur) : photo ou webcam (FFmpeg dshow, 5 i/s) en fond de
   l'onglet Sortie, calage par 4 coins (homographie), baguette et « Repérer les éléments » (contours couleur, zones fermées,
   4 coins extrêmes) qui créent des surfaces ; pas de webcam sur ce PC : essayé avec une photo.
+- Retours du 14/12 (`docs/RETOURS_2026-12-14.md`) : ouverture sur la page Projets ; copie de secours chaque minute
+  (`ui/src/autosave.rs`, `secours.json` du dossier des réglages, proposée après un plantage) ; fenêtre « Quitter » et
+  « Faire un don » reprises d'ARKLIGHT PC (`ui/slint/dialogs.slint`, `commands::ask_quit` / `quit_answer`, croix de la
+  fenêtre comprise), bouton ⬆ de mise à jour dans la barre du haut ; Live : bouton stop sur la case qui joue, sélection
+  `Theme.select`, inspecteur renommé « Réglages » ; tirettes `HSlider` sans saut (valeur tenue, bouton attrapé) et
+  « Échelle » liée ; étiquette « FX » au glisser d'un effet ; séquenceur à 8 pas (`PATTERN_STEPS`) et effets des clips
+  d'une piste montrés sous elle (`Show::track_effects`, `fx_lane_mut(.., fill)`, coupés par `seq_effects`) ; mapping :
+  sélection multiple (`Sel::more`) ; façade : contraste étiré, seuil par centile, moyenne des images, « Finesse ».
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

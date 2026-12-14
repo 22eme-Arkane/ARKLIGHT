@@ -1,0 +1,324 @@
+// Fenêtres « Quitter » et « Faire un don », reprises de celles d'ARKLIGHT PC
+// (arklight-desktop/ui/dialogs.slint, sans la modifier), dessinées dans la fenêtre (pas de boîte
+// Windows qui passerait derrière) — retour du 14/12 : « quand on quitte, demander si on veut
+// enregistrer, comme dans PANDORA, avec le petit bouton pour faire un don ».
+import { Theme, ToolButton } from "theme.slint";
+
+/// Bouton rouge (« Quitter sans enregistrer »).
+component DangerButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 28px;
+    width: danger-label.preferred-width + 24px;
+    border-radius: Theme.radius;
+    background: danger-touch.has-hover ? Theme.accent-2.with-alpha(0.12) : Theme.panel-2;
+    border-width: 1px;
+    border-color: danger-touch.has-hover ? Theme.accent-2 : Theme.accent-2.with-alpha(0.45);
+    danger-touch := TouchArea { clicked => { root.clicked(); } }
+    danger-label := Text {
+        text: root.text;
+        color: Theme.accent-2;
+        font-size: Theme.font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+/// Bouton rose « Faire un don » (même rose que dans ARKLIGHT et PANDORA).
+export component DonateButton inherits Rectangle {
+    in property <string> text;
+    in property <length> button-height: 30px;
+    callback clicked();
+    height: root.button-height;
+    width: donate-label.preferred-width + 24px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: donate-touch.has-hover ? #ff6ea0b3 : #ff6ea073;
+    background: donate-touch.has-hover ? #ff5a8c2e : #ff5a8c14;
+    donate-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    donate-label := Text {
+        text: root.text;
+        color: Theme.light ? #c2185b : #ff8fb1;
+        font-weight: 600;
+        font-size: Theme.font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+/// Fond assombri et fenêtre centrée.
+component DialogFrame inherits Rectangle {
+    in property <length> dialog-width: 560px;
+    background: #00000099;
+    TouchArea { }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(root.dialog-width, parent.width - 32px);
+        height: frame-content.preferred-height;
+        background: Theme.panel;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.line-bright;
+        frame-content := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            @children
+        }
+    }
+}
+
+/// « Voulez-vous vraiment quitter ARKLIGHT ? » ; réponse : 0 annuler, 1 enregistrer et quitter,
+/// 2 quitter (sans enregistrer).
+export component QuitDialog inherits DialogFrame {
+    in property <bool> dirty;
+    in property <string> name;
+    /// une mise à jour est prête à installer
+    in property <string> update-version;
+    callback answer(int);
+    callback donate();
+    callback install-update();
+    dialog-width: 560px;
+    Text {
+        text: @tr("Voulez-vous vraiment quitter ARKLIGHT ?");
+        color: Theme.text;
+        font-size: 16px;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+    Text {
+        text: root.dirty
+            ? @tr("Le projet « {} » a des modifications non enregistrées. Une copie de secours est faite chaque minute, mais « Quitter sans enregistrer » les abandonne.", root.name)
+            : @tr("Le projet « {} » est enregistré.", root.name);
+        color: Theme.muted;
+        font-size: Theme.small;
+        wrap: word-wrap;
+    }
+    if root.update-version != "": Rectangle {
+        border-radius: 8px;
+        background: Theme.accent.with-alpha(0.08);
+        border-width: 1px;
+        border-color: Theme.accent.with-alpha(0.4);
+        HorizontalLayout {
+            padding: 10px;
+            padding-left: 14px;
+            spacing: 10px;
+            Text {
+                text: @tr("La version {} est disponible.", root.update-version);
+                color: Theme.accent;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+            }
+            ToolButton { text: @tr("Installer en quittant"); active: true; tip: @tr("Enregistre si besoin, télécharge la nouvelle version et lance son installation"); clicked => { root.install-update(); } }
+        }
+    }
+    // soutien
+    Rectangle {
+        border-radius: 8px;
+        background: #ff5a8c0f;
+        border-width: 1px;
+        border-color: #ff6ea040;
+        VerticalLayout {
+            padding: 12px;
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 4px;
+            Text {
+                text: @tr("❤  ARKLIGHT est gratuit. Il fonctionne grâce au soutien de la communauté.");
+                color: Theme.light ? #c2185b : #ff8fb1;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: @tr("Si ce logiciel t’est utile, un don, même modeste, nous aide à continuer à le développer.");
+                color: Theme.muted;
+                font-size: Theme.small;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                padding-top: 4px;
+                alignment: end;
+                DonateButton { text: @tr("❤  Faire un don  →"); clicked => { root.donate(); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        ToolButton { text: @tr("Annuler"); clicked => { root.answer(0); } }
+        Rectangle { horizontal-stretch: 1; }
+        if root.dirty: DangerButton { text: @tr("Quitter sans enregistrer"); clicked => { root.answer(2); } }
+        if root.dirty: ToolButton { text: @tr("Enregistrer et quitter"); active: true; clicked => { root.answer(1); } }
+        if !root.dirty: ToolButton { text: @tr("Quitter"); active: true; clicked => { root.answer(2); } }
+    }
+}
+
+/// Carte cliquable de la fenêtre « Faire un don ».
+component SupportCard inherits Rectangle {
+    in property <string> icon;
+    in property <color> icon-color;
+    in property <string> title;
+    in property <string> sub;
+    callback clicked();
+    height: card-row.preferred-height;
+    border-radius: 10px;
+    background: card-touch.has-hover ? Theme.panel-3 : Theme.panel-2;
+    border-width: 1px;
+    border-color: card-touch.has-hover ? Theme.line-bright : Theme.line;
+    card-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    card-row := HorizontalLayout {
+        padding: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 8px;
+                background: root.icon-color;
+                Text { text: root.icon; color: #07080f; font-weight: 900; font-size: 15px; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.title; color: Theme.text; font-weight: 700; }
+            Text { text: root.sub; color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
+        }
+        Text { text: "›"; color: Theme.dim; font-size: 18px; vertical-alignment: center; }
+    }
+}
+
+/// Une adresse de cryptomonnaie et son bouton « Copier ».
+component Coin inherits Rectangle {
+    in property <string> icon;
+    in property <color> icon-color;
+    in property <string> name;
+    in property <string> network;
+    in property <string> address;
+    property <bool> copied;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel-2;
+    height: coin-col.preferred-height;
+    // copie dans le presse-papiers (champ caché)
+    clip-input := TextInput { visible: false; width: 0px; height: 0px; text: root.address; }
+    coin-col := VerticalLayout {
+        padding: 10px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 6px;
+                background: root.icon-color;
+                Text { text: root.icon; color: #07080f; font-weight: 900; horizontal-alignment: center; vertical-alignment: center; }
+            }
+            Text { text: root.name; color: Theme.text; font-weight: 700; vertical-alignment: center; }
+            Text { text: root.network; color: Theme.dim; font-family: Theme.mono; font-size: 10px; vertical-alignment: center; }
+            Rectangle { }
+        }
+        Text { text: root.address; color: Theme.accent; font-family: Theme.mono; font-size: Theme.tiny; wrap: char-wrap; }
+        HorizontalLayout {
+            alignment: start;
+            ToolButton {
+                text: root.copied ? @tr("✓ Copié") : @tr("Copier l’adresse");
+                clicked => {
+                    clip-input.select-all();
+                    clip-input.copy();
+                    clip-input.clear-selection();
+                    root.copied = true;
+                }
+            }
+        }
+    }
+}
+
+/// « Faire un don » : PayPal ou cryptomonnaie (mêmes adresses qu'ARKLIGHT et PANDORA).
+export component SupportDialog inherits DialogFrame {
+    callback open-url(string);
+    callback close();
+    dialog-width: 520px;
+    property <bool> crypto;
+    HorizontalLayout {
+        spacing: 14px;
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            clip: true;
+            Image { width: 48px; height: 48px; source: @image-url("logo.png"); }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: @tr("Faire un don"); color: Theme.text; font-size: 16px; font-weight: 700; }
+            Text { text: @tr("ARKLIGHT · vidéo et lumière en live, libre"); color: Theme.muted; font-size: Theme.small; }
+        }
+    }
+    Text {
+        text: @tr("ARKLIGHT est libre, gratuit et sans publicité. Il est développé par 22eme ARKANE pour l’électro et la lumière, sur le temps libre et à ses frais.");
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Text {
+        text: @tr("Si ce logiciel t’est utile, un don, même modeste, aide à continuer à le développer. C’est totalement facultatif : rien n’est bloqué, rien n’est limité.");
+        color: Theme.muted;
+        font-size: Theme.small;
+        wrap: word-wrap;
+    }
+    SupportCard {
+        icon: "P";
+        icon-color: #009cde;
+        title: "PayPal";
+        sub: @tr("Don rapide en euros : carte bancaire ou compte PayPal");
+        clicked => { root.open-url("https://paypal.me/22emearkane"); root.close(); }
+    }
+    SupportCard {
+        icon: "B";
+        icon-color: #f7931a;
+        title: @tr("Cryptomonnaie");
+        sub: @tr("Bitcoin (Taproot) · USDC (réseau Sonic)");
+        clicked => { root.crypto = !root.crypto; }
+    }
+    if root.crypto: Coin {
+        icon: "B";
+        icon-color: #f7931a;
+        name: "Bitcoin";
+        network: @tr("Réseau Bitcoin · Taproot");
+        address: "bc1p386af47cm9eyk8k9cse5r72s7z9nr50q2s0ysk8d8ys5vugmnj7qgn3hca";
+    }
+    if root.crypto: Coin {
+        icon: "$";
+        icon-color: #2775ca;
+        name: "USDC";
+        network: @tr("Réseau Sonic");
+        address: "0x15a5177E00eD4D916953A3492C562197E91f7045";
+    }
+    Text {
+        text: @tr("Merci pour votre soutien. — 22eme ARKANE");
+        color: Theme.dim;
+        font-family: Theme.mono;
+        font-size: 10px;
+        letter-spacing: 0.6px;
+        horizontal-alignment: center;
+    }
+    HorizontalLayout {
+        alignment: end;
+        ToolButton { text: @tr("Fermer"); clicked => { root.close(); } }
+    }
+}

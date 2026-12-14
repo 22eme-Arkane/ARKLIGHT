@@ -12,6 +12,7 @@
 
 mod ai_tools;
 mod assistant;
+mod autosave;
 mod commands;
 mod engine_link;
 mod facade;
@@ -94,9 +95,13 @@ fn main() -> Result<(), slint::PlatformError> {
     lang::set(&language);
     app.set_language(language.into());
     app.global::<Theme>().set_light(settings.borrow().light);
-    // essais : page d'ouverture imposée (« timeline », « sequencer », « media », « settings »…)
+    // essais : page d'ouverture imposée (« timeline », « sequencer », « media », « settings »…) ;
+    // sinon la page Projets, sauf pour un show donné en argument (retour du 14/12)
+    let show_arg = std::env::args_os().nth(1).is_some_and(|p| std::path::Path::new(&p).extension().is_some_and(|e| e.eq_ignore_ascii_case("json")));
     if let Ok(page) = std::env::var("ARKLIGHT_LIVE_PAGE") {
         app.set_current_page(page.into());
+    } else if !show_arg {
+        app.set_current_page("projects".into());
     }
     // avant tout show ouvert : ses vignettes sont demandées dès son affichage
     crate::thumbs::init(&app);
@@ -488,6 +493,49 @@ fn main() -> Result<(), slint::PlatformError> {
         // nouveautés de la version, tant qu'elles n'ont pas été écartées
         news::at_start(&app, &s.news_seen);
     }
+    if app.get_current_page() == "projects" {
+        projects::refresh(&app, &ctx);
+    }
+    // copie de secours : proposée si la session d'avant ne s'est pas fermée normalement, puis
+    // refaite toutes les minutes tant que le show n'est pas enregistré
+    {
+        let weak = app.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(800), move || {
+            if let Some(app) = weak.upgrade()
+                && !show_arg
+                && autosave::offer(&app)
+            {
+                app.set_current_page("timeline".into());
+            }
+        });
+    }
+    // fermer la fenêtre (croix, Alt+F4) : la fenêtre « Quitter » d'abord (retour du 14/12)
+    {
+        let weak = app.as_weak();
+        app.window().on_close_requested(move || {
+            if let Some(app) = weak.upgrade() {
+                commands::ask_quit(&app);
+            }
+            slint::CloseRequestResponse::KeepWindowShown
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let weak = app.as_weak();
+        app.on_quit_answer(move |answer| {
+            if let Some(app) = weak.upgrade() {
+                commands::quit_answer(&app, &ctx, answer);
+            }
+        });
+    }
+    // liens de la fenêtre « Faire un don » : adresses https seulement, ouvertes par le navigateur
+    app.on_open_url(|url| {
+        if url.starts_with("https://") {
+            let _ = std::process::Command::new("explorer").arg(url.as_str()).spawn();
+        }
+    });
+    let autosave_timer = slint::Timer::default();
+    autosave_timer.start(slint::TimerMode::Repeated, autosave::EVERY, autosave::tick);
     {
         let ctx = ctx.clone();
         app.on_news_close(move |hide| {

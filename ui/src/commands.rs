@@ -6,6 +6,7 @@ use crate::AppWindow;
 use crate::engine_link::EngineLink;
 use crate::settings::Settings;
 use crate::show_view;
+use slint::ComponentHandle;
 use arklight_live_protocol::Action;
 use arklight_live_protocol::show::{Clip, Marker};
 use std::cell::RefCell;
@@ -69,9 +70,11 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
         "help.news" => crate::news::open(app),
         // ── Setlist (morceaux du projet)
         "setlist.prev" | "setlist.next" | "setlist.new" | "setlist.up" | "setlist.remove" | "setlist.rig_all" => crate::setlist::action(app, link, &id["setlist.".len()..]),
-        "file.quit" => {
+        // fenêtre « Quitter » dessinée par l'interface (enregistrer, don, mise à jour)
+        "file.quit" => ask_quit(app),
+        "help.install_update" => {
             if confirm_discard(app, ctx) {
-                let _ = slint::quit_event_loop();
+                crate::updates::install(app.as_weak(), app.get_playing());
             }
         }
         // ── Édition
@@ -315,12 +318,61 @@ fn delete(app: &AppWindow, link: &EngineLink, page: &str) -> bool {
             }
             crate::bin_select::click(app, -1, false, false);
         }
+        // surfaces et masques choisis dans la liste (un ou plusieurs)
+        "mapping" => {
+            if app.get_map_shape_count() == 0 {
+                return false;
+            }
+            crate::mapping_view::edit(app, link, "delete", "");
+        }
         _ => return false,
     }
     true
 }
 
 /// Show modifié et pas enregistré : propose de l'enregistrer. `false` : l'utilisateur annule.
+/// Ouvre la fenêtre « Voulez-vous vraiment quitter ARKLIGHT ? » (menu Fichier › Quitter, Alt+F4,
+/// croix de la fenêtre).
+pub fn ask_quit(app: &AppWindow) {
+    let name = show_view::current_path()
+        .and_then(|p| p.file_stem().map(|n| n.to_string_lossy().into_owned()))
+        .or_else(|| show_view::current().map(|s| s.name))
+        .unwrap_or_default();
+    app.set_quit_name(name.into());
+    app.set_quit_dirty(show_view::is_dirty());
+    app.set_quit_open(true);
+}
+
+/// Réponse de la fenêtre « Quitter » : 0 annuler, 1 enregistrer et quitter, 2 quitter sans
+/// enregistrer (ou quitter, show enregistré), 3 installer la mise à jour en quittant.
+pub fn quit_answer(app: &AppWindow, ctx: &Ctx, answer: i32) {
+    app.set_quit_open(false);
+    let save_first = answer == 1 || (answer == 3 && show_view::is_dirty());
+    if save_first {
+        match show_view::save(false) {
+            Ok(Some(path)) => crate::projects::saved(app, ctx, &path),
+            // enregistrement abandonné : on reste
+            Ok(None) => return,
+            Err(e) => {
+                app.set_engine_error(e.into());
+                return;
+            }
+        }
+    }
+    match answer {
+        1 | 2 => {
+            crate::autosave::discard();
+            let _ = slint::quit_event_loop();
+        }
+        3 => {
+            crate::autosave::discard();
+            // l'installeur ferme le programme lui-même une fois téléchargé
+            crate::updates::install(app.as_weak(), app.get_playing());
+        }
+        _ => {}
+    }
+}
+
 pub fn confirm_discard(app: &AppWindow, ctx: &Ctx) -> bool {
     if !show_view::is_dirty() {
         return true;
@@ -335,6 +387,7 @@ pub fn confirm_discard(app: &AppWindow, ctx: &Ctx) -> bool {
         rfd::MessageDialogResult::Yes => match show_view::save(false) {
             Ok(Some(path)) => {
                 crate::projects::saved(app, ctx, &path);
+                crate::autosave::discard();
                 true
             }
             Ok(None) => false,

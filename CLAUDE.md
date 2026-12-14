@@ -368,7 +368,7 @@ lancé avec `*>` sous PowerShell 5.1, le texte de cargo sur stderr arrête le sc
 Reste : mise sur GitHub (option A, `docs/GITHUB.md`) avec le feu vert de Matthieu, puis renommage
 en « ArkLight » 2.0.0 ; Bluetooth et plans de tournage d'ARKLIGHT avec la fusion.
 
-## Installeur 2.0.0 : construit (08/12/2026, reconstruit le 12/12 et le 14/12 avec les retours du 13/12 et la façade)
+## Installeur 2.0.0 : construit (08/12/2026, reconstruit le 12/12, le 14/12 avec les retours du 13/12 et la façade, puis le 14/12 avec les deux lots du 14/12)
 
 `target\installer\ARKLIGHT-Setup-2.0.0.exe` (reconstruit le 12/12 avec les retours du 11/12 et les menus qui suivent l'apparence), après le portage S1 à S9 ; programmes « release » compilés dans `target\dist\release\` (pas `target\release\`),
 validés par `validation-v1.py` (11/11). Nom « ARKLIGHT » en majuscules dans le programme (titre de la fenêtre…),

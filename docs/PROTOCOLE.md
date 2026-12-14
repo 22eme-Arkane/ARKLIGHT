@@ -27,6 +27,7 @@ L'aperçu vidéo passera plus tard par une **mémoire partagée** (pas dans la V
 | Notes et CC reçus (contrôleur MIDI du simulateur) | `{"cmd":"watch_midi","on":true}` : message `midi` dès qu'il en arrive, tant que `on` (les entrées MIDI restent ouvertes par le moteur) |
 | Média en aperçu (moniteur) | `{"cmd":"set_preview","media":"C:\\…\\clip.mov"}` ; sans `media` : aucun. Ouvert par le fil des commandes, rendu à part, sans toucher à la sortie |
 | Lecture propre de l'aperçu | `{"cmd":"preview_play","playing":true}` (lecture), `false` (pause), sans `playing` : calé sur la timeline. Vitesse d'origine du média ; un nouveau `set_preview` revient au calage sur la timeline |
+| Scène, case ou pattern en aperçu (14/12) | `{"cmd":"preview_live","scene":"s2"}`, `{"cmd":"preview_live","slot":"c4"}` ou `{"cmd":"preview_live","pattern":"q1"}` : composé dans l'image « média en aperçu » (source 1) à la place du média, sans toucher à la sortie ; tout absent : fin de l'aperçu. Transport arrêté : l'aperçu avance à son propre rythme |
 | Arrêt du moteur | `{"cmd":"quit"}` (refusé pendant la lecture) ou `{"cmd":"quit","force":true}` |
 
 ### Actions (`action.type`)

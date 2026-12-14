@@ -312,6 +312,11 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   « Échelle » liée ; étiquette « FX » au glisser d'un effet ; séquenceur à 8 pas (`PATTERN_STEPS`) et effets des clips
   d'une piste montrés sous elle (`Show::track_effects`, `fx_lane_mut(.., fill)`, coupés par `seq_effects`) ; mapping :
   sélection multiple (`Sel::more`) ; façade : contraste étiré, seuil par centile, moyenne des images, « Finesse ».
+  Deuxième lot : horloge AUDIO sans saut (`audio::Follower`, `Clock::nudge` : rattrapage en douceur, la vidéo ne
+  saute plus), images par seconde du moteur et du clip à côté de Lecture (`VideoStatus::clip_*`) ; aperçu d'une scène,
+  case ou pattern dans le moniteur Aperçu (`Command::PreviewLive`, `Shared::preview_live_now`, couches `PREVIEW_BASE`
+  de `output.rs`, `monitors::live_preview`, « Vers la sortie ») ; bibliothèque de patterns (`ui/src/pattern_lib.rs`,
+  `patterns.json`) ; grille du Live à 70 %.
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

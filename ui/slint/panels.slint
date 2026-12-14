@@ -1051,10 +1051,14 @@ export component MonitorView inherits Rectangle {
     in property <image> sim;
     in property <bool> playing;
     in property <string> position;
+    /// scène, case ou pattern joué dans l'aperçu (vide : aucun) ; l'envoyer à la sortie, l'arrêter
+    in property <string> live-preview;
+    callback preview-cmd(string);
     callback transport(string);
     out property <length> view-width: area.width;
     out property <length> view-height: area.height;
-    property <string> label: root.source == "program" ? @tr("Aperçu") : root.source == "output" ? @tr("Sortie") : root.source == "preview" ? @tr("Média choisi") : @tr("Simulateur 3D");
+    property <bool> live: root.source == "preview" && root.live-preview != "";
+    property <string> label: root.live ? @tr("Aperçu : {}", root.live-preview) : root.source == "program" ? @tr("Aperçu") : root.source == "output" ? @tr("Sortie") : root.source == "preview" ? @tr("Média choisi") : @tr("Simulateur 3D");
     background: Theme.panel;
     border-radius: Theme.radius;
     VerticalLayout {
@@ -1075,12 +1079,22 @@ export component MonitorView inherits Rectangle {
                     Menu {
                         MenuItem { title: @tr("Aperçu (image de la timeline)"); activated => { root.source = "program"; } }
                         MenuItem { title: @tr("Sortie (après mapping)"); activated => { root.source = "output"; } }
-                        MenuItem { title: @tr("Média choisi"); activated => { root.source = "preview"; } }
+                        MenuItem { title: @tr("Média choisi ou scène en aperçu"); activated => { root.source = "preview"; } }
                         MenuItem { title: @tr("Simulateur 3D"); activated => { root.source = "sim"; } }
                     }
                 }
             }
             if root.source == "output": Text { x: parent.width - self.width - 6px; text: @tr("● sortie"); color: Theme.accent-2; font-size: Theme.tiny; vertical-alignment: center; height: parent.height; }
+            // aperçu live : l'envoyer à la sortie (lancé à la division), ou l'arrêter
+            if root.live: HorizontalLayout {
+                width: self.preferred-width;
+                height: 22px;
+                x: parent.width - self.width - 2px;
+                y: (parent.height - self.height) / 2;
+                spacing: 4px;
+                ToolButton { text: @tr("Vers la sortie"); height: 22px; active: true; tip: @tr("Lance pour de vrai ce qui joue dans l'aperçu (à la prochaine division de lancement)"); clicked => { root.preview-cmd("send"); } }
+                ToolButton { text: "×"; height: 22px; tip: @tr("Arrête l'aperçu"); clicked => { root.preview-cmd("stop"); } }
+            }
         }
         area := Rectangle {
             background: Theme.output-bg;
@@ -1093,7 +1107,7 @@ export component MonitorView inherits Rectangle {
                 source: root.source == "program" ? root.program : root.source == "output" ? root.output : root.source == "preview" ? root.preview : root.sim;
             }
             if root.source == "preview" && !root.has-preview: Text {
-                text: @tr("Choisis un clip, une case ou un média pour le voir ici sans toucher à la sortie.");
+                text: @tr("Choisis un clip, une case ou un média pour le voir ici sans toucher à la sortie. Clic droit sur une case, « Voir dans l'aperçu » sur une scène ou « Aperçu » au Séquenceur : ils jouent ici avant d'aller sur la projection.");
                 color: Theme.muted;
                 font-size: Theme.small;
                 wrap: word-wrap;
@@ -1127,6 +1141,8 @@ export component MonitorRow inherits Rectangle {
     in property <image> preview;
     in property <bool> has-preview;
     in property <image> sim;
+    in property <string> live-preview;
+    callback preview-cmd(string);
     /// un moniteur montre le simulateur, et sa taille (le rendu 3D s'y adapte)
     out property <bool> shows-sim: root.left-source == "sim" || root.right-source == "sim";
     out property <length> sim-width: root.left-source == "sim" ? left.view-width : right.view-width;
@@ -1135,8 +1151,8 @@ export component MonitorRow inherits Rectangle {
     HorizontalLayout {
         padding: 6px;
         spacing: 6px;
-        left := MonitorView { source <=> root.left-source; program: root.program; output: root.output; preview: root.preview; has-preview: root.has-preview; sim: root.sim; playing: root.playing; position: root.position; transport(c) => { root.transport(c); } }
-        right := MonitorView { source <=> root.right-source; program: root.program; output: root.output; preview: root.preview; has-preview: root.has-preview; sim: root.sim; playing: root.playing; position: root.position; transport(c) => { root.transport(c); } }
+        left := MonitorView { source <=> root.left-source; program: root.program; output: root.output; preview: root.preview; has-preview: root.has-preview; sim: root.sim; playing: root.playing; position: root.position; live-preview: root.live-preview; preview-cmd(c) => { root.preview-cmd(c); } transport(c) => { root.transport(c); } }
+        right := MonitorView { source <=> root.right-source; program: root.program; output: root.output; preview: root.preview; has-preview: root.has-preview; sim: root.sim; playing: root.playing; position: root.position; live-preview: root.live-preview; preview-cmd(c) => { root.preview-cmd(c); } transport(c) => { root.transport(c); } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
 }

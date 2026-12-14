@@ -157,6 +157,33 @@ export component QuitDialog inherits DialogFrame {
     }
 }
 
+/// Copie de secours trouvée au lancement (ArkLight s'est mal fermé) : la reprendre ou l'effacer.
+export component RestoreDialog inherits DialogFrame {
+    in property <string> name;
+    in property <int> minutes;
+    callback answer(bool);
+    dialog-width: 520px;
+    Text {
+        text: @tr("ARKLIGHT ne s'est pas fermé normalement");
+        color: Theme.text;
+        font-size: 16px;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+    Text {
+        text: @tr("Une copie de secours de « {} » a été faite {} min avant. La reprendre ? Sinon, la copie est effacée.", root.name, root.minutes);
+        color: Theme.muted;
+        font-size: Theme.small;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle { horizontal-stretch: 1; }
+        ToolButton { text: @tr("Effacer la copie"); clicked => { root.answer(false); } }
+        ToolButton { text: @tr("Reprendre la copie"); active: true; clicked => { root.answer(true); } }
+    }
+}
+
 /// Carte cliquable de la fenêtre « Faire un don ».
 component SupportCard inherits Rectangle {
     in property <string> icon;

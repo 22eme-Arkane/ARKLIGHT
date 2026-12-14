@@ -42,9 +42,13 @@ pub struct Settings {
     /// hauteur de la console, panneau du bas des pages Timeline et Live
     #[serde(default = "console_height")]
     pub console_height: f32,
-    /// taille des cases de la grille du Live (zoom, 1 = taille normale)
-    #[serde(default = "one")]
+    /// taille des cases de la grille du Live (zoom, 1 = taille normale ; 70 % par défaut depuis
+    /// le retour du 14/12)
+    #[serde(default = "live_zoom")]
     pub live_zoom: f32,
+    /// zoom du Live passé une fois à 70 % (retour du 14/12) : les réglages d'avant gardaient 100 %
+    #[serde(default)]
+    pub live_zoom_70: bool,
     #[serde(default = "yes")]
     pub masters: bool,
     #[serde(default = "yes")]
@@ -80,8 +84,8 @@ fn monitors_height() -> f32 {
     280.0
 }
 
-fn one() -> f32 {
-    1.0
+fn live_zoom() -> f32 {
+    0.7
 }
 
 fn console_height() -> f32 {

@@ -199,6 +199,17 @@ pub enum Command {
         #[serde(default)]
         playing: Option<bool>,
     },
+    /// joue dans le moniteur « Aperçu » une scène, une case ou un pattern du séquenceur (par leur
+    /// identifiant), composés comme sur la sortie mais **sans toucher à la sortie** (retour du
+    /// 14/12) ; à l'arrêt du transport, l'aperçu avance à son propre rythme. Tout absent : fin.
+    PreviewLive {
+        #[serde(default)]
+        scene: Option<String>,
+        #[serde(default)]
+        slot: Option<String>,
+        #[serde(default)]
+        pattern: Option<String>,
+    },
     /// arrête le moteur (refusé pendant la lecture, sauf `force`)
     Quit {
         #[serde(default)]
@@ -540,6 +551,17 @@ pub struct VideoState {
     pub frames: u64,
     /// images pas prêtes à temps (dernière image conservée)
     pub late_frames: u64,
+    /// vidéo principale (première couche visible) : images du clip montrées par seconde, vitesse
+    /// par rapport au fichier (1 : vitesse d'origine) et sauts d'image dans la dernière seconde
+    /// (retour du 14/12 : vérifier la lecture des vidéos)
+    #[serde(default)]
+    pub clip_fps: f64,
+    #[serde(default)]
+    pub clip_rate: f64,
+    #[serde(default)]
+    pub clip_native_fps: f64,
+    #[serde(default)]
+    pub clip_jumps: u32,
     /// couches vidéo visibles en ce moment (0 : aucun clip à cet endroit de la timeline)
     #[serde(default)]
     pub layers: u32,

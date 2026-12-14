@@ -333,6 +333,7 @@ pub fn run(shared: &Shared) {
     // signal reçu (dB, lissé) et début du silence
     let mut signal_db = -120.0f64;
     let mut silent_since: Option<Instant> = None;
+    let mut follower = Follower::default();
     while !shared.quitting() {
         if last_devices.elapsed() > Duration::from_secs(5) {
             last_devices = Instant::now();
@@ -422,7 +423,7 @@ pub fn run(shared: &Shared) {
         // horloge maître : tempo et temps de la musique
         if estimated && let Some(t) = analyzer.tempo {
             let beat_at = origin + Duration::from_secs_f64(t.last_beat_hop * analyzer.hop_seconds());
-            follow(shared, t.bpm, t.confidence, beat_at);
+            follow(shared, &mut follower, t.bpm, t.confidence, beat_at);
         }
     }
 }
@@ -433,18 +434,57 @@ pub const FOLLOW_BPM: f64 = 0.12;
 /// Assurance au-dessus de laquelle les temps de l'horloge se calent sur ceux de la musique.
 const FOLLOW_PHASE: f64 = 0.25;
 
+/// Écart de phase en dessous duquel l'horloge ne bouge pas (≈ 2 pas d'analyse à 125 BPM).
+const PHASE_DEADBAND: f64 = 0.05;
+/// Écart de tempo (relatif) au-delà duquel, en lecture, un nouveau tempo doit se confirmer.
+const BPM_JUMP: f64 = 0.03;
+
+/// Mémoire du suivi entre deux estimations (retour du 14/12 : en horloge AUDIO, la vidéo
+/// accélérait et ralentissait sans cesse).
+///
+/// Avant, chaque estimation (deux par seconde) recalait l'horloge d'un coup dès 0,03 temps
+/// d'écart : la vidéo, calée sur l'horloge, sautait en avant ou en arrière. Maintenant l'écart
+/// doit se confirmer d'une estimation à l'autre, et il est rattrapé en douceur (`Clock::nudge`,
+/// sur deux temps) ; un saut de tempo de plus de 3 % pendant la lecture doit se confirmer trois fois.
+#[derive(Default)]
+pub struct Follower {
+    last_err: Option<f64>,
+    pending_bpm: Option<(f64, u32)>,
+}
+
 /// L'horloge suit le tempo détecté et, en lecture, cale ses temps sur ceux de la musique.
-fn follow(shared: &Shared, bpm: f64, confidence: f64, beat_at: Instant) {
+fn follow(shared: &Shared, f: &mut Follower, bpm: f64, confidence: f64, beat_at: Instant) {
     let mut t = lock(&shared.transport);
     if t.source != ClockSource::Audio || !bpm.is_finite() || confidence <= FOLLOW_BPM {
+        f.last_err = None;
         return;
     }
     // au dixième de BPM : l'affichage ne tremble pas d'une estimation à l'autre
     let bpm = (bpm * 10.0).round() / 10.0;
-    if (t.clock.bpm() - bpm).abs() > 0.15 {
-        t.clock.set_bpm(bpm);
+    let current = t.clock.bpm();
+    if (current - bpm).abs() > 0.15 {
+        let jump = (bpm / current - 1.0).abs() > BPM_JUMP;
+        if !t.clock.is_running() || !jump {
+            t.clock.set_bpm(bpm);
+            f.pending_bpm = None;
+        } else {
+            // grand changement en lecture : pris s'il revient trois fois de suite
+            let seen = match f.pending_bpm {
+                Some((p, n)) if (p / bpm - 1.0).abs() < 0.015 => n + 1,
+                _ => 1,
+            };
+            if seen >= 3 {
+                t.clock.set_bpm(bpm);
+                f.pending_bpm = None;
+            } else {
+                f.pending_bpm = Some((bpm, seen));
+            }
+        }
+    } else {
+        f.pending_bpm = None;
     }
     if !t.clock.is_running() || confidence <= FOLLOW_PHASE {
+        f.last_err = None;
         return;
     }
     // position de l'horloge à l'instant du temps détecté : elle doit tomber sur un entier
@@ -452,9 +492,13 @@ fn follow(shared: &Shared, bpm: f64, confidence: f64, beat_at: Instant) {
     let since = now.saturating_duration_since(beat_at).as_secs_f64();
     let ours_at_beat = t.clock.beats() - since * t.clock.bpm() / 60.0;
     let err = ours_at_beat - ours_at_beat.round();
-    if err.abs() > 0.03 {
-        let target = t.clock.beats() - err;
-        t.clock.seek(target.max(0.0));
+    let confirmed = f.last_err.is_some_and(|last| (last - err).abs() < 0.1);
+    f.last_err = Some(err);
+    if err.abs() > PHASE_DEADBAND && confirmed {
+        let over = Duration::from_secs_f64(2.0 * 60.0 / t.clock.bpm());
+        t.clock.nudge(-err, over);
+        // l'écart est en cours de rattrapage : la prochaine mesure repart de zéro
+        f.last_err = None;
     }
 }
 
@@ -615,13 +659,46 @@ mod tests {
     fn audio_clock_follows_tempo_when_stopped() {
         let shared = Shared::new(124.0);
         lock(&shared.transport).source = ClockSource::Audio;
-        follow(&shared, 128.04, 0.2, Instant::now());
+        let f = &mut Follower::default();
+        follow(&shared, f, 128.04, 0.2, Instant::now());
         assert!((lock(&shared.transport).clock.bpm() - 128.0).abs() < 1e-9, "à l'arrêt, le BPM suit le tempo détecté");
-        follow(&shared, 90.0, 0.05, Instant::now());
+        follow(&shared, f, 90.0, 0.05, Instant::now());
         assert!((lock(&shared.transport).clock.bpm() - 128.0).abs() < 1e-9, "tempo trop incertain : ignoré");
         lock(&shared.transport).source = ClockSource::Internal;
-        follow(&shared, 100.0, 0.9, Instant::now());
+        follow(&shared, f, 100.0, 0.9, Instant::now());
         assert!((lock(&shared.transport).clock.bpm() - 128.0).abs() < 1e-9, "horloge interne : rien ne change");
+    }
+
+    /// Retour du 14/12 : en lecture, l'horloge ne saute plus à chaque estimation.
+    #[test]
+    fn audio_clock_never_jumps_while_playing() {
+        let shared = Shared::new(120.0);
+        {
+            let mut t = lock(&shared.transport);
+            t.source = ClockSource::Audio;
+            t.clock.start();
+        }
+        let f = &mut Follower::default();
+        let beats = || lock(&shared.transport).clock.beats();
+        // temps détecté 0,2 temps (100 ms à 120 BPM) avant ce que croit l'horloge
+        let beat_at = |b: f64| Instant::now() - Duration::from_secs_f64((b - b.floor() + 0.2) * 0.5);
+        let before = beats();
+        follow(&shared, f, 120.0, 0.9, beat_at(beats()));
+        assert!((beats() - before).abs() < 0.01, "un seul écart : rien ne bouge");
+        let before = beats();
+        follow(&shared, f, 120.0, 0.9, beat_at(beats()));
+        let after = beats();
+        assert!((after - before).abs() < 0.01, "écart confirmé : pas de saut ({before} → {after})");
+        let pending = lock(&shared.transport).clock.pending_nudge();
+        assert!(pending.abs() > 0.15, "écart rattrapé peu à peu : {pending}");
+        // un tempo deux fois plus lent, une seule fois : ignoré en lecture
+        follow(&shared, f, 60.0, 0.9, Instant::now());
+        assert_eq!(lock(&shared.transport).clock.bpm(), 120.0);
+        // un vrai changement de tempo (124), confirmé trois fois : pris
+        for _ in 0..3 {
+            follow(&shared, f, 124.0, 0.9, Instant::now());
+        }
+        assert_eq!(lock(&shared.transport).clock.bpm(), 124.0);
     }
 
     /// Morceau synthétique : grosse caisse sur chaque temps, charleston entre les temps,

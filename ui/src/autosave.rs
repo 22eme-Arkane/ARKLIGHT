@@ -73,20 +73,33 @@ pub fn leftover() -> Option<(Show, Option<PathBuf>, u64)> {
     Some((copy.show, copy.path, now().saturating_sub(copy.when) / 60))
 }
 
-/// Au lancement : propose de reprendre la copie de secours, s'il y en a une. `true` : reprise.
-pub fn offer(app: &crate::AppWindow) -> bool {
-    let Some((show, path, minutes)) = leftover() else { return false };
+thread_local! {
+    /// copie proposée au lancement, gardée en mémoire jusqu'à la réponse (l'enregistrement de
+    /// chaque minute peut effacer le fichier entre-temps)
+    static PENDING: std::cell::RefCell<Option<(Show, Option<PathBuf>)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Au lancement : propose de reprendre la copie de secours, s'il y en a une, par une fenêtre
+/// d'ArkLight (une boîte de Windows restait invisible derrière la fenêtre et bloquait tout, essai
+/// du 14/12). La réponse arrive par `answer`.
+pub fn offer(app: &crate::AppWindow) {
+    let Some((show, path, minutes)) = leftover() else { return };
     let name = path.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| show.name.clone());
-    let text = if crate::lang::english() {
-        format!("ArkLight did not close normally. A backup copy of « {name} » was made {minutes} min before.\n\nRestore it? (No: the copy is deleted.)")
-    } else {
-        format!("ArkLight ne s'est pas fermé normalement. Une copie de secours de « {name} » a été faite {minutes} min avant.\n\nLa reprendre ? (Non : la copie est effacée.)")
-    };
-    let answer = rfd::MessageDialog::new().set_title("ARKLIGHT").set_description(text).set_buttons(rfd::MessageButtons::YesNo).set_level(rfd::MessageLevel::Warning).show();
-    if answer != rfd::MessageDialogResult::Yes {
-        discard();
-        return false;
+    app.set_restore_name(name.into());
+    app.set_restore_minutes(i32::try_from(minutes).unwrap_or(i32::MAX));
+    PENDING.with(|p| *p.borrow_mut() = Some((show, path)));
+    app.set_restore_open(true);
+}
+
+/// Réponse à la fenêtre de secours : reprendre la copie (page Timeline), ou l'effacer.
+pub fn answer(app: &crate::AppWindow, restore: bool) {
+    app.set_restore_open(false);
+    let pending = PENDING.with(|p| p.borrow_mut().take());
+    match pending {
+        Some((show, path)) if restore => {
+            show_view::restore(app, show, path);
+            app.set_current_page("timeline".into());
+        }
+        _ => discard(),
     }
-    show_view::restore(app, show, path);
-    true
 }

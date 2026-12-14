@@ -6,12 +6,12 @@
 // façon barre de pages DaVinci Resolve (comme dans PANDORA).
 
 import { Palette } from "std-widgets.slint";
-import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, Splitter, PanelButton, MidiLearn, LearnArea, MidiTag } from "theme.slint";
+import { Theme, ToolButton, NavItem, Keys, OsDrop, Tip, TipTimer, Splitter, PanelButton, MidiLearn, LearnArea, MidiTag } from "theme.slint";
 import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from "console.slint";
 import { AssistantPanel, AiLine } from "assistant.slint";
 import { LoopDialog } from "loop_gen.slint";
 import { NewsDialog, NewsEntry, NewsLine } from "news.slint";
-import { QuitDialog, SupportDialog, DonateButton } from "dialogs.slint";
+import { QuitDialog, SupportDialog, DonateButton, RestoreDialog } from "dialogs.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView, CurveSeg } from "timeline.slint";
 export { CurveSeg }
@@ -356,13 +356,15 @@ export component AppWindow inherits Window {
     /// source de chacun (« preview », « program », « sim »), images reçues du moteur ; le
     /// simulateur 3D se rend aussi pour un moniteur (à sa taille)
     in-out property <bool> monitors-open: true;
+    /// scène, case ou pattern joué dans le moniteur Aperçu (nom montré ; vide : aucun)
+    in-out property <string> live-preview;
     /// fenêtre de sortie vidéo du moteur ouverte (Affichage → Sortie vidéo)
     in-out property <bool> video-output-on: false;
     in-out property <length> monitors-height: 280px;
     /// console en bas des pages Timeline et Live (comme celle du simulateur, décision du 11/12)
     in-out property <length> console-height: 250px;
     /// zoom de la grille du Live (taille des cases), mémorisé
-    in-out property <float> live-zoom: 1.0;
+    in-out property <float> live-zoom: 0.7;
     /// largeurs des panneaux (poignées) et masters affichés ; mémorisés (`panels-changed`)
     in-out property <length> left-width: 280px;
     in-out property <length> insp-width: 320px;
@@ -475,8 +477,17 @@ export component AppWindow inherits Window {
     in-out property <bool> quit-open;
     in property <bool> quit-dirty;
     in property <string> quit-name;
+    /// lecture de la vidéo principale : « montrées/attendues » i/s, vitesse, sauts (dernière seconde)
+    in property <string> video-clip-fps;
+    in property <string> video-clip-rate;
+    in property <int> video-clip-jumps;
     /// fenêtre « Faire un don »
     in-out property <bool> support-open;
+    /// copie de secours proposée au lancement
+    in-out property <bool> restore-open;
+    in property <string> restore-name;
+    in property <int> restore-minutes;
+    callback restore-answer(bool);
     callback quit-answer(int);
     callback open-url(string);
     in-out property <string> prompt-title;
@@ -745,6 +756,8 @@ export component AppWindow inherits Window {
     in property <[string]> seq-scene-names;
     in property <[string]> seq-scene-ids;
     in property <[bool]> seq-scene-links;
+    in property <[string]> seq-lib-names;
+    in property <[bool]> seq-lib-user;
     in property <int> seq-steps: 16;
     in property <int> seq-bars: 1;
     in property <[SeqLane]> seq-lanes;
@@ -919,6 +932,33 @@ export component AppWindow inherits Window {
                             width: stop-btn.preferred-width;
                             stop-btn := ToolButton { tip: @tr("Stop : arrête et revient au début (Maj+Espace) ; clic droit : apprendre un bouton MIDI"); icon: "stop"; accessible-label: @tr("Stop"); enabled: root.engine-connected; clicked => { root.action("stop"); } }
                             LearnArea { key: "stop"; what: @tr("stop"); }
+                        }
+                    }
+                }
+                // images par seconde (retour du 14/12) : rendu, et images du clip principal
+                // montrées / attendues à sa vitesse ; rouge quand l'image saute
+                if root.engine-connected && root.video-running: VerticalLayout {
+                    alignment: center;
+                    spacing: 0px;
+                    fps-box := Rectangle {
+                        width: fps-col.preferred-width;
+                        height: fps-col.preferred-height;
+                        fps-col := VerticalLayout {
+                            Text { text: @tr("{} i/s", root.video-fps); color: Theme.muted; font-family: Theme.mono; font-size: Theme.tiny; }
+                            if root.video-clip-fps != "": Text {
+                                text: @tr("clip {} {}", root.video-clip-fps, root.video-clip-rate) + (root.video-clip-jumps > 0 ? @tr(" · {} saut(s)", root.video-clip-jumps) : "");
+                                color: root.video-clip-jumps > 0 ? Theme.accent-2 : Theme.muted;
+                                font-family: Theme.mono;
+                                font-size: Theme.tiny;
+                            }
+                        }
+                        fps-touch := TouchArea { }
+                        TipTimer {
+                            tip: @tr("Images par seconde. En haut : images rendues par le moteur. « clip » : images de la vidéo principale montrées par seconde / attendues à sa vitesse, puis sa vitesse par rapport au fichier (×1,00 : vitesse d'origine ; elle suit le tempo du show divisé par le BPM du clip). En rouge : l'image a sauté pendant la dernière seconde.");
+                            hover: fps-touch.has-hover;
+                            ax: fps-box.absolute-position.x;
+                            ay: fps-box.absolute-position.y;
+                            h: fps-box.height;
                         }
                     }
                 }
@@ -1108,6 +1148,8 @@ export component AppWindow inherits Window {
                 transport(c) => { root.command(c); }
                 preview: root.monitor-preview;
                 has-preview: root.monitor-has-preview;
+                live-preview: root.live-preview;
+                preview-cmd(c) => { root.live-action("preview_" + c, ""); }
                 sim: root.sim-view;
                 init => { root.sim-monitor = self.shows-sim; root.sim-monitor-width = self.sim-width; root.sim-monitor-height = self.sim-height; }
                 changed shows-sim => { root.sim-monitor = self.shows-sim; }
@@ -1294,6 +1336,8 @@ export component AppWindow inherits Window {
                 transport(c) => { root.command(c); }
                 preview: root.monitor-preview;
                 has-preview: root.monitor-has-preview;
+                live-preview: root.live-preview;
+                preview-cmd(c) => { root.live-action("preview_" + c, ""); }
                 sim: root.sim-view;
                 init => { root.sim-monitor = self.shows-sim; root.sim-monitor-width = self.sim-width; root.sim-monitor-height = self.sim-height; }
                 changed shows-sim => { root.sim-monitor = self.shows-sim; }
@@ -1315,6 +1359,8 @@ export component AppWindow inherits Window {
                 scene-names: root.seq-scene-names;
                 scene-ids: root.seq-scene-ids;
                 scene-links: root.seq-scene-links;
+                lib-names: root.seq-lib-names;
+                lib-user: root.seq-lib-user;
                 steps: root.seq-steps;
                 bars: root.seq-bars;
                 lanes: root.seq-lanes;
@@ -1465,6 +1511,8 @@ export component AppWindow inherits Window {
                 transport(c) => { root.command(c); }
                     preview: root.monitor-preview;
                     has-preview: root.monitor-has-preview;
+                live-preview: root.live-preview;
+                preview-cmd(c) => { root.live-action("preview_" + c, ""); }
                     sim: root.sim-view;
                     init => { root.sim-monitor = self.shows-sim; root.sim-monitor-width = self.sim-width; root.sim-monitor-height = self.sim-height; }
                     changed shows-sim => { root.sim-monitor = self.shows-sim; }
@@ -1754,6 +1802,13 @@ export component AppWindow inherits Window {
         height: root.height;
         open-url(u) => { root.open-url(u); }
         close => { root.support-open = false; }
+    }
+    if root.restore-open: RestoreDialog {
+        width: root.width;
+        height: root.height;
+        name: root.restore-name;
+        minutes: root.restore-minutes;
+        answer(r) => { root.restore-answer(r); }
     }
     if root.prompt-open: PromptDialog {
         width: root.width;

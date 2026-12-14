@@ -23,11 +23,43 @@ pub struct Clock {
     /// Instant de référence et nombre de temps déjà écoulés à cet instant.
     anchor: Option<Instant>,
     beats_at_anchor: f64,
+    /// rattrapage en cours (`nudge`) : temps à ajouter peu à peu, depuis `anchor`, en tant de secondes
+    slew: Option<(f64, f64)>,
 }
 
 impl Clock {
     pub fn new(bpm: f64) -> Self {
-        Self { bpm: sanitize_bpm(bpm), anchor: None, beats_at_anchor: 0.0 }
+        Self { bpm: sanitize_bpm(bpm), anchor: None, beats_at_anchor: 0.0, slew: None }
+    }
+
+    /// Part du rattrapage déjà appliquée (en temps).
+    fn slew_done(&self) -> f64 {
+        match (self.slew, self.anchor) {
+            (Some((total, secs)), Some(t0)) => total * (t0.elapsed().as_secs_f64() / secs.max(1e-3)).min(1.0),
+            _ => 0.0,
+        }
+    }
+
+    /// Recale l'horloge de `beats` temps **sans saut** : l'écart est rattrapé peu à peu pendant
+    /// `over` (la vidéo, calée sur l'horloge, accélère ou ralentit à peine au lieu de sauter).
+    /// Un nouveau rattrapage remplace celui en cours (l'écart est mesuré sur la position actuelle).
+    pub fn nudge(&mut self, beats: f64, over: Duration) {
+        if !beats.is_finite() {
+            return;
+        }
+        if self.anchor.is_none() {
+            self.beats_at_anchor = (self.beats_at_anchor + beats).max(0.0);
+            return;
+        }
+        self.beats_at_anchor = self.beats();
+        self.anchor = Some(Instant::now());
+        self.slew = Some((beats, over.as_secs_f64()));
+    }
+
+    /// Rattrapage pas encore appliqué (essais).
+    #[cfg(test)]
+    pub fn pending_nudge(&self) -> f64 {
+        self.slew.map(|(t, _)| t - self.slew_done()).unwrap_or(0.0)
     }
 
     pub fn start(&mut self) {
@@ -39,6 +71,7 @@ impl Clock {
     pub fn stop(&mut self) {
         self.beats_at_anchor = self.beats();
         self.anchor = None;
+        self.slew = None;
     }
 
     pub fn is_running(&self) -> bool {
@@ -48,6 +81,7 @@ impl Clock {
     /// Place la tête de lecture (en temps), sans changer lecture / pause.
     pub fn seek(&mut self, beats: f64) {
         self.beats_at_anchor = if beats.is_finite() { beats.max(0.0) } else { 0.0 };
+        self.slew = None;
         if self.anchor.is_some() {
             self.anchor = Some(Instant::now());
         }
@@ -57,6 +91,7 @@ impl Clock {
     pub fn reset(&mut self) {
         self.anchor = None;
         self.beats_at_anchor = 0.0;
+        self.slew = None;
     }
 
     pub fn bpm(&self) -> f64 {
@@ -64,18 +99,27 @@ impl Clock {
     }
 
     /// Change le tempo sans saut de position.
+    /// (le rattrapage en cours continue pour ce qu'il lui reste).
     pub fn set_bpm(&mut self, bpm: f64) {
+        let rest = match (self.slew, self.anchor) {
+            (Some((total, secs)), Some(t0)) => {
+                let k = (t0.elapsed().as_secs_f64() / secs.max(1e-3)).min(1.0);
+                (k < 1.0).then(|| (total * (1.0 - k), secs * (1.0 - k)))
+            }
+            _ => None,
+        };
         self.beats_at_anchor = self.beats();
         if self.anchor.is_some() {
             self.anchor = Some(Instant::now());
         }
+        self.slew = rest;
         self.bpm = sanitize_bpm(bpm);
     }
 
     /// Nombre total de temps écoulés (fractionnaire).
     pub fn beats(&self) -> f64 {
         match self.anchor {
-            Some(t0) => self.beats_at_anchor + t0.elapsed().as_secs_f64() * self.bpm / 60.0,
+            Some(t0) => self.beats_at_anchor + t0.elapsed().as_secs_f64() * self.bpm / 60.0 + self.slew_done(),
             None => self.beats_at_anchor,
         }
     }
@@ -187,5 +231,25 @@ mod tests {
         let before = c.beats();
         c.set_bpm(90.0);
         assert_eq!(c.beats(), before);
+    }
+
+    #[test]
+    fn nudge_catches_up_without_jump() {
+        let mut c = Clock::new(120.0);
+        c.start();
+        let t0 = std::time::Instant::now();
+        let before = c.beats();
+        c.nudge(-0.3, Duration::from_millis(200));
+        let after = c.beats();
+        assert!((after - before).abs() < 0.02, "pas de saut : {before} → {after}");
+        assert!((c.pending_nudge() + 0.3).abs() < 0.02);
+        std::thread::sleep(Duration::from_millis(260));
+        assert!(c.pending_nudge().abs() < 1e-9, "rattrapage terminé");
+        // le temps écoulé à 120 BPM (2 temps par seconde), moins les 0,3 rattrapés
+        let gone = c.beats() - before;
+        let expected = t0.elapsed().as_secs_f64() * 2.0 - 0.3;
+        assert!((gone - expected).abs() < 0.05, "{gone} au lieu de {expected}");
+        c.seek(4.0);
+        assert_eq!(c.pending_nudge(), 0.0, "un saut voulu annule le rattrapage");
     }
 }

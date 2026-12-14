@@ -52,6 +52,10 @@ pub fn refresh(app: &AppWindow, show: &Show) {
     app.set_seq_names(ModelRc::from(Rc::new(VecModel::from(names))));
     app.set_seq_ids(ModelRc::from(Rc::new(VecModel::from(ids))));
     app.set_seq_edited(index.map_or(-1, |i| i as i32));
+    // bibliothèque de patterns : tout prêts, puis ceux enregistrés
+    let lib = crate::pattern_lib::all();
+    app.set_seq_lib_names(ModelRc::from(Rc::new(VecModel::from(lib.iter().map(|(n, ..)| SharedString::from(n.as_str())).collect::<Vec<_>>()))));
+    app.set_seq_lib_user(ModelRc::from(Rc::new(VecModel::from(lib.iter().map(|(.., user)| *user).collect::<Vec<_>>()))));
     live_dashboard(app, show);
     // scènes du Live et celles qui lancent le pattern affiché
     let scene_names: Vec<SharedString> = show.scenes.iter().map(|s| SharedString::from(s.name.as_str())).collect();
@@ -218,6 +222,43 @@ pub fn act(app: &AppWindow, link: &EngineLink, what: &str, a: &str, b: &str) {
                 }
             });
         }
+        // bibliothèque (retour du 14/12) : ajouter au show un pattern tout prêt ou enregistré
+        "lib_add" => {
+            let Some((name, lib, _)) = a.parse::<usize>().ok().and_then(|i| crate::pattern_lib::all().into_iter().nth(i)) else { return };
+            let (id, _) = next_pattern(&show);
+            let name = name.trim_start_matches("★ ").to_string();
+            // nom déjà pris : « Quatre temps 2 »
+            let name = (1..).map(|k| if k == 1 { name.clone() } else { format!("{name} {k}") }).find(|n| !show.patterns.iter().any(|p| &p.name == n)).unwrap_or(name);
+            let p = lib.to_pattern(&id, &name, &show);
+            EDITED.with(|e| *e.borrow_mut() = Some(id.clone()));
+            let start = PLAYING.with(|p| p.borrow().0.is_none());
+            edit(app, link, |show| {
+                show.patterns.push(p);
+                if start {
+                    show.sequencer = Some(id);
+                }
+            });
+            if !start {
+                play(app, link, EDITED.with(|e| e.borrow().clone()));
+            }
+        }
+        "lib_save" => {
+            let Some(p) = show.patterns.iter().find(|p| p.id == a) else { return };
+            match crate::pattern_lib::save(crate::pattern_lib::LibPattern::from_pattern(p, &show)) {
+                // il apparaît aussitôt dans la liste, marqué ★
+                Ok(()) => refresh(app, &show),
+                Err(e) => app.set_engine_error(format!("{} {e}", crate::lang::tr("Bibliothèque de patterns :", "Pattern library:")).into()),
+            }
+        }
+        "lib_remove" => {
+            let Some((_, lib, true)) = a.parse::<usize>().ok().and_then(|i| crate::pattern_lib::all().into_iter().nth(i)) else { return };
+            if let Err(e) = crate::pattern_lib::remove(&lib.name) {
+                app.set_engine_error(format!("{} {e}", crate::lang::tr("Bibliothèque de patterns :", "Pattern library:")).into());
+            }
+            refresh(app, &show);
+        }
+        // aperçu : le pattern joue dans le moniteur Aperçu, pas sur la sortie
+        "preview" => crate::monitors::live_preview(app, link, "pattern", a),
         "rename" => {
             let name = show.patterns.iter().find(|p| p.id == a).map(|p| p.name.clone()).unwrap_or_default();
             crate::ask_name(app, "pattern", a, &SharedString::from(crate::lang::tr("Renommer le pattern", "Rename the pattern")), &name);

@@ -10,6 +10,10 @@
 use super::hap::TexFormat;
 use super::mapping::{MaskBitmap, PreparedMapping, PreparedOutput, Vertex};
 use crate::show::{LayerFrame, MAX_LAYERS};
+
+/// Première couche de l'aperçu live (scène, case ou pattern joué dans le moniteur « Aperçu ») :
+/// après les couches de la sortie et celle du média en aperçu, jamais composées dans le canvas.
+const PREVIEW_BASE: usize = MAX_LAYERS + 1;
 use crate::shared::{Shared, lock};
 use arklight_live_protocol::mapping::OutputScreen;
 use std::sync::Arc;
@@ -41,7 +45,7 @@ pub fn run(shared: Arc<Shared>, screen: Screen) -> Result<(), String> {
     crate::priority::raise_thread(crate::priority::Level::AboveNormal);
     let event_loop = EventLoop::new().map_err(|e| format!("boucle d'événements : {e}"))?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = App { shared, screen, frames: Vec::with_capacity(MAX_LAYERS), gpu: None, outputs: Vec::new(), mapping_seen: 0, failed: false, stats: Stats::new(), output_seen: true, next_offscreen: Instant::now() };
+    let mut app = App { shared, screen, frames: Vec::with_capacity(MAX_LAYERS), preview_frames: Vec::with_capacity(MAX_LAYERS), gpu: None, outputs: Vec::new(), mapping_seen: 0, failed: false, stats: Stats::new(), output_seen: true, next_offscreen: Instant::now() };
     event_loop.run_app(&mut app).map_err(|e| format!("sortie vidéo : {e}"))
 }
 
@@ -165,11 +169,18 @@ struct Stats {
     last_presented: Instant,
     /// images pas prêtes déjà détaillées dans le journal
     late_logged: u32,
+    /// vidéo principale au dernier rendu : clip, image, position dans le clip (en temps)
+    main: Option<(usize, u32, f64)>,
+    /// sur la seconde en cours : images du clip changées, images que la vitesse demandait, sauts
+    main_changes: u32,
+    main_ideal: f64,
+    main_jumps: u32,
+    main_fps: f64,
 }
 
 impl Stats {
     fn new() -> Self {
-        Self { window_start: Instant::now(), window_frames: 0, last_presented: Instant::now(), late_logged: 0 }
+        Self { window_start: Instant::now(), window_frames: 0, last_presented: Instant::now(), late_logged: 0, main: None, main_changes: 0, main_ideal: 0.0, main_jumps: 0, main_fps: 0.0 }
     }
 }
 
@@ -178,6 +189,8 @@ struct App {
     screen: Screen,
     /// couches visibles (réutilisé d'une image à l'autre)
     frames: Vec<LayerFrame>,
+    /// couches de l'aperçu live (réutilisé d'une image à l'autre)
+    preview_frames: Vec<LayerFrame>,
     gpu: Option<Gpu>,
     outputs: Vec<OutWin>,
     /// mapping déjà envoyé à la carte graphique (adresse du mapping préparé)
@@ -438,6 +451,36 @@ impl App {
                 l.beat = beats as f32;
             }
         }
+        // mesure de la lecture de la vidéo principale (première couche visible qui n'est pas une image fixe)
+        {
+            let s = &mut self.stats;
+            match self.frames.iter().find(|f| !f.clip.still && f.opacity > 0.0) {
+                Some(f) => {
+                    let ptr = Arc::as_ptr(&f.clip) as usize;
+                    let n = f.clip.frame_count().max(1) as i64;
+                    let index = f.clip.frame_at(f.local);
+                    if let Some((p, last, last_local)) = s.main
+                        && p == ptr
+                    {
+                        let d = (index as i64 - last as i64).rem_euclid(n);
+                        if d > 0 {
+                            s.main_changes += 1;
+                        }
+                        // en arrière, ou plus de 4 images d'un coup (hors fin de boucle) : un saut
+                        if d > 4 && d < n - 4 {
+                            s.main_jumps += 1;
+                        }
+                        let dl = f.local - last_local;
+                        if (0.0..1.0).contains(&dl) {
+                            s.main_ideal += dl * n as f64 / f.clip.loop_beats.max(1e-6);
+                        }
+                    }
+                    s.main = Some((ptr, index, f.local));
+                    s.main_fps = f.clip.track.fps;
+                }
+                None => s.main = None,
+            }
+        }
         // moniteurs de l'interface : le média en aperçu est monté avant la composition (ses
         // réglages sont écrits avec ceux des autres couches)
         let watching = self.shared.monitor_watchers.load(Ordering::Relaxed) > 0;
@@ -459,6 +502,34 @@ impl App {
                 l.opacity = 1.0;
             }
         }
+        // aperçu live : scène, case ou pattern composé à part (mêmes effets, même séquenceur)
+        let live_preview = if watching { self.shared.preview_live_now(&show, &live) } else { None };
+        for layer in gpu.layers.iter_mut().skip(PREVIEW_BASE) {
+            layer.visible = false;
+        }
+        if let Some((pbeats, psnap)) = &live_preview {
+            show.layers_at(*pbeats, psnap, &mut self.preview_frames);
+            for f in &self.preview_frames {
+                let slot = PREVIEW_BASE + f.slot;
+                let key = (Arc::as_ptr(&f.clip) as usize, f.clip.frame_at(f.local));
+                if gpu.layers.get(slot).and_then(|l| l.shown) != Some(key)
+                    && let Some(frame) = f.clip.ready(key.1)
+                {
+                    gpu.upload(slot, &frame.data, frame.format, f.clip.track.width, f.clip.track.height);
+                    if let Some(l) = gpu.layers.get_mut(slot) {
+                        l.shown = Some(key);
+                    }
+                }
+                if let Some(l) = gpu.layers.get_mut(slot) {
+                    l.visible = l.shown.is_some();
+                    l.opacity = f.opacity as f32;
+                    l.effects = f.effects;
+                    l.place = f.place;
+                    l.beat = *pbeats as f32;
+                }
+            }
+        }
+        let preview_on = preview.is_some() || live_preview.is_some();
         let test = self.shared.test_pattern.load(Ordering::Relaxed);
         let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("image") });
         let mut mp = [0u8; 16];
@@ -482,7 +553,7 @@ impl App {
         }
         // canvas réduit pour la lumière, ~30 fois par seconde
         let start_thumb = gpu.thumb.encode(&mut encoder);
-        let start_monitors = watching && gpu.encode_monitors(&mut encoder, preview.is_some());
+        let start_monitors = watching && gpu.encode_monitors(&mut encoder, preview_on, live_preview.is_some());
         // chaque sortie : ses surfaces sur son écran
         let mut frames = Vec::with_capacity(self.outputs.len());
         let mut presented = Presented::Yes;
@@ -515,7 +586,7 @@ impl App {
         if start_monitors {
             gpu.monitors.program.request();
             gpu.monitors.output.request();
-            if preview.is_some() {
+            if preview_on {
                 gpu.monitors.preview.request();
             }
         }
@@ -525,7 +596,7 @@ impl App {
                 lock(&self.shared.monitor_frames)[i] = crate::monitors::MonitorFrame { width: rb.size[0], height: rb.size[1], seq: rb.seq, rgba: Arc::new(rgba) };
             }
         }
-        if preview.is_none() && watching {
+        if !preview_on && watching {
             // plus d'aperçu : l'image précédente ne doit pas rester
             let mut frames = lock(&self.shared.monitor_frames);
             if !frames[1].rgba.is_empty() {
@@ -573,7 +644,14 @@ impl App {
         let elapsed = now.duration_since(s.window_start).as_secs_f64();
         if elapsed >= 1.0 {
             v.fps = s.window_frames as f64 / elapsed;
+            v.clip_fps = s.main_changes as f64 / elapsed;
+            v.clip_native_fps = if s.main.is_some() { s.main_fps } else { 0.0 };
+            v.clip_rate = if s.main_fps > 0.0 && s.main.is_some() { s.main_ideal / elapsed / s.main_fps } else { 0.0 };
+            v.clip_jumps = s.main_jumps;
             s.window_frames = 0;
+            s.main_changes = 0;
+            s.main_ideal = 0.0;
+            s.main_jumps = 0;
             s.window_start = now;
         }
     }
@@ -729,8 +807,9 @@ impl Gpu {
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(1), rows_per_image: Some(1) },
             wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
         );
-        // une couche de plus : celle du média en aperçu (moniteur), jamais composée dans le canvas
-        let layers = (0..=MAX_LAYERS)
+        // en plus : la couche du média en aperçu et celles de l'aperçu live (moniteur), jamais
+        // composées dans le canvas
+        let layers = (0..PREVIEW_BASE + MAX_LAYERS)
             .map(|_| {
                 let params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("couche"), size: PARAMS_SIZE, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
                 let bind_group = layer_bind_group(&device, &layer_layout, &black, &sampler, &params);
@@ -963,7 +1042,7 @@ impl Gpu {
 
     /// Moniteurs : sortie réduite et média en aperçu, copiés pour relecture (si la relecture
     /// précédente est finie et date de plus de 40 ms). Renvoie vrai si une relecture est à demander.
-    fn encode_monitors(&mut self, encoder: &mut wgpu::CommandEncoder, preview: bool) -> bool {
+    fn encode_monitors(&mut self, encoder: &mut wgpu::CommandEncoder, preview: bool, live_preview: bool) -> bool {
         if self.monitors.program.in_flight || self.monitors.preview.in_flight || self.monitors.output.in_flight || self.monitors.last.elapsed() < Duration::from_millis(40) {
             return false;
         }
@@ -988,7 +1067,15 @@ impl Gpu {
         if preview {
             {
                 let mut p = monitor_pass(encoder, &self.monitors.preview.view);
-                if let Some((layer, pipeline)) = self.layers.get(MAX_LAYERS).filter(|l| l.visible && l.texture.is_some()).zip(self.layer_pipelines.first()) {
+                if live_preview {
+                    // aperçu live : ses couches, de la plus basse à la plus haute, comme le canvas
+                    for layer in self.layers.iter().skip(PREVIEW_BASE).filter(|l| l.visible && l.texture.is_some()) {
+                        let Some(pipeline) = self.layer_pipelines.get(layer.place.blend as usize).or(self.layer_pipelines.first()) else { break };
+                        p.set_pipeline(pipeline);
+                        p.set_bind_group(0, &layer.bind_group, &[]);
+                        p.draw(0..6, 0..1);
+                    }
+                } else if let Some((layer, pipeline)) = self.layers.get(MAX_LAYERS).filter(|l| l.visible && l.texture.is_some()).zip(self.layer_pipelines.first()) {
                     p.set_pipeline(pipeline);
                     p.set_bind_group(0, &layer.bind_group, &[]);
                     p.draw(0..6, 0..1);

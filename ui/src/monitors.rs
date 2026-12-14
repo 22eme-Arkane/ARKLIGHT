@@ -97,8 +97,10 @@ pub fn sync_preview(app: &AppWindow, link: &crate::engine_link::EngineLink) {
         _ => false,
     };
     if changed {
-        if wanted.is_none() {
+        // plus de média choisi (et pas de scène en aperçu) : l'image d'avant s'efface
+        if wanted.is_none() && app.get_live_preview().is_empty() {
             app.set_monitor_has_preview(false);
+            app.set_monitor_preview(Image::default());
         }
         let own = wanted.is_some() && app.get_current_page() == "media";
         link.send(Command::SetPreview { media: wanted });
@@ -120,6 +122,71 @@ pub fn preview_play(app: &AppWindow, link: &crate::engine_link::EngineLink, play
 pub fn forget_preview() {
     if let Ok(mut p) = PREVIEW.lock() {
         *p = None;
+    }
+    LIVE_PREVIEW.with(|p| *p.borrow_mut() = None);
+}
+
+thread_local! {
+    /// scène, case ou pattern joué dans l'aperçu : (« scene » / « slot » / « pattern », identifiant)
+    static LIVE_PREVIEW: std::cell::RefCell<Option<(String, String)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Aperçu live (retour du 14/12 : « lire en prévisualisation avant de sortir sur la projection »).
+/// `kind` : « scene », « slot » ou « pattern » (avec son identifiant) joue dans le moniteur
+/// Aperçu ; « send » le lance pour de vrai (sortie) et finit l'aperçu ; « stop » le finit.
+pub fn live_preview(app: &AppWindow, link: &crate::engine_link::EngineLink, kind: &str, id: &str) {
+    use arklight_live_protocol::Action;
+    match kind {
+        "scene" | "slot" | "pattern" if !id.is_empty() => {
+            let (scene, slot, pattern) = match kind {
+                "scene" => (Some(id.to_string()), None, None),
+                "slot" => (None, Some(id.to_string()), None),
+                _ => (None, None, Some(id.to_string())),
+            };
+            link.send(Command::PreviewLive { scene, slot, pattern });
+            LIVE_PREVIEW.with(|p| *p.borrow_mut() = Some((kind.to_string(), id.to_string())));
+            app.set_live_preview(preview_label(kind, id).into());
+            // le moniteur Aperçu s'ouvre pour le montrer
+            app.set_monitors_open(true);
+            if app.get_monitor_left() != "preview" && app.get_monitor_right() != "preview" {
+                app.set_monitor_left("preview".into());
+            }
+        }
+        "send" => {
+            let Some((kind, id)) = LIVE_PREVIEW.with(|p| p.borrow().clone()) else { return };
+            let action = match kind.as_str() {
+                "scene" => Action::LaunchScene { scene: id },
+                "slot" => Action::LaunchSlot { slot: id },
+                _ => Action::SetSequencer { pattern: Some(id), quantized: true },
+            };
+            link.send(Command::Action { action });
+            live_preview(app, link, "stop", "");
+        }
+        _ => {
+            link.send(Command::PreviewLive { scene: None, slot: None, pattern: None });
+            LIVE_PREVIEW.with(|p| *p.borrow_mut() = None);
+            app.set_live_preview("".into());
+            // l'image de l'aperçu s'efface ; le média choisi (s'il y en a un) est redemandé
+            app.set_monitor_has_preview(false);
+            app.set_monitor_preview(Image::default());
+            if let Ok(mut p) = PREVIEW.lock() {
+                *p = None;
+            }
+        }
+    }
+}
+
+/// Nom montré au-dessus de l'aperçu : « Scène Drop », « Case V1 · Intro », « Pattern A ».
+fn preview_label(kind: &str, id: &str) -> String {
+    let Some(show) = crate::show_view::current() else { return id.to_string() };
+    let scene_name = |sid: &str| show.scenes.iter().find(|s| s.id == sid).map(|s| s.name.clone()).unwrap_or_else(|| sid.to_string());
+    match kind {
+        "scene" => format!("{} {}", crate::lang::tr("Scène", "Scene"), scene_name(id)),
+        "slot" => match show.live.iter().find(|s| s.id == id) {
+            Some(s) => format!("{} {} · {}", crate::lang::tr("Case", "Slot"), s.track, scene_name(&s.scene)),
+            None => id.to_string(),
+        },
+        _ => format!("{} {}", crate::lang::tr("Pattern", "Pattern"), show.patterns.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_else(|| id.to_string())),
     }
 }
 

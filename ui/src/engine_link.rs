@@ -339,6 +339,13 @@ fn show_state(app: &AppWindow, s: &EngineState, warning: &str) {
     app.set_video_output_on(!s.video.output_off);
     app.set_video_output(s.video.output.clone().into());
     app.set_video_fps(format!("{:.0}", s.video.fps).into());
+    // lecture de la vidéo principale (retour du 14/12)
+    let v = &s.video;
+    // à l'arrêt, rien à mesurer : la ligne du clip disparaît
+    let measured = s.playing && v.clip_native_fps > 0.0;
+    app.set_video_clip_fps(if measured { format!("{:.0}/{:.0}", v.clip_fps, v.clip_native_fps * v.clip_rate) } else { String::new() }.into());
+    app.set_video_clip_rate(if measured { format!("×{:.2}", v.clip_rate) } else { String::new() }.into());
+    app.set_video_clip_jumps(v.clip_jumps as i32);
     app.set_video_clip(s.video.clip.clone().into());
     let error = [warning, &s.video.last_error, &s.dmx.last_error].into_iter().find(|e| !e.is_empty()).unwrap_or("");
     app.set_engine_error(error.into());

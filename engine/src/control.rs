@@ -199,6 +199,7 @@ fn handle_line(line: &str, stream: &mut TcpStream, shared: &Shared, watch_dmx: &
             lock(&shared.preview_clock).set(None);
         }
         Command::PreviewPlay { playing } => lock(&shared.preview_clock).set(playing),
+        Command::PreviewLive { scene, slot, pattern } => shared.set_preview_live(scene, slot, pattern),
         Command::Quit { force } => {
             if shared.transport().playing && !force {
                 send(stream, &Message::Error { message: "lecture en cours : arrêt du moteur refusé".into() })?;

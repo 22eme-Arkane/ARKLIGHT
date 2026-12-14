@@ -252,6 +252,20 @@ pub fn reader(shared: &Shared) {
                 }
             }
         }
+        // aperçu live (scène, case ou pattern dans le moniteur) : ses prochaines images aussi
+        if shared.monitor_watchers.load(std::sync::atomic::Ordering::Relaxed) > 0
+            && let Some((pbeats, psnap)) = shared.preview_live_now(&show, &live)
+        {
+            for k in -1..4i64 {
+                show.layers_at((pbeats + k as f64 * LOOKAHEAD_STEP * t.bpm / 60.0).max(0.0), &psnap, &mut layers);
+                for l in &layers {
+                    let key = (Arc::as_ptr(&l.clip) as usize, l.clip.frame_at(l.local));
+                    if !wanted.contains(&key) {
+                        wanted.push(key);
+                    }
+                }
+            }
+        }
         // média en aperçu (moniteur de l'interface) : ses images suivent l'horloge
         let preview = if shared.monitor_watchers.load(std::sync::atomic::Ordering::Relaxed) > 0 { lock(&shared.preview).clone() } else { None };
         if let Some(p) = &preview {

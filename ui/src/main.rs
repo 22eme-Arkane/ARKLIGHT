@@ -13,6 +13,7 @@
 mod ai_tools;
 mod assistant;
 mod autosave;
+mod pattern_lib;
 mod commands;
 mod engine_link;
 mod facade;
@@ -362,6 +363,13 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = app.as_weak();
         app.on_live_action(move |what, arg| {
             let arg = arg.to_string();
+            // aperçu (retour du 14/12) : scène, case ou pattern joué dans le moniteur, pas sur la sortie
+            if let Some(kind) = what.strip_prefix("preview_") {
+                if let Some(app) = weak.upgrade() {
+                    monitors::live_preview(&app, &link, kind, &arg);
+                }
+                return;
+            }
             let action = match what.as_str() {
                 "launch_slot" => Action::LaunchSlot { slot: arg },
                 "launch_scene" => Action::LaunchScene { scene: arg },
@@ -478,6 +486,15 @@ fn main() -> Result<(), slint::PlatformError> {
     // ── commandes (menu, raccourcis, clics droits), projets, saisie d'un nom ──
     let ctx = commands::Ctx { link: link.clone(), settings: settings.clone() };
     {
+        // grille du Live à 70 % par défaut (retour du 14/12), une fois pour les réglages d'avant
+        {
+            let mut s = settings.borrow_mut();
+            if !s.live_zoom_70 {
+                s.live_zoom = 0.7;
+                s.live_zoom_70 = true;
+                s.save();
+            }
+        }
         let s = settings.borrow();
         app.set_left_panel(s.left_panel);
         app.set_inspector_open(s.inspector);
@@ -485,7 +502,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_insp_width(s.insp_width.clamp(240.0, 640.0));
         app.set_monitors_height(s.monitors_height.clamp(120.0, 900.0));
         app.set_console_height(s.console_height.clamp(160.0, 900.0));
-        app.set_live_zoom(if s.live_zoom.is_finite() { s.live_zoom.clamp(0.5, 1.6) } else { 1.0 });
+        app.set_live_zoom(if s.live_zoom.is_finite() { s.live_zoom.clamp(0.5, 1.6) } else { 0.7 });
         app.set_masters_open(s.masters);
         app.set_monitors_open(s.monitors);
         app.set_console_open(s.console);
@@ -503,9 +520,8 @@ fn main() -> Result<(), slint::PlatformError> {
         slint::Timer::single_shot(std::time::Duration::from_millis(800), move || {
             if let Some(app) = weak.upgrade()
                 && !show_arg
-                && autosave::offer(&app)
             {
-                app.set_current_page("timeline".into());
+                autosave::offer(&app);
             }
         });
     }
@@ -522,6 +538,14 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let ctx = ctx.clone();
         let weak = app.as_weak();
+        {
+            let weak = app.as_weak();
+            app.on_restore_answer(move |restore| {
+                if let Some(app) = weak.upgrade() {
+                    autosave::answer(&app, restore);
+                }
+            });
+        }
         app.on_quit_answer(move |answer| {
             if let Some(app) = weak.upgrade() {
                 commands::quit_answer(&app, &ctx, answer);

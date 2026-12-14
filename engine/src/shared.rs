@@ -99,6 +99,9 @@ pub struct Shared {
     pub preview: Mutex<Option<Arc<crate::video::Clip>>>,
     /// lecture propre de l'aperçu (sinon calé sur la timeline)
     pub preview_clock: Mutex<PreviewClock>,
+    /// scène, case ou pattern joué dans l'aperçu (identifiants), et sa forme prête pour le rendu
+    preview_live_ids: Mutex<PreviewIds>,
+    preview_live: Mutex<Option<PreviewLive>>,
     /// filtre anti-bruit et anti-foule de l'analyse audio
     pub audio_filter: std::sync::atomic::AtomicBool,
     /// messages OSC à envoyer (scènes lancées…)
@@ -143,6 +146,8 @@ impl Shared {
             monitor_frames: Mutex::new(Default::default()),
             preview: Mutex::new(None),
             preview_clock: Mutex::new(PreviewClock::default()),
+            preview_live_ids: Mutex::new(PreviewIds::default()),
+            preview_live: Mutex::new(None),
             audio_filter: std::sync::atomic::AtomicBool::new(true),
             osc_events: Mutex::new(Vec::new()),
             artnet_in: Mutex::new(Vec::new()),
@@ -167,6 +172,72 @@ impl Shared {
     /// Show en cours et état live, lus ensemble pour les boucles temps réel : `install` bascule
     /// les deux sous le verrou de l'état live, ils correspondent donc toujours au même show
     /// (sinon une image ou une trame DMX pourrait montrer la timeline au lieu de la grille).
+    /// Nouvel aperçu (commande `preview_live`) : il repart du début.
+    pub fn set_preview_live(&self, scene: Option<String>, slot: Option<String>, pattern: Option<String>) {
+        *lock(&self.preview_live_ids) = PreviewIds { scene, slot, pattern };
+        self.resolve_preview(true);
+    }
+
+    /// Range l'aperçu sous une forme prête pour le rendu (rangs du show en cours) ; `restart` :
+    /// il repart de maintenant, sinon il garde son départ (show modifié pendant l'aperçu).
+    fn resolve_preview(&self, restart: bool) {
+        use crate::live::{MAX_TRACKS, TrackMode};
+        use arklight_live_protocol::show::TrackKind;
+        let ids = lock(&self.preview_live_ids).clone();
+        if ids.scene.is_none() && ids.slot.is_none() && ids.pattern.is_none() {
+            *lock(&self.preview_live) = None;
+            return;
+        }
+        let show = self.prepared();
+        let (start, since) = match *lock(&self.preview_live) {
+            Some(p) if !restart => (p.start, p.since),
+            _ => (self.transport().beats, Instant::now()),
+        };
+        let mut tracks = [None; MAX_TRACKS];
+        let scene = ids.scene.as_deref().and_then(|id| show.show.scenes.iter().find(|s| s.id == id));
+        let slot = ids.slot.as_deref().and_then(|id| show.show.live.iter().position(|s| s.id == id));
+        for (i, t) in show.show.tracks.iter().enumerate().take(MAX_TRACKS) {
+            if t.kind == TrackKind::Audio {
+                continue;
+            }
+            let rank = if let Some(scene) = scene {
+                show.show.live.iter().position(|s| s.scene == scene.id && s.track == t.id)
+            } else if let Some(j) = slot {
+                // une case seule : sa piste la joue, les autres se taisent
+                (show.show.live[j].track == t.id).then_some(j)
+            } else {
+                // un pattern seul : les pistes jouent ce qu'elles jouent
+                continue;
+            };
+            tracks[i] = Some(match rank.and_then(|j| u16::try_from(j).ok()) {
+                Some(slot) => TrackMode::Slot { slot, start },
+                None => TrackMode::Stopped,
+            });
+        }
+        // pattern demandé, sinon celui que lance la scène
+        let pattern = ids.pattern.clone().or_else(|| scene.and_then(|s| s.pattern.clone()));
+        let seq = pattern.map(|id| {
+            if id.is_empty() {
+                None
+            } else {
+                show.show.patterns.iter().position(|p| p.id == id && p.is_sequencer()).and_then(|i| u16::try_from(i).ok())
+            }
+        });
+        *lock(&self.preview_live) = Some(PreviewLive { rev: show.rev, tracks, seq, start, since });
+    }
+
+    /// Aperçu à rendre maintenant : son temps et l'état live qu'il joue (`None` : pas d'aperçu,
+    /// ou pas encore rangé pour ce show).
+    pub fn preview_live_now(&self, show: &PreparedShow, live: &LiveSnapshot) -> Option<(f64, LiveSnapshot)> {
+        let p = (*lock(&self.preview_live))?;
+        if p.rev != show.rev || live.rev != show.rev {
+            return None;
+        }
+        let t = self.transport();
+        let beats = if t.playing { t.beats } else { p.start + p.since.elapsed().as_secs_f64() * t.bpm / 60.0 };
+        Some((beats, p.snapshot(live)))
+    }
+
     pub fn show_and_live(&self) -> (Arc<PreparedShow>, LiveSnapshot) {
         let live = lock(&self.live);
         let show = lock(&self.show).clone();
@@ -295,6 +366,8 @@ impl Shared {
             live.remap(&old.show, &new.show, rev);
             *lock(&self.show) = new;
         }
+        // l'aperçu en cours suit le nouveau show (rangs des pistes et des cases)
+        self.resolve_preview(false);
         let mut t = lock(&self.transport);
         if !t.clock.is_running() {
             t.clock.set_bpm(bpm);
@@ -370,6 +443,41 @@ impl Shared {
     }
 }
 
+/// Ce que joue l'aperçu, par identifiants (commande `preview_live`).
+#[derive(Debug, Clone, Default)]
+struct PreviewIds {
+    scene: Option<String>,
+    slot: Option<String>,
+    pattern: Option<String>,
+}
+
+/// Aperçu rangé pour le rendu : mode imposé à chaque piste (`None` : elle joue comme sur la
+/// sortie), pattern imposé au séquenceur, départ (temps et instant).
+#[derive(Debug, Clone, Copy)]
+pub struct PreviewLive {
+    pub rev: u64,
+    pub tracks: [Option<crate::live::TrackMode>; crate::live::MAX_TRACKS],
+    pub seq: Option<Option<u16>>,
+    pub start: f64,
+    pub since: Instant,
+}
+
+impl PreviewLive {
+    /// État live de la sortie, avec ce que l'aperçu impose (sans bascule en attente).
+    pub fn snapshot(&self, live: &LiveSnapshot) -> LiveSnapshot {
+        let mut s = *live;
+        for (t, mode) in s.tracks.iter_mut().zip(self.tracks) {
+            if let Some(mode) = mode {
+                *t = crate::live::TrackLive { mode, next: None, prev: None, level: t.level };
+            }
+        }
+        if let Some(current) = self.seq {
+            s.seq = crate::live::SeqLive { current, next: None, prev: None };
+        }
+        s
+    }
+}
+
 /// Horloge de l'aperçu : calé sur la timeline (par défaut), ou lecture propre (lecture / pause),
 /// à la vitesse d'origine du média.
 #[derive(Debug, Clone, Copy, Default)]
@@ -405,6 +513,45 @@ impl PreviewClock {
                 self.since = p.then(std::time::Instant::now);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod preview_live_tests {
+    use super::Shared;
+    use crate::live::TrackMode;
+    use arklight_live_protocol::show::{ClipContent, CueEffect, LightCue, LiveSlot, Show};
+
+    /// Retour du 14/12 : une scène jouée dans l'aperçu ne change rien à la sortie.
+    #[test]
+    fn preview_plays_a_scene_without_touching_the_output() {
+        let mut show = Show::empty("t");
+        show.add_starters();
+        let (v1, l1) = (show.tracks[3].id.clone(), show.tracks.iter().find(|t| t.kind == arklight_live_protocol::show::TrackKind::Light).map(|t| t.id.clone()).unwrap());
+        let scene = show.scenes[1].id.clone();
+        show.live.push(LiveSlot { id: "c1".into(), track: l1.clone(), scene: scene.clone(), content: ClipContent::Light(LightCue { name: "q".into(), fixtures: vec![], color: [1.0; 3], intensity: 1.0, effect: CueEffect::Static, fade_in: 0.0, fade_out: 0.0, fx: Default::default(), tone: Default::default(), channels: Vec::new(), groups: Vec::new() }) });
+        let shared = Shared::new(120.0);
+        let (prepared, _) = crate::show::prepare(show, 1, None, None).unwrap();
+        shared.install(prepared);
+        let (show, live) = shared.show_and_live();
+        assert!(shared.preview_live_now(&show, &live).is_none(), "pas d'aperçu au départ");
+        shared.set_preview_live(Some(scene), None, None);
+        let (_, snap) = shared.preview_live_now(&show, &live).expect("aperçu");
+        let rank = |id: &str| show.show.tracks.iter().position(|t| t.id == id).unwrap();
+        assert!(matches!(snap.tracks[rank(&l1)].mode, TrackMode::Slot { slot: 0, .. }), "la piste qui a une case dans la scène la joue");
+        assert_eq!(snap.tracks[rank(&v1)].mode, TrackMode::Stopped, "les autres se taisent, comme au lancement de la scène");
+        let (_, out) = shared.show_and_live();
+        assert_eq!(out.tracks[rank(&l1)].mode, TrackMode::Timeline, "la sortie n'a pas bougé");
+        // une case seule
+        shared.set_preview_live(None, Some("c1".into()), None);
+        let (_, snap) = shared.preview_live_now(&show, &live).unwrap();
+        assert!(matches!(snap.tracks[rank(&l1)].mode, TrackMode::Slot { .. }));
+        // le show change pendant l'aperçu : il suit
+        shared.edit_show(|s| s.name = "u".into()).unwrap();
+        let (show, live) = shared.show_and_live();
+        assert!(shared.preview_live_now(&show, &live).is_some(), "aperçu gardé après une modification du show");
+        shared.set_preview_live(None, None, None);
+        assert!(shared.preview_live_now(&show, &live).is_none(), "fin de l'aperçu");
     }
 }
 

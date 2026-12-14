@@ -581,6 +581,7 @@ component Cell inherits Rectangle {
     ContextMenuArea {
         Menu {
             MenuItem { title: @tr("Lancer"); enabled: root.cell.slot != ""; activated => { root.launch(); } }
+            MenuItem { title: @tr("Voir dans l'aperçu"); enabled: root.cell.slot != ""; activated => { root.menu("preview_slot"); } }
             MenuItem { title: root.cell.playing ? @tr("Arrêter la case") : @tr("Arrêter la piste"); activated => { root.stop-track(); } }
             MenuSeparator {}
             MenuItem { title: @tr("Nouvelle cue"); enabled: root.cell.slot == "" && root.column-kind == "light"; activated => { root.menu("new_cue"); } }
@@ -881,6 +882,8 @@ export component LivePage inherits Rectangle {
                                     root.new-slot(col.track, root.scenes[i].id, "cue");
                                 } else if (a == "new_video") {
                                     root.new-slot(col.track, root.scenes[i].id, "video");
+                                } else if (a == "preview_slot") {
+                                    root.live-action("preview_slot", cell.slot);
                                 } else {
                                     root.live-edit(a, cell.slot, "");
                                 }
@@ -960,6 +963,7 @@ export component LivePage inherits Rectangle {
                         selected(i) => { root.live-edit("scene_pattern", root.sel-scene, root.selected.seq-values[i]); }
                     }
                     ToolButton { text: @tr("Lancer la scène"); active: true; clicked => { root.live-action("launch_scene", root.sel-scene); } }
+                    ToolButton { text: @tr("Voir dans l'aperçu"); tip: @tr("Joue la scène dans le moniteur Aperçu, sans toucher à la sortie"); clicked => { root.live-action("preview_scene", root.sel-scene); } }
                     ToolButton { text: @tr("Supprimer la scène"); clicked => { root.live-edit("delete_scene", root.sel-scene, ""); root.sel-scene = ""; } }
                 }
 

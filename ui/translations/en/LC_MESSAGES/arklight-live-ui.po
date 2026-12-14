@@ -3768,3 +3768,66 @@ msgstr "Scale"
 
 msgid "8 pas"
 msgstr "8 steps"
+
+msgid "{} i/s"
+msgstr "{} fps"
+
+msgid "clip {} {}"
+msgstr "clip {} {}"
+
+msgid " · {} saut(s)"
+msgstr " · {} jump(s)"
+
+msgid "Images par seconde. En haut : images rendues par le moteur. « clip » : images de la vidéo principale montrées par seconde / attendues à sa vitesse, puis sa vitesse par rapport au fichier (×1,00 : vitesse d'origine ; elle suit le tempo du show divisé par le BPM du clip). En rouge : l'image a sauté pendant la dernière seconde."
+msgstr "Frames per second. Top: frames rendered by the engine. “clip”: frames of the main video shown per second / expected at its speed, then its speed relative to the file (×1.00: original speed; it follows the show tempo divided by the clip BPM). In red: the picture jumped during the last second."
+
+msgid "Voir dans l'aperçu"
+msgstr "Show in preview"
+
+msgid "Joue la scène dans le moniteur Aperçu, sans toucher à la sortie"
+msgstr "Plays the scene in the Preview monitor without touching the output"
+
+msgid "Aperçu : {}"
+msgstr "Preview: {}"
+
+msgid "Média choisi ou scène en aperçu"
+msgstr "Selected media or previewed scene"
+
+msgid "Vers la sortie"
+msgstr "To output"
+
+msgid "Lance pour de vrai ce qui joue dans l'aperçu (à la prochaine division de lancement)"
+msgstr "Launches for real what plays in the preview (at the next launch division)"
+
+msgid "Arrête l'aperçu"
+msgstr "Stops the preview"
+
+msgid "Choisis un clip, une case ou un média pour le voir ici sans toucher à la sortie. Clic droit sur une case, « Voir dans l'aperçu » sur une scène ou « Aperçu » au Séquenceur : ils jouent ici avant d'aller sur la projection."
+msgstr "Choose a clip, a slot or a media to see it here without touching the output. Right-click a slot, “Show in preview” on a scene or “Preview” in the Sequencer: they play here before going to the projection."
+
+msgid "Joue ce pattern dans le moniteur Aperçu, sans toucher à la sortie (« Vers la sortie » au-dessus de l'aperçu pour le lancer)"
+msgstr "Plays this pattern in the Preview monitor without touching the output (“To output” above the preview launches it)"
+
+msgid "Ajoute ce pattern de la bibliothèque au show : ses lignes vont aux pistes de même rang (V1, V2… L1, L2…)"
+msgstr "Adds this library pattern to the show: its rows go to the tracks of the same rank (V1, V2… L1, L2…)"
+
+msgid "+ Ajouter"
+msgstr "+ Add"
+
+msgid "Enregistre ce pattern dans la bibliothèque, pour tous les shows"
+msgstr "Saves this pattern to the library, for every show"
+
+msgid "Retire ce pattern enregistré de la bibliothèque"
+msgstr "Removes this saved pattern from the library"
+
+msgid "ARKLIGHT ne s'est pas fermé normalement"
+msgstr "ARKLIGHT did not close normally"
+
+msgid "Une copie de secours de « {} » a été faite {} min avant. La reprendre ? Sinon, la copie est effacée."
+msgstr "A backup copy of “{}” was made {} min before. Restore it? Otherwise the copy is deleted."
+
+msgid "Effacer la copie"
+msgstr "Delete the copy"
+
+msgid "Reprendre la copie"
+msgstr "Restore the copy"

@@ -47,6 +47,10 @@ export component SequencerPage inherits Rectangle {
     in property <[string]> scene-names;
     in property <[string]> scene-ids;
     in property <[bool]> scene-links;
+    /// bibliothèque de patterns (tout prêts, puis ★ ceux enregistrés) ; vrai : enregistré par l'utilisateur
+    in property <[string]> lib-names;
+    in property <[bool]> lib-user;
+    property <int> lib-index: 0;
     /// (quoi, piste ou valeur, pas) : « select », « add », « duplicate », « rename », « delete »,
     /// « steps », « bars », « toggle », « lane_on », « fill », « clear », « half », « play », « stop »
     callback seq(string, string, string);
@@ -100,6 +104,7 @@ export component SequencerPage inherits Rectangle {
                         clicked => { root.seq("play", root.edited-id, ""); }
                     }
                     ToolButton { tip: @tr("Arrête le séquenceur : toutes les pistes jouent normalement"); text: @tr("■ Arrêter"); enabled: root.playing != ""; clicked => { root.seq("stop", "", ""); } }
+                    ToolButton { tip: @tr("Joue ce pattern dans le moniteur Aperçu, sans toucher à la sortie (« Vers la sortie » au-dessus de l'aperçu pour le lancer)"); text: @tr("Aperçu"); clicked => { root.seq("preview", root.edited-id, ""); } }
                     ToolButton { tip: @tr("Recaler sur le temps : appuyez sur le premier temps de la mesure (le « 1 » de la musique). Le premier pas du séquenceur et les lancements quantifiés retombent dessus. Raccourci : Maj+T."); text: @tr("Recaler"); clicked => { root.seq("resync", "", ""); } }
                     Label {
                         text: root.pending != "" ? @tr("bascule en attente…")
@@ -107,6 +112,19 @@ export component SequencerPage inherits Rectangle {
                             : root.edited-plays ? "" : @tr("un autre pattern joue");
                         color: root.pending != "" ? Theme.accent : Theme.muted;
                     }
+                }
+                DashRule {}
+                DashGroup {
+                    title: @tr("BIBLIOTHÈQUE");
+                    Choice {
+                        width: 170px;
+                        model: root.lib-names;
+                        current-index: root.lib-index;
+                        selected(i) => { root.lib-index = i; }
+                    }
+                    ToolButton { tip: @tr("Ajoute ce pattern de la bibliothèque au show : ses lignes vont aux pistes de même rang (V1, V2… L1, L2…)"); text: @tr("+ Ajouter"); enabled: root.lib-index < root.lib-names.length; clicked => { root.seq("lib_add", root.lib-index, ""); } }
+                    if root.has-pattern: ToolButton { tip: @tr("Enregistre ce pattern dans la bibliothèque, pour tous les shows"); text: @tr("Enregistrer"); clicked => { root.seq("lib_save", root.edited-id, ""); } }
+                    if root.lib-index < root.lib-user.length && root.lib-user[root.lib-index]: ToolButton { tip: @tr("Retire ce pattern enregistré de la bibliothèque"); text: @tr("Retirer"); clicked => { root.seq("lib_remove", root.lib-index, ""); root.lib-index = 0; } }
                 }
                 if root.has-pattern: DashRule {}
                 if root.has-pattern: DashGroup {

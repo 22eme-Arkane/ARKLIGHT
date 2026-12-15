@@ -3529,8 +3529,8 @@ msgstr "Input selection: the area of the canvas taken by each surface"
 msgid "Transformation de la sortie : coins, grille et masques de chaque surface sur l'écran"
 msgstr "Output transformation: corners, grid and masks of each surface on the screen"
 
-msgid "Masque : clique pour poser les points ; clique sur le premier point pour fermer la forme (ou « Terminer »)."
-msgstr "Mask: click to place the points; click the first point to close the shape (or \"Finish\")."
+msgid "Masque : clique pour poser les points ; pour fermer la forme : clic sur le premier point, clic droit, Entrée ou « Terminer »."
+msgstr "Mask: click to place the points; to close the shape: click the first point, right-click, Enter or “Finish”."
 
 msgid "Entrée : tire une surface pour la déplacer, son coin bas droit pour la redimensionner."
 msgstr "Input: drag a surface to move it, its bottom right corner to resize it."

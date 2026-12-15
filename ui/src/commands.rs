@@ -41,6 +41,11 @@ pub fn run(app: &AppWindow, ctx: &Ctx, id: &str) -> bool {
             return true;
         }
     }
+    // mapping : Entrée ou Échap termine le tracé d'un masque
+    if page == "mapping" && crate::mapping_view::adding() && matches!(id, "play.start" | "edit.deselect") {
+        crate::mapping_view::edit(app, link, "finish_mask", "");
+        return true;
+    }
     match id {
         // ── Fichier
         "file.new" => crate::ask_name(app, "new_project", "", &slint::SharedString::from("Nom du nouveau projet"), "Nouveau projet"),

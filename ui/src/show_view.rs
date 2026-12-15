@@ -1664,6 +1664,53 @@ pub fn live_drop(app: &AppWindow, link: &EngineLink, track: &str, scene: &str, p
     });
 }
 
+/// Case du Live glissée sur une autre case (piste `track`, scène `scene` ; `""` : la case « + »,
+/// une scène neuve) : déplacée, ou copiée (`copy`, Ctrl au lâcher). Sur une case occupée, un
+/// déplacement échange les deux cases, une copie remplace le contenu. Seulement entre pistes de
+/// même famille (vidéo vers vidéo, lumière vers lumière). Annulable comme toute modification.
+pub fn live_move_slot(app: &AppWindow, link: &EngineLink, slot: &str, track: &str, scene: &str, copy: bool) {
+    let Some(show) = current() else { return };
+    let Some(src) = show.live.iter().find(|s| s.id == slot) else { return };
+    let kind = |t: &str| show.track(t).map(|t| t.kind);
+    if kind(&src.track) != kind(track) || kind(track).is_none() {
+        app.set_engine_error(crate::lang::tr("Case : glissez-la sur une piste de même famille (vidéo vers vidéo, lumière vers lumière).", "Slot: drag it onto a track of the same kind (video to video, light to light).").into());
+        return;
+    }
+    if src.track == track && src.scene == scene {
+        return;
+    }
+    edit(app, link, |show| move_slot(show, slot, track, scene, copy));
+}
+
+/// Déplace (ou copie) la case `slot` vers la piste `track` et la scène `scene` (`""` : une scène
+/// neuve) ; voir `live_move_slot`.
+fn move_slot(show: &mut Show, slot: &str, track: &str, scene: &str, copy: bool) {
+    {
+        let scene = if scene.is_empty() { new_scene(show) } else { scene.to_string() };
+        let Some(i) = show.live.iter().position(|s| s.id == slot) else { return };
+        let (from_track, from_scene) = (show.live[i].track.clone(), show.live[i].scene.clone());
+        let target = show.live.iter().position(|s| s.track == track && s.scene == scene);
+        if copy {
+            let mut dup = show.live[i].clone();
+            dup.id = show.fresh_id("g");
+            dup.track = track.to_string();
+            dup.scene = scene.clone();
+            match target {
+                Some(j) => show.live[j].content = dup.content,
+                None => show.live.push(dup),
+            }
+        } else {
+            // la case garde son identifiant (MIDI appris, case en cours suivent)
+            if let Some(j) = target {
+                show.live[j].track = from_track;
+                show.live[j].scene = from_scene;
+            }
+            show.live[i].track = track.to_string();
+            show.live[i].scene = scene;
+        }
+    }
+}
+
 /// Ajoute une scène « Scène N » au bout de la grille ; renvoie son identifiant.
 fn new_scene(show: &mut Show) -> String {
     let id = show.fresh_id("s");
@@ -1992,5 +2039,53 @@ mod live_pass_tests {
         CUTS.with(|c| c.borrow_mut().clear());
         LIVE.with(|l| l.borrow_mut().tracks.clear());
         GHOSTS.with(|g| g.borrow_mut().clear());
+    }
+}
+
+#[cfg(test)]
+mod move_slot_tests {
+    use super::*;
+
+    fn demo() -> Show {
+        let demo = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../shows/demo-morceau.json")).expect("démo");
+        serde_json::from_str(&demo).expect("show de démo")
+    }
+
+    fn at(show: &Show, track: &str, scene: &str) -> Option<String> {
+        show.live.iter().find(|s| s.track == track && s.scene == scene).map(|s| s.id.clone())
+    }
+
+    /// Demande du 14/12 : une case du Live glissée vers une autre scène ou un autre emplacement.
+    #[test]
+    fn slots_move_swap_and_copy() {
+        let mut show = demo();
+        let scenes: Vec<String> = show.scenes.iter().map(|s| s.id.clone()).collect();
+        let (intro, montee, drop) = (&scenes[0], &scenes[1], &scenes[2]);
+        let a = at(&show, "V1", intro).expect("case V1 · Intro");
+        assert!(at(&show, "V1", montee).is_none(), "V1 · Montée est libre dans la démo");
+        // déplacement vers une case libre : même identifiant, l'ancienne place se libère
+        move_slot(&mut show, &a, "V1", montee, false);
+        assert_eq!(at(&show, "V1", montee).as_deref(), Some(a.as_str()));
+        assert!(at(&show, "V1", intro).is_none());
+        // vers une autre piste vidéo
+        move_slot(&mut show, &a, "V3", montee, false);
+        assert_eq!(at(&show, "V3", montee).as_deref(), Some(a.as_str()));
+        // vers une case occupée : les deux cases s'échangent
+        let b = at(&show, "V1", drop).expect("case V1 · Drop");
+        move_slot(&mut show, &a, "V1", drop, false);
+        assert_eq!(at(&show, "V1", drop).as_deref(), Some(a.as_str()));
+        assert_eq!(at(&show, "V3", montee).as_deref(), Some(b.as_str()));
+        // copie : l'original reste, la copie a son propre identifiant
+        let before = show.live.len();
+        move_slot(&mut show, &a, "V4", intro, true);
+        let c = at(&show, "V4", intro).expect("copie");
+        assert_ne!(c, a);
+        assert_eq!(show.live.len(), before + 1);
+        assert_eq!(at(&show, "V1", drop).as_deref(), Some(a.as_str()));
+        // sur la case « + » : une scène neuve
+        let n = show.scenes.len();
+        move_slot(&mut show, &a, "V1", "", false);
+        assert_eq!(show.scenes.len(), n + 1);
+        assert_eq!(at(&show, "V1", &show.scenes[n].id).as_deref(), Some(a.as_str()));
     }
 }

@@ -418,6 +418,24 @@ pub fn edit(app: &AppWindow, link: &EngineLink, what: &str, arg: &str) {
                 }
             });
         }
+        // fin du tracé d'un masque (clic droit, Entrée, Échap) : actif s'il a 3 points au moins,
+        // sinon abandonné (retour du 14/12 : sans ça, chaque clic ajoutait un point)
+        "finish_mask" => {
+            if !adding() {
+                return;
+            }
+            SEL.with(|s| s.borrow_mut().adding = false);
+            change_output(app, link, true, |o, sel| {
+                if let Some(k) = o.masks.iter_mut().find(|k| k.id == sel.shape) {
+                    k.enabled = k.points.len() >= 3;
+                }
+                let id = sel.shape.clone();
+                if o.masks.iter().any(|k| k.id == id && k.points.len() < 3) {
+                    o.masks.retain(|k| k.id != id);
+                    sel.shape.clear();
+                }
+            });
+        }
         "adding" => {
             SEL.with(|s| {
                 let mut s = s.borrow_mut();
@@ -735,6 +753,11 @@ pub fn out_press(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
 
 /// Clic droit sur l'éditeur de la sortie : choisit la forme visée et dit quel menu ouvrir
 /// (« point », « surface », « mask » ou vide : rien sous le pointeur).
+/// Un masque est en cours de tracé (chaque clic sur la sortie y ajoute un point).
+pub fn adding() -> bool {
+    SEL.with(|s| s.borrow().adding)
+}
+
 pub fn out_context(app: &AppWindow, link: &EngineLink, x: f32, y: f32) {
     let (x, y) = (clamp01(x), clamp01(y));
     let mut found = (String::new(), None, String::new());

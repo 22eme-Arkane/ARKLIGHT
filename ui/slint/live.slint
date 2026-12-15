@@ -395,7 +395,8 @@ export component MastersStrip inherits Rectangle {
 // crée une nouvelle scène et la remplit (retour du 12/12 : sans scène, le dépôt ne faisait rien).
 component NewSceneDrop inherits Rectangle {
     in property <string> column-kind;
-    callback dropped(data-transfer);
+    /// dépôt : données, et vrai pour une copie (Ctrl au lâcher)
+    callback dropped(data-transfer, bool);
     border-radius: Theme.radius;
     border-width: 1px;
     border-color: drop.has-drag ? Theme.teal : Theme.line;
@@ -408,14 +409,14 @@ component NewSceneDrop inherits Rectangle {
     drop := DropArea {
         enabled: root.column-kind == "video" || root.column-kind == "light";
         can-drop(e) => { return e.proposed-action; }
-        dropped(e) => { root.dropped(e.data); return e.proposed-action; }
+        dropped(e) => { root.dropped(e.data, e.proposed-action == DragAction.copy); return e.proposed-action; }
         property <int> os-seq: OsDrop.seq;
         changed os-seq => {
             if (self.enabled && OsDrop.page == "live" && !OsDrop.taken
                 && OsDrop.x >= self.absolute-position.x && OsDrop.x < self.absolute-position.x + self.width
                 && OsDrop.y >= self.absolute-position.y && OsDrop.y < self.absolute-position.y + self.height) {
                 OsDrop.taken = true;
-                root.dropped(OsDrop.data);
+                root.dropped(OsDrop.data, false);
             }
         }
     }
@@ -430,8 +431,11 @@ component Cell inherits Rectangle {
     callback select;
     callback stop-track;
     callback menu(string);
+    /// données d'une case glissée vers une autre (« slot:<id> »)
+    pure callback slot-drag-data(string) -> data-transfer;
     /// dépôt d'un média du chutier (pistes vidéo)
-    callback dropped(data-transfer);
+    /// dépôt : données, et vrai pour une copie (Ctrl au lâcher)
+    callback dropped(data-transfer, bool);
     height: 44px;
     border-radius: Theme.radius;
     border-width: root.selected ? 3px : root.cell.playing || root.cell.queued ? 2px : 1px;
@@ -483,7 +487,7 @@ component Cell inherits Rectangle {
     drop := DropArea {
         enabled: root.column-kind == "video" || root.column-kind == "light";
         can-drop(e) => { return e.proposed-action; }
-        dropped(e) => { root.popped = true; root.dropped(e.data); return e.proposed-action; }
+        dropped(e) => { root.popped = true; root.dropped(e.data, e.proposed-action == DragAction.copy); return e.proposed-action; }
         // fichiers lâchés depuis l'explorateur sur cette case
         property <int> os-seq: OsDrop.seq;
         changed os-seq => {
@@ -492,16 +496,23 @@ component Cell inherits Rectangle {
                 && OsDrop.y >= self.absolute-position.y && OsDrop.y < self.absolute-position.y + self.height) {
                 OsDrop.taken = true;
                 root.popped = true;
-                root.dropped(OsDrop.data);
+                root.dropped(OsDrop.data, false);
             }
         }
     }
-    // clic sur la case : la choisir (inspecteur) ; double-clic : la lancer
-    TouchArea {
-        clicked => { root.select(); }
-        double-clicked => {
-            if (root.cell.slot != "") {
-                root.launch();
+    // clic sur la case : la choisir (inspecteur) ; double-clic : la lancer ; glisser : la déplacer
+    // vers une autre case ou sur « + » (Ctrl au lâcher : la copier)
+    DragArea {
+        enabled: root.cell.slot != "";
+        allow-move: true;
+        allow-copy: true;
+        data: root.slot-drag-data(root.cell.slot);
+        TouchArea {
+            clicked => { root.select(); }
+            double-clicked => {
+                if (root.cell.slot != "") {
+                    root.launch();
+                }
             }
         }
     }
@@ -623,7 +634,8 @@ export component LivePage inherits Rectangle {
     callback live-edit(string, string, string);
     callback new-slot(string, string, string);
     /// média du chutier déposé dans une case (piste, scène, données)
-    callback drop-media(string, string, data-transfer);
+    callback drop-media(string, string, data-transfer, bool);
+    pure callback slot-drag-data(string) -> data-transfer;
     /// largeur disponible pour la page (donnée par la fenêtre : la grille en dépend, la mise en
     /// page de la page ne doit donc pas en dépendre)
     in property <length> available-width: 1200px;
@@ -874,7 +886,8 @@ export component LivePage inherits Rectangle {
                             launch => { root.live-action("launch_slot", cell.slot); }
                             select => { root.sel-track = col.track; root.sel-scene = root.scenes[i].id; }
                             stop-track => { root.live-action("stop_track", col.track); }
-                            dropped(d) => { root.drop-media(col.track, root.scenes[i].id, d); }
+                            slot-drag-data(id) => { return root.slot-drag-data(id); }
+                            dropped(d, copy) => { root.drop-media(col.track, root.scenes[i].id, d, copy); }
                             menu(a) => {
                                 root.sel-track = col.track;
                                 root.sel-scene = root.scenes[i].id;
@@ -893,7 +906,7 @@ export component LivePage inherits Rectangle {
                             width: 44px;
                             height: root.row-height;
                             column-kind: col.kind;
-                            dropped(d) => { root.drop-media(col.track, "", d); }
+                            dropped(d, copy) => { root.drop-media(col.track, "", d, copy); }
                         }
                     }
                 }

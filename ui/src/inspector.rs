@@ -728,7 +728,7 @@ pub fn dropped_paths(data: &slint::DataTransfer) -> Vec<String> {
     match data.plain_text() {
         // un ou plusieurs médias du chutier, un par ligne
         // (un projecteur ou un effet glissé n'est pas un média)
-        Ok(p) if !p.is_empty() => p.lines().map(str::trim).filter(|l| !l.is_empty() && !is_fixture_drag(l) && !l.starts_with("effect:")).map(String::from).collect(),
+        Ok(p) if !p.is_empty() => p.lines().map(str::trim).filter(|l| !l.is_empty() && !is_fixture_drag(l) && !l.starts_with("effect:") && !l.starts_with("slot:")).map(String::from).collect(),
         _ => data.file_paths().map(|f| f.map(|p| p.to_string_lossy().into_owned()).collect()).unwrap_or_default(),
     }
 }

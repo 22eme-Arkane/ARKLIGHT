@@ -11,7 +11,7 @@ import { ConsolePanel, ConsoleStrip, MacroRow, MacroStepRow, MacroCommand } from
 import { AssistantPanel, AiLine } from "assistant.slint";
 import { LoopDialog } from "loop_gen.slint";
 import { NewsDialog, NewsEntry, NewsLine } from "news.slint";
-import { QuitDialog, SupportDialog, DonateButton, RestoreDialog } from "dialogs.slint";
+import { QuitDialog, SupportDialog, RestoreDialog } from "dialogs.slint";
 export { MidiLearn }
 import { Timeline, TrackInfo, ClipView, MarkerView, CurveSeg } from "timeline.slint";
 export { CurveSeg }
@@ -456,7 +456,8 @@ export component AppWindow inherits Window {
     callback clip-menu(string, string, string);
     callback header-menu(string, string);
     callback drop-data(string, data-transfer, float);
-    callback live-drop(string, string, data-transfer);
+    callback live-drop(string, string, data-transfer, bool);
+    pure callback slot-drag-data(string) -> data-transfer;
     /// page Projets
     in property <[ProjectCard]> project-cards;
     in-out property <string> projects-query;
@@ -509,7 +510,6 @@ export component AppWindow inherits Window {
                 MenuItem { title: @tr("Clip (simulateur, 3 plans)"); activated => { root.command("file.example.clip"); } }
             }
             MenuItem { title: @tr("Nouveautés de la version…"); activated => { root.command("help.news"); } }
-            MenuItem { title: @tr("Faire un don…"); activated => { root.support-open = true; } }
             MenuSeparator {}
             MenuItem { title: @tr("Enregistrer"); activated => { root.command("file.save"); } }
             MenuItem { title: @tr("Enregistrer sous…"); activated => { root.command("file.save_as"); } }
@@ -1077,10 +1077,6 @@ export component AppWindow inherits Window {
                         clicked => { root.command("help.install_update"); }
                     }
                 }
-                VerticalLayout {
-                    alignment: center;
-                    DonateButton { text: "❤"; button-height: 28px; clicked => { root.support-open = true; } }
-                }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         }
@@ -1171,7 +1167,8 @@ export component AppWindow inherits Window {
                 inspector-width <=> root.insp-width;
                 grid-zoom <=> root.live-zoom;
                 panels-changed => { root.panels-changed(); }
-                drop-media(t, sc, d) => { root.live-drop(t, sc, d); }
+                drop-media(t, sc, d, copy) => { root.live-drop(t, sc, d, copy); }
+                slot-drag-data(id) => { return root.slot-drag-data(id); }
                 columns: root.live-columns;
                 scenes: root.live-scenes;
                 clip-view: root.live-clip-view;

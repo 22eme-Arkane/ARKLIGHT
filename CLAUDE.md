@@ -306,7 +306,7 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   4 coins extrêmes) qui créent des surfaces ; pas de webcam sur ce PC : essayé avec une photo.
 - Retours du 14/12 (`docs/RETOURS_2026-12-14.md`) : ouverture sur la page Projets ; copie de secours chaque minute
   (`ui/src/autosave.rs`, `secours.json` du dossier des réglages, proposée après un plantage) ; fenêtre « Quitter » et
-  « Faire un don » reprises d'ARKLIGHT PC (`ui/slint/dialogs.slint`, `commands::ask_quit` / `quit_answer`, croix de la
+  « Faire un don » (dans la fenêtre « Quitter » seulement) reprises d'ARKLIGHT PC (`ui/slint/dialogs.slint`, `commands::ask_quit` / `quit_answer`, croix de la
   fenêtre comprise), bouton ⬆ de mise à jour dans la barre du haut ; Live : bouton stop sur la case qui joue, sélection
   `Theme.select`, inspecteur renommé « Réglages » ; tirettes `HSlider` sans saut (valeur tenue, bouton attrapé) et
   « Échelle » liée ; étiquette « FX » au glisser d'un effet ; séquenceur à 8 pas (`PATTERN_STEPS`) et effets des clips
@@ -316,7 +316,9 @@ Interface refaite d'après les retours de Matthieu (références : `memory/inter
   saute plus), images par seconde du moteur et du clip à côté de Lecture (`VideoStatus::clip_*`) ; aperçu d'une scène,
   case ou pattern dans le moniteur Aperçu (`Command::PreviewLive`, `Shared::preview_live_now`, couches `PREVIEW_BASE`
   de `output.rs`, `monitors::live_preview`, « Vers la sortie ») ; bibliothèque de patterns (`ui/src/pattern_lib.rs`,
-  `patterns.json`) ; grille du Live à 70 %.
+  `patterns.json`) ; grille du Live à 70 %. Troisième lot : cases du Live glissées d'une place à l'autre
+  (`show_view::live_move_slot`, « slot:<id> », Ctrl : copie) ; plus de bouton ❤ (don seulement en quittant) ;
+  masque dessiné terminé par clic droit, Entrée ou Échap (`finish_mask`).
 - Groupes (`Show::groups`, `LightCue::groups`, `LightCue::target_ids`), palettes (`Show::palettes`),
   patch en série (`lighting_view::patch_series`), moniteur DMX et conflits d'adresses (page Lumière),
   instance unique (`arkane-common::single`).

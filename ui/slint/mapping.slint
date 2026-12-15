@@ -295,7 +295,7 @@ export component MappingPage inherits Rectangle {
             Text {
                 text: root.facade-mode == "calib" ? @tr("Calage : projette la mire de calage et tire chaque coin sur le coin de l'image projetée vu par la caméra.")
                     : root.facade-mode == "wand" ? @tr("Baguette : clique au milieu d'un élément de la façade (fenêtre, porte, panneau…) pour en faire une surface.")
-                    : root.adding-points ? @tr("Masque : clique pour poser les points ; clique sur le premier point pour fermer la forme (ou « Terminer »).")
+                    : root.adding-points ? @tr("Masque : clique pour poser les points ; pour fermer la forme : clic sur le premier point, clic droit, Entrée ou « Terminer ».")
                     : root.tab == "input" ? @tr("Entrée : tire une surface pour la déplacer, son coin bas droit pour la redimensionner.")
                     : root.sel-kind == "" ? @tr("Sortie : clique une surface ou un masque pour le choisir et le déplacer ; clic droit pour plus de choix.")
                     : root.sel-kind == "mask" ? @tr("Sortie : tire « {} » ou ses points ; clic sur un bord : nouveau point ; clic droit sur un point : le supprimer.", root.sel-name)
@@ -385,6 +385,11 @@ export component MappingPage inherits Rectangle {
                     out-touch := TouchArea {
                         mouse-cursor: root.adding-points || root.facade-mode == "wand" ? MouseCursor.crosshair : MouseCursor.default;
                         pointer-event(e) => {
+                            // tracé d'un masque en cours : le clic droit le termine (pas de menu)
+                            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right && root.adding-points) {
+                                root.map-edit("finish_mask", "");
+                                return;
+                            }
                             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
                                 root.out-context(self.mouse-x / self.width, self.mouse-y / self.height);
                                 out-ctx.show({ x: self.mouse-x, y: self.mouse-y });
@@ -400,6 +405,8 @@ export component MappingPage inherits Rectangle {
                         moved => { root.out-move(self.mouse-x / self.width, self.mouse-y / self.height); }
                     }
                     out-ctx := ContextMenuArea {
+                        // tracé d'un masque : le clic droit le termine (géré par out-touch)
+                        enabled: !root.adding-points;
                         Menu {
                             if root.ctx-kind == "point": MenuItem { title: @tr("Supprimer le point"); activated => { root.map-edit("delete_point", ""); } }
                             if root.ctx-kind == "mask" || root.ctx-kind == "point": MenuItem { title: root.sel-invert ? @tr("Garder l'intérieur") : @tr("Cacher l'intérieur"); activated => { root.map-edit("invert", ""); } }
@@ -524,7 +531,7 @@ export component MappingPage inherits Rectangle {
                     }
                     if root.sel-kind == "mask": VerticalLayout {
                         spacing: 8px;
-                        ToolButton { text: root.adding-points ? @tr("Terminer") : @tr("Ajouter des points au bout"); active: root.adding-points; clicked => { root.map-edit("adding", ""); } }
+                        ToolButton { text: root.adding-points ? @tr("Terminer") : @tr("Ajouter des points au bout"); active: root.adding-points; clicked => { root.map-edit(root.adding-points ? "finish_mask" : "adding", ""); } }
                         Text { text: @tr("Glisse le masque pour le déplacer, ses points pour le modeler. Clic sur un bord : nouveau point ; clic droit sur un point : le supprimer."); color: Theme.muted; font-size: Theme.tiny; wrap: word-wrap; }
                         ToolButton { text: root.sel-invert ? @tr("Garde l'intérieur") : @tr("Cache l'intérieur"); clicked => { root.map-edit("invert", ""); } }
                         ToolButton { text: @tr("Effacer les points"); clicked => { root.map-edit("clear_points", ""); } }

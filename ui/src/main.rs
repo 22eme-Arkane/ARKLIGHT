@@ -686,6 +686,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // panneaux de la page Timeline : chutier, effets, inspecteur, dépôts, clics droits
     app.on_media_drag_data(|path| inspector::drag_data(&path));
     app.on_effect_drag_data(|id| inspector::effect_drag_data(&id));
+    app.on_slot_drag_data(|id| slint::DataTransfer::from(slint::SharedString::from(format!("slot:{id}"))));
     {
         let weak = app.as_weak();
         app.on_effect_group(move |g| {
@@ -769,8 +770,15 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let ctx = ctx.clone();
         let weak = app.as_weak();
-        app.on_live_drop(move |track, scene, data| {
+        app.on_live_drop(move |track, scene, data, copy| {
             if let Some(app) = weak.upgrade() {
+                // case du Live glissée sur une autre : déplacée (Ctrl : copiée)
+                if let Ok(text) = data.plain_text()
+                    && let Some(slot) = text.strip_prefix("slot:")
+                {
+                    show_view::live_move_slot(&app, &ctx.link, slot, &track, &scene, copy);
+                    return;
+                }
                 // effet du panneau Effets : ajouté au clip vidéo de la case (retour du 13/12)
                 if let Ok(text) = data.plain_text()
                     && let Some(kind) = text.strip_prefix("effect:")

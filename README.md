@@ -1,3 +1,17 @@
+<p align="center">
+  <img src="assets/banner.png" alt="ARKLIGHT" width="820">
+</p>
+
+<p align="center">
+  <b>Live vidéo et lumière sur une timeline calée sur la musique</b> · Windows · FR / EN · Apache 2.0<br>
+  <a href="https://github.com/22eme-Arkane/ARKLIGHT/releases/latest"><b>⬇ Télécharger ARKLIGHT 2.0</b></a>
+  · <a href="#arklight--arklight-2-english">English</a>
+</p>
+
+<p align="center">
+  <img src="assets/captures/timeline.jpg" alt="Timeline avec les moniteurs Aperçu et Sortie" width="900">
+</p>
+
 # ArkLight — ARKLIGHT 2
 
 > ArkLight (ARKLIGHT 2.0) absorbe ARKLIGHT : live vidéo et lumière sur timeline musicale, avec les
@@ -33,6 +47,18 @@ mapping et un simulateur 3D repris d'ARKLIGHT. Français et anglais. Licence Apa
   Art-Net fusionnée, MIDI learn.
 - **Simulateur 3D** : la scène rendue par le moteur 3D d'ARKLIGHT, projecteurs pilotés par les
   trames DMX réellement envoyées.
+
+## Captures
+
+| | |
+|---|---|
+| ![Grille live](assets/captures/live.jpg) | ![Simulateur 3D](assets/captures/simulateur.jpg) |
+| **Live** : grille de cases et de scènes façon Ableton, lancements quantifiés | **Simulateur 3D** : tout ARKLIGHT 1.0, piloté par le DMX réellement envoyé |
+| ![Mapping](assets/captures/mapping.jpg) | ![Lumière](assets/captures/lumiere.jpg) |
+| **Mapping** : surfaces déformées, masques, plusieurs sorties | **Lumière** : patch, plan en direct, ligne de commande, palette tirée de la vidéo |
+
+![Séquenceur](assets/captures/sequenceur.jpg)
+**Séquenceur** : une ligne par piste du Live, patterns lancés par les scènes.
 
 ## Architecture
 
@@ -85,6 +111,8 @@ Windows software for live video and lighting built around a music-synced timelin
 VJing (live clip grid), DMX lighting control and timeline editing (DaVinci Resolve style), with a
 16/32/64 step sequencer, projection mapping, pixel mapping and a 3D simulator taken from ARKLIGHT.
 French and English interface. Apache 2.0 license.
+[Download the latest version](https://github.com/22eme-Arkane/ARKLIGHT/releases/latest) — screenshots
+are in the French section above (timeline, live grid, 3D simulator, mapping, lighting, sequencer).
 
 - **Engine** (`arklight-live-engine`) plays the show — master clock, HAP video, mapping, Art-Net,
   MIDI, OSC, Ableton Link (native protocol implementation), audio analysis, tablet web page — and

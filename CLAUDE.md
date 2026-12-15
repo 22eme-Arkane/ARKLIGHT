@@ -370,12 +370,12 @@ lancé avec `*>` sous PowerShell 5.1, le texte de cargo sur stderr arrête le sc
 Reste : mise sur GitHub (option A, `docs/GITHUB.md`) avec le feu vert de Matthieu, puis renommage
 en « ArkLight » 2.0.0 ; Bluetooth et plans de tournage d'ARKLIGHT avec la fusion.
 
-## Installeur 2.0.0 : construit (08/12/2026, reconstruit le 12/12, le 14/12 avec les retours du 13/12 et la façade, le 14/12 avec les deux lots du 14/12, puis le 15/12 avec le troisième lot ; poussé sur GitHub le 15/12)
+## Installeur 2.0.0 : construit (08/12/2026, reconstruit le 12/12, le 14/12 avec les retours du 13/12 et la façade, le 14/12 avec les deux lots du 14/12, puis le 15/12 avec le troisième lot ; publié sur GitHub le 15/12)
 
 `target\installer\ARKLIGHT-Setup-2.0.0.exe` (reconstruit le 12/12 avec les retours du 11/12 et les menus qui suivent l'apparence), après le portage S1 à S9 ; programmes « release » compilés dans `target\dist\release\` (pas `target\release\`),
 validés par `validation-v1.py` (11/11). Nom « ARKLIGHT » en majuscules dans le programme (titre de la fenêtre…),
-« ArkLight » dans l'installeur et le menu Démarrer (ARKLIGHT 1.0 reste installé à côté). Matthieu l'essaie avant
-la Release v2.0.0 sur GitHub et le site 22eme Arkane ; le code de `main` est poussé (15/12, à sa demande), pas de Release.
+« ArkLight » dans l'installeur et le menu Démarrer (ARKLIGHT 1.0 reste installé à côté). Release **v2.0.0 publiée** le 15/12 (à la demande de Matthieu) sur
+`22eme-Arkane/ARKLIGHT` avec l'installeur : ARKLIGHT 1.0 et ArkLight la proposent en mise à jour. Reste : le site 22eme Arkane.
 
 ## Portage d'ARKLIGHT PC dans le simulateur : en cours (03/12/2026)
 

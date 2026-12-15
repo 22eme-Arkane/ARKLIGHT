@@ -24,7 +24,7 @@ chez quelqu'un qui le clone seul, puisque les crates d'ARKLIGHT n'y sont plus.
    `.cargo/config.toml.exemple` pour les prendre dans le dossier voisin. Un clone neuf se compile seul.
 3. ✅ README : le dépôt est celui d'ARKLIGHT, l'ancienne version est dans `ancienne-version`.
 4. ✅ Historique d'ARKLIGHT fusionné (`merge -s ours`), `main` du dépôt = ARKLIGHT LIVE.
-5. ⏳ Mise à jour automatique (`SOURCE`) et version 2.0.0 : avec le renommage en « ArkLight »
+5. ✅ Mise à jour automatique (`SOURCE` = `22eme-Arkane/ARKLIGHT`) et Release v2.0.0 publiée le 15/12/2026 avec `ARKLIGHT-Setup-2.0.0.exe`. Avant : avec le renommage en « ArkLight »
    (l'installeur 0.7.0 garde le nom « ARKLIGHT LIVE », choix du 03/12).
 
 ## Marche à suivre (dans l'ordre)
